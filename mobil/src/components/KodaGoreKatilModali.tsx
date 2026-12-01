@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -9,12 +10,13 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { panelKodOnizleRpc } from '../services/veriServisi';
 import { styles } from '../styles';
-import { SAPKA_SECENEKLERI, SapkaKodu } from '../types';
+import { BAG_TIPI_ETIKETLERI, PanelKodOnizleme } from '../types';
 
 export interface PaneleKatilGirdisi {
   kod: string;
-  sapka: SapkaKodu;
+  sapkaEtiketi: string;
 }
 
 interface KodaGoreKatilModaliProps {
@@ -33,12 +35,17 @@ export function KodaGoreKatilModali({
   onKatil,
 }: KodaGoreKatilModaliProps) {
   const [katilKodu, setKatilKodu] = useState('');
-  const [katilSapka, setKatilSapka] = useState<SapkaKodu>('gunluk_hayat');
+  const [sapkaEtiketi, setSapkaEtiketi] = useState('');
+  const [onizleme, setOnizleme] = useState<PanelKodOnizleme | null>(null);
+  const [onizlemeYukleniyor, setOnizlemeYukleniyor] = useState(false);
+  const [onizlemeMesaji, setOnizlemeMesaji] = useState('');
   const [katilHatasi, setKatilHatasi] = useState('');
 
   useEffect(() => {
     setKatilKodu('');
-    setKatilSapka('gunluk_hayat');
+    setSapkaEtiketi('');
+    setOnizleme(null);
+    setOnizlemeMesaji('');
     setKatilHatasi('');
   }, [kullaniciId]);
 
@@ -48,6 +55,56 @@ export function KodaGoreKatilModali({
     }
   }, [acikMi]);
 
+  const koduKontrolEt = useCallback(async (hamKod: string) => {
+    const temizKod = hamKod.trim().toUpperCase();
+    if (!temizKod) {
+      setOnizleme(null);
+      setOnizlemeMesaji('Kontrol etmek için davet kodunu yaz.');
+      return;
+    }
+
+    setOnizlemeYukleniyor(true);
+    setOnizlemeMesaji('');
+    try {
+      const sonuc = await panelKodOnizleRpc(temizKod);
+      if (sonuc) {
+        setOnizleme(sonuc);
+        setOnizlemeMesaji('');
+      } else {
+        setOnizleme(null);
+        setOnizlemeMesaji('Bu koda ait aktif bir panel bulunamadı.');
+      }
+    } catch (e: any) {
+      setOnizleme(null);
+      setOnizlemeMesaji('Kod önizlenemedi: ' + (e?.message ?? String(e)));
+    } finally {
+      setOnizlemeYukleniyor(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!acikMi) return;
+    const temizKod = katilKodu.trim().toUpperCase();
+    if (temizKod.length < 6) {
+      setOnizleme(null);
+      setOnizlemeMesaji('');
+      return;
+    }
+
+    const zamanlayici = setTimeout(() => {
+      koduKontrolEt(temizKod);
+    }, 350);
+
+    return () => clearTimeout(zamanlayici);
+  }, [acikMi, katilKodu, koduKontrolEt]);
+
+  const zorunluEtiketBasligi =
+    onizleme?.etiket_basligi &&
+    onizleme.etiket_basligi.trim() &&
+    onizleme.etiket_basligi.trim().toLowerCase() !== 'isteğe bağlı'
+      ? onizleme.etiket_basligi.trim()
+      : null;
+
   const formuGonder = async () => {
     if (!kullaniciId) return;
     const temizKod = katilKodu.trim().toUpperCase();
@@ -56,14 +113,27 @@ export function KodaGoreKatilModali({
       return;
     }
 
+    if (zorunluEtiketBasligi && !sapkaEtiketi.trim()) {
+      setKatilHatasi(`Lütfen "${zorunluEtiketBasligi}" bilgisini gir.`);
+      return;
+    }
+
     try {
-      await onKatil({ kod: temizKod, sapka: katilSapka });
+      await onKatil({
+        kod: temizKod,
+        sapkaEtiketi: sapkaEtiketi.trim(),
+      });
       setKatilKodu('');
+      setSapkaEtiketi('');
+      setOnizleme(null);
+      setOnizlemeMesaji('');
       setKatilHatasi('');
     } catch (e: any) {
       setKatilHatasi(e?.message ?? 'Panele katılınamadı.');
     }
   };
+
+  const yildizPanelMi = onizleme?.bag_tipi === 'yildiz_panel';
 
   return (
     <Modal
@@ -86,33 +156,90 @@ export function KodaGoreKatilModali({
 
           <ScrollView showsVerticalScrollIndicator={false}>
             <Text style={styles.alanEtiketi}>1. Panel Davet Kodu</Text>
+            <View style={styles.kodKontrolSatir}>
+              <TextInput
+                style={[styles.girdi, styles.kodKontrolGirdi]}
+                value={katilKodu}
+                onChangeText={(m) => {
+                  setKatilKodu(m.toUpperCase());
+                  if (katilHatasi) setKatilHatasi('');
+                }}
+                placeholder="Örn: EV-4821"
+                placeholderTextColor="#64748B"
+                autoCapitalize="characters"
+              />
+              <TouchableOpacity
+                style={styles.kodKontrolButon}
+                onPress={() => koduKontrolEt(katilKodu)}
+                disabled={onizlemeYukleniyor}
+              >
+                {onizlemeYukleniyor ? (
+                  <ActivityIndicator size="small" color="#38BDF8" />
+                ) : (
+                  <Text style={styles.kodKontrolButonYazi}>Kodu Kontrol Et</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+
+            {onizleme ? (
+              <View style={styles.onizlemeKutu}>
+                <View style={styles.kartUst}>
+                  <Text style={styles.onizlemeBaslik}>{onizleme.ad}</Text>
+                  <View
+                    style={[
+                      styles.bagTipiRozet,
+                      yildizPanelMi ? styles.yildizRozet : styles.ortakHavuzRozet,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.bagTipiRozetYazi,
+                        yildizPanelMi
+                          ? styles.yildizRozetYazi
+                          : styles.ortakHavuzRozetYazi,
+                      ]}
+                    >
+                      {BAG_TIPI_ETIKETLERI[onizleme.bag_tipi] ?? onizleme.bag_tipi}
+                    </Text>
+                  </View>
+                </View>
+                <Text style={styles.onizlemeMeta}>
+                  {yildizPanelMi
+                    ? 'Yıldız Panel: Diğer üyeler birbirini görmez, yalnızca yönetimle iletişim kurulur.'
+                    : 'Ortak Havuz: Paneldeki üyeler birbirini görebilir.'}
+                </Text>
+                <Text style={styles.onizlemeMeta}>
+                  İstenen Bilgi:{' '}
+                  <Text style={styles.kodVurgu}>
+                    {zorunluEtiketBasligi ?? 'İsteğe Bağlı'}
+                  </Text>
+                </Text>
+              </View>
+            ) : onizlemeMesaji ? (
+              <View style={[styles.bilgiSeridi, { marginBottom: 14 }]}>
+                <Text style={styles.bilgiSeridiYazi}>{onizlemeMesaji}</Text>
+              </View>
+            ) : null}
+
+            <Text style={styles.alanEtiketi}>
+              {zorunluEtiketBasligi
+                ? `2. ${zorunluEtiketBasligi} *`
+                : '2. Birim / Şapka Etiketi (İsteğe Bağlı)'}
+            </Text>
             <TextInput
               style={styles.girdi}
-              value={katilKodu}
+              value={sapkaEtiketi}
               onChangeText={(m) => {
-                setKatilKodu(m.toUpperCase());
+                setSapkaEtiketi(m);
                 if (katilHatasi) setKatilHatasi('');
               }}
-              placeholder="Örn: EV-4821"
+              placeholder={
+                zorunluEtiketBasligi
+                  ? `Örn: ${zorunluEtiketBasligi} bilgisini yazın`
+                  : 'Örn: Daire 14, Firma Adı, Öğrenci Adı'
+              }
               placeholderTextColor="#64748B"
-              autoCapitalize="characters"
             />
-
-            <Text style={styles.alanEtiketi}>2. Kendi Şapkanı Seç</Text>
-            <View style={styles.filtreSatir}>
-              {SAPKA_SECENEKLERI.map((s) => (
-                <TouchableOpacity
-                  key={s.deger}
-                  style={[
-                    styles.filtreHap,
-                    katilSapka === s.deger && styles.aktifFiltreHap,
-                  ]}
-                  onPress={() => setKatilSapka(s.deger)}
-                >
-                  <Text style={styles.filtreYazi}>{s.etiket}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
 
             {katilHatasi ? (
               <Text style={styles.hataYazi}>{katilHatasi}</Text>

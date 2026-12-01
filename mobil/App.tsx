@@ -5,6 +5,7 @@ import { GirisEkrani } from './src/components/GirisEkrani';
 import { KartlarSekmesi } from './src/components/KartlarSekmesi';
 import { KodaGoreKatilModali, PaneleKatilGirdisi } from './src/components/KodaGoreKatilModali';
 import { PanellerSekmesi } from './src/components/PanellerSekmesi';
+import { PanelUyeleriModali } from './src/components/PanelUyeleriModali';
 import { YeniKartGirdisi, YeniKartModali } from './src/components/YeniKartModali';
 import { YeniPanelGirdisi, YeniPanelModali } from './src/components/YeniPanelModali';
 import {
@@ -33,6 +34,7 @@ export default function App() {
   const [kartlar, setKartlar] = useState<KartKaydi[]>([]);
   const [hareketler, setHareketler] = useState<HareketKaydi[]>([]);
   const [kullaniciAdlari, setKullaniciAdlari] = useState<Record<string, string>>({});
+  const [panelEtiketleri, setPanelEtiketleri] = useState<Record<string, string>>({});
 
   const [aktifSekme, setAktifSekme] = useState<SekmeAdi>('gelenler');
   const [sapkaFiltresi, setSapkaFiltresi] = useState<SapkaFiltresi>('hepsi');
@@ -43,10 +45,16 @@ export default function App() {
   const [yeniKartAcikMi, setYeniKartAcikMi] = useState(false);
   const [yeniPanelModalAcik, setYeniPanelModalAcik] = useState(false);
   const [katilModalAcik, setKatilModalAcik] = useState(false);
+  const [uyelerModaliPaneli, setUyelerModaliPaneli] = useState<PanelGorunumu | null>(null);
 
   const verileriYukle = useCallback(async (aktifKullanici: KullaniciKaydi) => {
-    const { panelListesi, adHaritasi, kartListesi, hareketListesi } =
-      await kullaniciVerileriniGetir(aktifKullanici);
+    const {
+      panelListesi,
+      adHaritasi,
+      panelEtiketHaritasi,
+      kartListesi,
+      hareketListesi,
+    } = await kullaniciVerileriniGetir(aktifKullanici);
 
     setPaneller(panelListesi);
     setYeniPanelId((onceki) =>
@@ -56,6 +64,7 @@ export default function App() {
       onceki && panelListesi.some((p) => p.id === onceki) ? onceki : null
     );
     setKullaniciAdlari(adHaritasi);
+    setPanelEtiketleri(panelEtiketHaritasi);
     setKartlar(kartListesi);
     setHareketler(hareketListesi);
   }, []);
@@ -118,6 +127,7 @@ export default function App() {
     setKartlar([]);
     setHareketler([]);
     setKullaniciAdlari({});
+    setPanelEtiketleri({});
     setYeniPanelId('');
     setSeciliPanelFiltresi(null);
     setSapkaFiltresi('hepsi');
@@ -125,6 +135,7 @@ export default function App() {
     setYeniKartAcikMi(false);
     setYeniPanelModalAcik(false);
     setKatilModalAcik(false);
+    setUyelerModaliPaneli(null);
     setDurumNotu('Oturum kapatıldı.');
   };
 
@@ -299,6 +310,7 @@ export default function App() {
                 paneller={paneller}
                 hareketler={hareketler}
                 kullaniciAdlari={kullaniciAdlari}
+                panelEtiketleri={panelEtiketleri}
                 kartYonFiltresi={kartYonFiltresi}
                 setKartYonFiltresi={setKartYonFiltresi}
                 seciliPanelFiltresi={seciliPanelFiltresi}
@@ -321,6 +333,7 @@ export default function App() {
                   setSeciliPanelFiltresi(panelId);
                   setAktifSekme('gelenler');
                 }}
+                onPanelUyeleriAc={(panel) => setUyelerModaliPaneli(panel)}
                 onPanelKoduPaylas={panelKoduPaylas}
               />
             )}
@@ -332,6 +345,7 @@ export default function App() {
 
       <YeniKartModali
         acikMi={yeniKartAcikMi} kullanici={kullanici} paneller={paneller}
+        panelEtiketleri={panelEtiketleri}
         yeniPanelId={yeniPanelId} setYeniPanelId={setYeniPanelId} yukleniyor={yukleniyor}
         onKapat={() => setYeniKartAcikMi(false)} onKaydet={yeniKartKaydet}
       />
@@ -342,6 +356,11 @@ export default function App() {
       <KodaGoreKatilModali
         acikMi={katilModalAcik} kullaniciId={kullanici?.id} yukleniyor={yukleniyor}
         onKapat={() => setKatilModalAcik(false)} onKatil={kodaGorePaneleKatil}
+      />
+      <PanelUyeleriModali
+        panel={uyelerModaliPaneli}
+        panelEtiketleri={panelEtiketleri}
+        onKapat={() => setUyelerModaliPaneli(null)}
       />
     </View>
   );

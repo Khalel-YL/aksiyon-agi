@@ -5,6 +5,8 @@ import {
   KartKaydi,
   KullaniciKaydi,
   PanelGorunumu,
+  ROL_ETIKETLERI,
+  SAPKA_ETIKETLERI,
   SAPKA_SECENEKLERI,
   SapkaKodu,
 } from '../types';
@@ -44,6 +46,46 @@ export const kisiAdiBul = (
     return kullanici.ad_soyad || 'Kullanıcı';
   }
   return 'Kullanıcı';
+};
+
+export const rolEtiketiBul = (rol?: string | null) => {
+  if (!rol) return 'Katılımcı';
+  return ROL_ETIKETLERI[rol] ?? rol;
+};
+
+export const birimEtiketiTemizle = (etiket?: string | null): string => {
+  if (!etiket) return '';
+  const temiz = etiket.trim();
+  if (!temiz || SAPKA_ETIKETLERI[temiz]) return '';
+  return temiz;
+};
+
+export const sapkaVeyaBirimEtiketiGoster = (etiket?: string | null): string => {
+  if (!etiket) return '';
+  const temiz = etiket.trim();
+  if (!temiz) return '';
+  return SAPKA_ETIKETLERI[temiz] ?? temiz;
+};
+
+export const panelKisiEtiketiBul = (
+  panelId: string,
+  kisiId: string | null | undefined,
+  panelEtiketleri: Record<string, string>
+): string => {
+  if (!panelId || !kisiId) return '';
+  return panelEtiketleri[`${panelId}:${kisiId}`] ?? '';
+};
+
+export const kisiAdiVeEtiketiBul = (
+  panelId: string,
+  kisiId: string | null,
+  kullaniciAdlari: Record<string, string>,
+  panelEtiketleri: Record<string, string>,
+  kullanici: KullaniciKaydi | null
+) => {
+  const ad = kisiAdiBul(kisiId, kullaniciAdlari, kullanici);
+  const etiket = panelKisiEtiketiBul(panelId, kisiId, panelEtiketleri);
+  return etiket ? `${ad} (${etiket})` : ad;
 };
 
 export const karsiTarafOnayiBekleniyorMu = (

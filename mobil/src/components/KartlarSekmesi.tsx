@@ -11,7 +11,7 @@ import {
 import {
   kalipBilgisi,
   karsiTarafOnayiBekleniyorMu,
-  kisiAdiBul,
+  kisiAdiVeEtiketiBul,
   panelAdiBul,
 } from '../utils/helpers';
 
@@ -21,6 +21,7 @@ interface KartlarSekmesiProps {
   paneller: PanelGorunumu[];
   hareketler: HareketKaydi[];
   kullaniciAdlari: Record<string, string>;
+  panelEtiketleri: Record<string, string>;
   kartYonFiltresi: KartYonFiltresi;
   setKartYonFiltresi: (filtre: KartYonFiltresi) => void;
   seciliPanelFiltresi: string | null;
@@ -36,6 +37,7 @@ export function KartlarSekmesi({
   paneller,
   hareketler,
   kullaniciAdlari,
+  panelEtiketleri,
   kartYonFiltresi,
   setKartYonFiltresi,
   seciliPanelFiltresi,
@@ -165,8 +167,21 @@ export function KartlarSekmesi({
 
             <Text style={styles.kisiSatiri}>
               Gönderen:{' '}
-              {kisiAdiBul(kart.gonderen_kullanici_id, kullaniciAdlari, kullanici)} • Hedef:{' '}
-              {kisiAdiBul(kart.hedef_kullanici_id, kullaniciAdlari, kullanici)}
+              {kisiAdiVeEtiketiBul(
+                kart.panel_id,
+                kart.gonderen_kullanici_id,
+                kullaniciAdlari,
+                panelEtiketleri,
+                kullanici
+              )}{' '}
+              • Hedef:{' '}
+              {kisiAdiVeEtiketiBul(
+                kart.panel_id,
+                kart.hedef_kullanici_id,
+                kullaniciAdlari,
+                panelEtiketleri,
+                kullanici
+              )}
             </Text>
 
             {kart.aciklama ? (

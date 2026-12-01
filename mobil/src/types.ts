@@ -34,6 +34,7 @@ export interface PanelGorunumu {
   panel_kodu: string;
   ad: string;
   bag_tipi: BagTipi;
+  etiket_basligi?: string | null;
   rol: string;
   sapka_etiketi: string;
 }
@@ -42,7 +43,23 @@ export interface PanelUyesi {
   kullanici_id: string;
   ad_soyad: string;
   rol: string;
+  sapka_etiketi?: string | null;
   ben_mi: boolean;
+}
+
+export interface PanelKodOnizleme {
+  panel_kodu: string;
+  ad: string;
+  bag_tipi: BagTipi;
+  etiket_basligi: string | null;
+}
+
+export interface GorulebilirPanelEtiketi {
+  panel_id: string;
+  kullanici_id: string;
+  sapka_etiketi?: string | null;
+  etiket?: string | null;
+  ad_soyad?: string | null;
 }
 
 export interface OrtakPanelKisisi {
@@ -99,6 +116,27 @@ export const SAPKA_SECENEKLERI: {
 export const BAG_TIPI_ETIKETLERI: Record<BagTipi, string> = {
   ortak_havuz: 'Ortak Havuz',
   yildiz_panel: 'Yıldız Panel',
+};
+
+export const BAG_TIPI_ACIKLAMALARI: Record<BagTipi, string> = {
+  yildiz_panel: 'Yıldız Panel (Üyeler birbirini görmez)',
+  ortak_havuz: 'Ortak Havuz (Herkes birbirini görür)',
+};
+
+export const ETIKET_BASLIGI_CIPLERI: string[] = [
+  'Daire No',
+  'Firma / Müşteri',
+  'Öğrenci Adı',
+  'İsteğe Bağlı',
+];
+
+export const ROL_ETIKETLERI: Record<string, string> = {
+  sahip: 'Sahip',
+  yonetici: 'Yönetici',
+  ortak: 'Ortak',
+  personel: 'Personel',
+  katilimci: 'Katılımcı',
+  uye: 'Üye',
 };
 
 export const SAPKA_ETIKETLERI: Record<string, string> = {

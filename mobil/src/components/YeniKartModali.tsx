@@ -10,8 +10,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { panelUyeleriniGetirRpc } from '../services/veriServisi';
 import { styles } from '../styles';
-import { supabase } from '../supabase';
 import {
   KALIP_SECENEKLERI,
   KartKalibi,
@@ -19,6 +19,7 @@ import {
   PanelGorunumu,
   PanelUyesi,
 } from '../types';
+import { birimEtiketiTemizle, panelKisiEtiketiBul } from '../utils/helpers';
 
 export interface YeniKartGirdisi {
   panelId: string;
@@ -33,6 +34,7 @@ interface YeniKartModaliProps {
   acikMi: boolean;
   kullanici: KullaniciKaydi | null;
   paneller: PanelGorunumu[];
+  panelEtiketleri: Record<string, string>;
   yeniPanelId: string;
   setYeniPanelId: (panelId: string) => void;
   yukleniyor: boolean;
@@ -44,6 +46,7 @@ export function YeniKartModali({
   acikMi,
   kullanici,
   paneller,
+  panelEtiketleri,
   yeniPanelId,
   setYeniPanelId,
   yukleniyor,
@@ -59,9 +62,11 @@ export function YeniKartModali({
   const [yeniTutar, setYeniTutar] = useState('');
   const [formHatasi, setFormHatasi] = useState('');
 
-  const seciliYeniPanelId = paneller.some((p) => p.id === yeniPanelId)
-    ? yeniPanelId
-    : paneller[0]?.id ?? '';
+  const seciliPanel = paneller.find((p) => p.id === yeniPanelId) ?? paneller[0];
+  const seciliYeniPanelId = seciliPanel?.id ?? '';
+  const yildizKatilimciMi =
+    seciliPanel?.bag_tipi === 'yildiz_panel' &&
+    (seciliPanel.rol === 'katilimci' || seciliPanel.rol === 'uye');
 
   useEffect(() => {
     setPanelUyeleri([]);
@@ -87,27 +92,9 @@ export function YeniKartModali({
 
     const uyeleriGetir = async () => {
       try {
-        const { data, error } = await supabase.rpc('panel_uyelerini_getir', {
-          p_panel_id: seciliYeniPanelId,
-        });
+        const hamListe = await panelUyeleriniGetirRpc(seciliYeniPanelId);
         if (iptalEdildi) return;
 
-        if (error) {
-          const yedekKendim: PanelUyesi[] = [
-            {
-              kullanici_id: kullanici.id,
-              ad_soyad: kullanici.ad_soyad,
-              rol: 'uye',
-              ben_mi: true,
-            },
-          ];
-          setPanelUyeleri(yedekKendim);
-          setHedefKullaniciId(kullanici.id);
-          setFormHatasi('Panel üyeleri alınamadı: ' + error.message);
-          return;
-        }
-
-        const hamListe = (Array.isArray(data) ? data : []) as PanelUyesi[];
         const liste: PanelUyesi[] =
           hamListe.length > 0
             ? hamListe
@@ -133,6 +120,19 @@ export function YeniKartModali({
             liste[0]?.kullanici_id ??
             kullanici.id
         );
+      } catch (e: any) {
+        if (iptalEdildi) return;
+        const yedekKendim: PanelUyesi[] = [
+          {
+            kullanici_id: kullanici.id,
+            ad_soyad: kullanici.ad_soyad,
+            rol: 'uye',
+            ben_mi: true,
+          },
+        ];
+        setPanelUyeleri(yedekKendim);
+        setHedefKullaniciId(kullanici.id);
+        setFormHatasi('Panel üyeleri alınamadı: ' + (e?.message ?? String(e)));
       } finally {
         if (!iptalEdildi) {
           setUyelerYukleniyor(false);
@@ -237,6 +237,13 @@ export function YeniKartModali({
             </View>
 
             <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>Hedef Kişi Seç</Text>
+            {yildizKatilimciMi ? (
+              <View style={styles.yildizBilgiSeridi}>
+                <Text style={styles.yildizBilgiYazi}>
+                  Sadece yöneticilere kart gönderebilirsin
+                </Text>
+              </View>
+            ) : null}
             {uyelerYukleniyor ? (
               <View style={styles.uyeYuklemeSatir}>
                 <ActivityIndicator size="small" color="#38BDF8" />
@@ -247,6 +254,13 @@ export function YeniKartModali({
                 {panelUyeleri.map((uye) => {
                   const seciliMi =
                     (hedefKullaniciId || kullanici?.id) === uye.kullanici_id;
+                  const uyeEtiketi =
+                    birimEtiketiTemizle(uye.sapka_etiketi) ||
+                    panelKisiEtiketiBul(
+                      seciliYeniPanelId,
+                      uye.kullanici_id,
+                      panelEtiketleri
+                    );
                   return (
                     <TouchableOpacity
                       key={uye.kullanici_id}
@@ -258,6 +272,7 @@ export function YeniKartModali({
                     >
                       <Text style={styles.filtreYazi}>
                         {uye.ad_soyad || 'Üye'}
+                        {uyeEtiketi ? ` • ${uyeEtiketi}` : ''}
                         {uye.ben_mi ? ' (Ben)' : ''}
                       </Text>
                     </TouchableOpacity>

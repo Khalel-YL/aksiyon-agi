@@ -4,15 +4,22 @@ import { YeniPanelGirdisi } from '../components/YeniPanelModali';
 import { supabase } from '../supabase';
 import {
   BagTipi,
+  GorulebilirPanelEtiketi,
   HareketKaydi,
   KartDurumu,
   KartKaydi,
   KullaniciKaydi,
   OrtakPanelKisisi,
   PanelGorunumu,
+  PanelKodOnizleme,
+  PanelUyesi,
   SapkaKodu,
 } from '../types';
-import { kalipBilgisi, rastgelePanelKodu } from '../utils/helpers';
+import {
+  birimEtiketiTemizle,
+  kalipBilgisi,
+  rastgelePanelKodu,
+} from '../utils/helpers';
 
 async function baslangicPanelleriniHazirla(
   aktifKullanici: KullaniciKaydi
@@ -204,7 +211,7 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
     const panelIdleri = uyelikler.map((u) => u.panel_id);
     const { data: panelSatirlari, error: pHata } = await supabase
       .from('paneller')
-      .select('id, panel_kodu, ad, bag_tipi')
+      .select('id, panel_kodu, ad, bag_tipi, etiket_basligi')
       .in('id', panelIdleri)
       .eq('aktif_mi', true)
       .order('olusturulma_tarihi', { ascending: false });
@@ -218,8 +225,9 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
         panel_kodu: p.panel_kodu,
         ad: p.ad,
         bag_tipi: (p.bag_tipi as BagTipi) ?? 'ortak_havuz',
+        etiket_basligi: p.etiket_basligi ?? null,
         rol: u?.rol ?? 'katilimci',
-        sapka_etiketi: u?.sapka_etiketi ?? 'gunluk_hayat',
+        sapka_etiketi: u?.sapka_etiketi ?? '',
       };
     });
   }
@@ -234,6 +242,32 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
     for (const kisi of kisilerVerisi as OrtakPanelKisisi[]) {
       if (kisi?.kullanici_id && kisi?.ad_soyad) {
         adHaritasi[kisi.kullanici_id] = kisi.ad_soyad;
+      }
+    }
+  }
+
+  const panelEtiketHaritasi: Record<string, string> = {};
+  for (const p of panelListesi) {
+    const kendiEtiketim = birimEtiketiTemizle(p.sapka_etiketi);
+    if (kendiEtiketim) {
+      panelEtiketHaritasi[`${p.id}:${aktifKullanici.id}`] = kendiEtiketim;
+    }
+  }
+
+  const { data: etiketlerVerisi, error: etiketlerHata } = await supabase.rpc(
+    'gorulebilir_panel_etiketleri'
+  );
+  if (!etiketlerHata && Array.isArray(etiketlerVerisi)) {
+    for (const satir of etiketlerVerisi as GorulebilirPanelEtiketi[]) {
+      if (satir?.panel_id && satir?.kullanici_id) {
+        const hamEtiket = satir.sapka_etiketi ?? satir.etiket ?? null;
+        const temiz = birimEtiketiTemizle(hamEtiket);
+        if (temiz) {
+          panelEtiketHaritasi[`${satir.panel_id}:${satir.kullanici_id}`] = temiz;
+        }
+        if (satir.ad_soyad && !adHaritasi[satir.kullanici_id]) {
+          adHaritasi[satir.kullanici_id] = satir.ad_soyad;
+        }
       }
     }
   }
@@ -262,6 +296,7 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
   return {
     panelListesi,
     adHaritasi,
+    panelEtiketHaritasi,
     kartListesi: (kartVerisi ?? []) as KartKaydi[],
     hareketListesi: (hareketVerisi ?? []) as HareketKaydi[],
   };
@@ -364,18 +399,26 @@ export async function yeniKartEkle(girdi: YeniKartGirdisi, kullaniciId: string) 
 
 export async function yeniPanelEkle(girdi: YeniPanelGirdisi, kullaniciId: string) {
   const kod = rastgelePanelKodu(girdi.sapka);
+  const temizEtiketBasligi =
+    girdi.etiketBasligi &&
+    girdi.etiketBasligi.trim() &&
+    girdi.etiketBasligi.trim().toLowerCase() !== 'isteğe bağlı'
+      ? girdi.etiketBasligi.trim()
+      : null;
+
   const { data: olusanPanel, error: pHata } = await supabase
     .from('paneller')
     .insert({
       panel_kodu: kod,
       ad: girdi.ad,
       bag_tipi: girdi.bagTipi,
+      etiket_basligi: temizEtiketBasligi,
       gorunurluk: 'kapali',
       dogrulanmis_mi: false,
       aktif_mi: true,
       olusturan_kullanici_id: kullaniciId,
     })
-    .select('id, panel_kodu, ad')
+    .select('id, panel_kodu, ad, bag_tipi, etiket_basligi')
     .single();
   if (pHata || !olusanPanel) {
     throw new Error(pHata?.message ?? 'Panel oluşturulamadı');
@@ -396,12 +439,45 @@ export async function yeniPanelEkle(girdi: YeniPanelGirdisi, kullaniciId: string
   return olusanPanel;
 }
 
+export async function panelKodOnizleRpc(
+  panelKodu: string
+): Promise<PanelKodOnizleme | null> {
+  const temizKod = panelKodu.trim().toUpperCase();
+  if (!temizKod) return null;
+
+  const { data, error } = await supabase.rpc('panel_kod_onizle', {
+    p_panel_kodu: temizKod,
+  });
+  if (error) throw new Error(error.message);
+
+  const satir = Array.isArray(data) ? data[0] : data;
+  if (!satir) return null;
+
+  const ad = satir.ad ?? satir.panel_adi ?? '';
+  if (!ad && !satir.panel_kodu) return null;
+
+  return {
+    panel_kodu: satir.panel_kodu ?? temizKod,
+    ad: ad || temizKod,
+    bag_tipi: (satir.bag_tipi as BagTipi) ?? 'ortak_havuz',
+    etiket_basligi: satir.etiket_basligi ?? null,
+  };
+}
+
+export async function panelUyeleriniGetirRpc(panelId: string): Promise<PanelUyesi[]> {
+  const { data, error } = await supabase.rpc('panel_uyelerini_getir', {
+    p_panel_id: panelId,
+  });
+  if (error) throw new Error(error.message);
+  return (Array.isArray(data) ? data : []) as PanelUyesi[];
+}
+
 export async function kodaGoreKatilRpc(girdi: PaneleKatilGirdisi) {
   const { data, error } = await supabase.rpc('koda_gore_panele_katil', {
     p_panel_kodu: girdi.kod,
-    p_sapka_etiketi: girdi.sapka,
+    p_sapka_etiketi: girdi.sapkaEtiketi.trim() || null,
   });
   if (error) throw new Error(error.message);
   const katilan = Array.isArray(data) ? data[0] : data;
-  return katilan?.panel_adi ?? girdi.kod;
+  return katilan?.panel_adi ?? katilan?.ad ?? girdi.kod;
 }
