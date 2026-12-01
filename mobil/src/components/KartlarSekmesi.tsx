@@ -150,6 +150,7 @@ export function KartlarSekmesi({
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
+        overScrollMode="never"
         style={styles.yatayFiltreScroll}
         contentContainerStyle={styles.yatayFiltreIcerik}
       >

@@ -42,6 +42,7 @@ export function GirisEkrani({
     <ScrollView
       contentContainerStyle={styles.girisKutu}
       keyboardShouldPersistTaps="handled"
+      overScrollMode="never"
     >
       <View style={styles.girisHeroKart}>
         <View style={styles.girisIkonKutu}>

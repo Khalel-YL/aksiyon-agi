@@ -418,6 +418,7 @@ export default function App() {
           <ScrollView
             contentContainerStyle={styles.icerikKutu}
             showsVerticalScrollIndicator={false}
+            overScrollMode="never"
             refreshControl={
               <RefreshControl
                 refreshing={yenileniyor}

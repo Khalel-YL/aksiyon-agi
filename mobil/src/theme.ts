@@ -117,6 +117,8 @@ export interface Tema {
   overlay: string;
   camZemin: string;
   camKenarlik: string;
+  dockPasif: string;
+  dockNoktaPasif: string;
   monokromButonZemin: string;
   monokromButonYazi: string;
   golgeRenk: string;
@@ -149,8 +151,10 @@ export function temaOlustur(koyuMu: boolean, mod: GorunumModu = 'tumu'): Tema {
       solukMetin: '#8E929B',
       placeholder: '#5B606B',
       overlay: 'rgba(4, 5, 8, 0.58)',
-      camZemin: 'rgba(17, 19, 24, 0.72)',
+      camZemin: 'rgba(10, 12, 16, 0.78)',
       camKenarlik: 'rgba(255, 255, 255, 0.14)',
+      dockPasif: 'rgba(255, 255, 255, 0.68)',
+      dockNoktaPasif: 'rgba(255, 255, 255, 0.40)',
       monokromButonZemin: '#FFFFFF',
       monokromButonYazi: '#0B0D12',
       golgeRenk: '#000000',
@@ -181,8 +185,10 @@ export function temaOlustur(koyuMu: boolean, mod: GorunumModu = 'tumu'): Tema {
     solukMetin: '#717171',
     placeholder: '#9CA3AF',
     overlay: 'rgba(23, 26, 32, 0.34)',
-    camZemin: 'rgba(255, 255, 255, 0.78)',
-    camKenarlik: 'rgba(23, 26, 32, 0.08)',
+    camZemin: 'rgba(255, 255, 255, 0.86)',
+    camKenarlik: 'rgba(23, 26, 32, 0.10)',
+    dockPasif: 'rgba(23, 26, 32, 0.58)',
+    dockNoktaPasif: 'rgba(23, 26, 32, 0.32)',
     monokromButonZemin: '#171A20',
     monokromButonYazi: '#FFFFFF',
     golgeRenk: '#000000',

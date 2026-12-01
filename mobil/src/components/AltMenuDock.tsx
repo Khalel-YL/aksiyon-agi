@@ -3,7 +3,7 @@ import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { ComponentRef, RefObject, useEffect, useRef } from 'react';
-import { Animated, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, Platform, Text, TouchableOpacity, View } from 'react-native';
 import { UygulamaStilleri } from '../styles';
 import { MOD_BILGILERI, Tema } from '../theme';
 import { GorunumModu, SekmeAdi } from '../types';
@@ -91,7 +91,7 @@ export function AltMenuDock({
         <Ionicons
           name={aktifMi ? aktifIkon : pasifIkon}
           size={21}
-          color={aktifMi ? tema.metin : tema.solukMetin}
+          color={aktifMi ? tema.metin : tema.dockPasif}
         />
         <Text style={[styles.dockEtiket, aktifMi && styles.dockAktifEtiket]}>
           {etiket}
@@ -112,12 +112,13 @@ export function AltMenuDock({
       <View style={styles.dockDisKapsayici} pointerEvents="box-none">
         <View style={styles.dockCamArkaKatman} pointerEvents="none">
           <BlurView
-            intensity={65}
+            intensity={Platform.OS === 'android' ? 32 : 55}
             tint={tema.koyuMu ? 'dark' : 'light'}
             blurMethod="dimezisBlurView"
             blurTarget={blurTargetRef}
             style={styles.dockCamYuzey}
           />
+          <View style={styles.dockCamPerde} />
         </View>
 
         <View style={styles.dockOnKatman} collapsable={false}>

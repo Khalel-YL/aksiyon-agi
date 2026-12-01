@@ -599,6 +599,13 @@ export function createStyles(tema: Tema) {
     },
     dockCamYuzey: {
       flex: 1,
+    },
+    dockCamPerde: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
       backgroundColor: tema.camZemin,
     },
     dockOnKatman: {
@@ -619,7 +626,7 @@ export function createStyles(tema: Tema) {
       zIndex: 21,
     },
     dockEtiket: {
-      color: tema.solukMetin,
+      color: tema.dockPasif,
       fontSize: 10.5,
       fontWeight: '600',
     },
@@ -681,8 +688,7 @@ export function createStyles(tema: Tema) {
       width: 4,
       height: 3,
       borderRadius: 2,
-      backgroundColor: tema.solukMetin,
-      opacity: 0.35,
+      backgroundColor: tema.dockNoktaPasif,
     },
     modGostergeAktifNokta: {
       width: 12,
