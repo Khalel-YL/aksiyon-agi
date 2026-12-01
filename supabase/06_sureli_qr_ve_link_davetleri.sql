@@ -28,7 +28,10 @@ ALTER TABLE public.panel_davetleri
   ADD COLUMN IF NOT EXISTS olusturma_tarihi timestamptz NOT NULL DEFAULT now();
 
 -- Eski tabloda olusturulma_tarihi veya created_at varsa olusturma_tarihi değerini eşitle
+-- ve eski şemadan kalma fazladan NOT NULL sütunların (ör. olusturan_kullanici_id) kısıtını kaldır
 DO $$
+DECLARE
+  v_col text;
 BEGIN
   IF EXISTS (
     SELECT 1 FROM information_schema.columns
@@ -41,6 +44,20 @@ BEGIN
   ) THEN
     EXECUTE 'UPDATE public.panel_davetleri SET olusturma_tarihi = COALESCE(olusturma_tarihi, created_at, now())';
   END IF;
+
+  FOR v_col IN
+    SELECT c.column_name
+    FROM information_schema.columns c
+    WHERE c.table_schema = 'public'
+      AND c.table_name = 'panel_davetleri'
+      AND c.is_nullable = 'NO'
+      AND c.column_name NOT IN (
+        'id', 'panel_id', 'davet_kodu', 'bitis_tarihi',
+        'kullanim_sayisi', 'aktif', 'olusturma_tarihi'
+      )
+  LOOP
+    EXECUTE format('ALTER TABLE public.panel_davetleri ALTER COLUMN %I DROP NOT NULL', v_col);
+  END LOOP;
 END $$;
 
 CREATE INDEX IF NOT EXISTS idx_panel_davetleri_panel_id
@@ -428,17 +445,17 @@ BEGIN
   INTO v_zaten_uye;
 
   RETURN QUERY SELECT
-    v_davet.davet_kodu,
-    v_panel.id,
-    v_panel.ad,
-    v_panel.bag_tipi,
-    v_davet.etiket,
-    v_davet.bitis_tarihi,
-    v_davet.maks_kullanim,
-    v_davet.kullanim_sayisi,
-    v_zorunlu,
-    v_panel.etiket_basligi,
-    v_zaten_uye;
+    v_davet.davet_kodu::text,
+    v_panel.id::uuid,
+    v_panel.ad::text,
+    v_panel.bag_tipi::text,
+    v_davet.etiket::text,
+    v_davet.bitis_tarihi::timestamptz,
+    v_davet.maks_kullanim::integer,
+    v_davet.kullanim_sayisi::integer,
+    v_zorunlu::boolean,
+    v_panel.etiket_basligi::text,
+    v_zaten_uye::boolean;
 END;
 $$;
 
@@ -527,7 +544,7 @@ BEGIN
   LIMIT 1;
 
   IF v_mevcut_uyelik IS NOT NULL THEN
-    RETURN QUERY SELECT v_panel.id, v_panel.ad, true;
+    RETURN QUERY SELECT v_panel.id::uuid, v_panel.ad::text, true::boolean;
     RETURN;
   END IF;
 
@@ -547,7 +564,7 @@ BEGIN
       AND pu.kullanici_id = v_kullanici_id
   ) THEN
     UPDATE public.panel_uyelikleri
-    SET rol = 'uye',
+    SET rol = 'katilimci',
         sapka_etiketi = COALESCE(v_temiz_etiket, sapka_etiketi),
         ayrilma_tarihi = NULL,
         engellendi_mi = false
@@ -567,7 +584,7 @@ BEGIN
     VALUES (
       v_panel.id,
       v_kullanici_id,
-      'uye',
+      'katilimci',
       v_temiz_etiket,
       false,
       true,
@@ -580,7 +597,7 @@ BEGIN
   SET kullanim_sayisi = kullanim_sayisi + 1
   WHERE pd.id = v_davet.id;
 
-  RETURN QUERY SELECT v_panel.id, v_panel.ad, false;
+  RETURN QUERY SELECT v_panel.id::uuid, v_panel.ad::text, false::boolean;
 END;
 $$;
 
