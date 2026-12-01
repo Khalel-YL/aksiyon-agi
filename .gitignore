@@ -1,0 +1,5 @@
+.env
+mobil/.env
+node_modules/
+mobil/node_modules/
+mobil/.expo/
