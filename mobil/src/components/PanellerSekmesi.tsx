@@ -1,8 +1,11 @@
+import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo } from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
-import { styles } from '../styles';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { UygulamaStilleri } from '../styles';
+import { Tema } from '../theme';
 import {
   BAG_TIPI_ETIKETLERI,
+  GorunumModu,
   KartKaydi,
   PanelGorunumu,
   SAPKA_ETIKETLERI,
@@ -14,25 +17,33 @@ import { rolEtiketiBul, sapkaVeyaBirimEtiketiGoster } from '../utils/helpers';
 interface PanellerSekmesiProps {
   paneller: PanelGorunumu[];
   kartlar: KartKaydi[];
+  gorunumModu: GorunumModu;
   sapkaFiltresi: SapkaFiltresi;
   setSapkaFiltresi: (filtre: SapkaFiltresi) => void;
+  tema: Tema;
+  styles: UygulamaStilleri;
   onYeniPanelAc: () => void;
   onKodIleKatilAc: () => void;
   onPanelSec: (panelId: string) => void;
   onPanelUyeleriAc: (panel: PanelGorunumu) => void;
   onPanelKoduPaylas: (panel: PanelGorunumu) => void;
+  onModSifirla: () => void;
 }
 
 export function PanellerSekmesi({
   paneller,
   kartlar,
+  gorunumModu,
   sapkaFiltresi,
   setSapkaFiltresi,
+  tema,
+  styles,
   onYeniPanelAc,
   onKodIleKatilAc,
   onPanelSec,
   onPanelUyeleriAc,
   onPanelKoduPaylas,
+  onModSifirla,
 }: PanellerSekmesiProps) {
   const filtrelenmisPaneller = useMemo(() => {
     if (sapkaFiltresi === 'hepsi') return paneller;
@@ -60,113 +71,204 @@ export function PanellerSekmesi({
     <>
       <View style={styles.panelAksiyonSatir}>
         <TouchableOpacity
-          style={[styles.panelAksiyonButon, { backgroundColor: '#2563EB' }]}
+          style={styles.panelAksiyonBirincil}
           onPress={onYeniPanelAc}
         >
-          <Text style={styles.panelAksiyonYazi}>+ Yeni Panel</Text>
+          <Ionicons
+            name="add-circle-outline"
+            size={18}
+            color={tema.monokromButonYazi}
+          />
+          <Text style={styles.panelAksiyonBirincilYazi}>Yeni Panel</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.panelAksiyonButon, { backgroundColor: '#0F766E' }]}
+          style={styles.panelAksiyonIkincil}
           onPress={onKodIleKatilAc}
         >
-          <Text style={styles.panelAksiyonYazi}>Kod ile Katıl</Text>
+          <Ionicons name="key-outline" size={17} color={tema.metin} />
+          <Text style={styles.panelAksiyonIkincilYazi}>Kod ile Katıl</Text>
         </TouchableOpacity>
       </View>
 
-      <Text style={styles.bolumBaslik}>Şapka Filtresi</Text>
-      <View style={styles.filtreSatir}>
-        {(
-          [
-            ['hepsi', 'Tümü'],
-            ['ev_aile', 'Ev / Aile'],
-            ['is_mesai', 'İş / Mesai'],
-            ['gunluk_hayat', 'Günlük'],
-          ] as const
-        ).map(([deger, etiket]) => (
-          <TouchableOpacity
-            key={deger}
-            style={[
-              styles.filtreHap,
-              sapkaFiltresi === deger && styles.aktifFiltreHap,
-            ]}
-            onPress={() => setSapkaFiltresi(deger)}
+      {paneller.length === 0 && gorunumModu !== 'tumu' ? (
+        <View style={styles.bosModKart}>
+          <View style={styles.bosModIkonDaire}>
+            <Ionicons
+              name={
+                gorunumModu === 'kurumsal'
+                  ? 'shield-checkmark-outline'
+                  : 'people-outline'
+              }
+              size={26}
+              color={tema.vurgu}
+            />
+          </View>
+          <Text style={styles.bosModBaslik}>
+            {gorunumModu === 'kurumsal'
+              ? 'Kurumsal Yıldız Panelin Henüz Yok'
+              : 'Bireysel Ortak Havuzun Henüz Yok'}
+          </Text>
+          <Text style={styles.bosModAciklama}>
+            {gorunumModu === 'kurumsal'
+              ? 'Üyelerin birbirini görmediği, daire/müşteri etiketli Yıldız Paneli hemen oluşturabilirsin.'
+              : 'Aile, ev veya yakın ekip içi herkesin birbirini gördüğü ortak havuzu hemen kurabilirsin.'}
+          </Text>
+          <View style={styles.bosModButonSatir}>
+            <TouchableOpacity style={styles.anaButon} onPress={onYeniPanelAc}>
+              <Ionicons
+                name="add-circle-outline"
+                size={18}
+                color={tema.monokromButonYazi}
+              />
+              <Text style={styles.anaButonYazi}>
+                {gorunumModu === 'kurumsal'
+                  ? 'Kurumsal Yıldız Panel Kur'
+                  : 'Bireysel Panel Kur'}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.ikincilButon} onPress={onModSifirla}>
+              <Text style={styles.ikincilButonYazi}>Tümünü Göster</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : (
+        <>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.yatayFiltreScroll}
+            contentContainerStyle={styles.yatayFiltreIcerik}
           >
-            <Text style={styles.filtreYazi}>{etiket}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+            {(
+              [
+                ['hepsi', 'Tümü'],
+                ['ev_aile', 'Ev / Aile'],
+                ['is_mesai', 'İş / Mesai'],
+                ['gunluk_hayat', 'Günlük'],
+              ] as const
+            ).map(([deger, etiket]) => {
+              const aktifMi = sapkaFiltresi === deger;
+              return (
+                <TouchableOpacity
+                  key={deger}
+                  style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
+                  onPress={() => setSapkaFiltresi(deger)}
+                >
+                  <Text
+                    style={[
+                      styles.filtreYazi,
+                      aktifMi && styles.aktifFiltreYazi,
+                    ]}
+                  >
+                    {etiket}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
 
-      {filtrelenmisPaneller.map((panel) => {
-        const yildizMi = panel.bag_tipi === 'yildiz_panel';
-        const sapkaVeyaBirim = sapkaVeyaBirimEtiketiGoster(panel.sapka_etiketi);
+          {filtrelenmisPaneller.map((panel) => {
+            const yildizMi = panel.bag_tipi === 'yildiz_panel';
+            const sapkaVeyaBirim = sapkaVeyaBirimEtiketiGoster(
+              panel.sapka_etiketi
+            );
+            const acikSayi = panelAcikKartSayisi(panel.id);
 
-        return (
-          <TouchableOpacity
-            key={panel.id}
-            style={styles.kart}
-            activeOpacity={0.85}
-            onPress={() => onPanelSec(panel.id)}
-          >
-            <View style={styles.kartUst}>
-              <View
-                style={[
-                  styles.bagTipiRozet,
-                  yildizMi ? styles.yildizRozet : styles.ortakHavuzRozet,
-                ]}
+            return (
+              <TouchableOpacity
+                key={panel.id}
+                style={styles.kart}
+                activeOpacity={0.86}
+                onPress={() => onPanelSec(panel.id)}
               >
-                <Text
-                  style={[
-                    styles.bagTipiRozetYazi,
-                    yildizMi
-                      ? styles.yildizRozetYazi
-                      : styles.ortakHavuzRozetYazi,
-                  ]}
-                >
-                  {BAG_TIPI_ETIKETLERI[panel.bag_tipi] ?? panel.bag_tipi}
+                <View style={styles.kartUst}>
+                  <View
+                    style={[
+                      styles.bagTipiRozet,
+                      yildizMi ? styles.yildizRozet : styles.ortakHavuzRozet,
+                    ]}
+                  >
+                    <Ionicons
+                      name={
+                        yildizMi ? 'shield-checkmark-outline' : 'people-outline'
+                      }
+                      size={13}
+                      color={
+                        yildizMi
+                          ? styles.yildizRozetYazi.color
+                          : styles.ortakHavuzRozetYazi.color
+                      }
+                    />
+                    <Text
+                      style={[
+                        styles.bagTipiRozetYazi,
+                        yildizMi
+                          ? styles.yildizRozetYazi
+                          : styles.ortakHavuzRozetYazi,
+                      ]}
+                    >
+                      {BAG_TIPI_ETIKETLERI[panel.bag_tipi] ?? panel.bag_tipi}
+                    </Text>
+                  </View>
+                  <Text style={styles.panelEtiket}>
+                    {acikSayi > 0 ? `${acikSayi} açık kart` : 'Açık kart yok'}
+                  </Text>
+                </View>
+
+                <Text style={styles.kartBaslik}>{panel.ad}</Text>
+
+                <Text style={styles.kisiSatiri}>
+                  Kod: <Text style={styles.kodVurgu}>{panel.panel_kodu}</Text> •{' '}
+                  {rolEtiketiBul(panel.rol)}
+                  {sapkaVeyaBirim ? ` • ${sapkaVeyaBirim}` : ''}
                 </Text>
-              </View>
-              <Text style={styles.panelEtiket}>
-                Açık kart: {panelAcikKartSayisi(panel.id)}
-              </Text>
-            </View>
 
-            <Text style={styles.kartBaslik}>{panel.ad}</Text>
-
-            <Text style={styles.kartOzet}>
-              Kod: <Text style={styles.kodVurgu}>{panel.panel_kodu}</Text> • Rol:{' '}
-              <Text style={styles.kodVurgu}>{rolEtiketiBul(panel.rol)}</Text>
-              {sapkaVeyaBirim ? ` • ${sapkaVeyaBirim}` : ''}
-            </Text>
-
-            <View style={styles.panelAltSatir}>
-              <Text style={styles.panelEtiket}>
-                Kartları görmek için panele dokun
-              </Text>
-              <View style={styles.panelButonGrubu}>
-                <TouchableOpacity
-                  style={styles.uyelerButon}
-                  onPress={(e) => {
-                    e.stopPropagation?.();
-                    onPanelUyeleriAc(panel);
-                  }}
-                >
-                  <Text style={styles.uyelerButonYazi}>Üyeler</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.paylasButon}
-                  onPress={(e) => {
-                    e.stopPropagation?.();
-                    onPanelKoduPaylas(panel);
-                  }}
-                >
-                  <Text style={styles.paylasButonYazi}>Kodu Paylaş</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </TouchableOpacity>
-        );
-      })}
+                <View style={styles.panelAltSatir}>
+                  <View style={styles.detayIpucu}>
+                    <Ionicons
+                      name="arrow-forward-circle-outline"
+                      size={15}
+                      color={tema.solukMetin}
+                    />
+                    <Text style={styles.panelEtiket}>Akışı filtrele</Text>
+                  </View>
+                  <View style={styles.panelButonGrubu}>
+                    <TouchableOpacity
+                      style={styles.uyelerButon}
+                      onPress={(e) => {
+                        e.stopPropagation?.();
+                        onPanelUyeleriAc(panel);
+                      }}
+                    >
+                      <Ionicons
+                        name="people-outline"
+                        size={14}
+                        color={tema.vurgu}
+                      />
+                      <Text style={styles.uyelerButonYazi}>Üyeler</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.paylasButon}
+                      onPress={(e) => {
+                        e.stopPropagation?.();
+                        onPanelKoduPaylas(panel);
+                      }}
+                    >
+                      <Ionicons
+                        name="share-social-outline"
+                        size={14}
+                        color={tema.ikincilMetin}
+                      />
+                      <Text style={styles.paylasButonYazi}>Kodu Paylaş</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </>
+      )}
     </>
   );
 }

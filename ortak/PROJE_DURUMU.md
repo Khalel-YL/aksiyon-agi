@@ -4,7 +4,7 @@
 - **Tek Telefon = Tek Kimlik:** Bireysel ve kurumsal hesap ayrımı yoktur; tek telefon numarasıyla tüm panellerde yer alınır (SMS bağlanana kadar geliştirme akışında `telefonToDevEmail` + 6 haneli kod kullanılır, bu akış bozulmaz).
 - **Sıfır Sohbet & Aksiyon Kartı Mimarisi:** Serbest sohbet yoktur; tüm iletişim 5 evrensel kalıptaki (`bilgi_duyuru`, `gorev_havuz`, `onay_mutabakat`, `tahsilat_odeme`, `karar_katilim`) yapılandırılmış **Aksiyon Kartları** ile yürür.
 - **Kayıt Disiplini:** Geri al/silme yerine **Düzeltme Kaydı** açılır; kritik kartlarda (`onay_mutabakat`, `tahsilat_odeme`) iki adımlı **Karşılıklı Teyit Kilidi** çalışır.
-- **Arayüz ve Tema:** Tamamen sade Türkçe etiketler ve koyu tema (`#0F172A` zemin, `#1E293B` kart, `#2563EB` / `#38BDF8` vurgu) korunur.
+- **Arayüz, Tema ve Görünüm Modu:** Tamamen sade Türkçe etiketler, `useColorScheme()` ile sistem temasına duyarlı karbon/taş açık-koyu paleti (`#F4F3EF`/`#FFFFFF` ve `#09090B`/`#131418`), monokrom hap aksiyon butonları ve `expo-blur` + `expo-linear-gradient` + `expo-haptics` destekli cam yüzeyler kullanılır. `gorunumModu` (`tumu`: Bakır `#D97757`/`#C45D3B`, `bireysel`: Adaçayı `#38A38C`/`#1F7A65`, `kurumsal`: Petrol `#4688B5`/`#255E8A`) vurgu renklerini ve filtreleri yönetir.
 - **Mimari ve Güvenlik Sınırı:** Giriş noktası `mobil/index.ts` -> `mobil/App.tsx` + `mobil/src/` modülleridir (**Expo Router / `src/app/` kullanılmaz**). `.env` ve `mobil/.env` dosyaları asla okunmaz, değiştirilmez ve Git'e eklenmez.
 
 ## 2. Aktif Veritabanı Tabloları ve Supabase RPC'leri
@@ -25,27 +25,32 @@
 - Canlı Supabase Auth oturumu, otomatik `kullanicilar` profil eşlemesi ve ilk giriş başlangıç panelleri/kartları.
 - **Yıldız Panel ve Birim/Şapka Etiketi Mahremiyeti:** Varsayılan `yildiz_panel` veya `ortak_havuz` modunda `etiket_basligi` tanımlayarak panel oluşturma; `panel_kod_onizle` ile davet kodu önizleme ve dinamik etiketle katılma; panel bazlı üye listesi modalı ve mahremiyet şeritleri.
 - Panel üyesi seçerek (`panel_uyelerini_getir`, `Ad Soyad • Etiket`) kişiye hedefli canlı aksiyon kartı oluşturma.
-- **Bana Gelenler** sekmesinde yön rozetleri (`Bana Gelen` / `Gönderdiğim`), yön filtreleri, panel bazlı etiketli gönderen/hedef adları (`gorulebilir_panel_etiketleri`, örn. `Ahmet Yılmaz (Daire 14)`) ve panelden tıklayarak filtreleme.
+- **Modern Ürün Arayüzü ve Bireysel/Kurumsal Çekirdek (`AltMenuDock`):** Ekran altında `BlurView` + `LinearGradient` perdeli yüzen oval kapsül menü ve yay (`Animated.spring`) + dokunsal titreşim (`Haptics`) efektli squircle mod çekirdeği (`Tümü`, `Bireysel`, `Kurumsal`, 3 noktalı mod göstergesi).
+- **Sade Akış ve Bottom Sheet Modallar (`KartlarSekmesi` + `KartDetayModali` + `BottomSheetKapsayici`):** Baş harfli avatar/hesap penceresi, yatay kaydırılabilir filtre çipleri, yumuşak ikon kapsüllü kartlar ve alt kenara sıfır oturan `BlurView` karartmalı bottom sheet modallar.
 - Kritik kartlarda iki kişilik **Karşılıklı Teyit Kilidi** (`teyit_istendi` başlatan kişinin kendi onayını tamamlayamaması, karşı taraf onayı beklemesi) ve tamamlanan kartlarda **Düzeltme Kaydı** açma.
-- Hesap değişiminde / çıkışta tüm panel, üye, etiket haritası, filtre ve modal durumlarının temizlenmesi.
+- Hesap değişiminde / çıkışta tüm panel, üye, etiket haritası, görünüm modu, filtre ve modal durumlarının temizlenmesi.
 
 ## 4. Klasör ve Modül Yapısı
 - `ortak/sistem_anayasasi.md`: Sistemin tam ürün ve güvenlik anayasası.
 - `ortak/PROJE_DURUMU.md`: Güncel teknik özet ve hızlı bağlam hafızası.
-- `mobil/App.tsx`: Oturum, veri yükleme/mutasyon koordinasyonu ve ana iskelet.
+- `mobil/App.tsx`: Oturum, görünüm modu (`tumu`/`bireysel`/`kurumsal`), minimalist üst bar ve veri koordinasyonu.
 - `mobil/src/supabase.ts`: AsyncStorage destekli Supabase istemcisi.
-- `mobil/src/types.ts`: Ortak TypeScript tipleri, arayüzler ve kalıp/şapka/bağ tipi sabitleri.
-- `mobil/src/styles.ts`: Ortak koyu tema `StyleSheet` tanımları.
-- `mobil/src/utils/helpers.ts`: Saf yardımcı fonksiyonlar (`telefonToDevEmail`, etiket/rol biçimleme, karşılıklı teyit kontrolü).
+- `mobil/src/theme.ts`: `useColorScheme()` tabanlı açık/koyu tema tokenları, mod ve kart kalıbı renk/ikon tanımları.
+- `mobil/src/types.ts`: Ortak TypeScript tipleri, arayüzler ve kalıp/şapka/bağ tipi/durum sabitleri.
+- `mobil/src/styles.ts`: `createStyles(tema)` ile çalışan dinamik açık/koyu `StyleSheet` fabrikası.
+- `mobil/src/utils/helpers.ts`: Saf yardımcı fonksiyonlar (`telefonToDevEmail`, etiket/rol/tutar/tarih/baş harf biçimleme, karşılıklı teyit kontrolü).
 - `mobil/src/services/veriServisi.ts`: Supabase Auth, tablo sorguları, RPC çağrıları ve başlangıç verisi işlemleri.
 - `mobil/src/components/`:
+  - `AltMenuDock.tsx`: `BlurView`, alt `LinearGradient` perde ve squircle çekirdek butonlu yüzen oval alt menü.
+  - `BottomSheetKapsayici.tsx`: Tüm bottom sheet modallar için ortak `BlurView` karartmalı ve sıfır alt boşluklu kapsayıcı.
   - `GirisEkrani.tsx`: Tek kimlik giriş/kayıt ekranı.
-  - `KartlarSekmesi.tsx`: "Bana Gelenler" sekmesi, yön/panel filtreleri ve etiketli kart listesi.
+  - `KartlarSekmesi.tsx`: Sadeleştirilmiş aksiyon akışı, filtre çipleri ve boş mod karşılama kartları.
+  - `KartDetayModali.tsx`: Karta dokununca açılan detay ve hareket geçmişi bottom sheet penceresi.
   - `PanellerSekmesi.tsx`: "Panellerim" sekmesi, bağ tipi/rol/etiket rozetleri ve tıklanabilir panel kartları.
   - `PanelUyeleriModali.tsx`: Panel üyeleri listesi ve Yıldız Panel koruma şeridi modalı.
-  - `GecmisSekmesi.tsx`: "Geçmiş" sekmesi (hareket ve düzeltme kayıtları).
+  - `GecmisSekmesi.tsx`: Hareket ve düzeltme kayıtları sekmesi.
   - `YeniKartModali.tsx`: Etiketli üye seçicili yeni aksiyon kartı oluşturma modalı.
-  - `YeniPanelModali.tsx`: Bağ tipi ve `etiket_basligi` destekli yeni panel oluşturma modalı.
+  - `YeniPanelModali.tsx`: Görünüm moduna duyarlı bağ tipi ve `etiket_basligi` destekli panel oluşturma modalı.
   - `KodaGoreKatilModali.tsx`: `panel_kod_onizle` önizlemeli ve dinamik etiketli panele katılma modalı.
 
 ## 5. Sıradaki Fazlar

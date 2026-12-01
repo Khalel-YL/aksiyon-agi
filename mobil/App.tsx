@@ -1,21 +1,64 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { RefreshControl, ScrollView, Share, StatusBar, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  RefreshControl,
+  ScrollView,
+  Share,
+  StatusBar,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { AltMenuDock } from './src/components/AltMenuDock';
+import { BottomSheetKapsayici } from './src/components/BottomSheetKapsayici';
 import { GecmisSekmesi } from './src/components/GecmisSekmesi';
 import { GirisEkrani } from './src/components/GirisEkrani';
+import { KartDetayModali } from './src/components/KartDetayModali';
 import { KartlarSekmesi } from './src/components/KartlarSekmesi';
-import { KodaGoreKatilModali, PaneleKatilGirdisi } from './src/components/KodaGoreKatilModali';
+import {
+  KodaGoreKatilModali,
+  PaneleKatilGirdisi,
+} from './src/components/KodaGoreKatilModali';
 import { PanellerSekmesi } from './src/components/PanellerSekmesi';
 import { PanelUyeleriModali } from './src/components/PanelUyeleriModali';
-import { YeniKartGirdisi, YeniKartModali } from './src/components/YeniKartModali';
-import { YeniPanelGirdisi, YeniPanelModali } from './src/components/YeniPanelModali';
 import {
-  kartDurumuIlerlet, kartDuzeltmeAc, kodaGoreKatilRpc, kullaniciProfiliGetirVeyaOlustur,
-  kullaniciVerileriniGetir, telefonIleGirisVeyaKayit, yeniKartEkle, yeniPanelEkle,
+  YeniKartGirdisi,
+  YeniKartModali,
+} from './src/components/YeniKartModali';
+import {
+  YeniPanelGirdisi,
+  YeniPanelModali,
+} from './src/components/YeniPanelModali';
+import {
+  kartDurumuIlerlet,
+  kartDuzeltmeAc,
+  kodaGoreKatilRpc,
+  kullaniciProfiliGetirVeyaOlustur,
+  kullaniciVerileriniGetir,
+  telefonIleGirisVeyaKayit,
+  yeniKartEkle,
+  yeniPanelEkle,
 } from './src/services/veriServisi';
-import { styles } from './src/styles';
+import { createStyles } from './src/styles';
 import { supabase } from './src/supabase';
-import { HareketKaydi, KartKaydi, KartYonFiltresi, KullaniciKaydi, PanelGorunumu, SapkaFiltresi, SekmeAdi } from './src/types';
-import { karsiTarafOnayiBekleniyorMu, telefonToDevEmail } from './src/utils/helpers';
+import { MOD_BILGILERI, useUygulamaTemasi } from './src/theme';
+import {
+  GorunumModu,
+  HareketKaydi,
+  KartKaydi,
+  KartYonFiltresi,
+  KullaniciKaydi,
+  PanelGorunumu,
+  SapkaFiltresi,
+  SekmeAdi,
+} from './src/types';
+import {
+  basHarfleriBul,
+  karsiTarafOnayiBekleniyorMu,
+  telefonToDevEmail,
+} from './src/utils/helpers';
+
+const MOD_SIRASI: GorunumModu[] = ['tumu', 'bireysel', 'kurumsal'];
 
 export default function App() {
   const [telefon, setTelefon] = useState('+905000000000');
@@ -25,9 +68,7 @@ export default function App() {
   const [yukleniyor, setYukleniyor] = useState(false);
   const [yenileniyor, setYenileniyor] = useState(false);
   const [islemdekiKartId, setIslemdekiKartId] = useState<string | null>(null);
-  const [durumNotu, setDurumNotu] = useState(
-    'Canlı Supabase bağlantısı hazır. Giriş yaptığında veriler doğrudan PostgreSQL veritabanına yazılacak.'
-  );
+  const [durumNotu, setDurumNotu] = useState('');
 
   const [kullanici, setKullanici] = useState<KullaniciKaydi | null>(null);
   const [paneller, setPaneller] = useState<PanelGorunumu[]>([]);
@@ -37,6 +78,7 @@ export default function App() {
   const [panelEtiketleri, setPanelEtiketleri] = useState<Record<string, string>>({});
 
   const [aktifSekme, setAktifSekme] = useState<SekmeAdi>('gelenler');
+  const [gorunumModu, setGorunumModu] = useState<GorunumModu>('tumu');
   const [sapkaFiltresi, setSapkaFiltresi] = useState<SapkaFiltresi>('hepsi');
   const [kartYonFiltresi, setKartYonFiltresi] = useState<KartYonFiltresi>('tumu');
   const [seciliPanelFiltresi, setSeciliPanelFiltresi] = useState<string | null>(null);
@@ -46,6 +88,11 @@ export default function App() {
   const [yeniPanelModalAcik, setYeniPanelModalAcik] = useState(false);
   const [katilModalAcik, setKatilModalAcik] = useState(false);
   const [uyelerModaliPaneli, setUyelerModaliPaneli] = useState<PanelGorunumu | null>(null);
+  const [detayKartId, setDetayKartId] = useState<string | null>(null);
+  const [hesapModaliAcik, setHesapModaliAcik] = useState(false);
+
+  const tema = useUygulamaTemasi(gorunumModu);
+  const styles = useMemo(() => createStyles(tema), [tema]);
 
   const verileriYukle = useCallback(async (aktifKullanici: KullaniciKaydi) => {
     const {
@@ -71,7 +118,11 @@ export default function App() {
 
   const profiliHazirlaVeYukle = useCallback(
     async (authUserId: string, tel: string, ad: string) => {
-      const aktifKullanici = await kullaniciProfiliGetirVeyaOlustur(authUserId, tel, ad);
+      const aktifKullanici = await kullaniciProfiliGetirVeyaOlustur(
+        authUserId,
+        tel,
+        ad
+      );
       setKullanici(aktifKullanici);
       await verileriYukle(aktifKullanici);
     },
@@ -93,6 +144,49 @@ export default function App() {
     });
   }, []);
 
+  const modPanelleri = useMemo(() => {
+    if (gorunumModu === 'kurumsal') {
+      return paneller.filter((p) => p.bag_tipi === 'yildiz_panel');
+    }
+    if (gorunumModu === 'bireysel') {
+      return paneller.filter((p) => p.bag_tipi === 'ortak_havuz');
+    }
+    return paneller;
+  }, [paneller, gorunumModu]);
+
+  const modKartlari = useMemo(() => {
+    if (gorunumModu === 'tumu') return kartlar;
+    const panelIdKumesi = new Set(modPanelleri.map((p) => p.id));
+    return kartlar.filter((k) => panelIdKumesi.has(k.panel_id));
+  }, [kartlar, modPanelleri, gorunumModu]);
+
+  const modHareketleri = useMemo(() => {
+    if (gorunumModu === 'tumu') return hareketler;
+    const kartIdKumesi = new Set(modKartlari.map((k) => k.id));
+    return hareketler.filter((h) => kartIdKumesi.has(h.kart_id));
+  }, [hareketler, modKartlari, gorunumModu]);
+
+  useEffect(() => {
+    if (
+      seciliPanelFiltresi &&
+      !modPanelleri.some((p) => p.id === seciliPanelFiltresi)
+    ) {
+      setSeciliPanelFiltresi(null);
+    }
+  }, [modPanelleri, seciliPanelFiltresi]);
+
+  const seciliDetayKart = useMemo(
+    () => (detayKartId ? kartlar.find((k) => k.id === detayKartId) ?? null : null),
+    [detayKartId, kartlar]
+  );
+
+  const gorunumModuDegistir = () => {
+    setGorunumModu((onceki) => {
+      const indeks = MOD_SIRASI.indexOf(onceki);
+      return MOD_SIRASI[(indeks + 1) % MOD_SIRASI.length];
+    });
+  };
+
   const canliGirisYap = async () => {
     const temizTel = telefon.trim();
     const temizKod = girisKodu.trim();
@@ -102,9 +196,12 @@ export default function App() {
     }
 
     setYukleniyor(true);
-    setDurumNotu('Supabase kimliği doğrulanıyor...');
+    setDurumNotu('Kimlik doğrulanıyor...');
     try {
-      const sonuc = await telefonIleGirisVeyaKayit(telefonToDevEmail(temizTel), temizKod);
+      const sonuc = await telefonIleGirisVeyaKayit(
+        telefonToDevEmail(temizTel),
+        temizKod
+      );
       if (sonuc.onayBekliyor || !sonuc.user) {
         setDurumNotu(
           'Hesap oluştu ama oturum açılmadı. Supabase panelinden kullanıcıyı onaylayıp tekrar dene.'
@@ -112,7 +209,7 @@ export default function App() {
         return;
       }
       await profiliHazirlaVeYukle(sonuc.user.id, temizTel, adSoyad);
-      setDurumNotu('Canlı Supabase bağlantısı aktif.');
+      setDurumNotu('');
     } catch (e: any) {
       setDurumNotu('Bağlantı hatası: ' + (e?.message ?? String(e)));
     } finally {
@@ -122,6 +219,7 @@ export default function App() {
 
   const cikisYap = async () => {
     await supabase.auth.signOut();
+    setHesapModaliAcik(false);
     setKullanici(null);
     setPaneller([]);
     setKartlar([]);
@@ -130,13 +228,15 @@ export default function App() {
     setPanelEtiketleri({});
     setYeniPanelId('');
     setSeciliPanelFiltresi(null);
+    setGorunumModu('tumu');
     setSapkaFiltresi('hepsi');
     setKartYonFiltresi('tumu');
     setYeniKartAcikMi(false);
     setYeniPanelModalAcik(false);
     setKatilModalAcik(false);
     setUyelerModaliPaneli(null);
-    setDurumNotu('Oturum kapatıldı.');
+    setDetayKartId(null);
+    setDurumNotu('');
   };
 
   const yenile = async () => {
@@ -200,7 +300,9 @@ export default function App() {
       const olusanPanel = await yeniPanelEkle(girdi, kullanici.id);
       setYeniPanelModalAcik(false);
       setYeniPanelId(olusanPanel.id);
-      setDurumNotu(`"${olusanPanel.ad}" paneli açıldı. Davet kodu: ${olusanPanel.panel_kodu}`);
+      setDurumNotu(
+        `"${olusanPanel.ad}" paneli açıldı • Kod: ${olusanPanel.panel_kodu}`
+      );
       await verileriYukle(kullanici);
     } finally {
       setYukleniyor(false);
@@ -213,7 +315,7 @@ export default function App() {
     try {
       const panelAdi = await kodaGoreKatilRpc(girdi);
       setKatilModalAcik(false);
-      setDurumNotu(`"${panelAdi}" paneline başarıyla katıldın.`);
+      setDurumNotu(`"${panelAdi}" paneline katıldın.`);
       await verileriYukle(kullanici);
     } finally {
       setYukleniyor(false);
@@ -231,34 +333,67 @@ export default function App() {
   };
 
   const yeniKartModaliniAc = () => {
+    const hedefListe = modPanelleri.length > 0 ? modPanelleri : paneller;
+    if (hedefListe.length === 0) {
+      setYeniPanelModalAcik(true);
+      return;
+    }
     setYeniPanelId((onceki) =>
-      paneller.some((p) => p.id === onceki) ? onceki : paneller[0]?.id ?? ''
+      hedefListe.some((p) => p.id === onceki) ? onceki : hedefListe[0]?.id ?? ''
     );
     setYeniKartAcikMi(true);
   };
 
+  const sekmeBasligi = !kullanici
+    ? 'Aksiyon Ağı'
+    : aktifSekme === 'gelenler'
+    ? 'Akış'
+    : aktifSekme === 'paneller'
+    ? 'Panellerim'
+    : 'Geçmiş';
+
+  const modEtiketi = MOD_BILGILERI[gorunumModu].baslikEtiket;
+  const altBaslikMetni = !kullanici
+    ? 'Sıfır Sohbet • Net Aksiyon'
+    : `${modEtiketi} ${
+        aktifSekme === 'gelenler'
+          ? 'Akışı'
+          : aktifSekme === 'paneller'
+          ? 'Görünümü'
+          : 'Kayıtları'
+      }`;
+
+  const kartModaliPanelleri =
+    modPanelleri.length > 0 ? modPanelleri : paneller;
+
   return (
     <View style={styles.kapsayici}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle={tema.koyuMu ? 'light-content' : 'dark-content'} />
 
       <View style={styles.ustBar}>
-        <View style={{ flex: 1, paddingRight: 8 }}>
-          <Text style={styles.ustEtiket}>AKSİYON AĞI • CANLI SUPABASE</Text>
-          <Text style={styles.ustBaslik} numberOfLines={1}>
-            {kullanici ? `${kullanici.ad_soyad} • Tek Kimlik` : 'Tek Kimlik Giriş'}
+        <View style={styles.ustSol}>
+          <Text style={styles.ekranBaslik} numberOfLines={1}>
+            {sekmeBasligi}
           </Text>
+          <View style={styles.modAltSatir}>
+            <View style={styles.modNokta} />
+            <Text style={styles.modAltYazi} numberOfLines={1}>
+              {altBaslikMetni}
+            </Text>
+          </View>
         </View>
 
-        {kullanici && (
-          <View style={styles.ustAksiyonlar}>
-            <TouchableOpacity style={styles.yeniKartButon} onPress={yeniKartModaliniAc}>
-              <Text style={styles.yeniKartButonYazi}>+ Yeni Kart</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.kucukButon} onPress={cikisYap}>
-              <Text style={styles.kucukButonYazi}>Çıkış</Text>
-            </TouchableOpacity>
-          </View>
-        )}
+        {kullanici ? (
+          <TouchableOpacity
+            style={styles.avatarButon}
+            activeOpacity={0.8}
+            onPress={() => setHesapModaliAcik(true)}
+          >
+            <Text style={styles.avatarYazi}>
+              {basHarfleriBul(kullanici.ad_soyad)}
+            </Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       {!kullanici ? (
@@ -271,62 +406,70 @@ export default function App() {
           setGirisKodu={setGirisKodu}
           yukleniyor={yukleniyor}
           durumNotu={durumNotu}
+          tema={tema}
+          styles={styles}
           onGirisYap={canliGirisYap}
         />
       ) : (
         <>
-          <View style={styles.sekmeCubugu}>
-            {([
-              ['gelenler', 'Bana Gelenler'],
-              ['paneller', 'Panellerim'],
-              ['gecmis', 'Geçmiş'],
-            ] as const).map(([sekme, etiket]) => (
-              <TouchableOpacity
-                key={sekme}
-                style={[styles.sekmeButon, aktifSekme === sekme && styles.aktifSekme]}
-                onPress={() => setAktifSekme(sekme)}
-              >
-                <Text style={styles.sekmeYazi}>{etiket}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
           <ScrollView
             contentContainerStyle={styles.icerikKutu}
+            showsVerticalScrollIndicator={false}
             refreshControl={
-              <RefreshControl refreshing={yenileniyor} onRefresh={yenile} tintColor="#38BDF8" />
+              <RefreshControl
+                refreshing={yenileniyor}
+                onRefresh={yenile}
+                tintColor={tema.vurgu}
+              />
             }
           >
             {durumNotu ? (
               <View style={styles.bilgiSeridi}>
+                <Ionicons
+                  name="information-circle-outline"
+                  size={17}
+                  color={tema.vurgu}
+                />
                 <Text style={styles.bilgiSeridiYazi}>{durumNotu}</Text>
+                <TouchableOpacity onPress={() => setDurumNotu('')}>
+                  <Ionicons name="close" size={16} color={tema.solukMetin} />
+                </TouchableOpacity>
               </View>
             ) : null}
 
             {aktifSekme === 'gelenler' && (
               <KartlarSekmesi
                 kullanici={kullanici}
-                kartlar={kartlar}
-                paneller={paneller}
+                kartlar={modKartlari}
+                paneller={modPanelleri}
                 hareketler={hareketler}
                 kullaniciAdlari={kullaniciAdlari}
                 panelEtiketleri={panelEtiketleri}
+                gorunumModu={gorunumModu}
                 kartYonFiltresi={kartYonFiltresi}
                 setKartYonFiltresi={setKartYonFiltresi}
                 seciliPanelFiltresi={seciliPanelFiltresi}
                 setSeciliPanelFiltresi={setSeciliPanelFiltresi}
                 islemdekiKartId={islemdekiKartId}
+                tema={tema}
+                styles={styles}
                 onKartIslemYap={kartIslemYap}
                 onDuzeltmeKaydiAc={duzeltmeKaydiAc}
+                onKartDetayAc={(kart) => setDetayKartId(kart.id)}
+                onYeniPanelAc={() => setYeniPanelModalAcik(true)}
+                onModSifirla={() => setGorunumModu('tumu')}
               />
             )}
 
             {aktifSekme === 'paneller' && (
               <PanellerSekmesi
-                paneller={paneller}
-                kartlar={kartlar}
+                paneller={modPanelleri}
+                kartlar={modKartlari}
+                gorunumModu={gorunumModu}
                 sapkaFiltresi={sapkaFiltresi}
                 setSapkaFiltresi={setSapkaFiltresi}
+                tema={tema}
+                styles={styles}
                 onYeniPanelAc={() => setYeniPanelModalAcik(true)}
                 onKodIleKatilAc={() => setKatilModalAcik(true)}
                 onPanelSec={(panelId) => {
@@ -335,33 +478,149 @@ export default function App() {
                 }}
                 onPanelUyeleriAc={(panel) => setUyelerModaliPaneli(panel)}
                 onPanelKoduPaylas={panelKoduPaylas}
+                onModSifirla={() => setGorunumModu('tumu')}
               />
             )}
 
-            {aktifSekme === 'gecmis' && <GecmisSekmesi hareketler={hareketler} />}
+            {aktifSekme === 'gecmis' && (
+              <GecmisSekmesi
+                hareketler={modHareketleri}
+                tema={tema}
+                styles={styles}
+              />
+            )}
           </ScrollView>
+
+          <AltMenuDock
+            aktifSekme={aktifSekme}
+            gorunumModu={gorunumModu}
+            tema={tema}
+            styles={styles}
+            onSekmeSec={setAktifSekme}
+            onGorunumModuDegistir={gorunumModuDegistir}
+            onYeniKartAc={yeniKartModaliniAc}
+          />
         </>
       )}
 
-      <YeniKartModali
-        acikMi={yeniKartAcikMi} kullanici={kullanici} paneller={paneller}
+      <KartDetayModali
+        kart={seciliDetayKart}
+        kullanici={kullanici}
+        paneller={paneller}
+        hareketler={hareketler}
+        kullaniciAdlari={kullaniciAdlari}
         panelEtiketleri={panelEtiketleri}
-        yeniPanelId={yeniPanelId} setYeniPanelId={setYeniPanelId} yukleniyor={yukleniyor}
-        onKapat={() => setYeniKartAcikMi(false)} onKaydet={yeniKartKaydet}
+        islemdekiKartId={islemdekiKartId}
+        tema={tema}
+        styles={styles}
+        onKapat={() => setDetayKartId(null)}
+        onKartIslemYap={kartIslemYap}
+        onDuzeltmeKaydiAc={duzeltmeKaydiAc}
       />
+
+      <YeniKartModali
+        acikMi={yeniKartAcikMi}
+        kullanici={kullanici}
+        paneller={kartModaliPanelleri}
+        panelEtiketleri={panelEtiketleri}
+        yeniPanelId={yeniPanelId}
+        setYeniPanelId={setYeniPanelId}
+        yukleniyor={yukleniyor}
+        tema={tema}
+        styles={styles}
+        onKapat={() => setYeniKartAcikMi(false)}
+        onKaydet={yeniKartKaydet}
+      />
+
       <YeniPanelModali
-        acikMi={yeniPanelModalAcik} kullaniciId={kullanici?.id} yukleniyor={yukleniyor}
-        onKapat={() => setYeniPanelModalAcik(false)} onOlustur={yeniPanelKaydet}
+        acikMi={yeniPanelModalAcik}
+        kullaniciId={kullanici?.id}
+        gorunumModu={gorunumModu}
+        yukleniyor={yukleniyor}
+        tema={tema}
+        styles={styles}
+        onKapat={() => setYeniPanelModalAcik(false)}
+        onOlustur={yeniPanelKaydet}
       />
+
       <KodaGoreKatilModali
-        acikMi={katilModalAcik} kullaniciId={kullanici?.id} yukleniyor={yukleniyor}
-        onKapat={() => setKatilModalAcik(false)} onKatil={kodaGorePaneleKatil}
+        acikMi={katilModalAcik}
+        kullaniciId={kullanici?.id}
+        yukleniyor={yukleniyor}
+        tema={tema}
+        styles={styles}
+        onKapat={() => setKatilModalAcik(false)}
+        onKatil={kodaGorePaneleKatil}
       />
+
       <PanelUyeleriModali
         panel={uyelerModaliPaneli}
         panelEtiketleri={panelEtiketleri}
+        tema={tema}
+        styles={styles}
         onKapat={() => setUyelerModaliPaneli(null)}
       />
+
+      <BottomSheetKapsayici
+        acikMi={hesapModaliAcik}
+        onKapat={() => setHesapModaliAcik(false)}
+        tema={tema}
+        styles={styles}
+      >
+        <View style={styles.modalUst}>
+          <Text style={styles.modalBaslik}>Tek Kimlik Hesabım</Text>
+          <TouchableOpacity
+            style={styles.modalKapatButon}
+            onPress={() => setHesapModaliAcik(false)}
+          >
+            <Ionicons name="close" size={18} color={tema.ikincilMetin} />
+          </TouchableOpacity>
+        </View>
+
+        {kullanici ? (
+          <>
+            <View style={styles.detayBilgiKutu}>
+              <View style={styles.detayBilgiSatir}>
+                <Text style={styles.detayEtiket}>Ad Soyad</Text>
+                <Text style={styles.detayDeger}>{kullanici.ad_soyad}</Text>
+              </View>
+              <View style={styles.detayBilgiSatir}>
+                <Text style={styles.detayEtiket}>Telefon</Text>
+                <Text style={styles.detayDeger}>
+                  {kullanici.telefon_e164}
+                </Text>
+              </View>
+              <View style={styles.detayBilgiSatir}>
+                <Text style={styles.detayEtiket}>Aktif Görünüm</Text>
+                <Text style={[styles.detayDeger, { color: tema.vurgu }]}>
+                  {modEtiketi}
+                </Text>
+              </View>
+              <View style={styles.detayBilgiSatir}>
+                <Text style={styles.detayEtiket}>Üye Olunan Panel</Text>
+                <Text style={styles.detayDeger}>{paneller.length}</Text>
+              </View>
+            </View>
+
+            <TouchableOpacity
+              style={[
+                styles.ikincilButon,
+                {
+                  backgroundColor: tema.hataYumusak,
+                  borderColor: 'transparent',
+                  marginTop: 6,
+                },
+              ]}
+              onPress={cikisYap}
+            >
+              <Ionicons name="log-out-outline" size={18} color={tema.hata} />
+              <Text style={[styles.ikincilButonYazi, { color: tema.hata }]}>
+                Çıkış Yap
+              </Text>
+            </TouchableOpacity>
+          </>
+        ) : null}
+      </BottomSheetKapsayici>
     </View>
   );
 }

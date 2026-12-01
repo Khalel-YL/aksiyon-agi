@@ -2,13 +2,13 @@
 
 ## Tarih ve Özet
 
-**Tarih:** 2026-12-01 18:45 (+03:00)
+**Tarih:** 2026-12-01 20:35 (+03:00)
 
-- Panel oluşturma akışına (`YeniPanelModali` + `veriServisi`) varsayılan `yildiz_panel` ("Yıldız Panel (Üyeler birbirini görmez)") / `ortak_havuz` bağ tipi seçimi ve hızlı çip destekli `etiket_basligi` alanı eklendi.
-- Davet kodu ile katılma modalına (`KodaGoreKatilModali`) "Kodu Kontrol Et" butonu, 6+ karakterde otomatik çalışan `panel_kod_onizle` önizleme kutusu ve panelin `etiket_basligi` değerine göre dinamik etiket girişi bağlandı.
-- Panellerim sekmesine (`PanellerSekmesi`) bağ tipi rozetleri, rol + `sapka_etiketi` gösterimi ve kart filtrelemesini bozmayan **Üyeler** butonu eklendi; yeni `PanelUyeleriModali` ile üye listesi ve Yıldız Panel koruma şeridi devreye alındı.
-- `gorulebilir_panel_etiketleri` RPC çağrısıyla `panel_id + kullanici_id` etiket haritası oluşturularak `YeniKartModali` hedef seçiminde `Ad Soyad • Etiket` ve `KartlarSekmesi` kartlarında `Ad Soyad (Etiket)` gösterimi sağlandı.
-- `ortak/PROJE_DURUMU.md` dosyası yeni RPC'ler, modüller ve tamamlanan Yıldız Panel mahremiyeti ile güncellendi.
+- Expo Go uyumlu `expo-blur`, `expo-linear-gradient` ve `expo-haptics` paketleri kurularak özgün karbon/taş renk paletine (`#09090B`/`#131418` ve `#F4F3EF`/`#FFFFFF`), Bakır/Adaçayı/Petrol gradient mod vurgularına ve rafine monokrom hap butonlara geçildi.
+- `AltMenuDock.tsx` bileşeninde `BlurView` buzlu cam oval kapsül, liste kaydırmalarını altta eriten `LinearGradient` perde, `Haptics` + `Animated.spring` destekli squircle mod çekirdeği ve 3 noktalı mod göstergesi oluşturuldu.
+- `KartlarSekmesi.tsx`, `PanellerSekmesi.tsx` ve `GecmisSekmesi.tsx` görünümleri yatay kaydırılabilir filtre çipleri, yumuşak ikon kapsülleri, 1px cam kenarlıklı ferah kartlar ve sadeleştirilmiş aksiyonlarla yenilendi.
+- Ortak `BottomSheetKapsayici.tsx` bileşeniyle tüm modallar (`KartDetayModali`, `YeniKartModali`, `YeniPanelModali`, `KodaGoreKatilModali`, `PanelUyeleriModali`, Hesap Modalı) `BlurView` arka karartmalı ve alt kenara sıfır oturan bottom sheet yapısına geçirildi.
+- `ortak/PROJE_DURUMU.md` dosyası yeni tasarım sistemi ve eklenen Expo paketleriyle güncellendi.
 
 ## Doğrulama
 
@@ -17,16 +17,20 @@
 
 ## Değişen Dosyalar
 
-- `ortak/PROJE_DURUMU.md`
+- `mobil/package.json`
+- `mobil/package-lock.json`
 - `mobil/App.tsx`
-- `mobil/src/types.ts`
+- `mobil/src/theme.ts`
 - `mobil/src/styles.ts`
-- `mobil/src/utils/helpers.ts`
-- `mobil/src/services/veriServisi.ts`
+- `mobil/src/components/AltMenuDock.tsx`
+- `mobil/src/components/BottomSheetKapsayici.tsx` (yeni)
+- `mobil/src/components/KartlarSekmesi.tsx`
+- `mobil/src/components/PanellerSekmesi.tsx`
+- `mobil/src/components/GecmisSekmesi.tsx`
+- `mobil/src/components/KartDetayModali.tsx`
+- `mobil/src/components/YeniKartModali.tsx`
 - `mobil/src/components/YeniPanelModali.tsx`
 - `mobil/src/components/KodaGoreKatilModali.tsx`
-- `mobil/src/components/PanellerSekmesi.tsx`
-- `mobil/src/components/PanelUyeleriModali.tsx` (yeni)
-- `mobil/src/components/YeniKartModali.tsx`
-- `mobil/src/components/KartlarSekmesi.tsx`
+- `mobil/src/components/PanelUyeleriModali.tsx`
+- `ortak/PROJE_DURUMU.md`
 - `SON_DEGISIKLIK.md`

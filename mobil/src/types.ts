@@ -1,7 +1,8 @@
 export type SekmeAdi = 'gelenler' | 'paneller' | 'gecmis';
+export type GorunumModu = 'tumu' | 'bireysel' | 'kurumsal';
 export type SapkaKodu = 'ev_aile' | 'is_mesai' | 'gunluk_hayat';
 export type SapkaFiltresi = 'hepsi' | SapkaKodu;
-export type KartYonFiltresi = 'tumu' | 'bana_gelenler' | 'gonderdiklerim';
+export type KartYonFiltresi = 'tumu' | 'bekleyen' | 'bana_gelenler' | 'gonderdiklerim';
 export type BagTipi = 'ortak_havuz' | 'yildiz_panel';
 
 export type KartKalibi =
@@ -143,4 +144,23 @@ export const SAPKA_ETIKETLERI: Record<string, string> = {
   ev_aile: 'Ev / Aile',
   is_mesai: 'İş / Mesai',
   gunluk_hayat: 'Günlük Hayat',
+};
+
+export const KART_DURUM_ETIKETLERI: Record<KartDurumu, string> = {
+  taslak: 'Taslak',
+  iletilen: 'Bekliyor',
+  goruldu: 'Görüldü',
+  islemde: 'İşlemde',
+  teyit_bekliyor: 'Teyit Bekliyor',
+  ihtilafli: 'İhtilaflı',
+  gecersiz_kilindi: 'Geçersiz',
+  tamamlandi: 'Tamamlandı',
+  arsivlendi: 'Arşivlendi',
+};
+
+export const AKSIYON_ETIKETLERI: Record<string, string> = {
+  kart_olusturuldu: 'Kart Oluşturuldu',
+  teyit_istendi: 'Teyit İstendi',
+  tamamlandi: 'Tamamlandı',
+  duzeltme_kaydi: 'Düzeltme Kaydı',
 };

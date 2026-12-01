@@ -1,22 +1,23 @@
+import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   ScrollView,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { styles } from '../styles';
+import { UygulamaStilleri } from '../styles';
+import { Tema } from '../theme';
 import {
   BAG_TIPI_ACIKLAMALARI,
   BagTipi,
   ETIKET_BASLIGI_CIPLERI,
+  GorunumModu,
   SAPKA_SECENEKLERI,
   SapkaKodu,
 } from '../types';
+import { BottomSheetKapsayici } from './BottomSheetKapsayici';
 
 export interface YeniPanelGirdisi {
   ad: string;
@@ -28,7 +29,10 @@ export interface YeniPanelGirdisi {
 interface YeniPanelModaliProps {
   acikMi: boolean;
   kullaniciId: string | undefined;
+  gorunumModu: GorunumModu;
   yukleniyor: boolean;
+  tema: Tema;
+  styles: UygulamaStilleri;
   onKapat: () => void;
   onOlustur: (girdi: YeniPanelGirdisi) => Promise<void>;
 }
@@ -36,19 +40,26 @@ interface YeniPanelModaliProps {
 export function YeniPanelModali({
   acikMi,
   kullaniciId,
+  gorunumModu,
   yukleniyor,
+  tema,
+  styles,
   onKapat,
   onOlustur,
 }: YeniPanelModaliProps) {
+  const varsayilanBagTipi: BagTipi =
+    gorunumModu === 'bireysel' ? 'ortak_havuz' : 'yildiz_panel';
+
   const [yeniPanelAdi, setYeniPanelAdi] = useState('');
-  const [yeniPanelBagTipi, setYeniPanelBagTipi] = useState<BagTipi>('yildiz_panel');
+  const [yeniPanelBagTipi, setYeniPanelBagTipi] =
+    useState<BagTipi>(varsayilanBagTipi);
   const [etiketBasligi, setEtiketBasligi] = useState('');
   const [yeniPanelSapka, setYeniPanelSapka] = useState<SapkaKodu>('ev_aile');
   const [panelFormHatasi, setPanelFormHatasi] = useState('');
 
   useEffect(() => {
     setYeniPanelAdi('');
-    setYeniPanelBagTipi('yildiz_panel');
+    setYeniPanelBagTipi(varsayilanBagTipi);
     setEtiketBasligi('');
     setYeniPanelSapka('ev_aile');
     setPanelFormHatasi('');
@@ -57,8 +68,16 @@ export function YeniPanelModali({
   useEffect(() => {
     if (acikMi) {
       setPanelFormHatasi('');
+      setYeniPanelBagTipi(
+        gorunumModu === 'bireysel' ? 'ortak_havuz' : 'yildiz_panel'
+      );
+      if (gorunumModu === 'kurumsal') {
+        setYeniPanelSapka('is_mesai');
+      } else if (gorunumModu === 'bireysel') {
+        setYeniPanelSapka('ev_aile');
+      }
     }
-  }, [acikMi]);
+  }, [acikMi, gorunumModu]);
 
   const formuGonder = async () => {
     if (!kullaniciId) return;
@@ -68,7 +87,8 @@ export function YeniPanelModali({
     }
 
     const temizBaslik =
-      etiketBasligi.trim() && etiketBasligi.trim().toLowerCase() !== 'isteğe bağlı'
+      etiketBasligi.trim() &&
+      etiketBasligi.trim().toLowerCase() !== 'isteğe bağlı'
         ? etiketBasligi.trim()
         : null;
 
@@ -81,7 +101,6 @@ export function YeniPanelModali({
       });
       setYeniPanelAdi('');
       setEtiketBasligi('');
-      setYeniPanelBagTipi('yildiz_panel');
       setPanelFormHatasi('');
     } catch (e: any) {
       setPanelFormHatasi('Panel hatası: ' + (e?.message ?? String(e)));
@@ -89,120 +108,144 @@ export function YeniPanelModali({
   };
 
   return (
-    <Modal
-      visible={acikMi}
-      animationType="slide"
-      transparent
-      onRequestClose={onKapat}
+    <BottomSheetKapsayici
+      acikMi={acikMi}
+      onKapat={onKapat}
+      tema={tema}
+      styles={styles}
+      klavyeKorumali
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.modalArkaPlan}
-      >
-        <View style={styles.modalKutu}>
-          <View style={styles.modalUst}>
-            <Text style={styles.modalBaslik}>Yeni Panel Oluştur</Text>
-            <TouchableOpacity onPress={onKapat}>
-              <Text style={styles.modalKapat}>Kapat</Text>
-            </TouchableOpacity>
-          </View>
+      <View style={styles.modalUst}>
+        <Text style={styles.modalBaslik}>Yeni Panel Oluştur</Text>
+        <TouchableOpacity style={styles.modalKapatButon} onPress={onKapat}>
+          <Ionicons name="close" size={18} color={tema.ikincilMetin} />
+        </TouchableOpacity>
+      </View>
 
-          <ScrollView showsVerticalScrollIndicator={false}>
-            <Text style={styles.alanEtiketi}>1. Panel Adı</Text>
-            <TextInput
-              style={styles.girdi}
-              value={yeniPanelAdi}
-              onChangeText={(m) => {
-                setYeniPanelAdi(m);
-                if (panelFormHatasi) setPanelFormHatasi('');
-              }}
-              placeholder="Örn: Çamlık Apartmanı veya Saha Operasyon"
-              placeholderTextColor="#64748B"
-            />
+      <ScrollView showsVerticalScrollIndicator={false}>
+        <Text style={styles.alanEtiketi}>1. Panel Adı</Text>
+        <TextInput
+          style={styles.girdi}
+          value={yeniPanelAdi}
+          onChangeText={(m) => {
+            setYeniPanelAdi(m);
+            if (panelFormHatasi) setPanelFormHatasi('');
+          }}
+          placeholder="Örn: Çamlık Apartmanı veya Aile Havuzu"
+          placeholderTextColor={tema.placeholder}
+        />
 
-            <Text style={styles.alanEtiketi}>2. Panel Bağ Tipi</Text>
-            <View style={styles.filtreSatir}>
-              {(['yildiz_panel', 'ortak_havuz'] as const).map((deger) => (
-                <TouchableOpacity
-                  key={deger}
+        <Text style={styles.alanEtiketi}>2. Panel Bağ Tipi</Text>
+        <View style={styles.filtreSatir}>
+          {(['yildiz_panel', 'ortak_havuz'] as const).map((deger) => {
+            const aktifMi = yeniPanelBagTipi === deger;
+            return (
+              <TouchableOpacity
+                key={deger}
+                style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
+                onPress={() => setYeniPanelBagTipi(deger)}
+              >
+                <Ionicons
+                  name={
+                    deger === 'yildiz_panel'
+                      ? 'shield-checkmark-outline'
+                      : 'people-outline'
+                  }
+                  size={14}
+                  color={aktifMi ? tema.monokromButonYazi : tema.solukMetin}
+                />
+                <Text
                   style={[
-                    styles.filtreHap,
-                    yeniPanelBagTipi === deger && styles.aktifFiltreHap,
+                    styles.filtreYazi,
+                    aktifMi && styles.aktifFiltreYazi,
                   ]}
-                  onPress={() => setYeniPanelBagTipi(deger)}
                 >
-                  <Text style={styles.filtreYazi}>
-                    {BAG_TIPI_ACIKLAMALARI[deger]}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>
-              3. Üyeden İstenecek Bilgi Başlığı
-            </Text>
-            <TextInput
-              style={[styles.girdi, { marginBottom: 8 }]}
-              value={etiketBasligi}
-              onChangeText={setEtiketBasligi}
-              placeholder="Örn: Daire No, Firma Adı, Öğrenci Adı"
-              placeholderTextColor="#64748B"
-            />
-            <View style={styles.filtreSatir}>
-              {ETIKET_BASLIGI_CIPLERI.map((cip) => {
-                const istegeBagliMi = cip === 'İsteğe Bağlı';
-                const aktifMi = istegeBagliMi
-                  ? etiketBasligi.trim() === ''
-                  : etiketBasligi.trim() === cip;
-                return (
-                  <TouchableOpacity
-                    key={cip}
-                    style={[
-                      styles.filtreHap,
-                      aktifMi && styles.aktifFiltreHap,
-                    ]}
-                    onPress={() => setEtiketBasligi(istegeBagliMi ? '' : cip)}
-                  >
-                    <Text style={styles.filtreYazi}>{cip}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>
-              4. Hangi Şapkada Görünsün?
-            </Text>
-            <View style={styles.filtreSatir}>
-              {SAPKA_SECENEKLERI.map((s) => (
-                <TouchableOpacity
-                  key={s.deger}
-                  style={[
-                    styles.filtreHap,
-                    yeniPanelSapka === s.deger && styles.aktifFiltreHap,
-                  ]}
-                  onPress={() => setYeniPanelSapka(s.deger)}
-                >
-                  <Text style={styles.filtreYazi}>{s.etiket}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            {panelFormHatasi ? (
-              <Text style={styles.hataYazi}>{panelFormHatasi}</Text>
-            ) : null}
-
-            <TouchableOpacity
-              style={[styles.anaButon, yukleniyor && { opacity: 0.7 }]}
-              onPress={formuGonder}
-              disabled={yukleniyor}
-            >
-              <Text style={styles.anaButonYazi}>
-                {yukleniyor ? 'Panel Açılıyor...' : 'Paneli Oluştur ve Kod Üret'}
-              </Text>
-            </TouchableOpacity>
-          </ScrollView>
+                  {BAG_TIPI_ACIKLAMALARI[deger]}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
-      </KeyboardAvoidingView>
-    </Modal>
+
+        <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>
+          3. Üyeden İstenecek Bilgi Başlığı
+        </Text>
+        <TextInput
+          style={[styles.girdi, { marginBottom: 8 }]}
+          value={etiketBasligi}
+          onChangeText={setEtiketBasligi}
+          placeholder="Örn: Daire No, Firma Adı, Öğrenci Adı"
+          placeholderTextColor={tema.placeholder}
+        />
+        <View style={styles.filtreSatir}>
+          {ETIKET_BASLIGI_CIPLERI.map((cip) => {
+            const istegeBagliMi = cip === 'İsteğe Bağlı';
+            const aktifMi = istegeBagliMi
+              ? etiketBasligi.trim() === ''
+              : etiketBasligi.trim() === cip;
+            return (
+              <TouchableOpacity
+                key={cip}
+                style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
+                onPress={() => setEtiketBasligi(istegeBagliMi ? '' : cip)}
+              >
+                <Text
+                  style={[
+                    styles.filtreYazi,
+                    aktifMi && styles.aktifFiltreYazi,
+                  ]}
+                >
+                  {cip}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>
+          4. Hangi Şapkada Görünsün?
+        </Text>
+        <View style={styles.filtreSatir}>
+          {SAPKA_SECENEKLERI.map((s) => {
+            const aktifMi = yeniPanelSapka === s.deger;
+            return (
+              <TouchableOpacity
+                key={s.deger}
+                style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
+                onPress={() => setYeniPanelSapka(s.deger)}
+              >
+                <Text
+                  style={[
+                    styles.filtreYazi,
+                    aktifMi && styles.aktifFiltreYazi,
+                  ]}
+                >
+                  {s.etiket}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {panelFormHatasi ? (
+          <Text style={styles.hataYazi}>{panelFormHatasi}</Text>
+        ) : null}
+
+        <TouchableOpacity
+          style={[styles.anaButon, yukleniyor && { opacity: 0.7 }]}
+          onPress={formuGonder}
+          disabled={yukleniyor}
+        >
+          <Ionicons
+            name="checkmark-circle-outline"
+            size={19}
+            color={tema.monokromButonYazi}
+          />
+          <Text style={styles.anaButonYazi}>
+            {yukleniyor ? 'Panel Açılıyor...' : 'Paneli Oluştur ve Kod Üret'}
+          </Text>
+        </TouchableOpacity>
+      </ScrollView>
+    </BottomSheetKapsayici>
   );
 }

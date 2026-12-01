@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import {
   ActivityIndicator,
@@ -7,7 +8,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { styles } from '../styles';
+import { UygulamaStilleri } from '../styles';
+import { Tema } from '../theme';
 
 interface GirisEkraniProps {
   adSoyad: string;
@@ -18,6 +20,8 @@ interface GirisEkraniProps {
   setGirisKodu: (deger: string) => void;
   yukleniyor: boolean;
   durumNotu: string;
+  tema: Tema;
+  styles: UygulamaStilleri;
   onGirisYap: () => void;
 }
 
@@ -30,58 +34,84 @@ export function GirisEkrani({
   setGirisKodu,
   yukleniyor,
   durumNotu,
+  tema,
+  styles,
   onGirisYap,
 }: GirisEkraniProps) {
   return (
-    <ScrollView contentContainerStyle={styles.girisKutu}>
-      <Text style={styles.girisBaslik}>Tek Telefon = Tek Kimlik</Text>
-      <Text style={styles.girisAciklama}>
-        Gerçek Supabase oturumu ve RLS mahremiyet kalkanı ile bağlan. SMS servisi bağlanana kadar geliştirme kodu (123456) ile devam ediyoruz.
-      </Text>
+    <ScrollView
+      contentContainerStyle={styles.girisKutu}
+      keyboardShouldPersistTaps="handled"
+    >
+      <View style={styles.girisHeroKart}>
+        <View style={styles.girisIkonKutu}>
+          <Ionicons
+            name="shield-checkmark-outline"
+            size={26}
+            color={tema.vurgu}
+          />
+        </View>
 
-      <Text style={styles.alanEtiketi}>Ad Soyad</Text>
-      <TextInput
-        style={styles.girdi}
-        value={adSoyad}
-        onChangeText={setAdSoyad}
-        placeholder="Adınız Soyadınız"
-        placeholderTextColor="#64748B"
-      />
+        <Text style={styles.girisBaslik}>Tek Telefon = Tek Kimlik</Text>
+        <Text style={styles.girisAciklama}>
+          Sohbetsiz, net aksiyon kartlarıyla hem bireysel ortak havuzlarını hem
+          de kurumsal yıldız panellerini tek kimlikten yönet.
+        </Text>
 
-      <Text style={styles.alanEtiketi}>Telefon Numarası</Text>
-      <TextInput
-        style={styles.girdi}
-        value={telefon}
-        onChangeText={setTelefon}
-        placeholder="+905000000000"
-        placeholderTextColor="#64748B"
-        keyboardType="phone-pad"
-      />
+        <Text style={styles.alanEtiketi}>Ad Soyad</Text>
+        <TextInput
+          style={styles.girdi}
+          value={adSoyad}
+          onChangeText={setAdSoyad}
+          placeholder="Adınız Soyadınız"
+          placeholderTextColor={tema.placeholder}
+        />
 
-      <Text style={styles.alanEtiketi}>Geliştirme Giriş Kodu (en az 6 hane)</Text>
-      <TextInput
-        style={styles.girdi}
-        value={girisKodu}
-        onChangeText={setGirisKodu}
-        placeholder="123456"
-        placeholderTextColor="#64748B"
-        keyboardType="number-pad"
-      />
+        <Text style={styles.alanEtiketi}>Telefon Numarası</Text>
+        <TextInput
+          style={styles.girdi}
+          value={telefon}
+          onChangeText={setTelefon}
+          placeholder="+905000000000"
+          placeholderTextColor={tema.placeholder}
+          keyboardType="phone-pad"
+        />
 
-      <TouchableOpacity
-        style={[styles.anaButon, yukleniyor && { opacity: 0.7 }]}
-        onPress={onGirisYap}
-        disabled={yukleniyor}
-      >
-        {yukleniyor ? (
-          <ActivityIndicator color="#FFFFFF" />
-        ) : (
-          <Text style={styles.anaButonYazi}>Supabase ile Bağlan ve Başla</Text>
-        )}
-      </TouchableOpacity>
+        <Text style={styles.alanEtiketi}>Geliştirme Giriş Kodu (6 hane)</Text>
+        <TextInput
+          style={styles.girdi}
+          value={girisKodu}
+          onChangeText={setGirisKodu}
+          placeholder="123456"
+          placeholderTextColor={tema.placeholder}
+          keyboardType="number-pad"
+        />
 
-      <View style={styles.notKutusu}>
-        <Text style={styles.notYazi}>{durumNotu}</Text>
+        <TouchableOpacity
+          style={[styles.anaButon, yukleniyor && { opacity: 0.7 }]}
+          onPress={onGirisYap}
+          disabled={yukleniyor}
+        >
+          {yukleniyor ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <>
+              <Ionicons name="arrow-forward-circle-outline" size={20} color="#FFFFFF" />
+              <Text style={styles.anaButonYazi}>Bağlan ve Başla</Text>
+            </>
+          )}
+        </TouchableOpacity>
+
+        {durumNotu ? (
+          <View style={styles.notKutusu}>
+            <Ionicons
+              name="information-circle-outline"
+              size={18}
+              color={tema.vurgu}
+            />
+            <Text style={styles.notYazi}>{durumNotu}</Text>
+          </View>
+        ) : null}
       </View>
     </ScrollView>
   );

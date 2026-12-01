@@ -1,9 +1,7 @@
+import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   ScrollView,
   Text,
   TextInput,
@@ -11,8 +9,10 @@ import {
   View,
 } from 'react-native';
 import { panelKodOnizleRpc } from '../services/veriServisi';
-import { styles } from '../styles';
+import { UygulamaStilleri } from '../styles';
+import { Tema } from '../theme';
 import { BAG_TIPI_ETIKETLERI, PanelKodOnizleme } from '../types';
+import { BottomSheetKapsayici } from './BottomSheetKapsayici';
 
 export interface PaneleKatilGirdisi {
   kod: string;
@@ -23,6 +23,8 @@ interface KodaGoreKatilModaliProps {
   acikMi: boolean;
   kullaniciId: string | undefined;
   yukleniyor: boolean;
+  tema: Tema;
+  styles: UygulamaStilleri;
   onKapat: () => void;
   onKatil: (girdi: PaneleKatilGirdisi) => Promise<void>;
 }
@@ -31,6 +33,8 @@ export function KodaGoreKatilModali({
   acikMi,
   kullaniciId,
   yukleniyor,
+  tema,
+  styles,
   onKapat,
   onKatil,
 }: KodaGoreKatilModaliProps) {
@@ -136,131 +140,131 @@ export function KodaGoreKatilModali({
   const yildizPanelMi = onizleme?.bag_tipi === 'yildiz_panel';
 
   return (
-    <Modal
-      visible={acikMi}
-      animationType="slide"
-      transparent
-      onRequestClose={onKapat}
+    <BottomSheetKapsayici
+      acikMi={acikMi}
+      onKapat={onKapat}
+      tema={tema}
+      styles={styles}
+      klavyeKorumali
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.modalArkaPlan}
-      >
-        <View style={styles.modalKutu}>
-          <View style={styles.modalUst}>
-            <Text style={styles.modalBaslik}>Kod ile Panele Katıl</Text>
-            <TouchableOpacity onPress={onKapat}>
-              <Text style={styles.modalKapat}>Kapat</Text>
-            </TouchableOpacity>
-          </View>
+      <View style={styles.modalUst}>
+        <Text style={styles.modalBaslik}>Kod ile Panele Katıl</Text>
+        <TouchableOpacity style={styles.modalKapatButon} onPress={onKapat}>
+          <Ionicons name="close" size={18} color={tema.ikincilMetin} />
+        </TouchableOpacity>
+      </View>
 
-          <ScrollView showsVerticalScrollIndicator={false}>
-            <Text style={styles.alanEtiketi}>1. Panel Davet Kodu</Text>
-            <View style={styles.kodKontrolSatir}>
-              <TextInput
-                style={[styles.girdi, styles.kodKontrolGirdi]}
-                value={katilKodu}
-                onChangeText={(m) => {
-                  setKatilKodu(m.toUpperCase());
-                  if (katilHatasi) setKatilHatasi('');
-                }}
-                placeholder="Örn: EV-4821"
-                placeholderTextColor="#64748B"
-                autoCapitalize="characters"
-              />
-              <TouchableOpacity
-                style={styles.kodKontrolButon}
-                onPress={() => koduKontrolEt(katilKodu)}
-                disabled={onizlemeYukleniyor}
-              >
-                {onizlemeYukleniyor ? (
-                  <ActivityIndicator size="small" color="#38BDF8" />
-                ) : (
-                  <Text style={styles.kodKontrolButonYazi}>Kodu Kontrol Et</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-
-            {onizleme ? (
-              <View style={styles.onizlemeKutu}>
-                <View style={styles.kartUst}>
-                  <Text style={styles.onizlemeBaslik}>{onizleme.ad}</Text>
-                  <View
-                    style={[
-                      styles.bagTipiRozet,
-                      yildizPanelMi ? styles.yildizRozet : styles.ortakHavuzRozet,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.bagTipiRozetYazi,
-                        yildizPanelMi
-                          ? styles.yildizRozetYazi
-                          : styles.ortakHavuzRozetYazi,
-                      ]}
-                    >
-                      {BAG_TIPI_ETIKETLERI[onizleme.bag_tipi] ?? onizleme.bag_tipi}
-                    </Text>
-                  </View>
-                </View>
-                <Text style={styles.onizlemeMeta}>
-                  {yildizPanelMi
-                    ? 'Yıldız Panel: Diğer üyeler birbirini görmez, yalnızca yönetimle iletişim kurulur.'
-                    : 'Ortak Havuz: Paneldeki üyeler birbirini görebilir.'}
-                </Text>
-                <Text style={styles.onizlemeMeta}>
-                  İstenen Bilgi:{' '}
-                  <Text style={styles.kodVurgu}>
-                    {zorunluEtiketBasligi ?? 'İsteğe Bağlı'}
-                  </Text>
-                </Text>
-              </View>
-            ) : onizlemeMesaji ? (
-              <View style={[styles.bilgiSeridi, { marginBottom: 14 }]}>
-                <Text style={styles.bilgiSeridiYazi}>{onizlemeMesaji}</Text>
-              </View>
-            ) : null}
-
-            <Text style={styles.alanEtiketi}>
-              {zorunluEtiketBasligi
-                ? `2. ${zorunluEtiketBasligi} *`
-                : '2. Birim / Şapka Etiketi (İsteğe Bağlı)'}
-            </Text>
-            <TextInput
-              style={styles.girdi}
-              value={sapkaEtiketi}
-              onChangeText={(m) => {
-                setSapkaEtiketi(m);
-                if (katilHatasi) setKatilHatasi('');
-              }}
-              placeholder={
-                zorunluEtiketBasligi
-                  ? `Örn: ${zorunluEtiketBasligi} bilgisini yazın`
-                  : 'Örn: Daire 14, Firma Adı, Öğrenci Adı'
-              }
-              placeholderTextColor="#64748B"
-            />
-
-            {katilHatasi ? (
-              <Text style={styles.hataYazi}>{katilHatasi}</Text>
-            ) : null}
-
-            <TouchableOpacity
-              style={[
-                styles.anaButon,
-                { backgroundColor: '#0F766E' },
-                yukleniyor && { opacity: 0.7 },
-              ]}
-              onPress={formuGonder}
-              disabled={yukleniyor}
-            >
-              <Text style={styles.anaButonYazi}>
-                {yukleniyor ? 'Katılınıyor...' : 'Panele Katıl'}
-              </Text>
-            </TouchableOpacity>
-          </ScrollView>
+      <ScrollView showsVerticalScrollIndicator={false}>
+        <Text style={styles.alanEtiketi}>1. Panel Davet Kodu</Text>
+        <View style={styles.kodKontrolSatir}>
+          <TextInput
+            style={[styles.girdi, styles.kodKontrolGirdi]}
+            value={katilKodu}
+            onChangeText={(m) => {
+              setKatilKodu(m.toUpperCase());
+              if (katilHatasi) setKatilHatasi('');
+            }}
+            placeholder="Örn: EV-4821"
+            placeholderTextColor={tema.placeholder}
+            autoCapitalize="characters"
+          />
+          <TouchableOpacity
+            style={styles.kodKontrolButon}
+            onPress={() => koduKontrolEt(katilKodu)}
+            disabled={onizlemeYukleniyor}
+          >
+            {onizlemeYukleniyor ? (
+              <ActivityIndicator size="small" color={tema.vurgu} />
+            ) : (
+              <Text style={styles.kodKontrolButonYazi}>Kodu Kontrol Et</Text>
+            )}
+          </TouchableOpacity>
         </View>
-      </KeyboardAvoidingView>
-    </Modal>
+
+        {onizleme ? (
+          <View style={styles.onizlemeKutu}>
+            <View style={styles.kartUst}>
+              <Text style={styles.onizlemeBaslik}>{onizleme.ad}</Text>
+              <View
+                style={[
+                  styles.bagTipiRozet,
+                  yildizPanelMi ? styles.yildizRozet : styles.ortakHavuzRozet,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.bagTipiRozetYazi,
+                    yildizPanelMi
+                      ? styles.yildizRozetYazi
+                      : styles.ortakHavuzRozetYazi,
+                  ]}
+                >
+                  {BAG_TIPI_ETIKETLERI[onizleme.bag_tipi] ?? onizleme.bag_tipi}
+                </Text>
+              </View>
+            </View>
+            <Text style={styles.onizlemeMeta}>
+              {yildizPanelMi
+                ? 'Yıldız Panel: Diğer üyeler birbirini görmez, yalnızca yönetimle iletişim kurulur.'
+                : 'Ortak Havuz: Paneldeki üyeler birbirini görebilir.'}
+            </Text>
+            <Text style={styles.onizlemeMeta}>
+              İstenen Bilgi:{' '}
+              <Text style={styles.kodVurgu}>
+                {zorunluEtiketBasligi ?? 'İsteğe Bağlı'}
+              </Text>
+            </Text>
+          </View>
+        ) : onizlemeMesaji ? (
+          <View style={[styles.bilgiSeridi, { marginBottom: 14 }]}>
+            <Ionicons
+              name="information-circle-outline"
+              size={17}
+              color={tema.solukMetin}
+            />
+            <Text style={styles.bilgiSeridiYazi}>{onizlemeMesaji}</Text>
+          </View>
+        ) : null}
+
+        <Text style={styles.alanEtiketi}>
+          {zorunluEtiketBasligi
+            ? `2. ${zorunluEtiketBasligi} *`
+            : '2. Birim / Şapka Etiketi (İsteğe Bağlı)'}
+        </Text>
+        <TextInput
+          style={styles.girdi}
+          value={sapkaEtiketi}
+          onChangeText={(m) => {
+            setSapkaEtiketi(m);
+            if (katilHatasi) setKatilHatasi('');
+          }}
+          placeholder={
+            zorunluEtiketBasligi
+              ? `Örn: ${zorunluEtiketBasligi} bilgisini yazın`
+              : 'Örn: Daire 14, Firma Adı, Öğrenci Adı'
+          }
+          placeholderTextColor={tema.placeholder}
+        />
+
+        {katilHatasi ? (
+          <Text style={styles.hataYazi}>{katilHatasi}</Text>
+        ) : null}
+
+        <TouchableOpacity
+          style={[styles.anaButon, yukleniyor && { opacity: 0.7 }]}
+          onPress={formuGonder}
+          disabled={yukleniyor}
+        >
+          <Ionicons
+            name="enter-outline"
+            size={19}
+            color={tema.monokromButonYazi}
+          />
+          <Text style={styles.anaButonYazi}>
+            {yukleniyor ? 'Katılınıyor...' : 'Panele Katıl'}
+          </Text>
+        </TouchableOpacity>
+      </ScrollView>
+    </BottomSheetKapsayici>
   );
 }

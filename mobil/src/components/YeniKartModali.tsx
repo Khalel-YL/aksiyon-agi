@@ -1,9 +1,7 @@
+import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   ScrollView,
   Text,
   TextInput,
@@ -11,7 +9,8 @@ import {
   View,
 } from 'react-native';
 import { panelUyeleriniGetirRpc } from '../services/veriServisi';
-import { styles } from '../styles';
+import { UygulamaStilleri } from '../styles';
+import { KALIP_GORSELLERI, Tema } from '../theme';
 import {
   KALIP_SECENEKLERI,
   KartKalibi,
@@ -20,6 +19,7 @@ import {
   PanelUyesi,
 } from '../types';
 import { birimEtiketiTemizle, panelKisiEtiketiBul } from '../utils/helpers';
+import { BottomSheetKapsayici } from './BottomSheetKapsayici';
 
 export interface YeniKartGirdisi {
   panelId: string;
@@ -38,6 +38,8 @@ interface YeniKartModaliProps {
   yeniPanelId: string;
   setYeniPanelId: (panelId: string) => void;
   yukleniyor: boolean;
+  tema: Tema;
+  styles: UygulamaStilleri;
   onKapat: () => void;
   onKaydet: (girdi: YeniKartGirdisi) => Promise<void>;
 }
@@ -50,6 +52,8 @@ export function YeniKartModali({
   yeniPanelId,
   setYeniPanelId,
   yukleniyor,
+  tema,
+  styles,
   onKapat,
   onKaydet,
 }: YeniKartModaliProps) {
@@ -182,155 +186,191 @@ export function YeniKartModali({
   };
 
   return (
-    <Modal
-      visible={acikMi}
-      animationType="slide"
-      transparent
-      onRequestClose={onKapat}
+    <BottomSheetKapsayici
+      acikMi={acikMi}
+      onKapat={onKapat}
+      tema={tema}
+      styles={styles}
+      klavyeKorumali
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.modalArkaPlan}
-      >
-        <View style={styles.modalKutu}>
-          <View style={styles.modalUst}>
-            <Text style={styles.modalBaslik}>Yeni Canlı Aksiyon Kartı</Text>
-            <TouchableOpacity onPress={onKapat}>
-              <Text style={styles.modalKapat}>Kapat</Text>
-            </TouchableOpacity>
-          </View>
+      <View style={styles.modalUst}>
+        <Text style={styles.modalBaslik}>Yeni Aksiyon Kartı</Text>
+        <TouchableOpacity style={styles.modalKapatButon} onPress={onKapat}>
+          <Ionicons name="close" size={18} color={tema.ikincilMetin} />
+        </TouchableOpacity>
+      </View>
 
-          <ScrollView showsVerticalScrollIndicator={false}>
-            <Text style={styles.alanEtiketi}>1. Kart Kalıbı Seç</Text>
-            <View style={styles.filtreSatir}>
-              {KALIP_SECENEKLERI.map((secenek) => (
-                <TouchableOpacity
-                  key={secenek.deger}
+      <ScrollView showsVerticalScrollIndicator={false}>
+        <Text style={styles.alanEtiketi}>1. Kart Kalıbı Seç</Text>
+        <View style={styles.filtreSatir}>
+          {KALIP_SECENEKLERI.map((secenek) => {
+            const aktifMi = yeniKalip === secenek.deger;
+            const gorsel = KALIP_GORSELLERI[secenek.deger];
+            return (
+              <TouchableOpacity
+                key={secenek.deger}
+                style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
+                onPress={() => setYeniKalip(secenek.deger)}
+              >
+                <Ionicons
+                  name={gorsel.ikon}
+                  size={14}
+                  color={aktifMi ? tema.monokromButonYazi : gorsel.renk}
+                />
+                <Text
                   style={[
-                    styles.filtreHap,
-                    yeniKalip === secenek.deger && styles.aktifFiltreHap,
+                    styles.filtreYazi,
+                    aktifMi && styles.aktifFiltreYazi,
                   ]}
-                  onPress={() => setYeniKalip(secenek.deger)}
                 >
-                  <Text style={styles.filtreYazi}>{secenek.etiket}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>2. Panel Seç</Text>
-            <View style={styles.filtreSatir}>
-              {paneller.map((panel) => (
-                <TouchableOpacity
-                  key={panel.id}
-                  style={[
-                    styles.filtreHap,
-                    seciliYeniPanelId === panel.id && styles.aktifFiltreHap,
-                  ]}
-                  onPress={() => {
-                    setFormHatasi('');
-                    setYeniPanelId(panel.id);
-                  }}
-                >
-                  <Text style={styles.filtreYazi}>{panel.ad}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>Hedef Kişi Seç</Text>
-            {yildizKatilimciMi ? (
-              <View style={styles.yildizBilgiSeridi}>
-                <Text style={styles.yildizBilgiYazi}>
-                  Sadece yöneticilere kart gönderebilirsin
+                  {secenek.etiket}
                 </Text>
-              </View>
-            ) : null}
-            {uyelerYukleniyor ? (
-              <View style={styles.uyeYuklemeSatir}>
-                <ActivityIndicator size="small" color="#38BDF8" />
-                <Text style={styles.panelEtiket}>Panel üyeleri yükleniyor...</Text>
-              </View>
-            ) : (
-              <View style={styles.filtreSatir}>
-                {panelUyeleri.map((uye) => {
-                  const seciliMi =
-                    (hedefKullaniciId || kullanici?.id) === uye.kullanici_id;
-                  const uyeEtiketi =
-                    birimEtiketiTemizle(uye.sapka_etiketi) ||
-                    panelKisiEtiketiBul(
-                      seciliYeniPanelId,
-                      uye.kullanici_id,
-                      panelEtiketleri
-                    );
-                  return (
-                    <TouchableOpacity
-                      key={uye.kullanici_id}
-                      style={[
-                        styles.filtreHap,
-                        seciliMi && styles.aktifFiltreHap,
-                      ]}
-                      onPress={() => setHedefKullaniciId(uye.kullanici_id)}
-                    >
-                      <Text style={styles.filtreYazi}>
-                        {uye.ad_soyad || 'Üye'}
-                        {uyeEtiketi ? ` • ${uyeEtiketi}` : ''}
-                        {uye.ben_mi ? ' (Ben)' : ''}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            )}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
 
-            <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>3. Kart Başlığı</Text>
+        <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>
+          2. Panel Seç
+        </Text>
+        <View style={styles.filtreSatir}>
+          {paneller.map((panel) => {
+            const aktifMi = seciliYeniPanelId === panel.id;
+            return (
+              <TouchableOpacity
+                key={panel.id}
+                style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
+                onPress={() => {
+                  setFormHatasi('');
+                  setYeniPanelId(panel.id);
+                }}
+              >
+                <Text
+                  style={[
+                    styles.filtreYazi,
+                    aktifMi && styles.aktifFiltreYazi,
+                  ]}
+                >
+                  {panel.ad}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>
+          Hedef Kişi Seç
+        </Text>
+        {yildizKatilimciMi ? (
+          <View style={styles.yildizBilgiSeridi}>
+            <Ionicons
+              name="shield-checkmark-outline"
+              size={16}
+              color={tema.uyari}
+            />
+            <Text style={styles.yildizBilgiYazi}>
+              Sadece yöneticilere kart gönderebilirsin
+            </Text>
+          </View>
+        ) : null}
+        {uyelerYukleniyor ? (
+          <View style={styles.uyeYuklemeSatir}>
+            <ActivityIndicator size="small" color={tema.vurgu} />
+            <Text style={styles.panelEtiket}>Panel üyeleri yükleniyor...</Text>
+          </View>
+        ) : (
+          <View style={styles.filtreSatir}>
+            {panelUyeleri.map((uye) => {
+              const seciliMi =
+                (hedefKullaniciId || kullanici?.id) === uye.kullanici_id;
+              const uyeEtiketi =
+                birimEtiketiTemizle(uye.sapka_etiketi) ||
+                panelKisiEtiketiBul(
+                  seciliYeniPanelId,
+                  uye.kullanici_id,
+                  panelEtiketleri
+                );
+              return (
+                <TouchableOpacity
+                  key={uye.kullanici_id}
+                  style={[styles.filtreHap, seciliMi && styles.aktifFiltreHap]}
+                  onPress={() => setHedefKullaniciId(uye.kullanici_id)}
+                >
+                  <Text
+                    style={[
+                      styles.filtreYazi,
+                      seciliMi && styles.aktifFiltreYazi,
+                    ]}
+                  >
+                    {uye.ad_soyad || 'Üye'}
+                    {uyeEtiketi ? ` • ${uyeEtiketi}` : ''}
+                    {uye.ben_mi ? ' (Ben)' : ''}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+
+        <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>
+          3. Kart Başlığı
+        </Text>
+        <TextInput
+          style={styles.girdi}
+          value={yeniBaslik}
+          onChangeText={(metin) => {
+            setYeniBaslik(metin);
+            if (formHatasi) setFormHatasi('');
+          }}
+          placeholder="Örn: Aralık aidat ödemesi"
+          placeholderTextColor={tema.placeholder}
+        />
+
+        {yeniKalip === 'tahsilat_odeme' && (
+          <>
+            <Text style={styles.alanEtiketi}>Tutar (TRY - İsteğe Bağlı)</Text>
             <TextInput
               style={styles.girdi}
-              value={yeniBaslik}
-              onChangeText={(metin) => {
-                setYeniBaslik(metin);
-                if (formHatasi) setFormHatasi('');
-              }}
-              placeholder="Örn: Aralık aidat ödemesi"
-              placeholderTextColor="#64748B"
+              value={yeniTutar}
+              onChangeText={setYeniTutar}
+              placeholder="Örn: 1500"
+              placeholderTextColor={tema.placeholder}
+              keyboardType="numeric"
             />
+          </>
+        )}
 
-            {yeniKalip === 'tahsilat_odeme' && (
-              <>
-                <Text style={styles.alanEtiketi}>Tutar (TRY - İsteğe Bağlı)</Text>
-                <TextInput
-                  style={styles.girdi}
-                  value={yeniTutar}
-                  onChangeText={setYeniTutar}
-                  placeholder="Örn: 1500"
-                  placeholderTextColor="#64748B"
-                  keyboardType="numeric"
-                />
-              </>
-            )}
+        <Text style={styles.alanEtiketi}>
+          4. Kısa Açıklama (İsteğe Bağlı)
+        </Text>
+        <TextInput
+          style={[styles.girdi, { minHeight: 74, textAlignVertical: 'top' }]}
+          value={yeniOzet}
+          onChangeText={setYeniOzet}
+          placeholder="Sohbet açmadan net aksiyon detayını yaz..."
+          placeholderTextColor={tema.placeholder}
+          multiline
+        />
 
-            <Text style={styles.alanEtiketi}>4. Kısa Açıklama (İsteğe Bağlı)</Text>
-            <TextInput
-              style={[styles.girdi, { minHeight: 74, textAlignVertical: 'top' }]}
-              value={yeniOzet}
-              onChangeText={setYeniOzet}
-              placeholder="Sohbet açmadan net aksiyon detayını yaz..."
-              placeholderTextColor="#64748B"
-              multiline
-            />
+        {formHatasi ? (
+          <Text style={styles.hataYazi}>{formHatasi}</Text>
+        ) : null}
 
-            {formHatasi ? <Text style={styles.hataYazi}>{formHatasi}</Text> : null}
-
-            <TouchableOpacity
-              style={[styles.anaButon, yukleniyor && { opacity: 0.7 }]}
-              onPress={formuGonder}
-              disabled={yukleniyor}
-            >
-              <Text style={styles.anaButonYazi}>
-                {yukleniyor ? 'Veritabanına Yazılıyor...' : 'Kartı Supabase’e Kaydet'}
-              </Text>
-            </TouchableOpacity>
-          </ScrollView>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+        <TouchableOpacity
+          style={[styles.anaButon, yukleniyor && { opacity: 0.7 }]}
+          onPress={formuGonder}
+          disabled={yukleniyor}
+        >
+          <Ionicons
+            name="paper-plane-outline"
+            size={18}
+            color={tema.monokromButonYazi}
+          />
+          <Text style={styles.anaButonYazi}>
+            {yukleniyor ? 'Gönderiliyor...' : 'Kartı Yayınla'}
+          </Text>
+        </TouchableOpacity>
+      </ScrollView>
+    </BottomSheetKapsayici>
   );
 }

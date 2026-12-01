@@ -29,6 +29,35 @@ export const saatBicimle = (iso?: string) => {
   return d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
 };
 
+export const tarihSaatBicimle = (iso?: string) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const tarih = d.toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' });
+  const saat = d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+  return `${tarih} • ${saat}`;
+};
+
+export const tutarBicimle = (tutar: number | null, paraBirimi = 'TRY') => {
+  if (tutar === null || tutar === undefined) return '';
+  const bicimli = Number(tutar).toLocaleString('tr-TR', {
+    minimumFractionDigits: Number.isInteger(tutar) ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
+  return `${bicimli} ${paraBirimi}`;
+};
+
+export const basHarfleriBul = (adSoyad?: string | null) => {
+  if (!adSoyad || !adSoyad.trim()) return 'AK';
+  const parcalar = adSoyad.trim().split(/\s+/).filter(Boolean);
+  if (parcalar.length === 1) {
+    return parcalar[0].slice(0, 2).toLocaleUpperCase('tr-TR');
+  }
+  return (
+    parcalar[0].charAt(0) + parcalar[parcalar.length - 1].charAt(0)
+  ).toLocaleUpperCase('tr-TR');
+};
+
 export const kalipBilgisi = (kalip: KartKalibi) =>
   KALIP_SECENEKLERI.find((k) => k.deger === kalip) ?? KALIP_SECENEKLERI[0];
 
