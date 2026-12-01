@@ -568,6 +568,8 @@ export function createStyles(tema: Tema) {
       right: 0,
       bottom: 0,
       height: 116 + ALT_DOCK_BOSLUK,
+      zIndex: 1,
+      elevation: 0,
     },
     dockDisKapsayici: {
       position: 'absolute',
@@ -575,6 +577,8 @@ export function createStyles(tema: Tema) {
       right: 16,
       bottom: ALT_DOCK_BOSLUK,
       height: 76,
+      zIndex: 2,
+      overflow: 'visible',
     },
     dockCamArkaKatman: {
       position: 'absolute',
@@ -590,7 +594,8 @@ export function createStyles(tema: Tema) {
       shadowOffset: { width: 0, height: 10 },
       shadowOpacity: tema.koyuMu ? 0.5 : 0.12,
       shadowRadius: 22,
-      elevation: 10,
+      zIndex: 2,
+      elevation: 2,
     },
     dockCamYuzey: {
       flex: 1,
@@ -602,6 +607,8 @@ export function createStyles(tema: Tema) {
       alignItems: 'center',
       paddingHorizontal: 8,
       overflow: 'visible',
+      zIndex: 20,
+      elevation: 10,
     },
     dockEleman: {
       flex: 1,
@@ -609,6 +616,7 @@ export function createStyles(tema: Tema) {
       alignItems: 'center',
       justifyContent: 'center',
       gap: 3,
+      zIndex: 21,
     },
     dockEtiket: {
       color: tema.solukMetin,
@@ -625,6 +633,8 @@ export function createStyles(tema: Tema) {
       justifyContent: 'flex-end',
       paddingBottom: 7,
       overflow: 'visible',
+      zIndex: 30,
+      elevation: 14,
     },
     cekirdekCamHalka: {
       marginTop: -22,
@@ -638,7 +648,8 @@ export function createStyles(tema: Tema) {
       shadowOffset: { width: 0, height: 8 },
       shadowOpacity: tema.koyuMu ? 0.48 : 0.16,
       shadowRadius: 14,
-      elevation: 9,
+      zIndex: 30,
+      elevation: 14,
     },
     cekirdekButon: {
       width: 56,
@@ -802,6 +813,8 @@ export function createStyles(tema: Tema) {
       bottom: 0,
       left: 0,
       backgroundColor: tema.overlay,
+      zIndex: 1,
+      elevation: 0,
     },
     modalKutu: {
       backgroundColor: tema.kart,
@@ -816,6 +829,8 @@ export function createStyles(tema: Tema) {
       paddingBottom: Platform.OS === 'ios' ? 36 : 24,
       marginBottom: 0,
       maxHeight: '88%',
+      zIndex: 10,
+      elevation: 12,
     },
     cekmeTutacagi: {
       width: 42,

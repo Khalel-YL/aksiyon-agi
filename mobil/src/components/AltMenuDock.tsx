@@ -120,11 +120,11 @@ export function AltMenuDock({
           />
         </View>
 
-        <View style={styles.dockOnKatman}>
+        <View style={styles.dockOnKatman} collapsable={false}>
           {sekmeOgesi('gelenler', 'Akış', 'layers', 'layers-outline')}
           {sekmeOgesi('paneller', 'Paneller', 'grid', 'grid-outline')}
 
-          <View style={styles.dockOrtaYuva}>
+          <View style={styles.dockOrtaYuva} collapsable={false}>
             <Animated.View style={{ transform: [{ scale: olcekAnim }] }}>
               <Animated.View
                 style={[

@@ -2,12 +2,11 @@
 
 ## Tarih ve Özet
 
-**Tarih:** 2026-12-01 20:46 (+03:00)
+**Tarih:** 2026-12-01 20:50 (+03:00)
 
-- `mobil/src/theme.ts` ve `mobil/src/styles.ts` Airbnb × Tesla monokrom tasarım çizgisine geçirildi (`#FFFFFF` / `#060709` zeminler, `#171A20` / `#FFFFFF` yüksek kontrastlı aksiyon butonları, Titanyum / Mercan `#FF385C` / Safir `#3E6AE1` mod imzaları).
-- Deprecated `experimentalBlurMethod` prop'u kaldırılıp `App.tsx` ana ekran kapsayıcısı `BlurTargetView` ile sarıldı; `AltMenuDock.tsx` ve `BottomSheetKapsayici.tsx` içinde `blurTarget` + `blurMethod="dimezisBlurView"` kullanılarak Android'de sıfır uyarılı canlı blur sağlandı.
-- `AltMenuDock.tsx` arka cam katmanı (`overflow: 'hidden'`) ve ön etkileşim katmanı (`overflow: 'visible'`) olarak ikiye ayrıldı; orta çekirdek butonun üstten kırpılması tamamen giderildi ve `Animated.spring` ile modlara göre köşe geometrisi (`20` / `28` / `15`) dönüşen yapı kuruldu.
-- Üst başlık alanı (`fontSize: 28`, keskin tipografi), yatay filtre çipleri ve görsel gürültüsü azaltılmış ferah kartlar (`padding: 20`) güncellendi.
+- Android'de `BlurView` katmanının alt menü ikonlarını ve orta çekirdeği örtmesini engellemek için `AltMenuDock` katman sırası (`LinearGradient` `zIndex: 1, elevation: 0` -> cam arka katman `zIndex: 2, elevation: 2` -> ön etkileşim katmanı `zIndex: 20, elevation: 10, collapsable: false` -> orta çekirdek `zIndex: 30, elevation: 14`) yeniden düzenlendi.
+- `BottomSheetKapsayici` içinde arka `BlurView` karartması `zIndex: 1, elevation: 0` ile en alta, modal gövdesi ise `zIndex: 10, elevation: 12, collapsable: false` ile üste sabitlendi.
+- `App.tsx` içinde `<AltMenuDock>` bileşeninin `<BlurTargetView>` dışında kardeş (sibling) olarak render edilmesi doğrulandı.
 
 ## Doğrulama
 
@@ -16,14 +15,7 @@
 
 ## Değişen Dosyalar
 
-- `mobil/App.tsx`
-- `mobil/src/theme.ts`
 - `mobil/src/styles.ts`
 - `mobil/src/components/AltMenuDock.tsx`
 - `mobil/src/components/BottomSheetKapsayici.tsx`
-- `mobil/src/components/KartlarSekmesi.tsx`
-- `mobil/src/components/GecmisSekmesi.tsx`
-- `mobil/src/components/KartDetayModali.tsx`
-- `mobil/src/components/YeniKartModali.tsx`
-- `ortak/PROJE_DURUMU.md`
 - `SON_DEGISIKLIK.md`

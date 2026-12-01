@@ -40,7 +40,7 @@ export function BottomSheetKapsayici({
           style={{ flex: 1 }}
         />
       </Pressable>
-      <View style={styles.modalKutu}>
+      <View style={styles.modalKutu} collapsable={false}>
         <View style={styles.cekmeTutacagi} />
         {children}
       </View>
