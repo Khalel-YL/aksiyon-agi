@@ -14,9 +14,11 @@ import {
   PanelKodOnizleme,
   PanelUyesi,
   SapkaKodu,
+  TopluTahsilatOzeti,
 } from '../types';
 import {
   birimEtiketiTemizle,
+  ibanTemizle,
   kalipBilgisi,
   rastgelePanelKodu,
 } from '../utils/helpers';
@@ -211,7 +213,9 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
     const panelIdleri = uyelikler.map((u) => u.panel_id);
     const { data: panelSatirlari, error: pHata } = await supabase
       .from('paneller')
-      .select('id, panel_kodu, ad, bag_tipi, etiket_basligi')
+      .select(
+        'id, panel_kodu, ad, bag_tipi, etiket_basligi, varsayilan_iban, varsayilan_alici_adi, varsayilan_banka_adi'
+      )
       .in('id', panelIdleri)
       .eq('aktif_mi', true)
       .order('olusturulma_tarihi', { ascending: false });
@@ -226,6 +230,9 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
         ad: p.ad,
         bag_tipi: (p.bag_tipi as BagTipi) ?? 'ortak_havuz',
         etiket_basligi: p.etiket_basligi ?? null,
+        varsayilan_iban: p.varsayilan_iban ?? null,
+        varsayilan_alici_adi: p.varsayilan_alici_adi ?? null,
+        varsayilan_banka_adi: p.varsayilan_banka_adi ?? null,
         rol: u?.rol ?? 'katilimci',
         sapka_etiketi: u?.sapka_etiketi ?? '',
       };
@@ -275,7 +282,7 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
   const { data: kartVerisi, error: kartHata } = await supabase
     .from('kartlar')
     .select(
-      'id, panel_id, gonderen_kullanici_id, hedef_kullanici_id, kalip, durum, baslik, aciklama, tutar, para_birimi, olusturulma_tarihi'
+      'id, panel_id, gonderen_kullanici_id, hedef_kullanici_id, kalip, durum, baslik, aciklama, tutar, para_birimi, iban, alici_adi, banka_adi, vade_tarihi, odeme_aciklamasi, toplu_dagitim_id, olusturulma_tarihi'
     )
     .order('olusturulma_tarihi', { ascending: false });
 
@@ -362,6 +369,7 @@ export async function kartDuzeltmeAc(kart: KartKaydi, kullaniciId: string) {
 }
 
 export async function yeniKartEkle(girdi: YeniKartGirdisi, kullaniciId: string) {
+  const temizIban = ibanTemizle(girdi.iban) || null;
   const { data: olusanKart, error: ekleHata } = await supabase
     .from('kartlar')
     .insert({
@@ -375,6 +383,17 @@ export async function yeniKartEkle(girdi: YeniKartGirdisi, kullaniciId: string) 
       aciklama: girdi.aciklama,
       tutar: girdi.tutar,
       para_birimi: 'TRY',
+      iban: girdi.kalip === 'tahsilat_odeme' ? temizIban : null,
+      alici_adi:
+        girdi.kalip === 'tahsilat_odeme' ? girdi.aliciAdi?.trim() || null : null,
+      banka_adi:
+        girdi.kalip === 'tahsilat_odeme' ? girdi.bankaAdi?.trim() || null : null,
+      vade_tarihi:
+        girdi.kalip === 'tahsilat_odeme' ? girdi.vadeTarihi || null : null,
+      odeme_aciklamasi:
+        girdi.kalip === 'tahsilat_odeme'
+          ? girdi.odemeAciklamasi?.trim() || girdi.baslik
+          : null,
       suresi_dolunca_kilitle: false,
       kismi_islem_acik_mi: false,
       anonim_mi: false,
@@ -480,4 +499,78 @@ export async function kodaGoreKatilRpc(girdi: PaneleKatilGirdisi) {
   if (error) throw new Error(error.message);
   const katilan = Array.isArray(data) ? data[0] : data;
   return katilan?.panel_adi ?? katilan?.ad ?? girdi.kod;
+}
+
+export async function panelTahsilatBilgisiGuncelleRpc(
+  panelId: string,
+  iban: string,
+  aliciAdi: string,
+  bankaAdi: string
+) {
+  const { data, error } = await supabase.rpc('panel_tahsilat_bilgisi_guncelle', {
+    p_panel_id: panelId,
+    p_iban: ibanTemizle(iban) || null,
+    p_alici_adi: aliciAdi.trim() || null,
+    p_banka_adi: bankaAdi.trim() || null,
+  });
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export interface TopluTahsilatGirdisi {
+  panelId: string;
+  hedefKullaniciIdleri: string[];
+  baslik: string;
+  aciklama: string | null;
+  tutar: number;
+  paraBirimi?: string;
+  iban?: string | null;
+  aliciAdi?: string | null;
+  bankaAdi?: string | null;
+  vadeTarihi?: string | null;
+}
+
+export async function topluTahsilatKartiOlusturRpc(
+  girdi: TopluTahsilatGirdisi
+): Promise<{ olusturulanAdet: number; topluDagitimId: string }> {
+  const { data, error } = await supabase.rpc('toplu_tahsilat_karti_olustur', {
+    p_panel_id: girdi.panelId,
+    p_hedef_kullanici_idleri: girdi.hedefKullaniciIdleri,
+    p_baslik: girdi.baslik,
+    p_aciklama: girdi.aciklama,
+    p_tutar: girdi.tutar,
+    p_para_birimi: girdi.paraBirimi ?? 'TRY',
+    p_iban: ibanTemizle(girdi.iban) || null,
+    p_alici_adi: girdi.aliciAdi?.trim() || null,
+    p_banka_adi: girdi.bankaAdi?.trim() || null,
+    p_vade_tarihi: girdi.vadeTarihi || null,
+  });
+  if (error) throw new Error(error.message);
+  const satir = Array.isArray(data) ? data[0] : data;
+  return {
+    olusturulanAdet: Number(satir?.olusturulan_adet ?? 0),
+    topluDagitimId: String(satir?.toplu_dagitim_id ?? ''),
+  };
+}
+
+export async function panelTahsilatOzetiGetirRpc(
+  panelId: string
+): Promise<TopluTahsilatOzeti[]> {
+  const { data, error } = await supabase.rpc('panel_tahsilat_ozeti_getir', {
+    p_panel_id: panelId,
+  });
+  if (error) throw new Error(error.message);
+  return (Array.isArray(data) ? data : []).map((s: any) => ({
+    toplu_dagitim_id: String(s.toplu_dagitim_id),
+    baslik: String(s.baslik ?? ''),
+    vade_tarihi: s.vade_tarihi ?? null,
+    olusturma_tarihi: String(s.olusturma_tarihi ?? ''),
+    toplam_kisi: Number(s.toplam_kisi ?? 0),
+    tamamlanan_kisi: Number(s.tamamlanan_kisi ?? 0),
+    teyit_bekleyen_kisi: Number(s.teyit_bekleyen_kisi ?? 0),
+    bekleyen_kisi: Number(s.bekleyen_kisi ?? 0),
+    toplam_tutar: Number(s.toplam_tutar ?? 0),
+    tahsil_edilen_tutar: Number(s.tahsil_edilen_tutar ?? 0),
+    para_birimi: String(s.para_birimi ?? 'TRY'),
+  }));
 }

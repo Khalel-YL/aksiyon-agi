@@ -1,5 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { ComponentRef, RefObject, useMemo } from 'react';
+import * as Clipboard from 'expo-clipboard';
+import * as Haptics from 'expo-haptics';
+import React, {
+  ComponentRef,
+  RefObject,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { UygulamaStilleri } from '../styles';
 import { KALIP_GORSELLERI, Tema } from '../theme';
@@ -12,13 +21,17 @@ import {
   PanelGorunumu,
 } from '../types';
 import {
+  ibanBicimle,
+  ibanTemizle,
   kalipBilgisi,
   karsiTarafOnayiBekleniyorMu,
   kisiAdiBul,
   kisiAdiVeEtiketiBul,
   panelAdiBul,
+  tarihKisaBicimle,
   tarihSaatBicimle,
   tutarBicimle,
+  vadeDurumuHesapla,
 } from '../utils/helpers';
 import { BottomSheetKapsayici } from './BottomSheetKapsayici';
 
@@ -53,12 +66,55 @@ export function KartDetayModali({
   onKartIslemYap,
   onDuzeltmeKaydiAc,
 }: KartDetayModaliProps) {
+  const [kopyalananAlan, setKopyalananAlan] = useState<
+    'iban' | 'alici' | 'aciklama' | null
+  >(null);
+  const kopyaZamanlayiciRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    setKopyalananAlan(null);
+    return () => {
+      if (kopyaZamanlayiciRef.current) {
+        clearTimeout(kopyaZamanlayiciRef.current);
+      }
+    };
+  }, [kart?.id]);
+
   const kartHareketleri = useMemo(() => {
     if (!kart) return [];
     return hareketler.filter((h) => h.kart_id === kart.id);
   }, [kart, hareketler]);
 
   if (!kart || !kullanici) return null;
+
+  const panoyaKopyala = async (
+    alan: 'iban' | 'alici' | 'aciklama',
+    metin: string
+  ) => {
+    if (!metin.trim()) return;
+    await Clipboard.setStringAsync(metin.trim());
+    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setKopyalananAlan(alan);
+    if (kopyaZamanlayiciRef.current) {
+      clearTimeout(kopyaZamanlayiciRef.current);
+    }
+    kopyaZamanlayiciRef.current = setTimeout(() => {
+      setKopyalananAlan(null);
+    }, 2000);
+  };
+
+  const odemeBilgisiVarMi =
+    kart.kalip === 'tahsilat_odeme' &&
+    Boolean(
+      kart.iban?.trim() ||
+        kart.alici_adi?.trim() ||
+        kart.banka_adi?.trim() ||
+        kart.odeme_aciklamasi?.trim()
+    );
+  const vadeBilgisi =
+    kart.kalip === 'tahsilat_odeme' && kart.vade_tarihi
+      ? vadeDurumuHesapla(kart.vade_tarihi)
+      : null;
 
   const bilgi = kalipBilgisi(kart.kalip);
   const gorsel = KALIP_GORSELLERI[kart.kalip];
@@ -134,6 +190,217 @@ export function KartDetayModali({
           </Text>
         )}
 
+        {odemeBilgisiVarMi ? (
+          <View
+            style={{
+              backgroundColor: tema.ikincilYuzey,
+              borderWidth: 1,
+              borderColor: tema.sinir,
+              borderRadius: 18,
+              padding: 14,
+              marginBottom: 14,
+              gap: 10,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <View
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+              >
+                <Ionicons
+                  name="wallet-outline"
+                  size={16}
+                  color={tema.metin}
+                />
+                <Text
+                  style={{
+                    fontSize: 13.5,
+                    fontWeight: '700',
+                    color: tema.metin,
+                  }}
+                >
+                  Ödeme Bilgileri
+                </Text>
+              </View>
+              {kart.banka_adi ? (
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: '600',
+                    color: tema.solukMetin,
+                  }}
+                >
+                  {kart.banka_adi}
+                </Text>
+              ) : null}
+            </View>
+
+            {kart.iban ? (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  paddingTop: 8,
+                  borderTopWidth: 1,
+                  borderTopColor: tema.sinir,
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.detayEtiket}>IBAN</Text>
+                  <Text
+                    style={{
+                      fontSize: 13.5,
+                      fontWeight: '700',
+                      color: tema.metin,
+                      marginTop: 2,
+                    }}
+                  >
+                    {ibanBicimle(kart.iban)}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    borderRadius: 999,
+                    backgroundColor:
+                      kopyalananAlan === 'iban'
+                        ? tema.basariYumusak
+                        : tema.kart,
+                    borderWidth: 1,
+                    borderColor:
+                      kopyalananAlan === 'iban' ? tema.basari : tema.sinir,
+                  }}
+                  onPress={() =>
+                    panoyaKopyala('iban', ibanTemizle(kart.iban))
+                  }
+                >
+                  <Text
+                    style={{
+                      fontSize: 11.5,
+                      fontWeight: '700',
+                      color:
+                        kopyalananAlan === 'iban'
+                          ? tema.basari
+                          : tema.metin,
+                    }}
+                  >
+                    {kopyalananAlan === 'iban' ? 'Kopyalandı ✓' : 'Kopyala'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+
+            {kart.alici_adi ? (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  paddingTop: 8,
+                  borderTopWidth: 1,
+                  borderTopColor: tema.sinir,
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.detayEtiket}>Alıcı Adı</Text>
+                  <Text style={[styles.detayDeger, { marginTop: 2 }]}>
+                    {kart.alici_adi}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    borderRadius: 999,
+                    backgroundColor:
+                      kopyalananAlan === 'alici'
+                        ? tema.basariYumusak
+                        : tema.kart,
+                    borderWidth: 1,
+                    borderColor:
+                      kopyalananAlan === 'alici' ? tema.basari : tema.sinir,
+                  }}
+                  onPress={() => panoyaKopyala('alici', kart.alici_adi ?? '')}
+                >
+                  <Text
+                    style={{
+                      fontSize: 11.5,
+                      fontWeight: '700',
+                      color:
+                        kopyalananAlan === 'alici'
+                          ? tema.basari
+                          : tema.metin,
+                    }}
+                  >
+                    {kopyalananAlan === 'alici' ? 'Kopyalandı ✓' : 'Kopyala'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                paddingTop: 8,
+                borderTopWidth: 1,
+                borderTopColor: tema.sinir,
+              }}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={styles.detayEtiket}>Ödeme Açıklaması</Text>
+                <Text style={[styles.detayDeger, { marginTop: 2 }]}>
+                  {kart.odeme_aciklamasi?.trim() || kart.baslik}
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 999,
+                  backgroundColor:
+                    kopyalananAlan === 'aciklama'
+                      ? tema.basariYumusak
+                      : tema.kart,
+                  borderWidth: 1,
+                  borderColor:
+                    kopyalananAlan === 'aciklama' ? tema.basari : tema.sinir,
+                }}
+                onPress={() =>
+                  panoyaKopyala(
+                    'aciklama',
+                    kart.odeme_aciklamasi?.trim() || kart.baslik
+                  )
+                }
+              >
+                <Text
+                  style={{
+                    fontSize: 11.5,
+                    fontWeight: '700',
+                    color:
+                      kopyalananAlan === 'aciklama'
+                        ? tema.basari
+                        : tema.metin,
+                  }}
+                >
+                  {kopyalananAlan === 'aciklama' ? 'Kopyalandı ✓' : 'Kopyala'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : null}
+
         <View style={styles.detayBilgiKutu}>
           <View style={styles.detayBilgiSatir}>
             <Text style={styles.detayEtiket}>Panel</Text>
@@ -171,6 +438,24 @@ export function KartDetayModali({
               {tarihSaatBicimle(kart.olusturulma_tarihi)}
             </Text>
           </View>
+          {kart.vade_tarihi ? (
+            <View style={styles.detayBilgiSatir}>
+              <Text style={styles.detayEtiket}>Son Ödeme</Text>
+              <Text
+                style={[
+                  styles.detayDeger,
+                  vadeBilgisi?.geciktiMi && !tamamlandi
+                    ? { color: tema.hata }
+                    : vadeBilgisi?.bugunMu && !tamamlandi
+                    ? { color: tema.uyari }
+                    : undefined,
+                ]}
+              >
+                {tarihKisaBicimle(kart.vade_tarihi)}
+                {vadeBilgisi && !tamamlandi ? ` (${vadeBilgisi.etiket})` : ''}
+              </Text>
+            </View>
+          ) : null}
         </View>
 
         <View style={{ marginBottom: 16 }}>
@@ -210,6 +495,10 @@ export function KartDetayModali({
                 >
                   {mesgul
                     ? 'Kaydediliyor...'
+                    : kart.kalip === 'tahsilat_odeme'
+                    ? teyitBekliyor
+                      ? 'Ödemeyi Onayla'
+                      : 'Ödemeyi Yaptım · Teyit İste'
                     : bilgi.kritikMi && !teyitBekliyor
                     ? 'Teyit Adımına Al'
                     : teyitBekliyor

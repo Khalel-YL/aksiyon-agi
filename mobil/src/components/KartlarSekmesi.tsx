@@ -17,8 +17,10 @@ import {
   karsiTarafOnayiBekleniyorMu,
   kisiAdiVeEtiketiBul,
   panelAdiBul,
+  tarihKisaBicimle,
   tarihSaatBicimle,
   tutarBicimle,
+  vadeDurumuHesapla,
 } from '../utils/helpers';
 
 interface KartlarSekmesiProps {
@@ -268,9 +270,47 @@ export function KartlarSekmesi({
                 {kart.baslik}
               </Text>
               {kart.tutar !== null && kart.tutar !== undefined ? (
-                <Text style={styles.tutarVurgu}>
-                  {tutarBicimle(kart.tutar, kart.para_birimi)}
-                </Text>
+                <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                  <Text style={styles.tutarVurgu}>
+                    {tutarBicimle(kart.tutar, kart.para_birimi)}
+                  </Text>
+                  {kart.kalip === 'tahsilat_odeme' &&
+                  !tamamlandi &&
+                  kart.vade_tarihi
+                    ? (() => {
+                        const vade = vadeDurumuHesapla(kart.vade_tarihi);
+                        if (!vade) return null;
+                        return (
+                          <View
+                            style={{
+                              paddingHorizontal: 8,
+                              paddingVertical: 3,
+                              borderRadius: 999,
+                              backgroundColor: vade.geciktiMi
+                                ? tema.hataYumusak
+                                : vade.bugunMu
+                                ? tema.uyariYumusak
+                                : tema.ikincilYuzey,
+                            }}
+                          >
+                            <Text
+                              style={{
+                                fontSize: 11,
+                                fontWeight: '700',
+                                color: vade.geciktiMi
+                                  ? tema.hata
+                                  : vade.bugunMu
+                                  ? tema.uyari
+                                  : tema.solukMetin,
+                              }}
+                            >
+                              {vade.etiket} • {tarihKisaBicimle(kart.vade_tarihi)}
+                            </Text>
+                          </View>
+                        );
+                      })()
+                    : null}
+                </View>
               ) : null}
             </View>
 
@@ -324,6 +364,10 @@ export function KartlarSekmesi({
                     >
                       {mesgul
                         ? 'Kaydediliyor...'
+                        : kart.kalip === 'tahsilat_odeme'
+                        ? teyitBekliyor
+                          ? 'Ödemeyi Onayla'
+                          : 'Ödemeyi Yaptım · Teyit İste'
                         : bilgi.kritikMi && !teyitBekliyor
                         ? 'Teyit Adımına Al'
                         : teyitBekliyor

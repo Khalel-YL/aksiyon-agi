@@ -136,3 +136,94 @@ export const karsiTarafOnayiBekleniyorMu = (
   );
   return sonTeyitHareketi?.yapan_kullanici_id === kullaniciId;
 };
+
+export const panelYoneticiMi = (rol?: string | null): boolean =>
+  rol === 'sahip' || rol === 'yonetici';
+
+export const ibanTemizle = (iban?: string | null): string =>
+  (iban ?? '').replace(/\s+/g, '').toUpperCase();
+
+export const ibanBicimle = (iban?: string | null): string => {
+  const temiz = ibanTemizle(iban);
+  if (!temiz) return '';
+  return temiz.replace(/(.{4})/g, '$1 ').trim();
+};
+
+export const trIbanGecerliMi = (iban?: string | null): boolean => {
+  const temiz = ibanTemizle(iban);
+  return /^TR\d{24}$/.test(temiz);
+};
+
+export const vadeHizliTarihUret = (
+  secenek: '3_gun' | '7_gun' | 'ay_sonu'
+): string => {
+  const bugun = new Date();
+  let hedef: Date;
+  if (secenek === '3_gun') {
+    hedef = new Date(bugun.getFullYear(), bugun.getMonth(), bugun.getDate() + 3);
+  } else if (secenek === '7_gun') {
+    hedef = new Date(bugun.getFullYear(), bugun.getMonth(), bugun.getDate() + 7);
+  } else {
+    hedef = new Date(bugun.getFullYear(), bugun.getMonth() + 1, 0);
+  }
+  const yil = hedef.getFullYear();
+  const ay = String(hedef.getMonth() + 1).padStart(2, '0');
+  const gun = String(hedef.getDate()).padStart(2, '0');
+  return `${yil}-${ay}-${gun}`;
+};
+
+export const vadeDurumuHesapla = (
+  vadeTarihi?: string | null
+): { etiket: string; geciktiMi: boolean; bugunMu: boolean } | null => {
+  if (!vadeTarihi || !vadeTarihi.trim()) return null;
+  const parca = vadeTarihi.trim().slice(0, 10).split('-');
+  if (parca.length !== 3) return null;
+  const [yil, ay, gun] = parca.map(Number);
+  if (!yil || !ay || !gun) return null;
+
+  const bugun = new Date();
+  const bugunBaslangic = new Date(
+    bugun.getFullYear(),
+    bugun.getMonth(),
+    bugun.getDate()
+  );
+  const vadeBaslangic = new Date(yil, ay - 1, gun);
+  const farkGun = Math.round(
+    (vadeBaslangic.getTime() - bugunBaslangic.getTime()) / (1000 * 60 * 60 * 24)
+  );
+
+  if (farkGun < 0) {
+    return {
+      etiket: `${Math.abs(farkGun)} gün gecikti`,
+      geciktiMi: true,
+      bugunMu: false,
+    };
+  }
+  if (farkGun === 0) {
+    return {
+      etiket: 'Bugün son gün',
+      geciktiMi: false,
+      bugunMu: true,
+    };
+  }
+  return {
+    etiket: `${farkGun} gün kaldı`,
+    geciktiMi: false,
+    bugunMu: false,
+  };
+};
+
+export const tarihKisaBicimle = (tarih?: string | null): string => {
+  if (!tarih || !tarih.trim()) return '';
+  const parca = tarih.trim().slice(0, 10).split('-');
+  if (parca.length === 3) {
+    const [yil, ay, gun] = parca.map(Number);
+    if (yil && ay && gun) {
+      const d = new Date(yil, ay - 1, gun);
+      return d.toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' });
+    }
+  }
+  const d = new Date(tarih);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' });
+};

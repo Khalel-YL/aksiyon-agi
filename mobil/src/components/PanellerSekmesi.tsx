@@ -12,7 +12,11 @@ import {
   SAPKA_SECENEKLERI,
   SapkaFiltresi,
 } from '../types';
-import { rolEtiketiBul, sapkaVeyaBirimEtiketiGoster } from '../utils/helpers';
+import {
+  panelYoneticiMi,
+  rolEtiketiBul,
+  sapkaVeyaBirimEtiketiGoster,
+} from '../utils/helpers';
 
 interface PanellerSekmesiProps {
   paneller: PanelGorunumu[];
@@ -26,6 +30,7 @@ interface PanellerSekmesiProps {
   onKodIleKatilAc: () => void;
   onPanelSec: (panelId: string) => void;
   onPanelUyeleriAc: (panel: PanelGorunumu) => void;
+  onPanelIbanAc: (panel: PanelGorunumu) => void;
   onPanelKoduPaylas: (panel: PanelGorunumu) => void;
   onModSifirla: () => void;
 }
@@ -42,6 +47,7 @@ export function PanellerSekmesi({
   onKodIleKatilAc,
   onPanelSec,
   onPanelUyeleriAc,
+  onPanelIbanAc,
   onPanelKoduPaylas,
   onModSifirla,
 }: PanellerSekmesiProps) {
@@ -171,6 +177,8 @@ export function PanellerSekmesi({
 
           {filtrelenmisPaneller.map((panel) => {
             const yildizMi = panel.bag_tipi === 'yildiz_panel';
+            const yoneticiMi = panelYoneticiMi(panel.rol);
+            const ibanKayitliMi = Boolean(panel.varsayilan_iban?.trim());
             const sapkaVeyaBirim = sapkaVeyaBirimEtiketiGoster(
               panel.sapka_etiketi
             );
@@ -184,33 +192,63 @@ export function PanellerSekmesi({
                 onPress={() => onPanelSec(panel.id)}
               >
                 <View style={styles.kartUst}>
-                  <View
-                    style={[
-                      styles.bagTipiRozet,
-                      yildizMi ? styles.yildizRozet : styles.ortakHavuzRozet,
-                    ]}
-                  >
-                    <Ionicons
-                      name={
-                        yildizMi ? 'shield-checkmark-outline' : 'people-outline'
-                      }
-                      size={13}
-                      color={
-                        yildizMi
-                          ? styles.yildizRozetYazi.color
-                          : styles.ortakHavuzRozetYazi.color
-                      }
-                    />
-                    <Text
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', flex: 1 }}>
+                    <View
                       style={[
-                        styles.bagTipiRozetYazi,
-                        yildizMi
-                          ? styles.yildizRozetYazi
-                          : styles.ortakHavuzRozetYazi,
+                        styles.bagTipiRozet,
+                        yildizMi ? styles.yildizRozet : styles.ortakHavuzRozet,
                       ]}
                     >
-                      {BAG_TIPI_ETIKETLERI[panel.bag_tipi] ?? panel.bag_tipi}
-                    </Text>
+                      <Ionicons
+                        name={
+                          yildizMi ? 'shield-checkmark-outline' : 'people-outline'
+                        }
+                        size={13}
+                        color={
+                          yildizMi
+                            ? styles.yildizRozetYazi.color
+                            : styles.ortakHavuzRozetYazi.color
+                        }
+                      />
+                      <Text
+                        style={[
+                          styles.bagTipiRozetYazi,
+                          yildizMi
+                            ? styles.yildizRozetYazi
+                            : styles.ortakHavuzRozetYazi,
+                        ]}
+                      >
+                        {BAG_TIPI_ETIKETLERI[panel.bag_tipi] ?? panel.bag_tipi}
+                      </Text>
+                    </View>
+                    {ibanKayitliMi ? (
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 4,
+                          paddingHorizontal: 8,
+                          paddingVertical: 3,
+                          borderRadius: 999,
+                          backgroundColor: tema.basariYumusak,
+                        }}
+                      >
+                        <Ionicons
+                          name="checkmark-circle-outline"
+                          size={12}
+                          color={tema.basari}
+                        />
+                        <Text
+                          style={{
+                            fontSize: 11,
+                            fontWeight: '600',
+                            color: tema.basari,
+                          }}
+                        >
+                          IBAN Kayıtlı
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
                   <Text style={styles.panelEtiket}>
                     {acikSayi > 0 ? `${acikSayi} açık kart` : 'Açık kart yok'}
@@ -234,7 +272,23 @@ export function PanellerSekmesi({
                     />
                     <Text style={styles.panelEtiket}>Akışı filtrele</Text>
                   </View>
-                  <View style={styles.panelButonGrubu}>
+                  <View style={[styles.panelButonGrubu, { flexWrap: 'wrap', justifyContent: 'flex-end' }]}>
+                    {yoneticiMi ? (
+                      <TouchableOpacity
+                        style={styles.uyelerButon}
+                        onPress={(e) => {
+                          e.stopPropagation?.();
+                          onPanelIbanAc(panel);
+                        }}
+                      >
+                        <Ionicons
+                          name="wallet-outline"
+                          size={14}
+                          color={ibanKayitliMi ? tema.basari : tema.vurgu}
+                        />
+                        <Text style={styles.uyelerButonYazi}>IBAN</Text>
+                      </TouchableOpacity>
+                    ) : null}
                     <TouchableOpacity
                       style={styles.uyelerButon}
                       onPress={(e) => {

@@ -36,6 +36,9 @@ export interface PanelGorunumu {
   ad: string;
   bag_tipi: BagTipi;
   etiket_basligi?: string | null;
+  varsayilan_iban?: string | null;
+  varsayilan_alici_adi?: string | null;
+  varsayilan_banka_adi?: string | null;
   rol: string;
   sapka_etiketi: string;
 }
@@ -79,7 +82,27 @@ export interface KartKaydi {
   aciklama: string | null;
   tutar: number | null;
   para_birimi: string;
+  iban?: string | null;
+  alici_adi?: string | null;
+  banka_adi?: string | null;
+  vade_tarihi?: string | null;
+  odeme_aciklamasi?: string | null;
+  toplu_dagitim_id?: string | null;
   olusturulma_tarihi: string;
+}
+
+export interface TopluTahsilatOzeti {
+  toplu_dagitim_id: string;
+  baslik: string;
+  vade_tarihi: string | null;
+  olusturma_tarihi: string;
+  toplam_kisi: number;
+  tamamlanan_kisi: number;
+  teyit_bekleyen_kisi: number;
+  bekleyen_kisi: number;
+  toplam_tutar: number;
+  tahsil_edilen_tutar: number;
+  para_birimi: string;
 }
 
 export interface HareketKaydi {

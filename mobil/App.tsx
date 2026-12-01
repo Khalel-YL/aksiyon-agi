@@ -20,6 +20,7 @@ import {
   KodaGoreKatilModali,
   PaneleKatilGirdisi,
 } from './src/components/KodaGoreKatilModali';
+import { PanelIbanModali } from './src/components/PanelIbanModali';
 import { PanellerSekmesi } from './src/components/PanellerSekmesi';
 import { PanelUyeleriModali } from './src/components/PanelUyeleriModali';
 import {
@@ -37,6 +38,8 @@ import {
   kullaniciProfiliGetirVeyaOlustur,
   kullaniciVerileriniGetir,
   telefonIleGirisVeyaKayit,
+  TopluTahsilatGirdisi,
+  topluTahsilatKartiOlusturRpc,
   yeniKartEkle,
   yeniPanelEkle,
 } from './src/services/veriServisi';
@@ -89,6 +92,7 @@ export default function App() {
   const [yeniPanelModalAcik, setYeniPanelModalAcik] = useState(false);
   const [katilModalAcik, setKatilModalAcik] = useState(false);
   const [uyelerModaliPaneli, setUyelerModaliPaneli] = useState<PanelGorunumu | null>(null);
+  const [ibanModaliPaneli, setIbanModaliPaneli] = useState<PanelGorunumu | null>(null);
   const [detayKartId, setDetayKartId] = useState<string | null>(null);
   const [hesapModaliAcik, setHesapModaliAcik] = useState(false);
 
@@ -238,6 +242,7 @@ export default function App() {
     setYeniPanelModalAcik(false);
     setKatilModalAcik(false);
     setUyelerModaliPaneli(null);
+    setIbanModaliPaneli(null);
     setDetayKartId(null);
     setDurumNotu('');
   };
@@ -291,6 +296,25 @@ export default function App() {
       setYeniKartAcikMi(false);
       setAktifSekme('gelenler');
       await verileriYukle(kullanici);
+    } finally {
+      setYukleniyor(false);
+    }
+  };
+
+  const topluTahsilatKaydet = async (girdi: TopluTahsilatGirdisi) => {
+    if (!kullanici) {
+      throw new Error('Aktif kullanıcı oturumu bulunamadı.');
+    }
+    setYukleniyor(true);
+    try {
+      const sonuc = await topluTahsilatKartiOlusturRpc(girdi);
+      setYeniKartAcikMi(false);
+      setAktifSekme('gelenler');
+      setDurumNotu(
+        `${sonuc.olusturulanAdet} kişiye "${girdi.baslik}" tahsilat kartı gönderildi.`
+      );
+      await verileriYukle(kullanici);
+      return sonuc;
     } finally {
       setYukleniyor(false);
     }
@@ -481,6 +505,7 @@ export default function App() {
                   setAktifSekme('gelenler');
                 }}
                 onPanelUyeleriAc={(panel) => setUyelerModaliPaneli(panel)}
+                onPanelIbanAc={(panel) => setIbanModaliPaneli(panel)}
                 onPanelKoduPaylas={panelKoduPaylas}
                 onModSifirla={() => setGorunumModu('tumu')}
               />
@@ -538,6 +563,7 @@ export default function App() {
         styles={styles}
         onKapat={() => setYeniKartAcikMi(false)}
         onKaydet={yeniKartKaydet}
+        onTopluTahsilatOlustur={topluTahsilatKaydet}
       />
 
       <YeniPanelModali
@@ -567,6 +593,20 @@ export default function App() {
         tema={tema}
         styles={styles}
         onKapat={() => setUyelerModaliPaneli(null)}
+      />
+
+      <PanelIbanModali
+        panel={ibanModaliPaneli}
+        tema={tema}
+        styles={styles}
+        blurTargetRef={blurTargetRef}
+        onKapat={() => setIbanModaliPaneli(null)}
+        onGuncellendi={async (mesaj) => {
+          setDurumNotu(mesaj);
+          if (kullanici) {
+            await verileriYukle(kullanici);
+          }
+        }}
       />
 
       <BottomSheetKapsayici
