@@ -2,12 +2,11 @@
 
 ## Tarih ve Özet
 - **Tarih:** 2026-12-01
-- **Enum Düzeltmesi (`supabase/06_sureli_qr_ve_link_davetleri.sql`):** `sureli_davet_ile_katil` fonksiyonunda `panel_rolu` enum'ına uygun olmayan `'uye'` rolü yerine geçerli `'katilimci'` rolü kullanıldı.
-- **Dönüş Tipi Eşitlemesi:** `davet_onizleme_getir` (`v_panel.bag_tipi::text` dahil) ve `sureli_davet_ile_katil` fonksiyonlarındaki `RETURN QUERY SELECT` ifadeleri `RETURNS TABLE` tipleriyle açık cast'lerle birebir eşitlendi.
-- **Eski Şema NOT NULL Koruması:** `panel_davetleri` tablosunda eski şemadan kalabilecek `olusturan_kullanici_id` ve benzeri fazladan `NOT NULL` sütunlar için otomatik `DROP NOT NULL` bloğu eklendi.
+- **SQL Sözdizimi Düzeltmesi (`supabase/06_sureli_qr_ve_link_davetleri.sql`):** PL/pgSQL kayıt alanlarında `42601: syntax error at or near "::"` hatasına yol açan `::` tip dönüşümleri `CAST(... AS ...)` formatına çevrildi (`davet_onizleme_getir`, `sureli_davet_ile_katil` ve `sureli_davet_olustur`).
+- **Doğrulama:** Dosyada kalan `::` operatörü olmadığı kontrol edildi.
 
 ## Doğrulama
-- İstemci TypeScript dosyalarında değişiklik yapılmadı; önceki `npx tsc --noEmit` kontrolü 0 hata ile geçmiştir.
+- `Select-String` ile `supabase/06_sureli_qr_ve_link_davetleri.sql` içinde `::` kullanımı kalmadığı doğrulandı.
 - `git status` kontrolünde `.env` ve `mobil/.env` dosyalarının sahnelenmediği doğrulandı.
 
 ## Değişen Dosyalar

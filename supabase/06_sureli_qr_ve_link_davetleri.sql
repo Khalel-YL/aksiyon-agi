@@ -147,7 +147,7 @@ BEGIN
     v_deneme := v_deneme + 1;
     v_kod := 'DVT-';
     FOR v_i IN 1..6 LOOP
-      v_kod := v_kod || substr(v_karakterler, 1 + floor(random() * length(v_karakterler))::integer, 1);
+      v_kod := v_kod || substr(v_karakterler, 1 + CAST(floor(random() * length(v_karakterler)) AS integer), 1);
     END LOOP;
 
     EXIT WHEN NOT EXISTS (
@@ -445,17 +445,17 @@ BEGIN
   INTO v_zaten_uye;
 
   RETURN QUERY SELECT
-    v_davet.davet_kodu::text,
-    v_panel.id::uuid,
-    v_panel.ad::text,
-    v_panel.bag_tipi::text,
-    v_davet.etiket::text,
-    v_davet.bitis_tarihi::timestamptz,
-    v_davet.maks_kullanim::integer,
-    v_davet.kullanim_sayisi::integer,
-    v_zorunlu::boolean,
-    v_panel.etiket_basligi::text,
-    v_zaten_uye::boolean;
+    CAST(v_davet.davet_kodu AS text),
+    CAST(v_panel.id AS uuid),
+    CAST(v_panel.ad AS text),
+    CAST(v_panel.bag_tipi AS text),
+    CAST(v_davet.etiket AS text),
+    CAST(v_davet.bitis_tarihi AS timestamptz),
+    CAST(v_davet.maks_kullanim AS integer),
+    CAST(v_davet.kullanim_sayisi AS integer),
+    CAST(v_zorunlu AS boolean),
+    CAST(v_panel.etiket_basligi AS text),
+    CAST(v_zaten_uye AS boolean);
 END;
 $$;
 
@@ -544,7 +544,7 @@ BEGIN
   LIMIT 1;
 
   IF v_mevcut_uyelik IS NOT NULL THEN
-    RETURN QUERY SELECT v_panel.id::uuid, v_panel.ad::text, true::boolean;
+    RETURN QUERY SELECT CAST(v_panel.id AS uuid), CAST(v_panel.ad AS text), CAST(true AS boolean);
     RETURN;
   END IF;
 
@@ -597,7 +597,7 @@ BEGIN
   SET kullanim_sayisi = kullanim_sayisi + 1
   WHERE pd.id = v_davet.id;
 
-  RETURN QUERY SELECT v_panel.id::uuid, v_panel.ad::text, false::boolean;
+  RETURN QUERY SELECT CAST(v_panel.id AS uuid), CAST(v_panel.ad AS text), CAST(false AS boolean);
 END;
 $$;
 
