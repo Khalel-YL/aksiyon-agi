@@ -352,6 +352,7 @@ export async function kartDurumuIlerlet(kart: KartKaydi, kullaniciId: string) {
     onay_tarihi: !teyitAdiminaAl && bilgi.kritikMi ? simdi : null,
   });
   if (hareketHata) throw new Error(hareketHata.message);
+  return teyitAdiminaAl ? ('teyit_istendi' as const) : ('tamamlandi' as const);
 }
 
 export async function kartDuzeltmeAc(kart: KartKaydi, kullaniciId: string) {
@@ -424,6 +425,8 @@ export async function yeniKartEkle(girdi: YeniKartGirdisi, kullaniciId: string) 
     onay_gerektirir_mi: false,
     karsi_onay_durumu: 'gerekmiyor',
   });
+
+  return olusanKart.id as string;
 }
 
 export async function yeniPanelEkle(girdi: YeniPanelGirdisi, kullaniciId: string) {

@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { BlurTargetView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import * as Linking from 'expo-linking';
+import * as Notifications from 'expo-notifications';
 import React, { ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   RefreshControl,
@@ -37,6 +38,13 @@ import {
   YeniPanelGirdisi,
   YeniPanelModali,
 } from './src/components/YeniPanelModali';
+import {
+  bildirimdenKartIdAl,
+  bildirimIsleyiciyiKur,
+  kullaniciPushTokeniniKaydet,
+  kullaniciPushTokeniniSil,
+  olayBildirimiTetikle,
+} from './src/services/bildirimServisi';
 import {
   kartDurumuIlerlet,
   kartDuzeltmeAc,
@@ -110,6 +118,7 @@ export default function App() {
   const [davetModaliPaneli, setDavetModaliPaneli] = useState<PanelGorunumu | null>(null);
   const [bekleyenDavetKodu, setBekleyenDavetKodu] = useState<string | null>(null);
   const [detayKartId, setDetayKartId] = useState<string | null>(null);
+  const [bekleyenBildirimKartId, setBekleyenBildirimKartId] = useState<string | null>(null);
   const [hesapModaliAcik, setHesapModaliAcik] = useState(false);
 
   const [kisiselSessizAktif, setKisiselSessizAktif] = useState(false);
@@ -120,6 +129,7 @@ export default function App() {
   const [kisiselSessizHata, setKisiselSessizHata] = useState('');
 
   const blurTargetRef = useRef<ComponentRef<typeof View> | null>(null);
+  const aktifPushTokenRef = useRef<string | null>(null);
 
   const tema = useUygulamaTemasi(gorunumModu);
   const styles = useMemo(() => createStyles(tema), [tema]);
@@ -224,6 +234,55 @@ export default function App() {
     });
   }, []);
 
+  useEffect(() => {
+    bildirimIsleyiciyiKur();
+
+    Notifications.getLastNotificationResponseAsync()
+      .then((yanit) => {
+        const kartId = bildirimdenKartIdAl(yanit);
+        if (kartId) {
+          setBekleyenBildirimKartId(kartId);
+        }
+      })
+      .catch(() => {});
+
+    const yanitAboneligi = Notifications.addNotificationResponseReceivedListener((yanit) => {
+      const kartId = bildirimdenKartIdAl(yanit);
+      if (kartId) {
+        setAktifSekme('gelenler');
+        setBekleyenBildirimKartId(kartId);
+      }
+    });
+
+    return () => {
+      yanitAboneligi.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!kullanici) return;
+    let iptal = false;
+
+    kullaniciPushTokeniniKaydet().then((token) => {
+      if (!iptal && token) {
+        aktifPushTokenRef.current = token;
+      }
+    });
+
+    return () => {
+      iptal = true;
+    };
+  }, [kullanici?.id]);
+
+  useEffect(() => {
+    if (!kullanici || !bekleyenBildirimKartId) return;
+    if (kartlar.some((k) => k.id === bekleyenBildirimKartId)) {
+      setAktifSekme('gelenler');
+      setDetayKartId(bekleyenBildirimKartId);
+      setBekleyenBildirimKartId(null);
+    }
+  }, [kullanici, kartlar, bekleyenBildirimKartId]);
+
   const modPanelleri = useMemo(() => {
     if (gorunumModu === 'kurumsal') {
       return paneller.filter((p) => p.bag_tipi === 'yildiz_panel');
@@ -298,6 +357,9 @@ export default function App() {
   };
 
   const cikisYap = async () => {
+    await kullaniciPushTokeniniSil(aktifPushTokenRef.current);
+    aktifPushTokenRef.current = null;
+    setBekleyenBildirimKartId(null);
     await supabase.auth.signOut();
     setHesapModaliAcik(false);
     setKullanici(null);
@@ -340,7 +402,30 @@ export default function App() {
     }
     setIslemdekiKartId(kart.id);
     try {
-      await kartDurumuIlerlet(kart, kullanici.id);
+      const adimSonucu = await kartDurumuIlerlet(kart, kullanici.id);
+      const karsiTarafId =
+        kart.gonderen_kullanici_id && kart.gonderen_kullanici_id !== kullanici.id
+          ? kart.gonderen_kullanici_id
+          : kart.hedef_kullanici_id && kart.hedef_kullanici_id !== kullanici.id
+          ? kart.hedef_kullanici_id
+          : null;
+
+      void olayBildirimiTetikle({
+        hedefKullaniciIdleri: karsiTarafId ? [karsiTarafId] : null,
+        panelId: kart.panel_id,
+        baslik:
+          adimSonucu === 'teyit_istendi'
+            ? `Teyit Bekleniyor: ${kart.baslik}`
+            : `Onaylandı: ${kart.baslik}`,
+        mesaj:
+          adimSonucu === 'teyit_istendi'
+            ? `${kullanici.ad_soyad} ödeme veya işlem teyidi bekliyor.`
+            : `${kullanici.ad_soyad} kartı onaylayıp tamamladı.`,
+        acilMi: Boolean(kart.acil_mi),
+        kartId: kart.id,
+        tip: adimSonucu === 'teyit_istendi' ? 'teyit_istendi' : 'kart_onaylandi',
+      });
+
       await verileriYukle(kullanici);
     } catch (e: any) {
       setDurumNotu('İşlem hatası: ' + (e?.message ?? String(e)));
@@ -366,7 +451,18 @@ export default function App() {
     if (!kullanici) return;
     setYukleniyor(true);
     try {
-      await yeniKartEkle(girdi, kullanici.id);
+      const olusanKartId = await yeniKartEkle(girdi, kullanici.id);
+      void olayBildirimiTetikle({
+        hedefKullaniciIdleri: girdi.hedefKullaniciId ? [girdi.hedefKullaniciId] : null,
+        panelId: girdi.panelId,
+        baslik: girdi.acilMi ? `🚨 Acil: ${girdi.baslik}` : girdi.baslik,
+        mesaj:
+          girdi.aciklama?.trim() ||
+          `${kullanici.ad_soyad} yeni bir aksiyon kartı gönderdi.`,
+        acilMi: Boolean(girdi.acilMi),
+        kartId: olusanKartId,
+        tip: 'yeni_kart',
+      });
       setYeniKartAcikMi(false);
       setAktifSekme('gelenler');
       await verileriYukle(kullanici);
@@ -382,6 +478,16 @@ export default function App() {
     setYukleniyor(true);
     try {
       const sonuc = await topluTahsilatKartiOlusturRpc(girdi);
+      void olayBildirimiTetikle({
+        hedefKullaniciIdleri: girdi.hedefKullaniciIdleri,
+        panelId: girdi.panelId,
+        baslik: girdi.acilMi
+          ? `🚨 Acil Tahsilat: ${girdi.baslik}`
+          : `Tahsilat: ${girdi.baslik}`,
+        mesaj: `${girdi.tutar} ${girdi.paraBirimi ?? 'TRY'} tutarında yeni tahsilat kartı oluşturuldu.`,
+        acilMi: Boolean(girdi.acilMi),
+        tip: 'toplu_tahsilat',
+      });
       setYeniKartAcikMi(false);
       setAktifSekme('gelenler');
       setDurumNotu(

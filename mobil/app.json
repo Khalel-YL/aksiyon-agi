@@ -10,12 +10,17 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "NSCameraUsageDescription": "QR kod ile panellere hızlıca katılabilmek için kamera erişimi gereklidir."
+        "NSCameraUsageDescription": "QR kod ile panellere hızlıca katılabilmek için kamera erişimi gereklidir.",
+        "UIBackgroundModes": [
+          "remote-notification"
+        ]
       }
     },
     "android": {
       "permissions": [
-        "CAMERA"
+        "CAMERA",
+        "POST_NOTIFICATIONS",
+        "VIBRATE"
       ],
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
@@ -25,6 +30,16 @@
       },
       "predictiveBackGestureEnabled": false
     },
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#111318",
+          "defaultChannel": "genel-kanal"
+        }
+      ]
+    ],
     "web": {
       "favicon": "./assets/favicon.png"
     }

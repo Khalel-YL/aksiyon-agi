@@ -222,3 +222,27 @@ export const AKSIYON_ETIKETLERI: Record<string, string> = {
   tamamlandi: 'Tamamlandı',
   duzeltme_kaydi: 'Düzeltme Kaydı',
 };
+
+export type BildirimOlayTipi =
+  | 'yeni_kart'
+  | 'toplu_tahsilat'
+  | 'teyit_istendi'
+  | 'kart_onaylandi';
+
+export interface HedefPushTokenKaydi {
+  kullanici_id: string;
+  expo_push_token: string;
+  platform: string | null;
+  sessiz_saat_engelli: boolean;
+  sessiz_saat_aktif: boolean;
+  sessiz_baslangic: string | null;
+  sessiz_bitis: string | null;
+  hafta_sonu_sessiz: boolean;
+}
+
+export interface BildirimVerisi {
+  kartId?: string | null;
+  panelId?: string | null;
+  acilMi?: boolean;
+  tip?: BildirimOlayTipi;
+}
