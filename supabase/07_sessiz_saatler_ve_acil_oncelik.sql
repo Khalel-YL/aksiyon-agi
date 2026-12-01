@@ -300,7 +300,7 @@ BEGIN
       v_uye.kullanici_id,
       'tahsilat_odeme',
       'iletilen',
-      CASE WHEN coalesce(p_acil_mi, false) THEN 'acil' ELSE 'standart' END,
+      'standart',
       v_baslik,
       v_aciklama,
       p_tutar,

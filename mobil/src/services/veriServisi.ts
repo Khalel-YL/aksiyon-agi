@@ -387,7 +387,7 @@ export async function yeniKartEkle(girdi: YeniKartGirdisi, kullaniciId: string) 
       hedef_kullanici_id: girdi.hedefKullaniciId,
       kalip: girdi.kalip,
       durum: 'iletilen',
-      bildirim_kademesi: girdi.acilMi ? 'acil' : 'standart',
+      bildirim_kademesi: 'standart',
       acil_mi: Boolean(girdi.acilMi),
       baslik: girdi.baslik,
       aciklama: girdi.aciklama,
