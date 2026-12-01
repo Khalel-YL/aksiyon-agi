@@ -296,3 +296,67 @@ export const davetKalanSureBicimle = (
   const toplamGun = Math.ceil(farkMs / 86400000);
   return { etiket: `${toplamGun} gün kaldı`, dolduMu: false };
 };
+
+export interface SessizSaatSablonu {
+  etiket: string;
+  baslangic: string;
+  bitis: string;
+}
+
+export const SESSIZ_SAAT_SABLONLARI: SessizSaatSablonu[] = [
+  { etiket: 'Gece', baslangic: '22:00', bitis: '08:00' },
+  { etiket: 'Geniş', baslangic: '21:00', bitis: '09:00' },
+  { etiket: 'Mesai Dışı', baslangic: '19:00', bitis: '08:30' },
+];
+
+export const saatMetniFormatla = (saat?: string | null): string => {
+  if (!saat) return '22:00';
+  const eslesme = saat.trim().match(/^(\d{1,2}):(\d{2})/);
+  if (!eslesme) return saat.trim().slice(0, 5) || '22:00';
+  const s = eslesme[1].padStart(2, '0');
+  const d = eslesme[2].padStart(2, '0');
+  return `${s}:${d}`;
+};
+
+export const saatFormatGecerliMi = (saat: string): boolean =>
+  /^([01]\d|2[0-3]):[0-5]\d$/.test(saat.trim());
+
+const saatDakikayaCevir = (saat?: string | null): number | null => {
+  if (!saat) return null;
+  const eslesme = saat.trim().match(/^(\d{1,2}):(\d{2})/);
+  if (!eslesme) return null;
+  const s = Number(eslesme[1]);
+  const d = Number(eslesme[2]);
+  if (Number.isNaN(s) || Number.isNaN(d) || s < 0 || s > 23 || d < 0 || d > 59) {
+    return null;
+  }
+  return s * 60 + d;
+};
+
+export const sessizSaatteMi = (
+  aktif?: boolean,
+  baslangic?: string | null,
+  bitis?: string | null,
+  haftaSonuSessiz?: boolean,
+  tarih: Date = new Date()
+): boolean => {
+  if (!aktif) return false;
+
+  if (haftaSonuSessiz) {
+    const gun = tarih.getDay();
+    if (gun === 0 || gun === 6) return true;
+  }
+
+  const baslangicDk = saatDakikayaCevir(baslangic ?? '22:00');
+  const bitisDk = saatDakikayaCevir(bitis ?? '08:00');
+  if (baslangicDk === null || bitisDk === null || baslangicDk === bitisDk) {
+    return false;
+  }
+
+  const simdiDk = tarih.getHours() * 60 + tarih.getMinutes();
+
+  if (baslangicDk < bitisDk) {
+    return simdiDk >= baslangicDk && simdiDk < bitisDk;
+  }
+  return simdiDk >= baslangicDk || simdiDk < bitisDk;
+};

@@ -15,6 +15,7 @@ import {
 import {
   panelYoneticiMi,
   rolEtiketiBul,
+  saatMetniFormatla,
   sapkaVeyaBirimEtiketiGoster,
 } from '../utils/helpers';
 
@@ -31,6 +32,7 @@ interface PanellerSekmesiProps {
   onPanelSec: (panelId: string) => void;
   onPanelUyeleriAc: (panel: PanelGorunumu) => void;
   onPanelIbanAc: (panel: PanelGorunumu) => void;
+  onPanelSessizSaatAc: (panel: PanelGorunumu) => void;
   onPanelDavetAc: (panel: PanelGorunumu) => void;
   onPanelKoduPaylas: (panel: PanelGorunumu) => void;
   onModSifirla: () => void;
@@ -49,6 +51,7 @@ export function PanellerSekmesi({
   onPanelSec,
   onPanelUyeleriAc,
   onPanelIbanAc,
+  onPanelSessizSaatAc,
   onPanelDavetAc,
   onPanelKoduPaylas,
   onModSifirla,
@@ -181,6 +184,7 @@ export function PanellerSekmesi({
             const yildizMi = panel.bag_tipi === 'yildiz_panel';
             const yoneticiMi = panelYoneticiMi(panel.rol);
             const ibanKayitliMi = Boolean(panel.varsayilan_iban?.trim());
+            const sessizSaatAcikMi = Boolean(panel.sessiz_saat_aktif);
             const sapkaVeyaBirim = sapkaVeyaBirimEtiketiGoster(
               panel.sapka_etiketi
             );
@@ -251,6 +255,35 @@ export function PanellerSekmesi({
                         </Text>
                       </View>
                     ) : null}
+                    {sessizSaatAcikMi ? (
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 4,
+                          paddingHorizontal: 8,
+                          paddingVertical: 3,
+                          borderRadius: 999,
+                          backgroundColor: tema.uyariYumusak,
+                        }}
+                      >
+                        <Ionicons
+                          name="moon-outline"
+                          size={11}
+                          color={tema.uyari}
+                        />
+                        <Text
+                          style={{
+                            fontSize: 11,
+                            fontWeight: '600',
+                            color: tema.uyari,
+                          }}
+                        >
+                          {saatMetniFormatla(panel.sessiz_baslangic)}–
+                          {saatMetniFormatla(panel.sessiz_bitis)}
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
                   <Text style={styles.panelEtiket}>
                     {acikSayi > 0 ? `${acikSayi} açık kart` : 'Açık kart yok'}
@@ -276,20 +309,36 @@ export function PanellerSekmesi({
                   </View>
                   <View style={[styles.panelButonGrubu, { flexWrap: 'wrap', justifyContent: 'flex-end' }]}>
                     {yoneticiMi ? (
-                      <TouchableOpacity
-                        style={styles.uyelerButon}
-                        onPress={(e) => {
-                          e.stopPropagation?.();
-                          onPanelIbanAc(panel);
-                        }}
-                      >
-                        <Ionicons
-                          name="wallet-outline"
-                          size={14}
-                          color={ibanKayitliMi ? tema.basari : tema.vurgu}
-                        />
-                        <Text style={styles.uyelerButonYazi}>IBAN</Text>
-                      </TouchableOpacity>
+                      <>
+                        <TouchableOpacity
+                          style={styles.uyelerButon}
+                          onPress={(e) => {
+                            e.stopPropagation?.();
+                            onPanelIbanAc(panel);
+                          }}
+                        >
+                          <Ionicons
+                            name="wallet-outline"
+                            size={14}
+                            color={ibanKayitliMi ? tema.basari : tema.vurgu}
+                          />
+                          <Text style={styles.uyelerButonYazi}>IBAN</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={styles.uyelerButon}
+                          onPress={(e) => {
+                            e.stopPropagation?.();
+                            onPanelSessizSaatAc(panel);
+                          }}
+                        >
+                          <Ionicons
+                            name={sessizSaatAcikMi ? 'moon' : 'moon-outline'}
+                            size={14}
+                            color={sessizSaatAcikMi ? tema.uyari : tema.vurgu}
+                          />
+                          <Text style={styles.uyelerButonYazi}>Sessiz Saat</Text>
+                        </TouchableOpacity>
+                      </>
                     ) : null}
                     <TouchableOpacity
                       style={styles.uyelerButon}

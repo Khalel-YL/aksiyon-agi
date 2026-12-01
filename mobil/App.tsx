@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { BlurTargetView } from 'expo-blur';
+import * as Haptics from 'expo-haptics';
 import * as Linking from 'expo-linking';
 import React, { ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -7,7 +8,9 @@ import {
   ScrollView,
   Share,
   StatusBar,
+  Switch,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -23,6 +26,7 @@ import {
 } from './src/components/KodaGoreKatilModali';
 import { PanelDavetModali } from './src/components/PanelDavetModali';
 import { PanelIbanModali } from './src/components/PanelIbanModali';
+import { PanelSessizSaatModali } from './src/components/PanelSessizSaatModali';
 import { PanellerSekmesi } from './src/components/PanellerSekmesi';
 import { PanelUyeleriModali } from './src/components/PanelUyeleriModali';
 import {
@@ -38,6 +42,7 @@ import {
   kartDuzeltmeAc,
   kodaGoreKatilRpc,
   kullaniciProfiliGetirVeyaOlustur,
+  kullaniciSessizSaatGuncelleRpc,
   kullaniciVerileriniGetir,
   sureliDavetIleKatilRpc,
   telefonIleGirisVeyaKayit,
@@ -60,9 +65,13 @@ import {
   SekmeAdi,
 } from './src/types';
 import {
+  SESSIZ_SAAT_SABLONLARI,
   basHarfleriBul,
   davetKoduAyristir,
   karsiTarafOnayiBekleniyorMu,
+  saatFormatGecerliMi,
+  saatMetniFormatla,
+  sessizSaatteMi,
   telefonToDevEmail,
 } from './src/utils/helpers';
 
@@ -97,10 +106,18 @@ export default function App() {
   const [katilModalAcik, setKatilModalAcik] = useState(false);
   const [uyelerModaliPaneli, setUyelerModaliPaneli] = useState<PanelGorunumu | null>(null);
   const [ibanModaliPaneli, setIbanModaliPaneli] = useState<PanelGorunumu | null>(null);
+  const [sessizModaliPaneli, setSessizModaliPaneli] = useState<PanelGorunumu | null>(null);
   const [davetModaliPaneli, setDavetModaliPaneli] = useState<PanelGorunumu | null>(null);
   const [bekleyenDavetKodu, setBekleyenDavetKodu] = useState<string | null>(null);
   const [detayKartId, setDetayKartId] = useState<string | null>(null);
   const [hesapModaliAcik, setHesapModaliAcik] = useState(false);
+
+  const [kisiselSessizAktif, setKisiselSessizAktif] = useState(false);
+  const [kisiselSessizBaslangic, setKisiselSessizBaslangic] = useState('22:00');
+  const [kisiselSessizBitis, setKisiselSessizBitis] = useState('08:00');
+  const [kisiselHaftaSonuSessiz, setKisiselHaftaSonuSessiz] = useState(false);
+  const [kisiselSessizKaydediliyor, setKisiselSessizKaydediliyor] = useState(false);
+  const [kisiselSessizHata, setKisiselSessizHata] = useState('');
 
   const blurTargetRef = useRef<ComponentRef<typeof View> | null>(null);
 
@@ -141,6 +158,56 @@ export default function App() {
     },
     [verileriYukle]
   );
+
+  useEffect(() => {
+    if (!kullanici) return;
+    setKisiselSessizAktif(Boolean(kullanici.sessiz_saat_aktif));
+    setKisiselSessizBaslangic(saatMetniFormatla(kullanici.sessiz_baslangic ?? '22:00'));
+    setKisiselSessizBitis(saatMetniFormatla(kullanici.sessiz_bitis ?? '08:00'));
+    setKisiselHaftaSonuSessiz(Boolean(kullanici.hafta_sonu_sessiz));
+    setKisiselSessizHata('');
+  }, [kullanici, hesapModaliAcik]);
+
+  const kisiselSessizSaatKaydet = async () => {
+    if (!kullanici) return;
+    if (!saatFormatGecerliMi(kisiselSessizBaslangic) || !saatFormatGecerliMi(kisiselSessizBitis)) {
+      setKisiselSessizHata('Saat formatı HH:MM olmalıdır (ör. 22:00 ve 08:00).');
+      return;
+    }
+
+    setKisiselSessizKaydediliyor(true);
+    setKisiselSessizHata('');
+    try {
+      await kullaniciSessizSaatGuncelleRpc(
+        kisiselSessizAktif,
+        kisiselSessizBaslangic,
+        kisiselSessizBitis,
+        kisiselHaftaSonuSessiz
+      );
+      setKullanici((onceki) =>
+        onceki
+          ? {
+              ...onceki,
+              sessiz_saat_aktif: kisiselSessizAktif,
+              sessiz_baslangic: kisiselSessizBaslangic.trim(),
+              sessiz_bitis: kisiselSessizBitis.trim(),
+              hafta_sonu_sessiz: kisiselHaftaSonuSessiz,
+            }
+          : null
+      );
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setDurumNotu(
+        kisiselSessizAktif
+          ? `Kişisel sessiz saat (${kisiselSessizBaslangic}–${kisiselSessizBitis}) kaydedildi.`
+          : 'Kişisel sessiz saat kapatıldı.'
+      );
+      setHesapModaliAcik(false);
+    } catch (e: any) {
+      setKisiselSessizHata(e?.message ?? 'Sessiz saat ayarı kaydedilemedi.');
+    } finally {
+      setKisiselSessizKaydediliyor(false);
+    }
+  };
 
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data }) => {
@@ -561,6 +628,7 @@ export default function App() {
                 }}
                 onPanelUyeleriAc={(panel) => setUyelerModaliPaneli(panel)}
                 onPanelIbanAc={(panel) => setIbanModaliPaneli(panel)}
+                onPanelSessizSaatAc={(panel) => setSessizModaliPaneli(panel)}
                 onPanelDavetAc={(panel) => setDavetModaliPaneli(panel)}
                 onPanelKoduPaylas={panelKoduPaylas}
                 onModSifirla={() => setGorunumModu('tumu')}
@@ -679,6 +747,20 @@ export default function App() {
         }}
       />
 
+      <PanelSessizSaatModali
+        panel={sessizModaliPaneli}
+        tema={tema}
+        styles={styles}
+        blurTargetRef={blurTargetRef}
+        onKapat={() => setSessizModaliPaneli(null)}
+        onGuncellendi={async (mesaj) => {
+          setDurumNotu(mesaj);
+          if (kullanici) {
+            await verileriYukle(kullanici);
+          }
+        }}
+      />
+
       <BottomSheetKapsayici
         acikMi={hesapModaliAcik}
         onKapat={() => setHesapModaliAcik(false)}
@@ -697,7 +779,11 @@ export default function App() {
         </View>
 
         {kullanici ? (
-          <>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            style={{ maxHeight: 540 }}
+          >
             <View style={styles.detayBilgiKutu}>
               <View style={styles.detayBilgiSatir}>
                 <Text style={styles.detayEtiket}>Ad Soyad</Text>
@@ -721,13 +807,190 @@ export default function App() {
               </View>
             </View>
 
+            <View
+              style={[
+                styles.detayBilgiKutu,
+                { marginTop: 12, gap: 10 },
+              ]}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.kartBaslik}>Sessiz Saatler</Text>
+                  <Text style={styles.kisiSatiri}>
+                    Acil olmayan standart kartları dinlenme saatlerinde beklet.
+                  </Text>
+                </View>
+                <Switch
+                  value={kisiselSessizAktif}
+                  onValueChange={(deger) => {
+                    setKisiselSessizAktif(deger);
+                    Haptics.selectionAsync().catch(() => {});
+                  }}
+                  trackColor={{ false: tema.sinir, true: tema.vurgu }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+
+              {(() => {
+                const suAnSessiz = sessizSaatteMi(
+                  kisiselSessizAktif,
+                  kisiselSessizBaslangic,
+                  kisiselSessizBitis,
+                  kisiselHaftaSonuSessiz
+                );
+                return (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 8,
+                      paddingHorizontal: 10,
+                      paddingVertical: 8,
+                      borderRadius: 10,
+                      backgroundColor: suAnSessiz
+                        ? tema.uyariYumusak
+                        : tema.ikincilYuzey,
+                    }}
+                  >
+                    <Ionicons
+                      name={suAnSessiz ? 'moon' : 'sunny-outline'}
+                      size={14}
+                      color={suAnSessiz ? tema.uyari : tema.solukMetin}
+                    />
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '600',
+                        color: suAnSessiz ? tema.uyari : tema.ikincilMetin,
+                      }}
+                    >
+                      {suAnSessiz ? 'Şu an sessiz saat aktif' : 'Normal akış'}
+                    </Text>
+                  </View>
+                );
+              })()}
+
+              <View style={styles.filtreSatir}>
+                {SESSIZ_SAAT_SABLONLARI.map((sablon) => {
+                  const seciliMi =
+                    kisiselSessizBaslangic === sablon.baslangic &&
+                    kisiselSessizBitis === sablon.bitis;
+                  return (
+                    <TouchableOpacity
+                      key={sablon.etiket}
+                      style={[
+                        styles.filtreHap,
+                        seciliMi && styles.aktifFiltreHap,
+                      ]}
+                      onPress={() => {
+                        setKisiselSessizBaslangic(sablon.baslangic);
+                        setKisiselSessizBitis(sablon.bitis);
+                        if (kisiselSessizHata) setKisiselSessizHata('');
+                      }}
+                    >
+                      <Text
+                        style={[
+                          styles.filtreYazi,
+                          seciliMi && styles.aktifFiltreYazi,
+                        ]}
+                      >
+                        {sablon.baslangic} – {sablon.bitis}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.alanEtiketi}>Başlangıç</Text>
+                  <TextInput
+                    style={styles.girdi}
+                    value={kisiselSessizBaslangic}
+                    onChangeText={(metin) => {
+                      setKisiselSessizBaslangic(metin);
+                      if (kisiselSessizHata) setKisiselSessizHata('');
+                    }}
+                    placeholder="22:00"
+                    placeholderTextColor={tema.placeholder}
+                    maxLength={5}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.alanEtiketi}>Bitiş</Text>
+                  <TextInput
+                    style={styles.girdi}
+                    value={kisiselSessizBitis}
+                    onChangeText={(metin) => {
+                      setKisiselSessizBitis(metin);
+                      if (kisiselSessizHata) setKisiselSessizHata('');
+                    }}
+                    placeholder="08:00"
+                    placeholderTextColor={tema.placeholder}
+                    maxLength={5}
+                  />
+                </View>
+              </View>
+
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <Text style={[styles.detayEtiket, { flex: 1 }]}>
+                  Hafta sonu tüm gün sessiz
+                </Text>
+                <Switch
+                  value={kisiselHaftaSonuSessiz}
+                  onValueChange={(deger) => {
+                    setKisiselHaftaSonuSessiz(deger);
+                    Haptics.selectionAsync().catch(() => {});
+                  }}
+                  trackColor={{ false: tema.sinir, true: tema.vurgu }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+
+              {kisiselSessizHata ? (
+                <Text style={styles.hataYazi}>{kisiselSessizHata}</Text>
+              ) : null}
+
+              <TouchableOpacity
+                style={[
+                  styles.anaButon,
+                  kisiselSessizKaydediliyor && { opacity: 0.7 },
+                ]}
+                onPress={kisiselSessizSaatKaydet}
+                disabled={kisiselSessizKaydediliyor}
+              >
+                <Ionicons
+                  name="moon-outline"
+                  size={17}
+                  color={tema.monokromButonYazi}
+                />
+                <Text style={styles.anaButonYazi}>
+                  {kisiselSessizKaydediliyor ? 'Kaydediliyor...' : 'Kaydet'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
             <TouchableOpacity
               style={[
                 styles.ikincilButon,
                 {
                   backgroundColor: tema.hataYumusak,
                   borderColor: 'transparent',
-                  marginTop: 6,
+                  marginTop: 12,
                 },
               ]}
               onPress={cikisYap}
@@ -737,7 +1000,7 @@ export default function App() {
                 Çıkış Yap
               </Text>
             </TouchableOpacity>
-          </>
+          </ScrollView>
         ) : null}
       </BottomSheetKapsayici>
     </View>

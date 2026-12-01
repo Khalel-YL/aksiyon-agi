@@ -171,7 +171,9 @@ export async function kullaniciProfiliGetirVeyaOlustur(
 ): Promise<KullaniciKaydi> {
   const { data: mevcut, error: okumaHata } = await supabase
     .from('kullanicilar')
-    .select('id, auth_user_id, telefon_e164, ad_soyad')
+    .select(
+      'id, auth_user_id, telefon_e164, ad_soyad, sessiz_saat_aktif, sessiz_baslangic, sessiz_bitis, hafta_sonu_sessiz'
+    )
     .eq('auth_user_id', authUserId)
     .maybeSingle();
 
@@ -188,7 +190,9 @@ export async function kullaniciProfiliGetirVeyaOlustur(
       ad_soyad: ad.trim() || 'Kullanıcı',
       aktif_mi: true,
     })
-    .select('id, auth_user_id, telefon_e164, ad_soyad')
+    .select(
+      'id, auth_user_id, telefon_e164, ad_soyad, sessiz_saat_aktif, sessiz_baslangic, sessiz_bitis, hafta_sonu_sessiz'
+    )
     .single();
 
   if (kayitHata || !yeniKayit) {
@@ -216,7 +220,7 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
     const { data: panelSatirlari, error: pHata } = await supabase
       .from('paneller')
       .select(
-        'id, panel_kodu, ad, bag_tipi, etiket_basligi, varsayilan_iban, varsayilan_alici_adi, varsayilan_banka_adi'
+        'id, panel_kodu, ad, bag_tipi, etiket_basligi, varsayilan_iban, varsayilan_alici_adi, varsayilan_banka_adi, sessiz_saat_aktif, sessiz_baslangic, sessiz_bitis'
       )
       .in('id', panelIdleri)
       .eq('aktif_mi', true)
@@ -235,6 +239,9 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
         varsayilan_iban: p.varsayilan_iban ?? null,
         varsayilan_alici_adi: p.varsayilan_alici_adi ?? null,
         varsayilan_banka_adi: p.varsayilan_banka_adi ?? null,
+        sessiz_saat_aktif: Boolean(p.sessiz_saat_aktif),
+        sessiz_baslangic: p.sessiz_baslangic ?? '22:00',
+        sessiz_bitis: p.sessiz_bitis ?? '08:00',
         rol: u?.rol ?? 'katilimci',
         sapka_etiketi: u?.sapka_etiketi ?? '',
       };
@@ -284,7 +291,7 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
   const { data: kartVerisi, error: kartHata } = await supabase
     .from('kartlar')
     .select(
-      'id, panel_id, gonderen_kullanici_id, hedef_kullanici_id, kalip, durum, baslik, aciklama, tutar, para_birimi, iban, alici_adi, banka_adi, vade_tarihi, odeme_aciklamasi, toplu_dagitim_id, olusturulma_tarihi'
+      'id, panel_id, gonderen_kullanici_id, hedef_kullanici_id, kalip, durum, baslik, aciklama, tutar, para_birimi, iban, alici_adi, banka_adi, vade_tarihi, odeme_aciklamasi, toplu_dagitim_id, acil_mi, olusturulma_tarihi'
     )
     .order('olusturulma_tarihi', { ascending: false });
 
@@ -380,7 +387,8 @@ export async function yeniKartEkle(girdi: YeniKartGirdisi, kullaniciId: string) 
       hedef_kullanici_id: girdi.hedefKullaniciId,
       kalip: girdi.kalip,
       durum: 'iletilen',
-      bildirim_kademesi: 'standart',
+      bildirim_kademesi: girdi.acilMi ? 'acil' : 'standart',
+      acil_mi: Boolean(girdi.acilMi),
       baslik: girdi.baslik,
       aciklama: girdi.aciklama,
       tutar: girdi.tutar,
@@ -530,6 +538,7 @@ export interface TopluTahsilatGirdisi {
   aliciAdi?: string | null;
   bankaAdi?: string | null;
   vadeTarihi?: string | null;
+  acilMi?: boolean;
 }
 
 export async function topluTahsilatKartiOlusturRpc(
@@ -546,6 +555,7 @@ export async function topluTahsilatKartiOlusturRpc(
     p_alici_adi: girdi.aliciAdi?.trim() || null,
     p_banka_adi: girdi.bankaAdi?.trim() || null,
     p_vade_tarihi: girdi.vadeTarihi || null,
+    p_acil_mi: Boolean(girdi.acilMi),
   });
   if (error) throw new Error(error.message);
   const satir = Array.isArray(data) ? data[0] : data;
@@ -657,4 +667,36 @@ export async function sureliDavetIleKatilRpc(
     panelAdi: String(satir?.panel_adi ?? davetKodu),
     zatenUyeydi: Boolean(satir?.zaten_uyeydi),
   };
+}
+
+export async function kullaniciSessizSaatGuncelleRpc(
+  aktif: boolean,
+  baslangic: string,
+  bitis: string,
+  haftaSonuSessiz: boolean
+) {
+  const { data, error } = await supabase.rpc('kullanici_sessiz_saat_guncelle', {
+    p_aktif: aktif,
+    p_baslangic: baslangic.trim(),
+    p_bitis: bitis.trim(),
+    p_hafta_sonu: haftaSonuSessiz,
+  });
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export async function panelSessizSaatGuncelleRpc(
+  panelId: string,
+  aktif: boolean,
+  baslangic: string,
+  bitis: string
+) {
+  const { data, error } = await supabase.rpc('panel_sessiz_saat_guncelle', {
+    p_panel_id: panelId,
+    p_aktif: aktif,
+    p_baslangic: baslangic.trim(),
+    p_bitis: bitis.trim(),
+  });
+  if (error) throw new Error(error.message);
+  return data;
 }

@@ -9,10 +9,10 @@
 
 ## 2. Aktif Veritabanı Tabloları ve Supabase RPC'leri
 - **Tablolar (`public`):**
-  - `kullanicilar`: `id`, `auth_user_id`, `telefon_e164`, `ad_soyad`, `aktif_mi`
-  - `paneller`: `id`, `panel_kodu`, `ad`, `bag_tipi` (`yildiz_panel` | `ortak_havuz`), `etiket_basligi`, `varsayilan_iban`, `varsayilan_alici_adi`, `varsayilan_banka_adi`, `gorunurluk`, `dogrulanmis_mi`, `aktif_mi`, `olusturan_kullanici_id`, `olusturulma_tarihi`
+  - `kullanicilar`: `id`, `auth_user_id`, `telefon_e164`, `ad_soyad`, `aktif_mi`, `sessiz_saat_aktif`, `sessiz_baslangic`, `sessiz_bitis`, `hafta_sonu_sessiz`
+  - `paneller`: `id`, `panel_kodu`, `ad`, `bag_tipi` (`yildiz_panel` | `ortak_havuz`), `etiket_basligi`, `varsayilan_iban`, `varsayilan_alici_adi`, `varsayilan_banka_adi`, `sessiz_saat_aktif`, `sessiz_baslangic`, `sessiz_bitis`, `gorunurluk`, `dogrulanmis_mi`, `aktif_mi`, `olusturan_kullanici_id`, `olusturulma_tarihi`
   - `panel_uyelikleri`: `panel_id`, `kullanici_id`, `rol`, `sapka_etiketi` (birim/şapka etiketi: örn. `Daire 14`, `Firma Adı` veya şapka kodu), `ayrilma_tarihi` ve yetki bayrakları
-  - `kartlar`: `id`, `panel_id`, `gonderen_kullanici_id`, `hedef_kullanici_id`, `kalip`, `durum`, `bildirim_kademesi`, `baslik`, `aciklama`, `tutar`, `para_birimi`, `iban`, `alici_adi`, `banka_adi`, `vade_tarihi`, `odeme_aciklamasi`, `toplu_dagitim_id`, `kapanis_tarihi`, `guncellenme_tarihi`, `olusturulma_tarihi`
+  - `kartlar`: `id`, `panel_id`, `gonderen_kullanici_id`, `hedef_kullanici_id`, `kalip`, `durum`, `bildirim_kademesi`, `acil_mi`, `baslik`, `aciklama`, `tutar`, `para_birimi`, `iban`, `alici_adi`, `banka_adi`, `vade_tarihi`, `odeme_aciklamasi`, `toplu_dagitim_id`, `kapanis_tarihi`, `guncellenme_tarihi`, `olusturulma_tarihi`
   - `kayit_hareketleri`: `id`, `kart_id`, `yapan_kullanici_id`, `kanal`, `aksiyon_etiketi` (`kart_olusturuldu` | `teyit_istendi` | `tamamlandi` | `duzeltme_kaydi`), `aciklama_notu`, `onay_gerektirir_mi`, `karsi_onay_durumu`, `onaylayan_kullanici_id`, `onay_tarihi`, `olusturulma_tarihi`
   - `panel_davetleri`: `id`, `panel_id`, `olusturan_id`, `davet_kodu`, `etiket`, `bitis_tarihi`, `maks_kullanim`, `kullanim_sayisi`, `aktif`, `olusturma_tarihi`
 - **Supabase RPC Fonksiyonları:**
@@ -29,6 +29,8 @@
   - `sureli_davet_iptal_et({ p_davet_id })`: Süreli daveti iptal eder (`aktif = false`).
   - `davet_onizleme_getir({ p_davet_kodu })`: Davet koduna göre güvenli panel özeti ve kalan süre bilgisini döndürür.
   - `sureli_davet_ile_katil({ p_davet_kodu, p_sapka_etiketi })`: `FOR UPDATE` kilidiyle süreli davet üzerinden idempotent panel katılımı sağlar.
+  - `kullanici_sessiz_saat_guncelle({ p_aktif, p_baslangic, p_bitis, p_hafta_sonu })`: Giriş yapan kullanıcının kişisel sessiz saat ve hafta sonu kuralını günceller.
+  - `panel_sessiz_saat_guncelle({ p_panel_id, p_aktif, p_baslangic, p_bitis })`: Panel sahibi/yöneticisi için panel bazlı sessiz saat kuralını günceller.
 
 ## 3. Tamamlanan Özellikler (Canlıda Çalışanlar)
 - Canlı Supabase Auth oturumu, otomatik `kullanicilar` profil eşlemesi ve ilk giriş başlangıç panelleri/kartları.
@@ -39,6 +41,7 @@
 - Kritik kartlarda iki kişilik **Karşılıklı Teyit Kilidi** (`teyit_istendi` başlatan kişinin kendi onayını tamamlayamaması, karşı taraf onayı beklemesi) ve tamamlanan kartlarda **Düzeltme Kaydı** açma.
 - **Toplu / Bireysel Tahsilat ve IBAN Kartları:** Panel sahibi/yöneticisi için varsayılan IBAN/alıcı/banka tanımlama ve toplu tahsilat takip özeti (`PanelIbanModali`), tekli veya çoklu üye seçimi + vade çipleriyle toplu tahsilat dağıtımı (`YeniKartModali`), kart akışında vade uyarı rozeti (`KartlarSekmesi`) ve `expo-clipboard` + `expo-haptics` ile tek dokunuşla IBAN/Alıcı/Açıklama kopyalama (`KartDetayModali`).
 - **Süreli QR Kod ve Link Davetleri:** `expo-camera` (`CameraView`), `react-native-qrcode-svg`, `react-native-svg` ve `expo-linking` (`aksiyonagi://davet/<KOD>`) ile yönetici QR/davet üretimi (`PanelDavetModali`), tam ekran kamera QR tarayıcısı (`QrTarayiciModali`), süreli davet önizlemeli katılım (`KodaGoreKatilModali`) ve deep link yakalama (`App.tsx`).
+- **Sessiz Saatler (Quiet Hours) ve Acil Durum Önceliği:** Hesap Modalı içinde kişisel sessiz saat/hafta sonu yönetimi (`App.tsx`), sahip/yönetici için panel bazlı sessiz saat yönetimi (`PanelSessizSaatModali` + `PanellerSekmesi`), `YeniKartModali` içinde `Acil Durum (Sessiz Saati Del)` seçeneği ve `KartlarSekmesi` üzerinde acil kart önceliklendirmesi + sessiz saat cam bandı koruması.
 - Hesap değişiminde / çıkışta tüm panel, üye, etiket haritası, görünüm modu, filtre ve modal durumlarının temizlenmesi.
 
 ## 4. Klasör ve Modül Yapısı
@@ -46,6 +49,7 @@
 - `ortak/PROJE_DURUMU.md`: Güncel teknik özet ve hızlı bağlam hafızası.
 - `supabase/05_tahsilat_iban_ve_toplu_dagitim.sql`: Paneller ve kartlar için IBAN/vade/toplu dağıtım sütunları ve 3 `SECURITY DEFINER` RPC fonksiyonu.
 - `supabase/06_sureli_qr_ve_link_davetleri.sql`: `panel_davetleri` tablosu, RLS ve 5 `SECURITY DEFINER` davet RPC fonksiyonu.
+- `supabase/07_sessiz_saatler_ve_acil_oncelik.sql`: `kullanicilar`, `paneller`, `kartlar` sessiz saat / `acil_mi` sütunları ve 2 `SECURITY DEFINER` sessiz saat RPC fonksiyonu.
 - `mobil/App.tsx`: Oturum, görünüm modu (`tumu`/`bireysel`/`kurumsal`), minimalist üst bar ve veri koordinasyonu.
 - `mobil/src/supabase.ts`: AsyncStorage destekli Supabase istemcisi.
 - `mobil/src/theme.ts`: `useColorScheme()` tabanlı açık/koyu tema tokenları, mod ve kart kalıbı renk/ikon tanımları.
@@ -61,6 +65,7 @@
   - `KartDetayModali.tsx`: Karta dokununca açılan detay ve hareket geçmişi bottom sheet penceresi.
   - `PanellerSekmesi.tsx`: "Panellerim" sekmesi, bağ tipi/rol/etiket rozetleri, yönetici IBAN butonu ve tıklanabilir panel kartları.
   - `PanelIbanModali.tsx`: Yönetici/sahip için varsayılan panel IBAN ayarları ve toplu tahsilat takip özeti modalı.
+  - `PanelSessizSaatModali.tsx`: Yönetici/sahip için panel bazlı sessiz saat aralığı ayarlama modalı.
   - `PanelDavetModali.tsx`: Yönetici/sahip için süreli QR kod ve link daveti oluşturma/yönetme modalı.
   - `PanelUyeleriModali.tsx`: Panel üyeleri listesi ve Yıldız Panel koruma şeridi modalı.
   - `QrTarayiciModali.tsx`: `expo-camera` (`CameraView`) tabanlı tam ekran QR kod tarama modalı.

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -45,6 +46,7 @@ export interface YeniKartGirdisi {
   bankaAdi?: string | null;
   vadeTarihi?: string | null;
   odemeAciklamasi?: string | null;
+  acilMi?: boolean;
 }
 
 interface YeniKartModaliProps {
@@ -91,6 +93,7 @@ export function YeniKartModali({
   const [iban, setIban] = useState('');
   const [aliciAdi, setAliciAdi] = useState('');
   const [bankaAdi, setBankaAdi] = useState('');
+  const [acilMi, setAcilMi] = useState(false);
   const [formHatasi, setFormHatasi] = useState('');
 
   const seciliPanel = paneller.find((p) => p.id === yeniPanelId) ?? paneller[0];
@@ -113,6 +116,7 @@ export function YeniKartModali({
     setIban('');
     setAliciAdi('');
     setBankaAdi('');
+    setAcilMi(false);
     setYeniKalip('bilgi_duyuru');
   }, [kullanici?.id]);
 
@@ -233,6 +237,7 @@ export function YeniKartModali({
     setYeniOzet('');
     setYeniTutar('');
     setVadeTarihi('');
+    setAcilMi(false);
     setFormHatasi('');
   };
 
@@ -291,6 +296,7 @@ export function YeniKartModali({
           aliciAdi: aliciAdi.trim() || null,
           bankaAdi: bankaAdi.trim() || null,
           vadeTarihi: vadeTarihi.trim() || null,
+          acilMi,
         });
         await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         formuSifirla();
@@ -325,6 +331,7 @@ export function YeniKartModali({
         bankaAdi: tahsilatMi ? bankaAdi.trim() || null : null,
         vadeTarihi: tahsilatMi ? vadeTarihi.trim() || null : null,
         odemeAciklamasi,
+        acilMi,
       });
       formuSifirla();
     } catch (e: any) {
@@ -654,6 +661,67 @@ export function YeniKartModali({
           placeholderTextColor={tema.placeholder}
           multiline
         />
+
+        <View
+          style={{
+            borderRadius: 14,
+            borderWidth: 1,
+            borderColor: acilMi ? 'rgba(255, 56, 92, 0.45)' : tema.sinir,
+            backgroundColor: acilMi
+              ? 'rgba(255, 56, 92, 0.09)'
+              : tema.ikincilYuzey,
+            paddingHorizontal: 14,
+            paddingVertical: 11,
+            marginBottom: 12,
+          }}
+        >
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+              <Ionicons
+                name={acilMi ? 'alert-circle' : 'alert-circle-outline'}
+                size={18}
+                color={acilMi ? '#FF385C' : tema.ikincilMetin}
+              />
+              <Text
+                style={{
+                  fontSize: 13.5,
+                  fontWeight: '700',
+                  color: acilMi ? '#FF385C' : tema.metin,
+                }}
+              >
+                Acil Durum (Sessiz Saati Del)
+              </Text>
+            </View>
+            <Switch
+              value={acilMi}
+              onValueChange={(deger) => {
+                setAcilMi(deger);
+                Haptics.selectionAsync().catch(() => {});
+              }}
+              trackColor={{ false: tema.sinir, true: '#FF385C' }}
+              thumbColor="#FFFFFF"
+            />
+          </View>
+          {acilMi ? (
+            <Text
+              style={{
+                fontSize: 12,
+                fontWeight: '600',
+                color: '#FF385C',
+                marginTop: 6,
+              }}
+            >
+              Sessiz saatte bile alıcının ekranında öne çıkar
+            </Text>
+          ) : null}
+        </View>
 
         {formHatasi ? (
           <Text style={styles.hataYazi}>{formHatasi}</Text>

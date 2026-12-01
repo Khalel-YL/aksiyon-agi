@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { UygulamaStilleri } from '../styles';
 import { KALIP_GORSELLERI, Tema } from '../theme';
@@ -17,6 +17,7 @@ import {
   karsiTarafOnayiBekleniyorMu,
   kisiAdiVeEtiketiBul,
   panelAdiBul,
+  sessizSaatteMi,
   tarihKisaBicimle,
   tarihSaatBicimle,
   tutarBicimle,
@@ -66,26 +67,83 @@ export function KartlarSekmesi({
   onYeniPanelAc,
   onModSifirla,
 }: KartlarSekmesiProps) {
+  const [sessizBekletilenleriGoster, setSessizBekletilenleriGoster] =
+    useState(false);
+
   const filtrelenmisKartlar = useMemo(() => {
     let liste = kartlar;
     if (seciliPanelFiltresi) {
       liste = liste.filter((k) => k.panel_id === seciliPanelFiltresi);
     }
     if (kartYonFiltresi === 'bekleyen') {
-      return liste.filter((k) => k.durum !== 'tamamlandi');
-    }
-    if (kartYonFiltresi === 'bana_gelenler') {
-      return liste.filter((k) => k.hedef_kullanici_id === kullanici.id);
-    }
-    if (kartYonFiltresi === 'gonderdiklerim') {
-      return liste.filter(
+      liste = liste.filter((k) => k.durum !== 'tamamlandi');
+    } else if (kartYonFiltresi === 'bana_gelenler') {
+      liste = liste.filter((k) => k.hedef_kullanici_id === kullanici.id);
+    } else if (kartYonFiltresi === 'gonderdiklerim') {
+      liste = liste.filter(
         (k) =>
           k.gonderen_kullanici_id === kullanici.id &&
           k.hedef_kullanici_id !== kullanici.id
       );
     }
-    return liste;
+
+    return [...liste].sort((a, b) => {
+      const aAcilAktif = Boolean(a.acil_mi) && a.durum !== 'tamamlandi' ? 1 : 0;
+      const bAcilAktif = Boolean(b.acil_mi) && b.durum !== 'tamamlandi' ? 1 : 0;
+      if (aAcilAktif !== bAcilAktif) return bAcilAktif - aAcilAktif;
+      return 0;
+    });
   }, [kartlar, seciliPanelFiltresi, kartYonFiltresi, kullanici.id]);
+
+  const kisiselSessizAktifMi = sessizSaatteMi(
+    kullanici.sessiz_saat_aktif,
+    kullanici.sessiz_baslangic,
+    kullanici.sessiz_bitis,
+    kullanici.hafta_sonu_sessiz
+  );
+
+  const { bekletilenSayisi, gorunenKartlar } = useMemo(() => {
+    const panelHaritasi = new Map(paneller.map((p) => [p.id, p]));
+    let bekletilen = 0;
+    const acikListe: KartKaydi[] = [];
+
+    for (const kart of filtrelenmisKartlar) {
+      const tamamlandi =
+        kart.durum === 'tamamlandi' ||
+        kart.durum === 'gecersiz_kilindi' ||
+        kart.durum === 'arsivlendi';
+      if (tamamlandi || kart.acil_mi) {
+        acikListe.push(kart);
+        continue;
+      }
+
+      const panel = panelHaritasi.get(kart.panel_id);
+      const panelSessizMi = sessizSaatteMi(
+        panel?.sessiz_saat_aktif,
+        panel?.sessiz_baslangic,
+        panel?.sessiz_bitis
+      );
+
+      if (kisiselSessizAktifMi || panelSessizMi) {
+        bekletilen += 1;
+        if (sessizBekletilenleriGoster) {
+          acikListe.push(kart);
+        }
+      } else {
+        acikListe.push(kart);
+      }
+    }
+
+    return {
+      bekletilenSayisi: bekletilen,
+      gorunenKartlar: acikListe,
+    };
+  }, [
+    filtrelenmisKartlar,
+    paneller,
+    kisiselSessizAktifMi,
+    sessizBekletilenleriGoster,
+  ]);
 
   const bekleyenSayisi = useMemo(
     () => kartlar.filter((k) => k.durum !== 'tamamlandi').length,
@@ -184,24 +242,82 @@ export function KartlarSekmesi({
         })}
       </ScrollView>
 
-      {filtrelenmisKartlar.length === 0 ? (
+      {bekletilenSayisi > 0 ? (
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            paddingHorizontal: 14,
+            paddingVertical: 11,
+            borderRadius: 16,
+            borderWidth: 1,
+            borderColor: tema.camKenarlik,
+            backgroundColor: tema.camZemin,
+            marginBottom: 12,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+            <Ionicons name="moon" size={16} color={tema.uyari} />
+            <Text
+              style={{
+                fontSize: 12.5,
+                fontWeight: '600',
+                color: tema.metin,
+                flex: 1,
+              }}
+            >
+              Sessiz Saat Aktif · {bekletilenSayisi} standart kayıt bekletiliyor
+            </Text>
+          </View>
+          <TouchableOpacity
+            onPress={() => setSessizBekletilenleriGoster((onceki) => !onceki)}
+            style={{
+              paddingHorizontal: 10,
+              paddingVertical: 6,
+              borderRadius: 999,
+              backgroundColor: tema.ikincilYuzey,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 12,
+                fontWeight: '700',
+                color: tema.vurgu,
+              }}
+            >
+              {sessizBekletilenleriGoster ? 'Gizle' : 'Yine de Göster'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
+      {gorunenKartlar.length === 0 ? (
         <View style={styles.bosModKart}>
           <View style={styles.bosModIkonDaire}>
             <Ionicons
-              name="checkmark-done-outline"
+              name={
+                bekletilenSayisi > 0 ? 'moon-outline' : 'checkmark-done-outline'
+              }
               size={24}
               color={tema.vurgu}
             />
           </View>
-          <Text style={styles.bosModBaslik}>Gösterilecek Kart Yok</Text>
+          <Text style={styles.bosModBaslik}>
+            {bekletilenSayisi > 0
+              ? 'Sessiz Saat Koruması Devrede'
+              : 'Gösterilecek Kart Yok'}
+          </Text>
           <Text style={styles.bosModAciklama}>
-            Seçili filtrede aksiyon kartı bulunmuyor. Sağ alttaki Yeni
-            düğmesinden yeni bir kart yayınlayabilirsin.
+            {bekletilenSayisi > 0
+              ? `${bekletilenSayisi} standart kayıt sessiz saat bitene kadar bekletiliyor. İstersen yukarıdan "Yine de Göster" ile açabilirsin.`
+              : 'Seçili filtrede aksiyon kartı bulunmuyor. Sağ alttaki Yeni düğmesinden yeni bir kart yayınlayabilirsin.'}
           </Text>
         </View>
       ) : null}
 
-      {filtrelenmisKartlar.map((kart) => {
+      {gorunenKartlar.map((kart) => {
         const bilgi = kalipBilgisi(kart.kalip);
         const gorsel = KALIP_GORSELLERI[kart.kalip];
         const kalipRenk = tema.koyuMu ? gorsel.renkKoyu : gorsel.renkAcik;
@@ -255,6 +371,30 @@ export function KartlarSekmesi({
               <View style={styles.kategoriSatir}>
                 <Ionicons name={gorsel.ikon} size={15} color={kalipRenk} />
                 <Text style={styles.kalipRozet}>{bilgi.etiket}</Text>
+                {kart.acil_mi ? (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 3,
+                      paddingHorizontal: 7,
+                      paddingVertical: 2,
+                      borderRadius: 999,
+                      backgroundColor: 'rgba(255, 56, 92, 0.14)',
+                    }}
+                  >
+                    <Ionicons name="alert-circle" size={11} color="#FF385C" />
+                    <Text
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: '700',
+                        color: '#FF385C',
+                      }}
+                    >
+                      Acil
+                    </Text>
+                  </View>
+                ) : null}
               </View>
               <View
                 style={[styles.durumRozet, { backgroundColor: durumArkaPlan }]}

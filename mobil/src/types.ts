@@ -28,6 +28,10 @@ export interface KullaniciKaydi {
   auth_user_id: string;
   telefon_e164: string;
   ad_soyad: string;
+  sessiz_saat_aktif?: boolean;
+  sessiz_baslangic?: string;
+  sessiz_bitis?: string;
+  hafta_sonu_sessiz?: boolean;
 }
 
 export interface PanelGorunumu {
@@ -39,6 +43,9 @@ export interface PanelGorunumu {
   varsayilan_iban?: string | null;
   varsayilan_alici_adi?: string | null;
   varsayilan_banka_adi?: string | null;
+  sessiz_saat_aktif?: boolean;
+  sessiz_baslangic?: string;
+  sessiz_bitis?: string;
   rol: string;
   sapka_etiketi: string;
 }
@@ -88,6 +95,7 @@ export interface KartKaydi {
   vade_tarihi?: string | null;
   odeme_aciklamasi?: string | null;
   toplu_dagitim_id?: string | null;
+  acil_mi?: boolean;
   olusturulma_tarihi: string;
 }
 
