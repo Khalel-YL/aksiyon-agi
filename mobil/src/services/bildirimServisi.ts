@@ -6,11 +6,41 @@ import { supabase } from '../supabase';
 import { BildirimOlayTipi, BildirimVerisi, HedefPushTokenKaydi } from '../types';
 import { sessizSaatteMi } from '../utils/helpers';
 
-export const ACIL_KANAL_ID = 'acil-kanal';
-export const GENEL_KANAL_ID = 'genel-kanal';
+export const ACIL_KANAL_ID = 'acil-kanal-v3';
+export const GENEL_KANAL_ID = 'genel-kanal-v3';
 const EXPO_PUSH_ENDPOINT = 'https://exp.host/--/api/v2/push/send';
 
+/**
+ * Uygulamaya özel bildirim sesleri tek noktadan yönetilir.
+ * Ses dosyaları `mobil/assets/sounds/` altına eklendiğinde ilgili `aktif` alanı `true` yapılarak
+ * başka hiçbir dosyaya dokunmadan özel sesler devreye alınabilir.
+ */
+export const OZEL_SESLER = {
+  genel: {
+    dosyaAdi: 'genel_bildirim.wav',
+    aktif: false,
+  },
+  acil: {
+    dosyaAdi: 'acil_bildirim.wav',
+    aktif: false,
+  },
+} as const;
+
 let handlerKuruldu = false;
+
+/** Acil durum bilgisine göre özel ses dosyasını veya güvenli `'default'` sesini döner. */
+export function bildirimSesiGetir(acilMi = false): string {
+  const secim = acilMi ? OZEL_SESLER.acil : OZEL_SESLER.genel;
+  if (secim.aktif && secim.dosyaAdi.trim().length > 0) {
+    return secim.dosyaAdi.trim();
+  }
+  return 'default';
+}
+
+/** Acil durum bilgisine göre Android bildirim kanal ID'sini döner. */
+export function kanalIdGetir(acilMi = false): string {
+  return acilMi ? ACIL_KANAL_ID : GENEL_KANAL_ID;
+}
 
 /** Ön plan bildirim davranışını güvenli biçimde bir kez yapılandırır. */
 export function bildirimIsleyiciyiKur(): void {
@@ -27,29 +57,32 @@ export function bildirimIsleyiciyiKur(): void {
     });
     handlerKuruldu = true;
   } catch (hata) {
-    console.warn('[Bildirim] İşleyici kurulamadı:', hata);
+    console.warn('[Bildirim] Ön plan işleyicisi kurulamadı:', hata);
   }
 }
 
-/** Android için yüksek öncelikli acil ve standart genel bildirim kanallarını oluşturur. */
+/** Android için yüksek öncelikli acil ve genel bildirim kanallarını oluşturur. */
 export async function androidKanallariniHazirla(): Promise<void> {
   if (Platform.OS !== 'android') return;
   try {
     await Notifications.setNotificationChannelAsync(ACIL_KANAL_ID, {
       name: 'Acil Bildirimler',
       importance: Notifications.AndroidImportance.MAX,
-      vibrationPattern: [0, 250, 150, 250],
+      vibrationPattern: [0, 300, 150, 300],
       lightColor: '#FF385C',
-      sound: 'default',
+      sound: bildirimSesiGetir(true),
       enableVibrate: true,
+      showBadge: true,
       bypassDnd: true,
     });
 
     await Notifications.setNotificationChannelAsync(GENEL_KANAL_ID, {
       name: 'Genel Bildirimler',
-      importance: Notifications.AndroidImportance.DEFAULT,
-      sound: 'default',
+      importance: Notifications.AndroidImportance.HIGH,
+      vibrationPattern: [0, 200, 100, 200],
+      sound: bildirimSesiGetir(false),
       enableVibrate: true,
+      showBadge: true,
     });
   } catch (hata) {
     console.warn('[Bildirim] Android kanalları hazırlanamadı:', hata);
@@ -73,10 +106,12 @@ export async function bildirimIzniVeTokenAl(): Promise<string | null> {
     }
 
     if (sonDurum !== 'granted') {
+      console.info('[Bildirim] Bildirim izni verilmedi:', sonDurum);
       return null;
     }
 
     if (!Device.isDevice) {
+      console.info('[Bildirim] Fiziksel cihaz olmadığı için uzaktan push token atlandı.');
       return null;
     }
 
@@ -88,7 +123,11 @@ export async function bildirimIzniVeTokenAl(): Promise<string | null> {
       ? await Notifications.getExpoPushTokenAsync({ projectId })
       : await Notifications.getExpoPushTokenAsync();
 
-    return tokenYaniti.data || null;
+    if (tokenYaniti.data) {
+      console.info('[Bildirim] Expo push token alındı.');
+      return tokenYaniti.data;
+    }
+    return null;
   } catch (hata) {
     console.warn('[Bildirim] Push token alınamadı (yerel bildirim fallback aktif):', hata);
     return null;
@@ -113,6 +152,7 @@ export async function kullaniciPushTokeniniKaydet(): Promise<string | null> {
       return null;
     }
 
+    console.info('[Bildirim] Push token veritabanına kaydedildi.');
     return token;
   } catch (hata) {
     console.warn('[Bildirim] Token kayıt sürecinde hata:', hata);
@@ -128,6 +168,8 @@ export async function kullaniciPushTokeniniSil(token?: string | null): Promise<v
     });
     if (error) {
       console.warn('[Bildirim] Token pasife çekilemedi:', error.message);
+    } else {
+      console.info('[Bildirim] Push token pasife çekildi.');
     }
   } catch (hata) {
     console.warn('[Bildirim] Token temizleme hatası:', hata);
@@ -174,14 +216,14 @@ export async function yerelBildirimGoster(params: {
         title: params.baslik,
         body: params.mesaj,
         data: (params.veri ?? {}) as Record<string, unknown>,
-        sound: 'default',
+        sound: bildirimSesiGetir(acilMi),
         priority: acilMi
           ? Notifications.AndroidNotificationPriority.MAX
-          : Notifications.AndroidNotificationPriority.DEFAULT,
+          : Notifications.AndroidNotificationPriority.HIGH,
       },
       trigger:
         Platform.OS === 'android'
-          ? { channelId: acilMi ? ACIL_KANAL_ID : GENEL_KANAL_ID }
+          ? { channelId: kanalIdGetir(acilMi) }
           : null,
     });
   } catch (hata) {
@@ -223,20 +265,39 @@ export async function olayBildirimiTetikle(params: {
     }
 
     const kayitlar = (data ?? []) as HedefPushTokenKaydi[];
+    let sessizAtlananSayisi = 0;
+
+    const uygunKayitlar = kayitlar.filter((k) => {
+      if (aliciSessizSaatteMi(k, acilMi)) {
+        sessizAtlananSayisi += 1;
+        return false;
+      }
+      return true;
+    });
+
+    if (sessizAtlananSayisi > 0) {
+      console.info(
+        `[Bildirim] Sessiz saat nedeniyle ${sessizAtlananSayisi} alıcı atlandı.`
+      );
+    }
+
     const gonderilecekTokenlar = Array.from(
       new Set(
-        kayitlar
-          .filter((k) => !aliciSessizSaatteMi(k, acilMi))
+        uygunKayitlar
           .map((k) => k.expo_push_token)
           .filter(gecerliExpoTokenMu)
       )
     );
 
     if (gonderilecekTokenlar.length === 0) {
+      console.info(
+        '[Bildirim] Gönderilecek aktif uzaktan push tokenı bulunamadı; ana akış kesilmeden devam ediyor.'
+      );
       return;
     }
 
-    const kanalId = acilMi ? ACIL_KANAL_ID : GENEL_KANAL_ID;
+    const kanalId = kanalIdGetir(acilMi);
+    const ses = bildirimSesiGetir(acilMi);
     const bildirimVerisi: BildirimVerisi = {
       kartId: params.kartId ?? null,
       panelId: params.panelId ?? null,
@@ -248,8 +309,8 @@ export async function olayBildirimiTetikle(params: {
       to: token,
       title: params.baslik,
       body: params.mesaj,
-      sound: 'default',
-      priority: acilMi ? 'high' : 'default',
+      sound: ses,
+      priority: 'high' as const,
       channelId: kanalId,
       data: bildirimVerisi,
     }));
@@ -266,7 +327,12 @@ export async function olayBildirimiTetikle(params: {
 
     if (!yanit.ok) {
       console.warn('[Bildirim] Expo Push API yanıt hatası:', yanit.status);
+      return;
     }
+
+    console.info(
+      `[Bildirim] ${gonderilecekTokenlar.length} hedef cihaza push gönderildi (kanal: ${kanalId}, ses: ${ses}).`
+    );
   } catch (hata) {
     console.warn('[Bildirim] Push gönderimi sırasında hata:', hata);
   }

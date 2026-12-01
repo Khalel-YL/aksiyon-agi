@@ -36,7 +36,11 @@
         {
           "icon": "./assets/icon.png",
           "color": "#111318",
-          "defaultChannel": "genel-kanal"
+          "defaultChannel": "genel-kanal-v3",
+          "sounds": [
+            "./assets/sounds/genel_bildirim.wav",
+            "./assets/sounds/acil_bildirim.wav"
+          ]
         }
       ]
     ],

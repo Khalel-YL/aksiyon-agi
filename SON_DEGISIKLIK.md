@@ -2,24 +2,17 @@
 
 ## Tarih ve Özet
 - **Tarih:** 2026-12-01
-- `supabase/08_canli_push_bildirimleri.sql` ile `kullanici_push_tokenlari` tablosu, RLS politikaları ve 3 `SECURITY DEFINER` RPC (`push_token_kaydet`, `push_token_sil`, `hedef_push_tokenlarini_getir`) idempotent olarak eklendi.
-- `mobil/` içine `expo-notifications` ve `expo-device` paketleri kuruldu; `mobil/app.json` iOS/Android bildirim izinleri ve plugin ayarlarıyla güncellendi.
-- `mobil/src/services/bildirimServisi.ts` oluşturularak izin/token yönetimi, Android `acil-kanal` / `genel-kanal` kanalları, sessiz saat filtreli Expo Push API gönderimi ve yerel bildirim fallback'i eklendi.
-- `mobil/App.tsx` ve `mobil/src/services/veriServisi.ts` içinde oturum açılış/çıkış token kaydı, yeni kart, toplu tahsilat, teyit isteme ve onaylama anlarında bildirim tetikleme ile bildirime tıklayınca kart detayını açma akışı entegre edildi.
-- `ortak/PROJE_DURUMU.md` yeni tablo, RPC ve Canlı Push Bildirimleri modülüyle güncellendi.
+- `mobil/app.json` içindeki `expo-notifications` eklenti yapılandırmasına özel ses dosyaları (`./assets/sounds/genel_bildirim.wav`, `./assets/sounds/acil_bildirim.wav`) ve `genel-kanal-v3` varsayılan kanalı eklendi.
+- `mobil/src/services/bildirimServisi.ts` içinde tek noktadan yönetilen `OZEL_SESLER` / `bildirimSesiGetir(acilMi)` yapısı kurularak ses dosyası yokluğunda derlemeyi kırmadan `'default'` sese düşen güvenli fallback sağlandı.
+- Android bildirim kanalları `acil-kanal-v3` (`MAX`) ve `genel-kanal-v3` (`HIGH`) olarak güncellendi; `vibrationPattern`, `enableVibrate`, `showBadge` ve ön plan `setNotificationHandler` ayarları sağlamlaştırıldı.
+- Expo Push API gönderiminde `sound`, `priority: 'high'` ve ilgili `channelId` değerleri ile token kaydı, sessiz saat atlamaları ve gönderim sonuçları için açıklayıcı loglama eklendi; `mobil/App.tsx` açılışında kanalların hazırlanması sağlandı.
 
 ## Doğrulama
 - `mobil/` dizininde `npx tsc --noEmit` komutu çalıştırıldı ve **0 hata** ile geçti.
 - `git status` ile `.env` ve `mobil/.env` dosyalarının sahnelenmediği doğrulandı.
 
 ## Değişen Dosyalar
-- `supabase/08_canli_push_bildirimleri.sql`
-- `mobil/package.json`
-- `mobil/package-lock.json`
 - `mobil/app.json`
-- `mobil/src/types.ts`
 - `mobil/src/services/bildirimServisi.ts`
-- `mobil/src/services/veriServisi.ts`
 - `mobil/App.tsx`
-- `ortak/PROJE_DURUMU.md`
 - `SON_DEGISIKLIK.md`

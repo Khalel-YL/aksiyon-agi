@@ -39,6 +39,7 @@ import {
   YeniPanelModali,
 } from './src/components/YeniPanelModali';
 import {
+  androidKanallariniHazirla,
   bildirimdenKartIdAl,
   bildirimIsleyiciyiKur,
   kullaniciPushTokeniniKaydet,
@@ -236,6 +237,7 @@ export default function App() {
 
   useEffect(() => {
     bildirimIsleyiciyiKur();
+    void androidKanallariniHazirla();
 
     Notifications.getLastNotificationResponseAsync()
       .then((yanit) => {
