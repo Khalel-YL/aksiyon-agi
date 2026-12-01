@@ -1,12 +1,12 @@
 -- 06_sureli_qr_ve_link_davetleri.sql
 -- Süreli QR Kod ve Link Davetleri (Idempotent)
 
--- 1) public.panel_davetleri tablosu
+-- 1) public.panel_davetleri tablosu (yoksa oluştur)
 CREATE TABLE IF NOT EXISTS public.panel_davetleri (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   panel_id uuid NOT NULL REFERENCES public.paneller(id) ON DELETE CASCADE,
-  olusturan_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  davet_kodu text NOT NULL UNIQUE,
+  olusturan_id uuid REFERENCES auth.users(id) ON DELETE CASCADE,
+  davet_kodu text NOT NULL,
   etiket text,
   bitis_tarihi timestamptz NOT NULL,
   maks_kullanim integer,
@@ -15,14 +15,49 @@ CREATE TABLE IF NOT EXISTS public.panel_davetleri (
   olusturma_tarihi timestamptz NOT NULL DEFAULT now()
 );
 
+-- Tablo daha önce farklı sütunlarla oluşturulmuşsa eksik tüm sütunları güvenle ekle
+ALTER TABLE public.panel_davetleri
+  ADD COLUMN IF NOT EXISTS panel_id uuid REFERENCES public.paneller(id) ON DELETE CASCADE,
+  ADD COLUMN IF NOT EXISTS olusturan_id uuid REFERENCES auth.users(id) ON DELETE CASCADE,
+  ADD COLUMN IF NOT EXISTS davet_kodu text,
+  ADD COLUMN IF NOT EXISTS etiket text,
+  ADD COLUMN IF NOT EXISTS bitis_tarihi timestamptz,
+  ADD COLUMN IF NOT EXISTS maks_kullanim integer,
+  ADD COLUMN IF NOT EXISTS kullanim_sayisi integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS aktif boolean NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS olusturma_tarihi timestamptz NOT NULL DEFAULT now();
+
+-- Eski tabloda olusturulma_tarihi veya created_at varsa olusturma_tarihi değerini eşitle
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'panel_davetleri' AND column_name = 'olusturulma_tarihi'
+  ) THEN
+    EXECUTE 'UPDATE public.panel_davetleri SET olusturma_tarihi = COALESCE(olusturma_tarihi, olusturulma_tarihi, now())';
+  ELSIF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'panel_davetleri' AND column_name = 'created_at'
+  ) THEN
+    EXECUTE 'UPDATE public.panel_davetleri SET olusturma_tarihi = COALESCE(olusturma_tarihi, created_at, now())';
+  END IF;
+END $$;
+
 CREATE INDEX IF NOT EXISTS idx_panel_davetleri_panel_id
   ON public.panel_davetleri (panel_id, olusturma_tarihi DESC);
 
-CREATE INDEX IF NOT EXISTS idx_panel_davetleri_kod
+CREATE UNIQUE INDEX IF NOT EXISTS idx_panel_davetleri_kod_uniq
   ON public.panel_davetleri (davet_kodu);
 
 -- RLS etkinleştir (doğrudan erişimi kapat; tüm erişim SECURITY DEFINER RPC'lerle yapılır)
 ALTER TABLE public.panel_davetleri ENABLE ROW LEVEL SECURITY;
+
+-- Dönüş tipi değişikliklerinde hata almamak için önce kaldır
+DROP FUNCTION IF EXISTS public.sureli_davet_olustur(uuid, integer, integer, text);
+DROP FUNCTION IF EXISTS public.panel_davetlerini_listele(uuid);
+DROP FUNCTION IF EXISTS public.sureli_davet_iptal_et(uuid);
+DROP FUNCTION IF EXISTS public.davet_onizleme_getir(text);
+DROP FUNCTION IF EXISTS public.sureli_davet_ile_katil(text, text);
 
 -- 2a) Süreli davet oluştur (sadece sahip / yönetici)
 CREATE OR REPLACE FUNCTION public.sureli_davet_olustur(
@@ -31,7 +66,18 @@ CREATE OR REPLACE FUNCTION public.sureli_davet_olustur(
   p_maks_kullanim integer DEFAULT NULL,
   p_etiket text DEFAULT NULL
 )
-RETURNS public.panel_davetleri
+RETURNS TABLE(
+  id uuid,
+  panel_id uuid,
+  olusturan_id uuid,
+  davet_kodu text,
+  etiket text,
+  bitis_tarihi timestamptz,
+  maks_kullanim integer,
+  kullanim_sayisi integer,
+  aktif boolean,
+  olusturma_tarihi timestamptz
+)
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
@@ -43,7 +89,7 @@ DECLARE
   v_kod text;
   v_deneme integer := 0;
   v_i integer;
-  v_kayit public.panel_davetleri;
+  v_yeni_id uuid;
 BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'Oturum bulunamadı.';
@@ -116,9 +162,22 @@ BEGIN
     0,
     true
   )
-  RETURNING * INTO v_kayit;
+  RETURNING public.panel_davetleri.id INTO v_yeni_id;
 
-  RETURN v_kayit;
+  RETURN QUERY
+  SELECT
+    pd.id,
+    pd.panel_id,
+    pd.olusturan_id,
+    pd.davet_kodu,
+    pd.etiket,
+    pd.bitis_tarihi,
+    pd.maks_kullanim,
+    pd.kullanim_sayisi,
+    pd.aktif,
+    pd.olusturma_tarihi
+  FROM public.panel_davetleri pd
+  WHERE pd.id = v_yeni_id;
 END;
 $$;
 
@@ -126,7 +185,18 @@ $$;
 CREATE OR REPLACE FUNCTION public.panel_davetlerini_listele(
   p_panel_id uuid
 )
-RETURNS SETOF public.panel_davetleri
+RETURNS TABLE(
+  id uuid,
+  panel_id uuid,
+  olusturan_id uuid,
+  davet_kodu text,
+  etiket text,
+  bitis_tarihi timestamptz,
+  maks_kullanim integer,
+  kullanim_sayisi integer,
+  aktif boolean,
+  olusturma_tarihi timestamptz
+)
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
@@ -163,7 +233,17 @@ BEGIN
   END IF;
 
   RETURN QUERY
-  SELECT *
+  SELECT
+    pd.id,
+    pd.panel_id,
+    pd.olusturan_id,
+    pd.davet_kodu,
+    pd.etiket,
+    pd.bitis_tarihi,
+    pd.maks_kullanim,
+    pd.kullanim_sayisi,
+    pd.aktif,
+    pd.olusturma_tarihi
   FROM public.panel_davetleri pd
   WHERE pd.panel_id = p_panel_id
   ORDER BY pd.olusturma_tarihi DESC;
@@ -174,7 +254,18 @@ $$;
 CREATE OR REPLACE FUNCTION public.sureli_davet_iptal_et(
   p_davet_id uuid
 )
-RETURNS public.panel_davetleri
+RETURNS TABLE(
+  id uuid,
+  panel_id uuid,
+  olusturan_id uuid,
+  davet_kodu text,
+  etiket text,
+  bitis_tarihi timestamptz,
+  maks_kullanim integer,
+  kullanim_sayisi integer,
+  aktif boolean,
+  olusturma_tarihi timestamptz
+)
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
@@ -183,7 +274,6 @@ DECLARE
   v_kullanici_id uuid;
   v_panel_id uuid;
   v_rol text;
-  v_kayit public.panel_davetleri;
 BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'Oturum bulunamadı.';
@@ -221,12 +311,24 @@ BEGIN
     RAISE EXCEPTION 'Daveti iptal etmek için panel sahibi veya yöneticisi olmanız gerekir.';
   END IF;
 
-  UPDATE public.panel_davetleri
+  UPDATE public.panel_davetleri pd
   SET aktif = false
-  WHERE id = p_davet_id
-  RETURNING * INTO v_kayit;
+  WHERE pd.id = p_davet_id;
 
-  RETURN v_kayit;
+  RETURN QUERY
+  SELECT
+    pd.id,
+    pd.panel_id,
+    pd.olusturan_id,
+    pd.davet_kodu,
+    pd.etiket,
+    pd.bitis_tarihi,
+    pd.maks_kullanim,
+    pd.kullanim_sayisi,
+    pd.aktif,
+    pd.olusturma_tarihi
+  FROM public.panel_davetleri pd
+  WHERE pd.id = p_davet_id;
 END;
 $$;
 
@@ -474,9 +576,9 @@ BEGIN
     );
   END IF;
 
-  UPDATE public.panel_davetleri
+  UPDATE public.panel_davetleri pd
   SET kullanim_sayisi = kullanim_sayisi + 1
-  WHERE id = v_davet.id;
+  WHERE pd.id = v_davet.id;
 
   RETURN QUERY SELECT v_panel.id, v_panel.ad, false;
 END;
