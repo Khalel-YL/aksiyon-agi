@@ -14,6 +14,7 @@
   - `panel_uyelikleri`: `panel_id`, `kullanici_id`, `rol`, `sapka_etiketi` (birim/şapka etiketi: örn. `Daire 14`, `Firma Adı` veya şapka kodu), `ayrilma_tarihi` ve yetki bayrakları
   - `kartlar`: `id`, `panel_id`, `gonderen_kullanici_id`, `hedef_kullanici_id`, `kalip`, `durum`, `bildirim_kademesi`, `baslik`, `aciklama`, `tutar`, `para_birimi`, `iban`, `alici_adi`, `banka_adi`, `vade_tarihi`, `odeme_aciklamasi`, `toplu_dagitim_id`, `kapanis_tarihi`, `guncellenme_tarihi`, `olusturulma_tarihi`
   - `kayit_hareketleri`: `id`, `kart_id`, `yapan_kullanici_id`, `kanal`, `aksiyon_etiketi` (`kart_olusturuldu` | `teyit_istendi` | `tamamlandi` | `duzeltme_kaydi`), `aciklama_notu`, `onay_gerektirir_mi`, `karsi_onay_durumu`, `onaylayan_kullanici_id`, `onay_tarihi`, `olusturulma_tarihi`
+  - `panel_davetleri`: `id`, `panel_id`, `olusturan_id`, `davet_kodu`, `etiket`, `bitis_tarihi`, `maks_kullanim`, `kullanim_sayisi`, `aktif`, `olusturma_tarihi`
 - **Supabase RPC Fonksiyonları:**
   - `panel_kod_onizle({ p_panel_kodu })`: Davet koduna göre panelin adını, bağ tipini (`yildiz_panel` / `ortak_havuz`) ve `etiket_basligi` bilgisini önizler.
   - `koda_gore_panele_katil({ p_panel_kodu, p_sapka_etiketi })`: Davet kodu ve dinamik birim/şapka etiketi ile panele katılım sağlar.
@@ -23,6 +24,11 @@
   - `panel_tahsilat_bilgisi_guncelle({ p_panel_id, p_iban, p_alici_adi, p_banka_adi })`: Panel sahibi/yöneticisinin varsayılan IBAN, alıcı ve banka bilgisini günceller.
   - `toplu_tahsilat_karti_olustur(...)`: Seçili aktif panel üyelerine ortak `toplu_dagitim_id` ve otomatik `<etiket> - <başlık>` ödeme açıklamasıyla toplu `tahsilat_odeme` kartı yayınlar.
   - `panel_tahsilat_ozeti_getir({ p_panel_id })`: Yönetici/sahip için paneldeki toplu tahsilat gruplarının kişi ve tutar özetini döndürür.
+  - `sureli_davet_olustur({ p_panel_id, p_sure_dakika, p_maks_kullanim, p_etiket })`: Yönetici/sahip için benzersiz `DVT-` kodlu süreli davet oluşturur.
+  - `panel_davetlerini_listele({ p_panel_id })`: Panelin geçmiş ve aktif davetlerini listeler.
+  - `sureli_davet_iptal_et({ p_davet_id })`: Süreli daveti iptal eder (`aktif = false`).
+  - `davet_onizleme_getir({ p_davet_kodu })`: Davet koduna göre güvenli panel özeti ve kalan süre bilgisini döndürür.
+  - `sureli_davet_ile_katil({ p_davet_kodu, p_sapka_etiketi })`: `FOR UPDATE` kilidiyle süreli davet üzerinden idempotent panel katılımı sağlar.
 
 ## 3. Tamamlanan Özellikler (Canlıda Çalışanlar)
 - Canlı Supabase Auth oturumu, otomatik `kullanicilar` profil eşlemesi ve ilk giriş başlangıç panelleri/kartları.
@@ -32,12 +38,14 @@
 - **Sade Akış ve Bottom Sheet Modallar (`KartlarSekmesi` + `KartDetayModali` + `BottomSheetKapsayici`):** Baş harfli avatar/hesap penceresi, yatay kaydırılabilir filtre çipleri, yumuşak ikon kapsüllü kartlar ve alt kenara sıfır oturan `BlurView` karartmalı bottom sheet modallar.
 - Kritik kartlarda iki kişilik **Karşılıklı Teyit Kilidi** (`teyit_istendi` başlatan kişinin kendi onayını tamamlayamaması, karşı taraf onayı beklemesi) ve tamamlanan kartlarda **Düzeltme Kaydı** açma.
 - **Toplu / Bireysel Tahsilat ve IBAN Kartları:** Panel sahibi/yöneticisi için varsayılan IBAN/alıcı/banka tanımlama ve toplu tahsilat takip özeti (`PanelIbanModali`), tekli veya çoklu üye seçimi + vade çipleriyle toplu tahsilat dağıtımı (`YeniKartModali`), kart akışında vade uyarı rozeti (`KartlarSekmesi`) ve `expo-clipboard` + `expo-haptics` ile tek dokunuşla IBAN/Alıcı/Açıklama kopyalama (`KartDetayModali`).
+- **Süreli QR Kod ve Link Davetleri:** `expo-camera` (`CameraView`), `react-native-qrcode-svg`, `react-native-svg` ve `expo-linking` (`aksiyonagi://davet/<KOD>`) ile yönetici QR/davet üretimi (`PanelDavetModali`), tam ekran kamera QR tarayıcısı (`QrTarayiciModali`), süreli davet önizlemeli katılım (`KodaGoreKatilModali`) ve deep link yakalama (`App.tsx`).
 - Hesap değişiminde / çıkışta tüm panel, üye, etiket haritası, görünüm modu, filtre ve modal durumlarının temizlenmesi.
 
 ## 4. Klasör ve Modül Yapısı
 - `ortak/sistem_anayasasi.md`: Sistemin tam ürün ve güvenlik anayasası.
 - `ortak/PROJE_DURUMU.md`: Güncel teknik özet ve hızlı bağlam hafızası.
 - `supabase/05_tahsilat_iban_ve_toplu_dagitim.sql`: Paneller ve kartlar için IBAN/vade/toplu dağıtım sütunları ve 3 `SECURITY DEFINER` RPC fonksiyonu.
+- `supabase/06_sureli_qr_ve_link_davetleri.sql`: `panel_davetleri` tablosu, RLS ve 5 `SECURITY DEFINER` davet RPC fonksiyonu.
 - `mobil/App.tsx`: Oturum, görünüm modu (`tumu`/`bireysel`/`kurumsal`), minimalist üst bar ve veri koordinasyonu.
 - `mobil/src/supabase.ts`: AsyncStorage destekli Supabase istemcisi.
 - `mobil/src/theme.ts`: `useColorScheme()` tabanlı açık/koyu tema tokenları, mod ve kart kalıbı renk/ikon tanımları.
@@ -53,7 +61,9 @@
   - `KartDetayModali.tsx`: Karta dokununca açılan detay ve hareket geçmişi bottom sheet penceresi.
   - `PanellerSekmesi.tsx`: "Panellerim" sekmesi, bağ tipi/rol/etiket rozetleri, yönetici IBAN butonu ve tıklanabilir panel kartları.
   - `PanelIbanModali.tsx`: Yönetici/sahip için varsayılan panel IBAN ayarları ve toplu tahsilat takip özeti modalı.
+  - `PanelDavetModali.tsx`: Yönetici/sahip için süreli QR kod ve link daveti oluşturma/yönetme modalı.
   - `PanelUyeleriModali.tsx`: Panel üyeleri listesi ve Yıldız Panel koruma şeridi modalı.
+  - `QrTarayiciModali.tsx`: `expo-camera` (`CameraView`) tabanlı tam ekran QR kod tarama modalı.
   - `GecmisSekmesi.tsx`: Hareket ve düzeltme kayıtları sekmesi.
   - `YeniKartModali.tsx`: Etiketli üye seçicili yeni aksiyon kartı oluşturma modalı.
   - `YeniPanelModali.tsx`: Görünüm moduna duyarlı bağ tipi ve `etiket_basligi` destekli panel oluşturma modalı.

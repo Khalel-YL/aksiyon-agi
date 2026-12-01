@@ -4,12 +4,14 @@ import { YeniPanelGirdisi } from '../components/YeniPanelModali';
 import { supabase } from '../supabase';
 import {
   BagTipi,
+  DavetOnizleme,
   GorulebilirPanelEtiketi,
   HareketKaydi,
   KartDurumu,
   KartKaydi,
   KullaniciKaydi,
   OrtakPanelKisisi,
+  PanelDaveti,
   PanelGorunumu,
   PanelKodOnizleme,
   PanelUyesi,
@@ -573,4 +575,86 @@ export async function panelTahsilatOzetiGetirRpc(
     tahsil_edilen_tutar: Number(s.tahsil_edilen_tutar ?? 0),
     para_birimi: String(s.para_birimi ?? 'TRY'),
   }));
+}
+
+export async function sureliDavetOlusturRpc(
+  panelId: string,
+  sureDakika: number,
+  maksKullanim: number | null,
+  etiket: string | null
+): Promise<PanelDaveti> {
+  const { data, error } = await supabase.rpc('sureli_davet_olustur', {
+    p_panel_id: panelId,
+    p_sure_dakika: sureDakika,
+    p_maks_kullanim: maksKullanim,
+    p_etiket: etiket?.trim() || null,
+  });
+  if (error) throw new Error(error.message);
+  const satir = Array.isArray(data) ? data[0] : data;
+  return satir as PanelDaveti;
+}
+
+export async function panelDavetleriniListeleRpc(
+  panelId: string
+): Promise<PanelDaveti[]> {
+  const { data, error } = await supabase.rpc('panel_davetlerini_listele', {
+    p_panel_id: panelId,
+  });
+  if (error) throw new Error(error.message);
+  return (Array.isArray(data) ? data : []) as PanelDaveti[];
+}
+
+export async function sureliDavetIptalEtRpc(
+  davetId: string
+): Promise<PanelDaveti> {
+  const { data, error } = await supabase.rpc('sureli_davet_iptal_et', {
+    p_davet_id: davetId,
+  });
+  if (error) throw new Error(error.message);
+  const satir = Array.isArray(data) ? data[0] : data;
+  return satir as PanelDaveti;
+}
+
+export async function davetOnizlemeGetirRpc(
+  davetKodu: string
+): Promise<DavetOnizleme> {
+  const { data, error } = await supabase.rpc('davet_onizleme_getir', {
+    p_davet_kodu: davetKodu.trim().toUpperCase(),
+  });
+  if (error) throw new Error(error.message);
+  const satir = Array.isArray(data) ? data[0] : data;
+  if (!satir) throw new Error('Davet önizlemesi alınamadı.');
+  return {
+    davet_kodu: String(satir.davet_kodu),
+    panel_id: String(satir.panel_id),
+    panel_adi: String(satir.panel_adi),
+    panel_tipi: (satir.panel_tipi as BagTipi) ?? 'ortak_havuz',
+    etiket: satir.etiket ?? null,
+    bitis_tarihi: String(satir.bitis_tarihi),
+    maks_kullanim:
+      satir.maks_kullanim !== null && satir.maks_kullanim !== undefined
+        ? Number(satir.maks_kullanim)
+        : null,
+    kullanim_sayisi: Number(satir.kullanim_sayisi ?? 0),
+    sapka_etiketi_zorunlu: Boolean(satir.sapka_etiketi_zorunlu),
+    sapka_etiketi_ornek: satir.sapka_etiketi_ornek ?? null,
+    zaten_uye: Boolean(satir.zaten_uye),
+  };
+}
+
+export async function sureliDavetIleKatilRpc(
+  davetKodu: string,
+  sapkaEtiketi: string | null
+): Promise<{ panelId: string; panelAdi: string; zatenUyeydi: boolean }> {
+  const { data, error } = await supabase.rpc('sureli_davet_ile_katil', {
+    p_davet_kodu: davetKodu.trim().toUpperCase(),
+    p_sapka_etiketi: sapkaEtiketi?.trim() || null,
+  });
+  if (error) throw new Error(error.message);
+  const satir = Array.isArray(data) ? data[0] : data;
+  return {
+    panelId: String(satir?.panel_id ?? ''),
+    panelAdi: String(satir?.panel_adi ?? davetKodu),
+    zatenUyeydi: Boolean(satir?.zaten_uyeydi),
+  };
 }

@@ -8,11 +8,24 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { panelKodOnizleRpc } from '../services/veriServisi';
+import {
+  davetOnizlemeGetirRpc,
+  panelKodOnizleRpc,
+} from '../services/veriServisi';
 import { UygulamaStilleri } from '../styles';
 import { Tema } from '../theme';
-import { BAG_TIPI_ETIKETLERI, PanelKodOnizleme } from '../types';
+import {
+  BAG_TIPI_ETIKETLERI,
+  DavetOnizleme,
+  PanelKodOnizleme,
+} from '../types';
+import {
+  davetKalanSureBicimle,
+  davetKoduAyristir,
+  sureliDavetKoduMu,
+} from '../utils/helpers';
 import { BottomSheetKapsayici } from './BottomSheetKapsayici';
+import { QrTarayiciModali } from './QrTarayiciModali';
 
 export interface PaneleKatilGirdisi {
   kod: string;
@@ -22,47 +35,64 @@ export interface PaneleKatilGirdisi {
 interface KodaGoreKatilModaliProps {
   acikMi: boolean;
   kullaniciId: string | undefined;
+  baslangicKodu?: string | null;
   yukleniyor: boolean;
   tema: Tema;
   styles: UygulamaStilleri;
   onKapat: () => void;
   onKatil: (girdi: PaneleKatilGirdisi) => Promise<void>;
+  onSureliDavetKatil?: (
+    davetKodu: string,
+    sapkaEtiketi: string
+  ) => Promise<void>;
 }
 
 export function KodaGoreKatilModali({
   acikMi,
   kullaniciId,
+  baslangicKodu,
   yukleniyor,
   tema,
   styles,
   onKapat,
   onKatil,
+  onSureliDavetKatil,
 }: KodaGoreKatilModaliProps) {
   const [katilKodu, setKatilKodu] = useState('');
   const [sapkaEtiketi, setSapkaEtiketi] = useState('');
   const [onizleme, setOnizleme] = useState<PanelKodOnizleme | null>(null);
+  const [davetOnizleme, setDavetOnizleme] = useState<DavetOnizleme | null>(
+    null
+  );
   const [onizlemeYukleniyor, setOnizlemeYukleniyor] = useState(false);
   const [onizlemeMesaji, setOnizlemeMesaji] = useState('');
   const [katilHatasi, setKatilHatasi] = useState('');
+  const [qrTarayiciAcik, setQrTarayiciAcik] = useState(false);
 
   useEffect(() => {
     setKatilKodu('');
     setSapkaEtiketi('');
     setOnizleme(null);
+    setDavetOnizleme(null);
     setOnizlemeMesaji('');
     setKatilHatasi('');
+    setQrTarayiciAcik(false);
   }, [kullaniciId]);
 
   useEffect(() => {
     if (acikMi) {
       setKatilHatasi('');
+      if (baslangicKodu && baslangicKodu.trim()) {
+        setKatilKodu(davetKoduAyristir(baslangicKodu));
+      }
     }
-  }, [acikMi]);
+  }, [acikMi, baslangicKodu]);
 
   const koduKontrolEt = useCallback(async (hamKod: string) => {
-    const temizKod = hamKod.trim().toUpperCase();
+    const temizKod = davetKoduAyristir(hamKod);
     if (!temizKod) {
       setOnizleme(null);
+      setDavetOnizleme(null);
       setOnizlemeMesaji('Kontrol etmek için davet kodunu yaz.');
       return;
     }
@@ -70,17 +100,26 @@ export function KodaGoreKatilModali({
     setOnizlemeYukleniyor(true);
     setOnizlemeMesaji('');
     try {
-      const sonuc = await panelKodOnizleRpc(temizKod);
-      if (sonuc) {
-        setOnizleme(sonuc);
+      if (sureliDavetKoduMu(temizKod)) {
+        const sonuc = await davetOnizlemeGetirRpc(temizKod);
+        setDavetOnizleme(sonuc);
+        setOnizleme(null);
         setOnizlemeMesaji('');
       } else {
-        setOnizleme(null);
-        setOnizlemeMesaji('Bu koda ait aktif bir panel bulunamadı.');
+        const sonuc = await panelKodOnizleRpc(temizKod);
+        setDavetOnizleme(null);
+        if (sonuc) {
+          setOnizleme(sonuc);
+          setOnizlemeMesaji('');
+        } else {
+          setOnizleme(null);
+          setOnizlemeMesaji('Bu koda ait aktif bir panel bulunamadı.');
+        }
       }
     } catch (e: any) {
       setOnizleme(null);
-      setOnizlemeMesaji('Kod önizlenemedi: ' + (e?.message ?? String(e)));
+      setDavetOnizleme(null);
+      setOnizlemeMesaji(e?.message ?? String(e));
     } finally {
       setOnizlemeYukleniyor(false);
     }
@@ -88,9 +127,10 @@ export function KodaGoreKatilModali({
 
   useEffect(() => {
     if (!acikMi) return;
-    const temizKod = katilKodu.trim().toUpperCase();
+    const temizKod = davetKoduAyristir(katilKodu);
     if (temizKod.length < 6) {
       setOnizleme(null);
+      setDavetOnizleme(null);
       setOnizlemeMesaji('');
       return;
     }
@@ -102,34 +142,46 @@ export function KodaGoreKatilModali({
     return () => clearTimeout(zamanlayici);
   }, [acikMi, katilKodu, koduKontrolEt]);
 
-  const zorunluEtiketBasligi =
-    onizleme?.etiket_basligi &&
-    onizleme.etiket_basligi.trim() &&
-    onizleme.etiket_basligi.trim().toLowerCase() !== 'isteğe bağlı'
-      ? onizleme.etiket_basligi.trim()
-      : null;
+  const zorunluEtiketBasligi = davetOnizleme
+    ? davetOnizleme.sapka_etiketi_zorunlu
+      ? davetOnizleme.sapka_etiketi_ornek?.trim() || 'Birim / Şapka Etiketi'
+      : null
+    : onizleme?.etiket_basligi &&
+      onizleme.etiket_basligi.trim() &&
+      onizleme.etiket_basligi.trim().toLowerCase() !== 'isteğe bağlı'
+    ? onizleme.etiket_basligi.trim()
+    : null;
 
   const formuGonder = async () => {
     if (!kullaniciId) return;
-    const temizKod = katilKodu.trim().toUpperCase();
+    const temizKod = davetKoduAyristir(katilKodu);
     if (!temizKod) {
-      setKatilHatasi('Lütfen panel kodunu gir (örnek: EV-4821).');
+      setKatilHatasi('Lütfen davet veya panel kodunu gir (örnek: EV-4821).');
       return;
     }
 
-    if (zorunluEtiketBasligi && !sapkaEtiketi.trim()) {
+    if (
+      zorunluEtiketBasligi &&
+      !davetOnizleme?.zaten_uye &&
+      !sapkaEtiketi.trim()
+    ) {
       setKatilHatasi(`Lütfen "${zorunluEtiketBasligi}" bilgisini gir.`);
       return;
     }
 
     try {
-      await onKatil({
-        kod: temizKod,
-        sapkaEtiketi: sapkaEtiketi.trim(),
-      });
+      if (sureliDavetKoduMu(temizKod) && onSureliDavetKatil) {
+        await onSureliDavetKatil(temizKod, sapkaEtiketi.trim());
+      } else {
+        await onKatil({
+          kod: temizKod,
+          sapkaEtiketi: sapkaEtiketi.trim(),
+        });
+      }
       setKatilKodu('');
       setSapkaEtiketi('');
       setOnizleme(null);
+      setDavetOnizleme(null);
       setOnizlemeMesaji('');
       setKatilHatasi('');
     } catch (e: any) {
@@ -137,7 +189,8 @@ export function KodaGoreKatilModali({
     }
   };
 
-  const yildizPanelMi = onizleme?.bag_tipi === 'yildiz_panel';
+  const aktifTip = davetOnizleme?.panel_tipi ?? onizleme?.bag_tipi;
+  const yildizPanelMi = aktifTip === 'yildiz_panel';
 
   return (
     <BottomSheetKapsayici
@@ -155,7 +208,28 @@ export function KodaGoreKatilModali({
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false}>
-        <Text style={styles.alanEtiketi}>1. Panel Davet Kodu</Text>
+        <TouchableOpacity
+          style={[
+            styles.ikincilButon,
+            {
+              width: '100%',
+              marginBottom: 14,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              borderColor: tema.sinir,
+            },
+          ]}
+          onPress={() => setQrTarayiciAcik(true)}
+        >
+          <Ionicons name="qr-code-outline" size={18} color={tema.metin} />
+          <Text style={[styles.ikincilButonYazi, { color: tema.metin }]}>
+            Kamera ile QR Okut
+          </Text>
+        </TouchableOpacity>
+
+        <Text style={styles.alanEtiketi}>1. Panel veya Davet Kodu</Text>
         <View style={styles.kodKontrolSatir}>
           <TextInput
             style={[styles.girdi, styles.kodKontrolGirdi]}
@@ -181,7 +255,62 @@ export function KodaGoreKatilModali({
           </TouchableOpacity>
         </View>
 
-        {onizleme ? (
+        {davetOnizleme ? (
+          <View style={styles.onizlemeKutu}>
+            <View style={styles.kartUst}>
+              <Text style={styles.onizlemeBaslik}>
+                {davetOnizleme.panel_adi}
+              </Text>
+              <View
+                style={[
+                  styles.bagTipiRozet,
+                  yildizPanelMi ? styles.yildizRozet : styles.ortakHavuzRozet,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.bagTipiRozetYazi,
+                    yildizPanelMi
+                      ? styles.yildizRozetYazi
+                      : styles.ortakHavuzRozetYazi,
+                  ]}
+                >
+                  {BAG_TIPI_ETIKETLERI[davetOnizleme.panel_tipi] ??
+                    davetOnizleme.panel_tipi}
+                </Text>
+              </View>
+            </View>
+            <Text style={styles.onizlemeMeta}>
+              {yildizPanelMi
+                ? 'Yıldız Panel: Diğer üyeler birbirini görmez, yalnızca yönetimle iletişim kurulur.'
+                : 'Ortak Havuz: Paneldeki üyeler birbirini görebilir.'}
+            </Text>
+            <Text style={styles.onizlemeMeta}>
+              Kalan Süre:{' '}
+              <Text style={styles.kodVurgu}>
+                {davetKalanSureBicimle(davetOnizleme.bitis_tarihi).etiket}
+              </Text>
+              {davetOnizleme.etiket ? ` • ${davetOnizleme.etiket}` : ''}
+            </Text>
+            {davetOnizleme.zaten_uye ? (
+              <Text
+                style={[
+                  styles.onizlemeMeta,
+                  { color: tema.basari, fontWeight: '700' },
+                ]}
+              >
+                Bu panelin zaten aktif üyesisin.
+              </Text>
+            ) : (
+              <Text style={styles.onizlemeMeta}>
+                İstenen Bilgi:{' '}
+                <Text style={styles.kodVurgu}>
+                  {zorunluEtiketBasligi ?? 'İsteğe Bağlı'}
+                </Text>
+              </Text>
+            )}
+          </View>
+        ) : onizleme ? (
           <View style={styles.onizlemeKutu}>
             <View style={styles.kartUst}>
               <Text style={styles.onizlemeBaslik}>{onizleme.ad}</Text>
@@ -265,6 +394,18 @@ export function KodaGoreKatilModali({
           </Text>
         </TouchableOpacity>
       </ScrollView>
+
+      <QrTarayiciModali
+        acikMi={qrTarayiciAcik}
+        tema={tema}
+        onKapat={() => setQrTarayiciAcik(false)}
+        onKodOkundu={(okunanKod) => {
+          setQrTarayiciAcik(false);
+          setKatilKodu(okunanKod);
+          setKatilHatasi('');
+          koduKontrolEt(okunanKod);
+        }}
+      />
     </BottomSheetKapsayici>
   );
 }

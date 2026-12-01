@@ -1,3 +1,4 @@
+import * as Linking from 'expo-linking';
 import {
   HareketKaydi,
   KALIP_SECENEKLERI,
@@ -226,4 +227,72 @@ export const tarihKisaBicimle = (tarih?: string | null): string => {
   const d = new Date(tarih);
   if (Number.isNaN(d.getTime())) return '';
   return d.toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' });
+};
+
+export const davetLinkiUret = (davetKodu: string): string => {
+  const temiz = davetKodu.trim().toUpperCase();
+  return Linking.createURL(`davet/${temiz}`);
+};
+
+export const davetKoduAyristir = (hamGirdi?: string | null): string => {
+  if (!hamGirdi) return '';
+  const temiz = hamGirdi.trim();
+  if (!temiz) return '';
+
+  const yolEslesme = temiz.match(/\/davet\/([^/?#\s]+)/i);
+  if (yolEslesme?.[1]) {
+    try {
+      return decodeURIComponent(yolEslesme[1]).trim().toUpperCase();
+    } catch {
+      return yolEslesme[1].trim().toUpperCase();
+    }
+  }
+
+  try {
+    const parsed = Linking.parse(temiz);
+    const paramKod = parsed.queryParams?.kod ?? parsed.queryParams?.code;
+    if (typeof paramKod === 'string' && paramKod.trim()) {
+      return paramKod.trim().toUpperCase();
+    }
+    if (parsed.path) {
+      const parcalar = parsed.path.split('/').filter(Boolean);
+      const davetIdx = parcalar.findIndex((p) => p.toLowerCase() === 'davet');
+      if (davetIdx >= 0 && parcalar[davetIdx + 1]) {
+        return parcalar[davetIdx + 1].trim().toUpperCase();
+      }
+    }
+  } catch {
+    // Düz metin olarak devam et
+  }
+
+  return temiz.toUpperCase();
+};
+
+export const sureliDavetKoduMu = (kod?: string | null): boolean =>
+  /^DVT-[A-Z0-9]{4,12}$/.test((kod ?? '').trim().toUpperCase());
+
+export const davetKalanSureBicimle = (
+  bitisTarihi?: string | null
+): { etiket: string; dolduMu: boolean } => {
+  if (!bitisTarihi) return { etiket: 'Süresi doldu', dolduMu: true };
+  const bitisMs = new Date(bitisTarihi).getTime();
+  if (Number.isNaN(bitisMs)) return { etiket: 'Süresi doldu', dolduMu: true };
+
+  const farkMs = bitisMs - Date.now();
+  if (farkMs <= 0) {
+    return { etiket: 'Süresi doldu', dolduMu: true };
+  }
+
+  const toplamDk = Math.ceil(farkMs / 60000);
+  if (toplamDk < 60) {
+    return { etiket: `${Math.max(1, toplamDk)} dk kaldı`, dolduMu: false };
+  }
+
+  const toplamSaat = Math.floor(farkMs / 3600000);
+  if (toplamSaat < 24) {
+    return { etiket: `${toplamSaat} sa kaldı`, dolduMu: false };
+  }
+
+  const toplamGun = Math.ceil(farkMs / 86400000);
+  return { etiket: `${toplamGun} gün kaldı`, dolduMu: false };
 };

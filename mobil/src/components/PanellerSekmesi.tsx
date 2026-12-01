@@ -31,6 +31,7 @@ interface PanellerSekmesiProps {
   onPanelSec: (panelId: string) => void;
   onPanelUyeleriAc: (panel: PanelGorunumu) => void;
   onPanelIbanAc: (panel: PanelGorunumu) => void;
+  onPanelDavetAc: (panel: PanelGorunumu) => void;
   onPanelKoduPaylas: (panel: PanelGorunumu) => void;
   onModSifirla: () => void;
 }
@@ -48,6 +49,7 @@ export function PanellerSekmesi({
   onPanelSec,
   onPanelUyeleriAc,
   onPanelIbanAc,
+  onPanelDavetAc,
   onPanelKoduPaylas,
   onModSifirla,
 }: PanellerSekmesiProps) {
@@ -307,15 +309,21 @@ export function PanellerSekmesi({
                       style={styles.paylasButon}
                       onPress={(e) => {
                         e.stopPropagation?.();
-                        onPanelKoduPaylas(panel);
+                        if (yoneticiMi) {
+                          onPanelDavetAc(panel);
+                        } else {
+                          onPanelKoduPaylas(panel);
+                        }
                       }}
                     >
                       <Ionicons
-                        name="share-social-outline"
+                        name={yoneticiMi ? 'qr-code-outline' : 'share-social-outline'}
                         size={14}
                         color={tema.ikincilMetin}
                       />
-                      <Text style={styles.paylasButonYazi}>Kodu Paylaş</Text>
+                      <Text style={styles.paylasButonYazi}>
+                        {yoneticiMi ? 'QR / Davet' : 'Kodu Paylaş'}
+                      </Text>
                     </TouchableOpacity>
                   </View>
                 </View>

@@ -105,6 +105,33 @@ export interface TopluTahsilatOzeti {
   para_birimi: string;
 }
 
+export interface PanelDaveti {
+  id: string;
+  panel_id: string;
+  olusturan_id: string;
+  davet_kodu: string;
+  etiket: string | null;
+  bitis_tarihi: string;
+  maks_kullanim: number | null;
+  kullanim_sayisi: number;
+  aktif: boolean;
+  olusturma_tarihi: string;
+}
+
+export interface DavetOnizleme {
+  davet_kodu: string;
+  panel_id: string;
+  panel_adi: string;
+  panel_tipi: BagTipi;
+  etiket: string | null;
+  bitis_tarihi: string;
+  maks_kullanim: number | null;
+  kullanim_sayisi: number;
+  sapka_etiketi_zorunlu: boolean;
+  sapka_etiketi_ornek: string | null;
+  zaten_uye: boolean;
+}
+
 export interface HareketKaydi {
   id: string;
   kart_id: string;

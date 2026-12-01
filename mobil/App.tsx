@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { BlurTargetView } from 'expo-blur';
+import * as Linking from 'expo-linking';
 import React, { ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   RefreshControl,
@@ -20,6 +21,7 @@ import {
   KodaGoreKatilModali,
   PaneleKatilGirdisi,
 } from './src/components/KodaGoreKatilModali';
+import { PanelDavetModali } from './src/components/PanelDavetModali';
 import { PanelIbanModali } from './src/components/PanelIbanModali';
 import { PanellerSekmesi } from './src/components/PanellerSekmesi';
 import { PanelUyeleriModali } from './src/components/PanelUyeleriModali';
@@ -37,6 +39,7 @@ import {
   kodaGoreKatilRpc,
   kullaniciProfiliGetirVeyaOlustur,
   kullaniciVerileriniGetir,
+  sureliDavetIleKatilRpc,
   telefonIleGirisVeyaKayit,
   TopluTahsilatGirdisi,
   topluTahsilatKartiOlusturRpc,
@@ -58,6 +61,7 @@ import {
 } from './src/types';
 import {
   basHarfleriBul,
+  davetKoduAyristir,
   karsiTarafOnayiBekleniyorMu,
   telefonToDevEmail,
 } from './src/utils/helpers';
@@ -93,6 +97,8 @@ export default function App() {
   const [katilModalAcik, setKatilModalAcik] = useState(false);
   const [uyelerModaliPaneli, setUyelerModaliPaneli] = useState<PanelGorunumu | null>(null);
   const [ibanModaliPaneli, setIbanModaliPaneli] = useState<PanelGorunumu | null>(null);
+  const [davetModaliPaneli, setDavetModaliPaneli] = useState<PanelGorunumu | null>(null);
+  const [bekleyenDavetKodu, setBekleyenDavetKodu] = useState<string | null>(null);
   const [detayKartId, setDetayKartId] = useState<string | null>(null);
   const [hesapModaliAcik, setHesapModaliAcik] = useState(false);
 
@@ -243,6 +249,7 @@ export default function App() {
     setKatilModalAcik(false);
     setUyelerModaliPaneli(null);
     setIbanModaliPaneli(null);
+    setDavetModaliPaneli(null);
     setDetayKartId(null);
     setDurumNotu('');
   };
@@ -342,12 +349,60 @@ export default function App() {
     try {
       const panelAdi = await kodaGoreKatilRpc(girdi);
       setKatilModalAcik(false);
+      setBekleyenDavetKodu(null);
       setDurumNotu(`"${panelAdi}" paneline katıldın.`);
       await verileriYukle(kullanici);
     } finally {
       setYukleniyor(false);
     }
   };
+
+  const sureliDavetIlePaneleKatil = async (
+    davetKodu: string,
+    sapkaEtiketi: string
+  ) => {
+    if (!kullanici) return;
+    setYukleniyor(true);
+    try {
+      const sonuc = await sureliDavetIleKatilRpc(davetKodu, sapkaEtiketi);
+      setKatilModalAcik(false);
+      setBekleyenDavetKodu(null);
+      setDurumNotu(
+        sonuc.zatenUyeydi
+          ? `"${sonuc.panelAdi}" panelinin zaten üyesisin.`
+          : `"${sonuc.panelAdi}" paneline süreli davet ile katıldın.`
+      );
+      await verileriYukle(kullanici);
+    } finally {
+      setYukleniyor(false);
+    }
+  };
+
+  useEffect(() => {
+    const urlIsle = (url: string | null) => {
+      if (!url || !url.toLowerCase().includes('davet')) return;
+      const kod = davetKoduAyristir(url);
+      if (!kod) return;
+      setBekleyenDavetKodu(kod);
+      if (kullanici) {
+        setKatilModalAcik(true);
+      }
+    };
+
+    Linking.getInitialURL().then(urlIsle).catch(() => {});
+    const abonelik = Linking.addEventListener('url', ({ url }) => {
+      urlIsle(url);
+    });
+    return () => {
+      abonelik.remove();
+    };
+  }, [kullanici]);
+
+  useEffect(() => {
+    if (kullanici && bekleyenDavetKodu && !katilModalAcik) {
+      setKatilModalAcik(true);
+    }
+  }, [kullanici, bekleyenDavetKodu, katilModalAcik]);
 
   const panelKoduPaylas = async (panel: PanelGorunumu) => {
     try {
@@ -506,6 +561,7 @@ export default function App() {
                 }}
                 onPanelUyeleriAc={(panel) => setUyelerModaliPaneli(panel)}
                 onPanelIbanAc={(panel) => setIbanModaliPaneli(panel)}
+                onPanelDavetAc={(panel) => setDavetModaliPaneli(panel)}
                 onPanelKoduPaylas={panelKoduPaylas}
                 onModSifirla={() => setGorunumModu('tumu')}
               />
@@ -580,11 +636,25 @@ export default function App() {
       <KodaGoreKatilModali
         acikMi={katilModalAcik}
         kullaniciId={kullanici?.id}
+        baslangicKodu={bekleyenDavetKodu}
         yukleniyor={yukleniyor}
         tema={tema}
         styles={styles}
-        onKapat={() => setKatilModalAcik(false)}
+        onKapat={() => {
+          setKatilModalAcik(false);
+          setBekleyenDavetKodu(null);
+        }}
         onKatil={kodaGorePaneleKatil}
+        onSureliDavetKatil={sureliDavetIlePaneleKatil}
+      />
+
+      <PanelDavetModali
+        panel={davetModaliPaneli}
+        tema={tema}
+        styles={styles}
+        blurTargetRef={blurTargetRef}
+        onKapat={() => setDavetModaliPaneli(null)}
+        onBilgiNotu={(mesaj) => setDurumNotu(mesaj)}
       />
 
       <PanelUyeleriModali
