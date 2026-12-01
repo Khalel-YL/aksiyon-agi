@@ -1,0 +1,321 @@
+import React, { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { styles } from '../styles';
+import { supabase } from '../supabase';
+import {
+  KALIP_SECENEKLERI,
+  KartKalibi,
+  KullaniciKaydi,
+  PanelGorunumu,
+  PanelUyesi,
+} from '../types';
+
+export interface YeniKartGirdisi {
+  panelId: string;
+  hedefKullaniciId: string;
+  kalip: KartKalibi;
+  baslik: string;
+  aciklama: string | null;
+  tutar: number | null;
+}
+
+interface YeniKartModaliProps {
+  acikMi: boolean;
+  kullanici: KullaniciKaydi | null;
+  paneller: PanelGorunumu[];
+  yeniPanelId: string;
+  setYeniPanelId: (panelId: string) => void;
+  yukleniyor: boolean;
+  onKapat: () => void;
+  onKaydet: (girdi: YeniKartGirdisi) => Promise<void>;
+}
+
+export function YeniKartModali({
+  acikMi,
+  kullanici,
+  paneller,
+  yeniPanelId,
+  setYeniPanelId,
+  yukleniyor,
+  onKapat,
+  onKaydet,
+}: YeniKartModaliProps) {
+  const [yeniKalip, setYeniKalip] = useState<KartKalibi>('bilgi_duyuru');
+  const [panelUyeleri, setPanelUyeleri] = useState<PanelUyesi[]>([]);
+  const [hedefKullaniciId, setHedefKullaniciId] = useState<string>('');
+  const [uyelerYukleniyor, setUyelerYukleniyor] = useState(false);
+  const [yeniBaslik, setYeniBaslik] = useState('');
+  const [yeniOzet, setYeniOzet] = useState('');
+  const [yeniTutar, setYeniTutar] = useState('');
+  const [formHatasi, setFormHatasi] = useState('');
+
+  const seciliYeniPanelId = paneller.some((p) => p.id === yeniPanelId)
+    ? yeniPanelId
+    : paneller[0]?.id ?? '';
+
+  useEffect(() => {
+    setPanelUyeleri([]);
+    setHedefKullaniciId('');
+    setFormHatasi('');
+    setYeniBaslik('');
+    setYeniOzet('');
+    setYeniTutar('');
+    setYeniKalip('bilgi_duyuru');
+  }, [kullanici?.id]);
+
+  useEffect(() => {
+    if (acikMi) {
+      setFormHatasi('');
+    }
+  }, [acikMi]);
+
+  useEffect(() => {
+    if (!acikMi || !seciliYeniPanelId || !kullanici) return;
+
+    let iptalEdildi = false;
+    setUyelerYukleniyor(true);
+
+    const uyeleriGetir = async () => {
+      try {
+        const { data, error } = await supabase.rpc('panel_uyelerini_getir', {
+          p_panel_id: seciliYeniPanelId,
+        });
+        if (iptalEdildi) return;
+
+        if (error) {
+          const yedekKendim: PanelUyesi[] = [
+            {
+              kullanici_id: kullanici.id,
+              ad_soyad: kullanici.ad_soyad,
+              rol: 'uye',
+              ben_mi: true,
+            },
+          ];
+          setPanelUyeleri(yedekKendim);
+          setHedefKullaniciId(kullanici.id);
+          setFormHatasi('Panel üyeleri alınamadı: ' + error.message);
+          return;
+        }
+
+        const hamListe = (Array.isArray(data) ? data : []) as PanelUyesi[];
+        const liste: PanelUyesi[] =
+          hamListe.length > 0
+            ? hamListe
+            : [
+                {
+                  kullanici_id: kullanici.id,
+                  ad_soyad: kullanici.ad_soyad,
+                  rol: 'uye',
+                  ben_mi: true,
+                },
+              ];
+
+        setPanelUyeleri(liste);
+        const ilkBaskasi = liste.find(
+          (u) => !u.ben_mi && u.kullanici_id !== kullanici.id
+        );
+        const kendim = liste.find(
+          (u) => u.ben_mi || u.kullanici_id === kullanici.id
+        );
+        setHedefKullaniciId(
+          ilkBaskasi?.kullanici_id ??
+            kendim?.kullanici_id ??
+            liste[0]?.kullanici_id ??
+            kullanici.id
+        );
+      } finally {
+        if (!iptalEdildi) {
+          setUyelerYukleniyor(false);
+        }
+      }
+    };
+
+    uyeleriGetir();
+
+    return () => {
+      iptalEdildi = true;
+    };
+  }, [acikMi, seciliYeniPanelId, kullanici]);
+
+  const formuGonder = async () => {
+    if (!kullanici) return;
+    if (!yeniBaslik.trim()) {
+      setFormHatasi('Kart başlığı boş bırakılamaz.');
+      return;
+    }
+    if (!seciliYeniPanelId) {
+      setFormHatasi('Önce bir panel bulunmalı.');
+      return;
+    }
+
+    const sayisalTutar =
+      yeniKalip === 'tahsilat_odeme' && yeniTutar.trim()
+        ? Number(yeniTutar.replace(',', '.'))
+        : null;
+
+    try {
+      await onKaydet({
+        panelId: seciliYeniPanelId,
+        hedefKullaniciId: hedefKullaniciId || kullanici.id,
+        kalip: yeniKalip,
+        baslik: yeniBaslik.trim(),
+        aciklama: yeniOzet.trim() || null,
+        tutar: Number.isFinite(sayisalTutar) ? sayisalTutar : null,
+      });
+      setYeniBaslik('');
+      setYeniOzet('');
+      setYeniTutar('');
+      setFormHatasi('');
+    } catch (e: any) {
+      setFormHatasi('Veritabanı hatası: ' + (e?.message ?? String(e)));
+    }
+  };
+
+  return (
+    <Modal
+      visible={acikMi}
+      animationType="slide"
+      transparent
+      onRequestClose={onKapat}
+    >
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.modalArkaPlan}
+      >
+        <View style={styles.modalKutu}>
+          <View style={styles.modalUst}>
+            <Text style={styles.modalBaslik}>Yeni Canlı Aksiyon Kartı</Text>
+            <TouchableOpacity onPress={onKapat}>
+              <Text style={styles.modalKapat}>Kapat</Text>
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView showsVerticalScrollIndicator={false}>
+            <Text style={styles.alanEtiketi}>1. Kart Kalıbı Seç</Text>
+            <View style={styles.filtreSatir}>
+              {KALIP_SECENEKLERI.map((secenek) => (
+                <TouchableOpacity
+                  key={secenek.deger}
+                  style={[
+                    styles.filtreHap,
+                    yeniKalip === secenek.deger && styles.aktifFiltreHap,
+                  ]}
+                  onPress={() => setYeniKalip(secenek.deger)}
+                >
+                  <Text style={styles.filtreYazi}>{secenek.etiket}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>2. Panel Seç</Text>
+            <View style={styles.filtreSatir}>
+              {paneller.map((panel) => (
+                <TouchableOpacity
+                  key={panel.id}
+                  style={[
+                    styles.filtreHap,
+                    seciliYeniPanelId === panel.id && styles.aktifFiltreHap,
+                  ]}
+                  onPress={() => {
+                    setFormHatasi('');
+                    setYeniPanelId(panel.id);
+                  }}
+                >
+                  <Text style={styles.filtreYazi}>{panel.ad}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>Hedef Kişi Seç</Text>
+            {uyelerYukleniyor ? (
+              <View style={styles.uyeYuklemeSatir}>
+                <ActivityIndicator size="small" color="#38BDF8" />
+                <Text style={styles.panelEtiket}>Panel üyeleri yükleniyor...</Text>
+              </View>
+            ) : (
+              <View style={styles.filtreSatir}>
+                {panelUyeleri.map((uye) => {
+                  const seciliMi =
+                    (hedefKullaniciId || kullanici?.id) === uye.kullanici_id;
+                  return (
+                    <TouchableOpacity
+                      key={uye.kullanici_id}
+                      style={[
+                        styles.filtreHap,
+                        seciliMi && styles.aktifFiltreHap,
+                      ]}
+                      onPress={() => setHedefKullaniciId(uye.kullanici_id)}
+                    >
+                      <Text style={styles.filtreYazi}>
+                        {uye.ad_soyad || 'Üye'}
+                        {uye.ben_mi ? ' (Ben)' : ''}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
+
+            <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>3. Kart Başlığı</Text>
+            <TextInput
+              style={styles.girdi}
+              value={yeniBaslik}
+              onChangeText={(metin) => {
+                setYeniBaslik(metin);
+                if (formHatasi) setFormHatasi('');
+              }}
+              placeholder="Örn: Aralık aidat ödemesi"
+              placeholderTextColor="#64748B"
+            />
+
+            {yeniKalip === 'tahsilat_odeme' && (
+              <>
+                <Text style={styles.alanEtiketi}>Tutar (TRY - İsteğe Bağlı)</Text>
+                <TextInput
+                  style={styles.girdi}
+                  value={yeniTutar}
+                  onChangeText={setYeniTutar}
+                  placeholder="Örn: 1500"
+                  placeholderTextColor="#64748B"
+                  keyboardType="numeric"
+                />
+              </>
+            )}
+
+            <Text style={styles.alanEtiketi}>4. Kısa Açıklama (İsteğe Bağlı)</Text>
+            <TextInput
+              style={[styles.girdi, { minHeight: 74, textAlignVertical: 'top' }]}
+              value={yeniOzet}
+              onChangeText={setYeniOzet}
+              placeholder="Sohbet açmadan net aksiyon detayını yaz..."
+              placeholderTextColor="#64748B"
+              multiline
+            />
+
+            {formHatasi ? <Text style={styles.hataYazi}>{formHatasi}</Text> : null}
+
+            <TouchableOpacity
+              style={[styles.anaButon, yukleniyor && { opacity: 0.7 }]}
+              onPress={formuGonder}
+              disabled={yukleniyor}
+            >
+              <Text style={styles.anaButonYazi}>
+                {yukleniyor ? 'Veritabanına Yazılıyor...' : 'Kartı Supabase’e Kaydet'}
+              </Text>
+            </TouchableOpacity>
+          </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}

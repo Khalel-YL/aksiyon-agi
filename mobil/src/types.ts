@@ -1,0 +1,108 @@
+export type SekmeAdi = 'gelenler' | 'paneller' | 'gecmis';
+export type SapkaKodu = 'ev_aile' | 'is_mesai' | 'gunluk_hayat';
+export type SapkaFiltresi = 'hepsi' | SapkaKodu;
+export type KartYonFiltresi = 'tumu' | 'bana_gelenler' | 'gonderdiklerim';
+export type BagTipi = 'ortak_havuz' | 'yildiz_panel';
+
+export type KartKalibi =
+  | 'bilgi_duyuru'
+  | 'gorev_havuz'
+  | 'onay_mutabakat'
+  | 'tahsilat_odeme'
+  | 'karar_katilim';
+
+export type KartDurumu =
+  | 'taslak'
+  | 'iletilen'
+  | 'goruldu'
+  | 'islemde'
+  | 'teyit_bekliyor'
+  | 'ihtilafli'
+  | 'gecersiz_kilindi'
+  | 'tamamlandi'
+  | 'arsivlendi';
+
+export interface KullaniciKaydi {
+  id: string;
+  auth_user_id: string;
+  telefon_e164: string;
+  ad_soyad: string;
+}
+
+export interface PanelGorunumu {
+  id: string;
+  panel_kodu: string;
+  ad: string;
+  bag_tipi: BagTipi;
+  rol: string;
+  sapka_etiketi: string;
+}
+
+export interface PanelUyesi {
+  kullanici_id: string;
+  ad_soyad: string;
+  rol: string;
+  ben_mi: boolean;
+}
+
+export interface OrtakPanelKisisi {
+  kullanici_id: string;
+  ad_soyad: string;
+}
+
+export interface KartKaydi {
+  id: string;
+  panel_id: string;
+  gonderen_kullanici_id: string | null;
+  hedef_kullanici_id: string | null;
+  kalip: KartKalibi;
+  durum: KartDurumu;
+  baslik: string;
+  aciklama: string | null;
+  tutar: number | null;
+  para_birimi: string;
+  olusturulma_tarihi: string;
+}
+
+export interface HareketKaydi {
+  id: string;
+  kart_id: string;
+  yapan_kullanici_id: string | null;
+  aksiyon_etiketi: string;
+  aciklama_notu: string | null;
+  karsi_onay_durumu: string;
+  olusturulma_tarihi: string;
+}
+
+export const KALIP_SECENEKLERI: {
+  deger: KartKalibi;
+  etiket: string;
+  kritikMi: boolean;
+}[] = [
+  { deger: 'bilgi_duyuru', etiket: 'Bilgi / Duyuru', kritikMi: false },
+  { deger: 'gorev_havuz', etiket: 'Görev / Havuz', kritikMi: false },
+  { deger: 'onay_mutabakat', etiket: 'Onay / Mutabakat', kritikMi: true },
+  { deger: 'tahsilat_odeme', etiket: 'Tahsilat / Ödeme', kritikMi: true },
+  { deger: 'karar_katilim', etiket: 'Karar / Katılım', kritikMi: false },
+];
+
+export const SAPKA_SECENEKLERI: {
+  deger: SapkaKodu;
+  etiket: string;
+  onEk: string;
+}[] = [
+  { deger: 'ev_aile', etiket: 'Ev / Aile', onEk: 'EV' },
+  { deger: 'is_mesai', etiket: 'İş / Mesai', onEk: 'IS' },
+  { deger: 'gunluk_hayat', etiket: 'Günlük Hayat', onEk: 'GN' },
+];
+
+export const BAG_TIPI_ETIKETLERI: Record<BagTipi, string> = {
+  ortak_havuz: 'Ortak Havuz',
+  yildiz_panel: 'Yıldız Panel',
+};
+
+export const SAPKA_ETIKETLERI: Record<string, string> = {
+  ev_aile: 'Ev / Aile',
+  is_mesai: 'İş / Mesai',
+  gunluk_hayat: 'Günlük Hayat',
+};

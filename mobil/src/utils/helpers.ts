@@ -1,0 +1,67 @@
+import {
+  HareketKaydi,
+  KALIP_SECENEKLERI,
+  KartKalibi,
+  KartKaydi,
+  KullaniciKaydi,
+  PanelGorunumu,
+  SAPKA_SECENEKLERI,
+  SapkaKodu,
+} from '../types';
+
+export const telefonToDevEmail = (tel: string) => {
+  const rakamlar = tel.replace(/\D/g, '');
+  return `aksiyon.${rakamlar || '905000000000'}@gmail.com`;
+};
+
+export const rastgelePanelKodu = (sapka: SapkaKodu) => {
+  const onEk = SAPKA_SECENEKLERI.find((s) => s.deger === sapka)?.onEk ?? 'PN';
+  const sayi = Math.floor(1000 + Math.random() * 9000);
+  return `${onEk}-${sayi}`;
+};
+
+export const saatBicimle = (iso?: string) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+};
+
+export const kalipBilgisi = (kalip: KartKalibi) =>
+  KALIP_SECENEKLERI.find((k) => k.deger === kalip) ?? KALIP_SECENEKLERI[0];
+
+export const panelAdiBul = (panelId: string, paneller: PanelGorunumu[]) =>
+  paneller.find((p) => p.id === panelId)?.ad ?? 'Panel';
+
+export const kisiAdiBul = (
+  kisiId: string | null,
+  kullaniciAdlari: Record<string, string>,
+  kullanici: KullaniciKaydi | null
+) => {
+  if (!kisiId) return 'Kullanıcı';
+  if (kullaniciAdlari[kisiId]) return kullaniciAdlari[kisiId];
+  if (kullanici && kisiId === kullanici.id) {
+    return kullanici.ad_soyad || 'Kullanıcı';
+  }
+  return 'Kullanıcı';
+};
+
+export const karsiTarafOnayiBekleniyorMu = (
+  kart: KartKaydi,
+  kullaniciId: string | undefined,
+  hareketler: HareketKaydi[]
+): boolean => {
+  if (!kullaniciId) return false;
+  if (kart.durum !== 'teyit_bekliyor') return false;
+  if (
+    !kart.gonderen_kullanici_id ||
+    !kart.hedef_kullanici_id ||
+    kart.gonderen_kullanici_id === kart.hedef_kullanici_id
+  ) {
+    return false;
+  }
+  const sonTeyitHareketi = hareketler.find(
+    (h) => h.kart_id === kart.id && h.aksiyon_etiketi === 'teyit_istendi'
+  );
+  return sonTeyitHareketi?.yapan_kullanici_id === kullaniciId;
+};

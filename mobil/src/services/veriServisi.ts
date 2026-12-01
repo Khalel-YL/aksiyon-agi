@@ -1,0 +1,407 @@
+import { PaneleKatilGirdisi } from '../components/KodaGoreKatilModali';
+import { YeniKartGirdisi } from '../components/YeniKartModali';
+import { YeniPanelGirdisi } from '../components/YeniPanelModali';
+import { supabase } from '../supabase';
+import {
+  BagTipi,
+  HareketKaydi,
+  KartDurumu,
+  KartKaydi,
+  KullaniciKaydi,
+  OrtakPanelKisisi,
+  PanelGorunumu,
+  SapkaKodu,
+} from '../types';
+import { kalipBilgisi, rastgelePanelKodu } from '../utils/helpers';
+
+async function baslangicPanelleriniHazirla(
+  aktifKullanici: KullaniciKaydi
+): Promise<PanelGorunumu[]> {
+  const ek = Date.now().toString().slice(-4);
+  const baslangicPaneller: {
+    ad: string;
+    kod: string;
+    sapka: SapkaKodu;
+    bag: BagTipi;
+  }[] = [
+    { ad: 'Aile & Ev Ortak', kod: `EV-${ek}`, sapka: 'ev_aile', bag: 'ortak_havuz' },
+    { ad: 'Saha & Operasyon', kod: `IS-${ek}`, sapka: 'is_mesai', bag: 'yildiz_panel' },
+    { ad: 'Hafta Sonu Buluşma', kod: `GN-${ek}`, sapka: 'gunluk_hayat', bag: 'ortak_havuz' },
+  ];
+
+  const olusanPaneller: PanelGorunumu[] = [];
+
+  for (const p of baslangicPaneller) {
+    const { data: yeniPanel, error: pHata } = await supabase
+      .from('paneller')
+      .insert({
+        panel_kodu: p.kod,
+        ad: p.ad,
+        bag_tipi: p.bag,
+        gorunurluk: 'kapali',
+        dogrulanmis_mi: false,
+        aktif_mi: true,
+        olusturan_kullanici_id: aktifKullanici.id,
+      })
+      .select('id, panel_kodu, ad, bag_tipi')
+      .single();
+
+    if (pHata || !yeniPanel) {
+      throw new Error('Başlangıç paneli oluşturulamadı: ' + (pHata?.message ?? ''));
+    }
+
+    const { error: uHata } = await supabase.from('panel_uyelikleri').insert({
+      panel_id: yeniPanel.id,
+      kullanici_id: aktifKullanici.id,
+      rol: 'sahip',
+      sapka_etiketi: p.sapka,
+      telefon_maskeli_mi: false,
+      talep_yetkisi_acik_mi: true,
+      sessize_alindi_mi: false,
+      engellendi_mi: false,
+    });
+
+    if (uHata) {
+      throw new Error('Panel üyeliği eklenemedi: ' + uHata.message);
+    }
+
+    olusanPaneller.push({
+      id: yeniPanel.id,
+      panel_kodu: yeniPanel.panel_kodu,
+      ad: yeniPanel.ad,
+      bag_tipi: yeniPanel.bag_tipi as BagTipi,
+      rol: 'sahip',
+      sapka_etiketi: p.sapka,
+    });
+  }
+
+  if (olusanPaneller[0] && olusanPaneller[1]) {
+    const { data: ilkKartlar } = await supabase
+      .from('kartlar')
+      .insert([
+        {
+          panel_id: olusanPaneller[0].id,
+          gonderen_kullanici_id: aktifKullanici.id,
+          hedef_kullanici_id: aktifKullanici.id,
+          kalip: 'bilgi_duyuru',
+          durum: 'iletilen',
+          bildirim_kademesi: 'standart',
+          baslik: 'Canlı Veritabanı Bağlandı!',
+          aciklama: 'Bu kart doğrudan Supabase PostgreSQL veritabanından geliyor.',
+          para_birimi: 'TRY',
+          suresi_dolunca_kilitle: false,
+          kismi_islem_acik_mi: false,
+          anonim_mi: false,
+          fiziksel_kod_zorunlu_mi: false,
+        },
+        {
+          panel_id: olusanPaneller[1].id,
+          gonderen_kullanici_id: aktifKullanici.id,
+          hedef_kullanici_id: aktifKullanici.id,
+          kalip: 'tahsilat_odeme',
+          durum: 'iletilen',
+          bildirim_kademesi: 'standart',
+          baslik: 'Ortak aidat / ödeme teyidi',
+          aciklama: 'Kritik kart: önce teyit adımına alınır, sonra onaylanır.',
+          tutar: 1250,
+          para_birimi: 'TRY',
+          suresi_dolunca_kilitle: false,
+          kismi_islem_acik_mi: false,
+          anonim_mi: false,
+          fiziksel_kod_zorunlu_mi: false,
+        },
+      ])
+      .select('id, baslik');
+
+    if (ilkKartlar && ilkKartlar.length > 0) {
+      await supabase.from('kayit_hareketleri').insert(
+        ilkKartlar.map((k) => ({
+          kart_id: k.id,
+          yapan_kullanici_id: aktifKullanici.id,
+          kanal: 'mobil',
+          aksiyon_etiketi: 'kart_olusturuldu',
+          aciklama_notu: `Başlangıç kartı oluşturuldu: ${k.baslik}`,
+          onay_gerektirir_mi: false,
+          karsi_onay_durumu: 'gerekmiyor',
+        }))
+      );
+    }
+  }
+
+  return olusanPaneller;
+}
+
+export async function telefonIleGirisVeyaKayit(devEmail: string, sifre: string) {
+  let { data: girisData, error: girisHata } = await supabase.auth.signInWithPassword({
+    email: devEmail,
+    password: sifre,
+  });
+
+  if (girisHata) {
+    const { data: kayitData, error: kayitHata } = await supabase.auth.signUp({
+      email: devEmail,
+      password: sifre,
+    });
+    if (kayitHata) throw new Error(kayitHata.message);
+    if (!kayitData.session || !kayitData.user) {
+      return { user: null, onayBekliyor: true };
+    }
+    girisData = { user: kayitData.user, session: kayitData.session };
+  }
+
+  if (!girisData.user) throw new Error('Kullanıcı oturumu alınamadı.');
+  return { user: girisData.user, onayBekliyor: false };
+}
+
+export async function kullaniciProfiliGetirVeyaOlustur(
+  authUserId: string,
+  tel: string,
+  ad: string
+): Promise<KullaniciKaydi> {
+  const { data: mevcut, error: okumaHata } = await supabase
+    .from('kullanicilar')
+    .select('id, auth_user_id, telefon_e164, ad_soyad')
+    .eq('auth_user_id', authUserId)
+    .maybeSingle();
+
+  if (okumaHata) {
+    throw new Error('Kullanıcı kaydı kontrol edilemedi: ' + okumaHata.message);
+  }
+  if (mevcut) return mevcut as KullaniciKaydi;
+
+  const { data: yeniKayit, error: kayitHata } = await supabase
+    .from('kullanicilar')
+    .insert({
+      auth_user_id: authUserId,
+      telefon_e164: tel.trim(),
+      ad_soyad: ad.trim() || 'Kullanıcı',
+      aktif_mi: true,
+    })
+    .select('id, auth_user_id, telefon_e164, ad_soyad')
+    .single();
+
+  if (kayitHata || !yeniKayit) {
+    throw new Error('Profil oluşturulamadı: ' + (kayitHata?.message ?? ''));
+  }
+  return yeniKayit as KullaniciKaydi;
+}
+
+export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
+  const { data: uyelikler, error: uyelikHata } = await supabase
+    .from('panel_uyelikleri')
+    .select('panel_id, rol, sapka_etiketi')
+    .eq('kullanici_id', aktifKullanici.id)
+    .is('ayrilma_tarihi', null);
+
+  if (uyelikHata) {
+    throw new Error('Panel üyelikleri okunamadı: ' + uyelikHata.message);
+  }
+
+  let panelListesi: PanelGorunumu[] = [];
+  if (!uyelikler || uyelikler.length === 0) {
+    panelListesi = await baslangicPanelleriniHazirla(aktifKullanici);
+  } else {
+    const panelIdleri = uyelikler.map((u) => u.panel_id);
+    const { data: panelSatirlari, error: pHata } = await supabase
+      .from('paneller')
+      .select('id, panel_kodu, ad, bag_tipi')
+      .in('id', panelIdleri)
+      .eq('aktif_mi', true)
+      .order('olusturulma_tarihi', { ascending: false });
+
+    if (pHata) throw new Error('Paneller okunamadı: ' + pHata.message);
+
+    panelListesi = (panelSatirlari ?? []).map((p) => {
+      const u = uyelikler.find((item) => item.panel_id === p.id);
+      return {
+        id: p.id,
+        panel_kodu: p.panel_kodu,
+        ad: p.ad,
+        bag_tipi: (p.bag_tipi as BagTipi) ?? 'ortak_havuz',
+        rol: u?.rol ?? 'katilimci',
+        sapka_etiketi: u?.sapka_etiketi ?? 'gunluk_hayat',
+      };
+    });
+  }
+
+  const { data: kisilerVerisi, error: kisilerHata } = await supabase.rpc(
+    'ortak_panel_kisilerini_getir'
+  );
+  const adHaritasi: Record<string, string> = {
+    [aktifKullanici.id]: aktifKullanici.ad_soyad,
+  };
+  if (!kisilerHata && Array.isArray(kisilerVerisi)) {
+    for (const kisi of kisilerVerisi as OrtakPanelKisisi[]) {
+      if (kisi?.kullanici_id && kisi?.ad_soyad) {
+        adHaritasi[kisi.kullanici_id] = kisi.ad_soyad;
+      }
+    }
+  }
+
+  const { data: kartVerisi, error: kartHata } = await supabase
+    .from('kartlar')
+    .select(
+      'id, panel_id, gonderen_kullanici_id, hedef_kullanici_id, kalip, durum, baslik, aciklama, tutar, para_birimi, olusturulma_tarihi'
+    )
+    .order('olusturulma_tarihi', { ascending: false });
+
+  if (kartHata) throw new Error('Kartlar okunamadı: ' + kartHata.message);
+
+  const { data: hareketVerisi, error: hareketHata } = await supabase
+    .from('kayit_hareketleri')
+    .select(
+      'id, kart_id, yapan_kullanici_id, aksiyon_etiketi, aciklama_notu, karsi_onay_durumu, olusturulma_tarihi'
+    )
+    .order('olusturulma_tarihi', { ascending: false })
+    .limit(100);
+
+  if (hareketHata) {
+    throw new Error('Hareket geçmişi okunamadı: ' + hareketHata.message);
+  }
+
+  return {
+    panelListesi,
+    adHaritasi,
+    kartListesi: (kartVerisi ?? []) as KartKaydi[],
+    hareketListesi: (hareketVerisi ?? []) as HareketKaydi[],
+  };
+}
+
+export async function kartDurumuIlerlet(kart: KartKaydi, kullaniciId: string) {
+  const bilgi = kalipBilgisi(kart.kalip);
+  const teyitAdiminaAl = bilgi.kritikMi && kart.durum !== 'teyit_bekliyor';
+  const yeniDurum: KartDurumu = teyitAdiminaAl ? 'teyit_bekliyor' : 'tamamlandi';
+  const simdi = new Date().toISOString();
+
+  const { error: guncelleHata } = await supabase
+    .from('kartlar')
+    .update({
+      durum: yeniDurum,
+      kapanis_tarihi: yeniDurum === 'tamamlandi' ? simdi : null,
+      guncellenme_tarihi: simdi,
+    })
+    .eq('id', kart.id);
+  if (guncelleHata) throw new Error(guncelleHata.message);
+
+  const { error: hareketHata } = await supabase.from('kayit_hareketleri').insert({
+    kart_id: kart.id,
+    yapan_kullanici_id: kullaniciId,
+    kanal: 'mobil',
+    aksiyon_etiketi: teyitAdiminaAl ? 'teyit_istendi' : 'tamamlandi',
+    aciklama_notu: teyitAdiminaAl
+      ? `${kart.baslik} için teyit adımı başlatıldı.`
+      : `${kart.baslik} tamamlandı.`,
+    onay_gerektirir_mi: bilgi.kritikMi,
+    karsi_onay_durumu: teyitAdiminaAl
+      ? 'bekliyor'
+      : bilgi.kritikMi
+      ? 'onaylandi'
+      : 'gerekmiyor',
+    onaylayan_kullanici_id: !teyitAdiminaAl && bilgi.kritikMi ? kullaniciId : null,
+    onay_tarihi: !teyitAdiminaAl && bilgi.kritikMi ? simdi : null,
+  });
+  if (hareketHata) throw new Error(hareketHata.message);
+}
+
+export async function kartDuzeltmeAc(kart: KartKaydi, kullaniciId: string) {
+  const { error: guncelleHata } = await supabase
+    .from('kartlar')
+    .update({
+      durum: 'islemde',
+      kapanis_tarihi: null,
+      guncellenme_tarihi: new Date().toISOString(),
+    })
+    .eq('id', kart.id);
+  if (guncelleHata) throw new Error(guncelleHata.message);
+
+  const { error: hareketHata } = await supabase.from('kayit_hareketleri').insert({
+    kart_id: kart.id,
+    yapan_kullanici_id: kullaniciId,
+    kanal: 'mobil',
+    aksiyon_etiketi: 'duzeltme_kaydi',
+    aciklama_notu: `Düzeltme kaydı açıldı: ${kart.baslik}`,
+    onay_gerektirir_mi: false,
+    karsi_onay_durumu: 'gerekmiyor',
+  });
+  if (hareketHata) throw new Error(hareketHata.message);
+}
+
+export async function yeniKartEkle(girdi: YeniKartGirdisi, kullaniciId: string) {
+  const { data: olusanKart, error: ekleHata } = await supabase
+    .from('kartlar')
+    .insert({
+      panel_id: girdi.panelId,
+      gonderen_kullanici_id: kullaniciId,
+      hedef_kullanici_id: girdi.hedefKullaniciId,
+      kalip: girdi.kalip,
+      durum: 'iletilen',
+      bildirim_kademesi: 'standart',
+      baslik: girdi.baslik,
+      aciklama: girdi.aciklama,
+      tutar: girdi.tutar,
+      para_birimi: 'TRY',
+      suresi_dolunca_kilitle: false,
+      kismi_islem_acik_mi: false,
+      anonim_mi: false,
+      fiziksel_kod_zorunlu_mi: false,
+    })
+    .select('id, baslik')
+    .single();
+  if (ekleHata || !olusanKart) {
+    throw new Error(ekleHata?.message ?? 'Kart kaydedilemedi');
+  }
+
+  await supabase.from('kayit_hareketleri').insert({
+    kart_id: olusanKart.id,
+    yapan_kullanici_id: kullaniciId,
+    kanal: 'mobil',
+    aksiyon_etiketi: 'kart_olusturuldu',
+    aciklama_notu: `Yeni kart yayınlandı: ${olusanKart.baslik}`,
+    onay_gerektirir_mi: false,
+    karsi_onay_durumu: 'gerekmiyor',
+  });
+}
+
+export async function yeniPanelEkle(girdi: YeniPanelGirdisi, kullaniciId: string) {
+  const kod = rastgelePanelKodu(girdi.sapka);
+  const { data: olusanPanel, error: pHata } = await supabase
+    .from('paneller')
+    .insert({
+      panel_kodu: kod,
+      ad: girdi.ad,
+      bag_tipi: girdi.bagTipi,
+      gorunurluk: 'kapali',
+      dogrulanmis_mi: false,
+      aktif_mi: true,
+      olusturan_kullanici_id: kullaniciId,
+    })
+    .select('id, panel_kodu, ad')
+    .single();
+  if (pHata || !olusanPanel) {
+    throw new Error(pHata?.message ?? 'Panel oluşturulamadı');
+  }
+
+  const { error: uHata } = await supabase.from('panel_uyelikleri').insert({
+    panel_id: olusanPanel.id,
+    kullanici_id: kullaniciId,
+    rol: 'sahip',
+    sapka_etiketi: girdi.sapka,
+    telefon_maskeli_mi: false,
+    talep_yetkisi_acik_mi: true,
+    sessize_alindi_mi: false,
+    engellendi_mi: false,
+  });
+  if (uHata) throw new Error(uHata.message);
+
+  return olusanPanel;
+}
+
+export async function kodaGoreKatilRpc(girdi: PaneleKatilGirdisi) {
+  const { data, error } = await supabase.rpc('koda_gore_panele_katil', {
+    p_panel_kodu: girdi.kod,
+    p_sapka_etiketi: girdi.sapka,
+  });
+  if (error) throw new Error(error.message);
+  const katilan = Array.isArray(data) ? data[0] : data;
+  return katilan?.panel_adi ?? girdi.kod;
+}
