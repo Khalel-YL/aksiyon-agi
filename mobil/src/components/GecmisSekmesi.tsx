@@ -45,15 +45,7 @@ export function GecmisSekmesi({
           ? tema.uyari
           : duzeltmeMi
           ? tema.hata
-          : tema.vurgu;
-
-        const kapsulArkaPlan = tamamMi
-          ? tema.basariYumusak
-          : teyitMi
-          ? tema.uyariYumusak
-          : duzeltmeMi
-          ? tema.hataYumusak
-          : tema.vurguYumusak;
+          : tema.metin;
 
         const ikon: keyof typeof Ionicons.glyphMap = tamamMi
           ? 'checkmark-circle-outline'
@@ -67,14 +59,7 @@ export function GecmisSekmesi({
           <View key={h.id} style={styles.kart}>
             <View style={styles.kartUst}>
               <View style={styles.kategoriSatir}>
-                <View
-                  style={[
-                    styles.ikonKapsul,
-                    { backgroundColor: kapsulArkaPlan },
-                  ]}
-                >
-                  <Ionicons name={ikon} size={15} color={vurguRenk} />
-                </View>
+                <Ionicons name={ikon} size={16} color={vurguRenk} />
                 <Text style={[styles.kalipRozet, { color: vurguRenk }]}>
                   {AKSIYON_ETIKETLERI[h.aksiyon_etiketi] ?? h.aksiyon_etiketi}
                 </Text>

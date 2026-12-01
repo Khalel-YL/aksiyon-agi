@@ -1,5 +1,5 @@
 import { BlurView } from 'expo-blur';
-import React from 'react';
+import React, { ComponentRef, RefObject } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -15,6 +15,7 @@ interface BottomSheetKapsayiciProps {
   onKapat: () => void;
   tema: Tema;
   styles: UygulamaStilleri;
+  blurTargetRef?: RefObject<ComponentRef<typeof View> | null>;
   klavyeKorumali?: boolean;
   children: React.ReactNode;
 }
@@ -24,6 +25,7 @@ export function BottomSheetKapsayici({
   onKapat,
   tema,
   styles,
+  blurTargetRef,
   klavyeKorumali = false,
   children,
 }: BottomSheetKapsayiciProps) {
@@ -33,7 +35,8 @@ export function BottomSheetKapsayici({
         <BlurView
           intensity={22}
           tint={tema.koyuMu ? 'dark' : 'light'}
-          experimentalBlurMethod="dimezisBlurView"
+          blurMethod="dimezisBlurView"
+          blurTarget={blurTargetRef}
           style={{ flex: 1 }}
         />
       </Pressable>

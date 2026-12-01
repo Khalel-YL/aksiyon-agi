@@ -201,6 +201,7 @@ export function KartlarSekmesi({
       {filtrelenmisKartlar.map((kart) => {
         const bilgi = kalipBilgisi(kart.kalip);
         const gorsel = KALIP_GORSELLERI[kart.kalip];
+        const kalipRenk = tema.koyuMu ? gorsel.renkKoyu : gorsel.renkAcik;
         const tamamlandi = kart.durum === 'tamamlandi';
         const teyitBekliyor = kart.durum === 'teyit_bekliyor';
         const karsiOnayKilidi = karsiTarafOnayiBekleniyorMu(
@@ -240,10 +241,6 @@ export function KartlarSekmesi({
           ? tema.uyari
           : tema.solukMetin;
 
-        const ikonKapsulArkaPlan = tema.koyuMu
-          ? gorsel.yumusakKoyu
-          : gorsel.yumusakAcik;
-
         return (
           <TouchableOpacity
             key={kart.id}
@@ -253,17 +250,8 @@ export function KartlarSekmesi({
           >
             <View style={styles.kartUst}>
               <View style={styles.kategoriSatir}>
-                <View
-                  style={[
-                    styles.ikonKapsul,
-                    { backgroundColor: ikonKapsulArkaPlan },
-                  ]}
-                >
-                  <Ionicons name={gorsel.ikon} size={15} color={gorsel.renk} />
-                </View>
-                <Text style={[styles.kalipRozet, { color: gorsel.renk }]}>
-                  {bilgi.etiket}
-                </Text>
+                <Ionicons name={gorsel.ikon} size={15} color={kalipRenk} />
+                <Text style={styles.kalipRozet}>{bilgi.etiket}</Text>
               </View>
               <View
                 style={[styles.durumRozet, { backgroundColor: durumArkaPlan }]}

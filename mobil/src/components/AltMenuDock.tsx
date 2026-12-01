@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useEffect, useRef } from 'react';
+import React, { ComponentRef, RefObject, useEffect, useRef } from 'react';
 import { Animated, Text, TouchableOpacity, View } from 'react-native';
 import { UygulamaStilleri } from '../styles';
 import { MOD_BILGILERI, Tema } from '../theme';
@@ -15,6 +15,7 @@ interface AltMenuDockProps {
   gorunumModu: GorunumModu;
   tema: Tema;
   styles: UygulamaStilleri;
+  blurTargetRef: RefObject<ComponentRef<typeof View> | null>;
   onSekmeSec: (sekme: SekmeAdi) => void;
   onGorunumModuDegistir: () => void;
   onYeniKartAc: () => void;
@@ -25,14 +26,18 @@ export function AltMenuDock({
   gorunumModu,
   tema,
   styles,
+  blurTargetRef,
   onSekmeSec,
   onGorunumModuDegistir,
   onYeniKartAc,
 }: AltMenuDockProps) {
+  const modBilgi = MOD_BILGILERI[gorunumModu];
+
   const olcekAnim = useRef(new Animated.Value(1)).current;
-  const donusAnim = useRef(new Animated.Value(0)).current;
-  const parlamaOlcek = useRef(new Animated.Value(0.88)).current;
-  const parlamaOpaklik = useRef(new Animated.Value(0)).current;
+  const radiusAnim = useRef(new Animated.Value(modBilgi.hedefRadius)).current;
+  const halkaRadiusAnim = useRef(
+    new Animated.Value(modBilgi.hedefRadius + 4)
+  ).current;
   const ilkRenderMi = useRef(true);
 
   useEffect(() => {
@@ -42,42 +47,28 @@ export function AltMenuDock({
     }
 
     olcekAnim.setValue(0.86);
-    donusAnim.setValue(-0.08);
-    parlamaOlcek.setValue(0.92);
-    parlamaOpaklik.setValue(0.45);
 
     Animated.parallel([
       Animated.spring(olcekAnim, {
         toValue: 1,
         friction: 5,
-        tension: 150,
+        tension: 165,
         useNativeDriver: true,
       }),
-      Animated.spring(donusAnim, {
-        toValue: 0,
+      Animated.spring(radiusAnim, {
+        toValue: modBilgi.hedefRadius,
         friction: 6,
-        tension: 120,
-        useNativeDriver: true,
+        tension: 140,
+        useNativeDriver: false,
       }),
-      Animated.timing(parlamaOlcek, {
-        toValue: 1.32,
-        duration: 400,
-        useNativeDriver: true,
-      }),
-      Animated.timing(parlamaOpaklik, {
-        toValue: 0,
-        duration: 400,
-        useNativeDriver: true,
+      Animated.spring(halkaRadiusAnim, {
+        toValue: modBilgi.hedefRadius + 4,
+        friction: 6,
+        tension: 140,
+        useNativeDriver: false,
       }),
     ]).start();
-  }, [gorunumModu, olcekAnim, donusAnim, parlamaOlcek, parlamaOpaklik]);
-
-  const donusInterpolasyon = donusAnim.interpolate({
-    inputRange: [-1, 0, 1],
-    outputRange: ['-360deg', '0deg', '360deg'],
-  });
-
-  const modBilgi = MOD_BILGILERI[gorunumModu];
+  }, [gorunumModu, modBilgi.hedefRadius, olcekAnim, radiusAnim, halkaRadiusAnim]);
 
   const modButonunaBasildi = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -100,7 +91,7 @@ export function AltMenuDock({
         <Ionicons
           name={aktifMi ? aktifIkon : pasifIkon}
           size={21}
-          color={aktifMi ? tema.vurgu : tema.solukMetin}
+          color={aktifMi ? tema.metin : tema.solukMetin}
         />
         <Text style={[styles.dockEtiket, aktifMi && styles.dockAktifEtiket]}>
           {etiket}
@@ -113,50 +104,46 @@ export function AltMenuDock({
     <>
       <LinearGradient
         pointerEvents="none"
-        colors={['transparent', tema.zemin, tema.zemin]}
-        locations={[0, 0.55, 1]}
+        colors={['transparent', tema.zemin]}
+        locations={[0, 0.72]}
         style={styles.dockPerde}
       />
 
       <View style={styles.dockDisKapsayici} pointerEvents="box-none">
-        <View style={styles.dockKapsulBlur}>
+        <View style={styles.dockCamArkaKatman} pointerEvents="none">
           <BlurView
-            intensity={55}
+            intensity={65}
             tint={tema.koyuMu ? 'dark' : 'light'}
-            experimentalBlurMethod="dimezisBlurView"
-            style={styles.dockKapsulIc}
-          >
-            {sekmeOgesi('gelenler', 'Akış', 'layers', 'layers-outline')}
-            {sekmeOgesi('paneller', 'Paneller', 'grid', 'grid-outline')}
+            blurMethod="dimezisBlurView"
+            blurTarget={blurTargetRef}
+            style={styles.dockCamYuzey}
+          />
+        </View>
 
-            <View style={styles.dockOrtaYuva}>
-              <View style={styles.squircleCamCerceve}>
-                <Animated.View
-                  pointerEvents="none"
-                  style={[
-                    styles.squircleParlama,
-                    {
-                      backgroundColor: tema.vurgu,
-                      opacity: parlamaOpaklik,
-                      transform: [{ scale: parlamaOlcek }],
-                    },
-                  ]}
-                />
-                <Animated.View
-                  style={{
-                    transform: [
-                      { scale: olcekAnim },
-                      { rotate: donusInterpolasyon },
-                    ],
-                  }}
+        <View style={styles.dockOnKatman}>
+          {sekmeOgesi('gelenler', 'Akış', 'layers', 'layers-outline')}
+          {sekmeOgesi('paneller', 'Paneller', 'grid', 'grid-outline')}
+
+          <View style={styles.dockOrtaYuva}>
+            <Animated.View style={{ transform: [{ scale: olcekAnim }] }}>
+              <Animated.View
+                style={[
+                  styles.cekirdekCamHalka,
+                  { borderRadius: halkaRadiusAnim },
+                ]}
+              >
+                <TouchableOpacity
+                  activeOpacity={0.86}
+                  onPress={modButonunaBasildi}
                 >
-                  <TouchableOpacity
-                    activeOpacity={0.86}
-                    onPress={modButonunaBasildi}
-                    style={styles.squircleCekirdek}
+                  <Animated.View
+                    style={[
+                      styles.cekirdekButon,
+                      { borderRadius: radiusAnim },
+                    ]}
                   >
                     <LinearGradient
-                      colors={modBilgi.gradient}
+                      colors={tema.vurguGradient}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 1 }}
                       style={{
@@ -168,55 +155,55 @@ export function AltMenuDock({
                     >
                       <LinearGradient
                         colors={[
-                          'rgba(255,255,255,0.28)',
+                          'rgba(255,255,255,0.24)',
                           'rgba(255,255,255,0)',
                         ]}
-                        style={styles.squircleUstParlama}
+                        style={styles.cekirdekUstParlama}
                       />
                       <Ionicons
                         name={modBilgi.ikon}
                         size={24}
-                        color="#FFFFFF"
+                        color={tema.cekirdekIkonRenk}
                       />
                     </LinearGradient>
-                  </TouchableOpacity>
-                </Animated.View>
-              </View>
+                  </Animated.View>
+                </TouchableOpacity>
+              </Animated.View>
+            </Animated.View>
 
-              <Text style={[styles.kureAltEtiket, { color: tema.vurgu }]}>
-                {modBilgi.kisaEtiket}
-              </Text>
+            <Text style={[styles.kureAltEtiket, { color: tema.vurgu }]}>
+              {modBilgi.kisaEtiket}
+            </Text>
 
-              <View style={styles.modNoktaSatir}>
-                {MOD_LISTESI.map((modItem) => {
-                  const seciliMi = modItem === gorunumModu;
-                  return (
-                    <View
-                      key={modItem}
-                      style={[
-                        styles.modGostergeNokta,
-                        seciliMi && [
-                          styles.modGostergeAktifNokta,
-                          { backgroundColor: tema.vurgu },
-                        ],
-                      ]}
-                    />
-                  );
-                })}
-              </View>
+            <View style={styles.modNoktaSatir}>
+              {MOD_LISTESI.map((modItem) => {
+                const seciliMi = modItem === gorunumModu;
+                return (
+                  <View
+                    key={modItem}
+                    style={[
+                      styles.modGostergeNokta,
+                      seciliMi && [
+                        styles.modGostergeAktifNokta,
+                        { backgroundColor: tema.vurgu },
+                      ],
+                    ]}
+                  />
+                );
+              })}
             </View>
+          </View>
 
-            {sekmeOgesi('gecmis', 'Geçmiş', 'time', 'time-outline')}
+          {sekmeOgesi('gecmis', 'Geçmiş', 'time', 'time-outline')}
 
-            <TouchableOpacity
-              style={styles.dockEleman}
-              activeOpacity={0.75}
-              onPress={onYeniKartAc}
-            >
-              <Ionicons name="add" size={24} color={tema.metin} />
-              <Text style={styles.dockEtiket}>Yeni</Text>
-            </TouchableOpacity>
-          </BlurView>
+          <TouchableOpacity
+            style={styles.dockEleman}
+            activeOpacity={0.75}
+            onPress={onYeniKartAc}
+          >
+            <Ionicons name="add" size={24} color={tema.metin} />
+            <Text style={styles.dockEtiket}>Yeni</Text>
+          </TouchableOpacity>
         </View>
       </View>
     </>

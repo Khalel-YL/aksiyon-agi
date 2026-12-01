@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { BlurTargetView } from 'expo-blur';
+import React, { ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   RefreshControl,
   ScrollView,
@@ -90,6 +91,8 @@ export default function App() {
   const [uyelerModaliPaneli, setUyelerModaliPaneli] = useState<PanelGorunumu | null>(null);
   const [detayKartId, setDetayKartId] = useState<string | null>(null);
   const [hesapModaliAcik, setHesapModaliAcik] = useState(false);
+
+  const blurTargetRef = useRef<ComponentRef<typeof View> | null>(null);
 
   const tema = useUygulamaTemasi(gorunumModu);
   const styles = useMemo(() => createStyles(tema), [tema]);
@@ -370,48 +373,48 @@ export default function App() {
     <View style={styles.kapsayici}>
       <StatusBar barStyle={tema.koyuMu ? 'light-content' : 'dark-content'} />
 
-      <View style={styles.ustBar}>
-        <View style={styles.ustSol}>
-          <Text style={styles.ekranBaslik} numberOfLines={1}>
-            {sekmeBasligi}
-          </Text>
-          <View style={styles.modAltSatir}>
-            <View style={styles.modNokta} />
-            <Text style={styles.modAltYazi} numberOfLines={1}>
-              {altBaslikMetni}
+      <BlurTargetView ref={blurTargetRef} style={styles.blurHedefKapsayici}>
+        <View style={styles.ustBar}>
+          <View style={styles.ustSol}>
+            <Text style={styles.ekranBaslik} numberOfLines={1}>
+              {sekmeBasligi}
             </Text>
+            <View style={styles.modAltSatir}>
+              <View style={styles.modNokta} />
+              <Text style={styles.modAltYazi} numberOfLines={1}>
+                {altBaslikMetni}
+              </Text>
+            </View>
           </View>
+
+          {kullanici ? (
+            <TouchableOpacity
+              style={styles.avatarButon}
+              activeOpacity={0.8}
+              onPress={() => setHesapModaliAcik(true)}
+            >
+              <Text style={styles.avatarYazi}>
+                {basHarfleriBul(kullanici.ad_soyad)}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
 
-        {kullanici ? (
-          <TouchableOpacity
-            style={styles.avatarButon}
-            activeOpacity={0.8}
-            onPress={() => setHesapModaliAcik(true)}
-          >
-            <Text style={styles.avatarYazi}>
-              {basHarfleriBul(kullanici.ad_soyad)}
-            </Text>
-          </TouchableOpacity>
-        ) : null}
-      </View>
-
-      {!kullanici ? (
-        <GirisEkrani
-          adSoyad={adSoyad}
-          setAdSoyad={setAdSoyad}
-          telefon={telefon}
-          setTelefon={setTelefon}
-          girisKodu={girisKodu}
-          setGirisKodu={setGirisKodu}
-          yukleniyor={yukleniyor}
-          durumNotu={durumNotu}
-          tema={tema}
-          styles={styles}
-          onGirisYap={canliGirisYap}
-        />
-      ) : (
-        <>
+        {!kullanici ? (
+          <GirisEkrani
+            adSoyad={adSoyad}
+            setAdSoyad={setAdSoyad}
+            telefon={telefon}
+            setTelefon={setTelefon}
+            girisKodu={girisKodu}
+            setGirisKodu={setGirisKodu}
+            yukleniyor={yukleniyor}
+            durumNotu={durumNotu}
+            tema={tema}
+            styles={styles}
+            onGirisYap={canliGirisYap}
+          />
+        ) : (
           <ScrollView
             contentContainerStyle={styles.icerikKutu}
             showsVerticalScrollIndicator={false}
@@ -490,18 +493,21 @@ export default function App() {
               />
             )}
           </ScrollView>
+        )}
+      </BlurTargetView>
 
-          <AltMenuDock
-            aktifSekme={aktifSekme}
-            gorunumModu={gorunumModu}
-            tema={tema}
-            styles={styles}
-            onSekmeSec={setAktifSekme}
-            onGorunumModuDegistir={gorunumModuDegistir}
-            onYeniKartAc={yeniKartModaliniAc}
-          />
-        </>
-      )}
+      {kullanici ? (
+        <AltMenuDock
+          aktifSekme={aktifSekme}
+          gorunumModu={gorunumModu}
+          tema={tema}
+          styles={styles}
+          blurTargetRef={blurTargetRef}
+          onSekmeSec={setAktifSekme}
+          onGorunumModuDegistir={gorunumModuDegistir}
+          onYeniKartAc={yeniKartModaliniAc}
+        />
+      ) : null}
 
       <KartDetayModali
         kart={seciliDetayKart}
@@ -513,6 +519,7 @@ export default function App() {
         islemdekiKartId={islemdekiKartId}
         tema={tema}
         styles={styles}
+        blurTargetRef={blurTargetRef}
         onKapat={() => setDetayKartId(null)}
         onKartIslemYap={kartIslemYap}
         onDuzeltmeKaydiAc={duzeltmeKaydiAc}
@@ -566,6 +573,7 @@ export default function App() {
         onKapat={() => setHesapModaliAcik(false)}
         tema={tema}
         styles={styles}
+        blurTargetRef={blurTargetRef}
       >
         <View style={styles.modalUst}>
           <Text style={styles.modalBaslik}>Tek Kimlik Hesabım</Text>

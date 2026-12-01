@@ -206,6 +206,7 @@ export function YeniKartModali({
           {KALIP_SECENEKLERI.map((secenek) => {
             const aktifMi = yeniKalip === secenek.deger;
             const gorsel = KALIP_GORSELLERI[secenek.deger];
+            const kalipRenk = tema.koyuMu ? gorsel.renkKoyu : gorsel.renkAcik;
             return (
               <TouchableOpacity
                 key={secenek.deger}
@@ -215,7 +216,7 @@ export function YeniKartModali({
                 <Ionicons
                   name={gorsel.ikon}
                   size={14}
-                  color={aktifMi ? tema.monokromButonYazi : gorsel.renk}
+                  color={aktifMi ? tema.monokromButonYazi : kalipRenk}
                 />
                 <Text
                   style={[

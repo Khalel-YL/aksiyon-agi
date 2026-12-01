@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useMemo } from 'react';
+import React, { ComponentRef, RefObject, useMemo } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { UygulamaStilleri } from '../styles';
 import { KALIP_GORSELLERI, Tema } from '../theme';
@@ -32,6 +32,7 @@ interface KartDetayModaliProps {
   islemdekiKartId: string | null;
   tema: Tema;
   styles: UygulamaStilleri;
+  blurTargetRef?: RefObject<ComponentRef<typeof View> | null>;
   onKapat: () => void;
   onKartIslemYap: (kart: KartKaydi) => void;
   onDuzeltmeKaydiAc: (kart: KartKaydi) => void;
@@ -47,6 +48,7 @@ export function KartDetayModali({
   islemdekiKartId,
   tema,
   styles,
+  blurTargetRef,
   onKapat,
   onKartIslemYap,
   onDuzeltmeKaydiAc,
@@ -60,6 +62,7 @@ export function KartDetayModali({
 
   const bilgi = kalipBilgisi(kart.kalip);
   const gorsel = KALIP_GORSELLERI[kart.kalip];
+  const kalipRenk = tema.koyuMu ? gorsel.renkKoyu : gorsel.renkAcik;
   const tamamlandi = kart.durum === 'tamamlandi';
   const teyitBekliyor = kart.durum === 'teyit_bekliyor';
   const karsiOnayKilidi = karsiTarafOnayiBekleniyorMu(
@@ -73,16 +76,12 @@ export function KartDetayModali({
     ? tema.basariYumusak
     : teyitBekliyor
     ? tema.uyariYumusak
-    : tema.vurguYumusak;
+    : tema.ikincilYuzey;
   const durumYaziRenk = tamamlandi
     ? tema.basari
     : teyitBekliyor
     ? tema.uyari
-    : tema.vurgu;
-
-  const ikonKapsulArkaPlan = tema.koyuMu
-    ? gorsel.yumusakKoyu
-    : gorsel.yumusakAcik;
+    : tema.solukMetin;
 
   return (
     <BottomSheetKapsayici
@@ -90,18 +89,12 @@ export function KartDetayModali({
       onKapat={onKapat}
       tema={tema}
       styles={styles}
+      blurTargetRef={blurTargetRef}
     >
       <View style={styles.modalUst}>
         <View style={styles.kategoriSatir}>
-          <View
-            style={[
-              styles.ikonKapsul,
-              { backgroundColor: ikonKapsulArkaPlan },
-            ]}
-          >
-            <Ionicons name={gorsel.ikon} size={16} color={gorsel.renk} />
-          </View>
-          <Text style={[styles.kalipRozet, { color: gorsel.renk }]}>
+          <Ionicons name={gorsel.ikon} size={17} color={kalipRenk} />
+          <Text style={[styles.kalipRozet, { color: kalipRenk }]}>
             {bilgi.etiket}
           </Text>
           <View style={[styles.durumRozet, { backgroundColor: durumArkaPlan }]}>
@@ -116,7 +109,7 @@ export function KartDetayModali({
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false}>
-        <Text style={[styles.ekranBaslik, { fontSize: 20, marginBottom: 4 }]}>
+        <Text style={[styles.ekranBaslik, { fontSize: 21, marginBottom: 4 }]}>
           {kart.baslik}
         </Text>
 
@@ -124,7 +117,7 @@ export function KartDetayModali({
           <Text
             style={[
               styles.tutarVurgu,
-              { fontSize: 22, color: gorsel.renk, marginBottom: 8 },
+              { fontSize: 22, color: kalipRenk, marginBottom: 8 },
             ]}
           >
             {tutarBicimle(kart.tutar, kart.para_birimi)}

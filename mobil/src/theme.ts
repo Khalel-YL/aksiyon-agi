@@ -5,41 +5,57 @@ import { GorunumModu, KartKalibi } from './types';
 export interface ModStilBilgisi {
   anaKoyu: string;
   anaAcik: string;
-  gradient: [string, string];
+  gradientKoyu: [string, string];
+  gradientAcik: [string, string];
+  ikonRenkKoyu: string;
+  ikonRenkAcik: string;
+  hedefRadius: number;
   yumusakAcik: string;
   yumusakKoyu: string;
   kisaEtiket: string;
   baslikEtiket: string;
-  ikon: 'sparkles' | 'person' | 'shield-checkmark';
+  ikon: 'aperture-outline' | 'person' | 'shield-checkmark';
 }
 
 export const MOD_BILGILERI: Record<GorunumModu, ModStilBilgisi> = {
   tumu: {
-    anaKoyu: '#D97757',
-    anaAcik: '#C45D3B',
-    gradient: ['#D97757', '#B95738'],
-    yumusakAcik: 'rgba(196, 93, 59, 0.11)',
-    yumusakKoyu: 'rgba(217, 119, 87, 0.18)',
+    anaKoyu: '#FFFFFF',
+    anaAcik: '#171A20',
+    gradientKoyu: ['#FFFFFF', '#D4D8E2'],
+    gradientAcik: ['#171A20', '#2C313A'],
+    ikonRenkKoyu: '#0B0D12',
+    ikonRenkAcik: '#FFFFFF',
+    hedefRadius: 20,
+    yumusakAcik: 'rgba(23, 26, 32, 0.08)',
+    yumusakKoyu: 'rgba(255, 255, 255, 0.14)',
     kisaEtiket: 'Tümü',
     baslikEtiket: 'Tüm Ağ',
-    ikon: 'sparkles',
+    ikon: 'aperture-outline',
   },
   bireysel: {
-    anaKoyu: '#38A38C',
-    anaAcik: '#1F7A65',
-    gradient: ['#38A38C', '#227968'],
-    yumusakAcik: 'rgba(31, 122, 101, 0.11)',
-    yumusakKoyu: 'rgba(56, 163, 140, 0.18)',
+    anaKoyu: '#FF385C',
+    anaAcik: '#FF385C',
+    gradientKoyu: ['#FF385C', '#E01948'],
+    gradientAcik: ['#FF385C', '#E01948'],
+    ikonRenkKoyu: '#FFFFFF',
+    ikonRenkAcik: '#FFFFFF',
+    hedefRadius: 28,
+    yumusakAcik: 'rgba(255, 56, 92, 0.10)',
+    yumusakKoyu: 'rgba(255, 56, 92, 0.18)',
     kisaEtiket: 'Bireysel',
     baslikEtiket: 'Bireysel',
     ikon: 'person',
   },
   kurumsal: {
-    anaKoyu: '#4688B5',
-    anaAcik: '#255E8A',
-    gradient: ['#4688B5', '#275D85'],
-    yumusakAcik: 'rgba(37, 94, 138, 0.11)',
-    yumusakKoyu: 'rgba(70, 136, 181, 0.18)',
+    anaKoyu: '#3E6AE1',
+    anaAcik: '#3E6AE1',
+    gradientKoyu: ['#3E6AE1', '#2447B2'],
+    gradientAcik: ['#3E6AE1', '#2447B2'],
+    ikonRenkKoyu: '#FFFFFF',
+    ikonRenkAcik: '#FFFFFF',
+    hedefRadius: 15,
+    yumusakAcik: 'rgba(62, 106, 225, 0.10)',
+    yumusakKoyu: 'rgba(62, 106, 225, 0.20)',
     kisaEtiket: 'Kurumsal',
     baslikEtiket: 'Kurumsal',
     ikon: 'shield-checkmark',
@@ -49,9 +65,8 @@ export const MOD_BILGILERI: Record<GorunumModu, ModStilBilgisi> = {
 export const KALIP_GORSELLERI: Record<
   KartKalibi,
   {
-    renk: string;
-    yumusakKoyu: string;
-    yumusakAcik: string;
+    renkAcik: string;
+    renkKoyu: string;
     ikon:
       | 'megaphone-outline'
       | 'checkbox-outline'
@@ -61,33 +76,28 @@ export const KALIP_GORSELLERI: Record<
   }
 > = {
   bilgi_duyuru: {
-    renk: '#4688B5',
-    yumusakKoyu: 'rgba(70, 136, 181, 0.16)',
-    yumusakAcik: 'rgba(70, 136, 181, 0.10)',
+    renkAcik: '#3E6AE1',
+    renkKoyu: '#6B8FF0',
     ikon: 'megaphone-outline',
   },
   gorev_havuz: {
-    renk: '#9B7BB8',
-    yumusakKoyu: 'rgba(155, 123, 184, 0.16)',
-    yumusakAcik: 'rgba(155, 123, 184, 0.11)',
+    renkAcik: '#5C5F6A',
+    renkKoyu: '#A5A9B5',
     ikon: 'checkbox-outline',
   },
   onay_mutabakat: {
-    renk: '#D97757',
-    yumusakKoyu: 'rgba(217, 119, 87, 0.16)',
-    yumusakAcik: 'rgba(217, 119, 87, 0.11)',
+    renkAcik: '#D97706',
+    renkKoyu: '#F59E0B',
     ikon: 'shield-checkmark-outline',
   },
   tahsilat_odeme: {
-    renk: '#38A38C',
-    yumusakKoyu: 'rgba(56, 163, 140, 0.16)',
-    yumusakAcik: 'rgba(56, 163, 140, 0.11)',
+    renkAcik: '#059669',
+    renkKoyu: '#34D399',
     ikon: 'wallet-outline',
   },
   karar_katilim: {
-    renk: '#C77892',
-    yumusakKoyu: 'rgba(199, 120, 146, 0.16)',
-    yumusakAcik: 'rgba(199, 120, 146, 0.11)',
+    renkAcik: '#FF385C',
+    renkKoyu: '#FF5A78',
     ikon: 'people-outline',
   },
 };
@@ -113,6 +123,7 @@ export interface Tema {
   golgeOpaklik: number;
   vurgu: string;
   vurguGradient: [string, string];
+  cekirdekIkonRenk: string;
   vurguYumusak: string;
   basari: string;
   basariYumusak: string;
@@ -128,62 +139,64 @@ export function temaOlustur(koyuMu: boolean, mod: GorunumModu = 'tumu'): Tema {
     return {
       koyuMu: true,
       mod,
-      zemin: '#09090B',
-      kart: '#131418',
-      ikincilYuzey: '#1B1D23',
-      girdiZemin: '#101115',
-      sinir: 'rgba(255,255,255,0.08)',
-      metin: '#F5F5F7',
-      ikincilMetin: '#C9CCD4',
-      solukMetin: '#8E929E',
-      placeholder: '#606470',
-      overlay: 'rgba(5, 5, 8, 0.56)',
-      camZemin: 'rgba(20, 21, 27, 0.72)',
-      camKenarlik: 'rgba(255, 255, 255, 0.13)',
-      monokromButonZemin: '#F4F4F6',
-      monokromButonYazi: '#111216',
+      zemin: '#060709',
+      kart: '#111318',
+      ikincilYuzey: '#181B22',
+      girdiZemin: '#0E1015',
+      sinir: 'rgba(255,255,255,0.09)',
+      metin: '#FFFFFF',
+      ikincilMetin: '#D1D5DB',
+      solukMetin: '#8E929B',
+      placeholder: '#5B606B',
+      overlay: 'rgba(4, 5, 8, 0.58)',
+      camZemin: 'rgba(17, 19, 24, 0.72)',
+      camKenarlik: 'rgba(255, 255, 255, 0.14)',
+      monokromButonZemin: '#FFFFFF',
+      monokromButonYazi: '#0B0D12',
       golgeRenk: '#000000',
-      golgeOpaklik: 0.4,
+      golgeOpaklik: 0.45,
       vurgu: modBilgi.anaKoyu,
-      vurguGradient: modBilgi.gradient,
+      vurguGradient: modBilgi.gradientKoyu,
+      cekirdekIkonRenk: modBilgi.ikonRenkKoyu,
       vurguYumusak: modBilgi.yumusakKoyu,
-      basari: '#38A38C',
-      basariYumusak: 'rgba(56, 163, 140, 0.16)',
-      uyari: '#D97757',
-      uyariYumusak: 'rgba(217, 119, 87, 0.16)',
-      hata: '#E05D5D',
-      hataYumusak: 'rgba(224, 93, 93, 0.16)',
+      basari: '#34D399',
+      basariYumusak: 'rgba(52, 211, 153, 0.15)',
+      uyari: '#F59E0B',
+      uyariYumusak: 'rgba(245, 158, 11, 0.16)',
+      hata: '#FF385C',
+      hataYumusak: 'rgba(255, 56, 92, 0.16)',
     };
   }
 
   return {
     koyuMu: false,
     mod,
-    zemin: '#F4F3EF',
+    zemin: '#FFFFFF',
     kart: '#FFFFFF',
-    ikincilYuzey: '#ECEAE4',
-    girdiZemin: '#F9F8F5',
-    sinir: 'rgba(15,23,42,0.07)',
-    metin: '#141519',
-    ikincilMetin: '#3E424D',
-    solukMetin: '#666B76',
-    placeholder: '#9498A3',
-    overlay: 'rgba(20, 21, 25, 0.34)',
-    camZemin: 'rgba(255, 255, 255, 0.76)',
-    camKenarlik: 'rgba(15, 23, 42, 0.08)',
-    monokromButonZemin: '#181A20',
+    ikincilYuzey: '#F7F7F7',
+    girdiZemin: '#F7F7F7',
+    sinir: '#EBEBEB',
+    metin: '#171A20',
+    ikincilMetin: '#484C54',
+    solukMetin: '#717171',
+    placeholder: '#9CA3AF',
+    overlay: 'rgba(23, 26, 32, 0.34)',
+    camZemin: 'rgba(255, 255, 255, 0.78)',
+    camKenarlik: 'rgba(23, 26, 32, 0.08)',
+    monokromButonZemin: '#171A20',
     monokromButonYazi: '#FFFFFF',
-    golgeRenk: '#141519',
+    golgeRenk: '#000000',
     golgeOpaklik: 0.06,
     vurgu: modBilgi.anaAcik,
-    vurguGradient: modBilgi.gradient,
+    vurguGradient: modBilgi.gradientAcik,
+    cekirdekIkonRenk: modBilgi.ikonRenkAcik,
     vurguYumusak: modBilgi.yumusakAcik,
-    basari: '#1F7A65',
-    basariYumusak: 'rgba(31, 122, 101, 0.11)',
-    uyari: '#C45D3B',
-    uyariYumusak: 'rgba(196, 93, 59, 0.12)',
-    hata: '#C84343',
-    hataYumusak: 'rgba(200, 67, 67, 0.11)',
+    basari: '#059669',
+    basariYumusak: 'rgba(5, 150, 105, 0.10)',
+    uyari: '#D97706',
+    uyariYumusak: 'rgba(217, 119, 6, 0.11)',
+    hata: '#FF385C',
+    hataYumusak: 'rgba(255, 56, 92, 0.10)',
   };
 }
 
