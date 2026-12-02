@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { ComponentRef, RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -27,6 +27,7 @@ interface CreateIsolatedCardModalProps {
   onCreated: () => void;
   tema?: Tema;
   styles?: UygulamaStilleri;
+  blurTargetRef?: RefObject<ComponentRef<typeof View> | null>;
 }
 
 const SABLON_SECENEKLERI: {
@@ -46,6 +47,7 @@ export function CreateIsolatedCardModal({
   onCreated,
   tema: disTema,
   styles: disStyles,
+  blurTargetRef,
 }: CreateIsolatedCardModalProps) {
   const varsayilanTema = useUygulamaTemasi('bireysel');
   const tema = disTema ?? varsayilanTema;
@@ -70,15 +72,20 @@ export function CreateIsolatedCardModal({
     [acceptedConnections]
   );
 
+  const oncekiVisibleRef = useRef(false);
+
   useEffect(() => {
-    if (!visible) return;
-    setTemplate(onayliEs ? 'spouse_only' : 'family_plan');
-    setTitle('');
-    setNotMetni('');
-    setTarihMetni('');
-    setSeciliUyeIdleri([]);
-    setKaydediliyor(false);
-    setHataMesaji('');
+    const onceki = oncekiVisibleRef.current;
+    oncekiVisibleRef.current = visible;
+    if (!onceki && visible) {
+      setTemplate(onayliEs ? 'spouse_only' : 'family_plan');
+      setTitle('');
+      setNotMetni('');
+      setTarihMetni('');
+      setSeciliUyeIdleri([]);
+      setKaydediliyor(false);
+      setHataMesaji('');
+    }
   }, [visible, onayliEs]);
 
   const uyeSecimDegistir = (authUserId: string) => {
@@ -129,6 +136,7 @@ export function CreateIsolatedCardModal({
       onKapat={onClose}
       tema={tema}
       styles={styles}
+      blurTargetRef={blurTargetRef}
       klavyeKorumali
     >
       <View style={styles.modalUst}>

@@ -22,18 +22,21 @@ import {
   VISIBILITY_META,
 } from '../types';
 import { saatMetniFormatla } from '../utils/helpers';
-import { PrivacyControlModal } from './PrivacyControlModal';
 
 interface PersonalConnectionsPanelProps {
   tema?: Tema;
   styles?: UygulamaStilleri;
   onChanged?: () => void;
+  onOpenPrivacy?: (connection: EnrichedConnection) => void;
+  refreshKey?: number;
 }
 
 export function PersonalConnectionsPanel({
   tema: disTema,
   styles: disStyles,
   onChanged,
+  onOpenPrivacy,
+  refreshKey = 0,
 }: PersonalConnectionsPanelProps) {
   const varsayilanTema = useUygulamaTemasi('bireysel');
   const tema = disTema ?? varsayilanTema;
@@ -50,8 +53,6 @@ export function PersonalConnectionsPanel({
   const [yukleniyor, setYukleniyor] = useState(true);
   const [hataMesaji, setHataMesaji] = useState('');
   const [islemdekiId, setIslemdekiId] = useState<string | null>(null);
-  const [seciliBaglanti, setSeciliBaglanti] =
-    useState<EnrichedConnection | null>(null);
 
   const listeyiYukle = useCallback(async () => {
     setYukleniyor(true);
@@ -68,7 +69,7 @@ export function PersonalConnectionsPanel({
 
   useEffect(() => {
     void listeyiYukle();
-  }, [listeyiYukle]);
+  }, [listeyiYukle, refreshKey]);
 
   const davetYanitla = async (
     baglantiId: string,
@@ -276,7 +277,7 @@ export function PersonalConnectionsPanel({
               <TouchableOpacity
                 key={item.connection.id}
                 activeOpacity={0.86}
-                onPress={() => setSeciliBaglanti(item)}
+                onPress={() => onOpenPrivacy?.(item)}
                 style={[styles.kart, { gap: 10 }]}
               >
                 <View style={styles.kartUst}>
@@ -346,7 +347,7 @@ export function PersonalConnectionsPanel({
                   <TouchableOpacity
                     onPress={(e) => {
                       e.stopPropagation?.();
-                      setSeciliBaglanti(item);
+                      onOpenPrivacy?.(item);
                     }}
                     style={[styles.uyelerButon, { paddingHorizontal: 12 }]}
                   >
@@ -445,18 +446,6 @@ export function PersonalConnectionsPanel({
           })}
         </View>
       ) : null}
-
-      <PrivacyControlModal
-        visible={Boolean(seciliBaglanti)}
-        connection={seciliBaglanti}
-        onClose={() => setSeciliBaglanti(null)}
-        onSaved={() => {
-          void listeyiYukle();
-          onChanged?.();
-        }}
-        tema={tema}
-        styles={styles}
-      />
     </View>
   );
 }

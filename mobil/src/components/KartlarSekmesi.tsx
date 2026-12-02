@@ -210,7 +210,7 @@ export function KartlarSekmesi({
           >
             <Ionicons name="add" size={16} color="#FFFFFF" />
             <Text style={{ fontSize: 12.5, fontWeight: '700', color: '#FFFFFF' }}>
-              + İzole Kart
+              İzole Kart
             </Text>
           </TouchableOpacity>
         ) : null}

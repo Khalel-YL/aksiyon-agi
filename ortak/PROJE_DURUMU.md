@@ -41,6 +41,8 @@
   - `kart_eklerini_listele({ p_kart_id })`: Yıldız Panel mahremiyetiyle yalnızca karta yetkili kullanıcılara ekleri listeler.
   - `kart_eki_sil({ p_ek_id })`: Yükleyen veya panel sahibi/yöneticisi için eki kalıcı siler ve `dosya_yolu` döndürür.
   - `create_isolated_card({ p_template, p_title, p_content, p_target_member_ids })`: Bireysel mahremiyet için izole kart (`spouse_only` / `family_plan` / `custom_group`) oluşturur.
+  - `get_connected_user_names({ p_auth_user_ids })`: Bireysel bağlantılardaki kullanıcı adlarını `SECURITY DEFINER` üzerinden güvenli döndürür.
+  - `create_personal_invite({ p_relation_type, p_expires_minutes, p_note })`, `list_my_personal_invites()`, `revoke_personal_invite({ p_invite_id })`, `preview_personal_invite({ p_invite_code })`, `redeem_personal_invite({ p_invite_code })`: Süreli kişisel davet oluşturma, listeleme, iptal etme, önizleme ve kullanma RPC'leri.
 
 ## 3. Tamamlanan Özellikler (Canlıda Çalışanlar)
 - Canlı Supabase Auth oturumu, otomatik `kullanicilar` profil eşlemesi ve ilk giriş başlangıç panelleri/kartları.
@@ -74,7 +76,7 @@
 - `mobil/src/utils/kvkkGorsel.ts`: `expo-image-picker`, `expo-image-manipulator`, `jpeg-js` ve `buffer` ile cihaz içi EXIF temizleme ve kalıcı piksel sansürleme yardımcıları.
 - `mobil/src/services/veriServisi.ts`: Supabase Auth, tablo sorguları, RPC çağrıları ve başlangıç verisi işlemleri.
 - `mobil/src/services/bildirimServisi.ts`: `expo-notifications` izin/token yönetimi, Android kanalları, sessiz saat kontrolü ve Expo Push API + yerel bildirim servisi.
-- `mobil/src/services/personalPrivacyService.ts`: Bireysel Mahremiyet ve İzole Kart servis katmanı (`getMyConnectionsWithPrivacy`, `sendConnectionInvite`, `respondToConnectionInvite`, `removeConnection`, `upsertPrivacyControl`, `createIsolatedCard`, `getMyPrivateCards`).
+- `mobil/src/services/personalPrivacyService.ts`: Bireysel Mahremiyet ve İzole Kart servis katmanı (`getMyConnectionsWithPrivacy`, `sendConnectionInvite`, `respondToConnectionInvite`, `removeConnection`, `upsertPrivacyControl`, `createIsolatedCard`, `getMyPrivateCards`, `createPersonalInvite`, `listMyPersonalInvites`, `revokePersonalInvite`, `previewPersonalInvite`, `redeemPersonalInvite`).
 - `mobil/src/components/`:
   - `AltMenuDock.tsx`: `BlurView`, alt `LinearGradient` perde ve squircle çekirdek butonlu yüzen oval alt menü.
   - `BottomSheetKapsayici.tsx`: Tüm bottom sheet modallar için ortak `BlurView` karartmalı ve sıfır alt boşluklu kapsayıcı.

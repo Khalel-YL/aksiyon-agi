@@ -355,8 +355,36 @@ export interface PrivateCardRow {
 export interface PrivateCardMemberRow {
   card_id: string;
   member_id: string;
-  role?: string | null;
   added_at?: string;
+}
+
+export interface PersonalInviteRow {
+  id: string;
+  creator_id: string;
+  invite_code: string;
+  relation_type: PersonalRelationType;
+  note: string | null;
+  expires_at: string;
+  used_by: string | null;
+  used_at: string | null;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface PersonalInvitePreview {
+  invite_code: string;
+  creator_full_name: string;
+  relation_type: PersonalRelationType;
+  note: string | null;
+  expires_at: string;
+  is_own_invite: boolean;
+}
+
+export interface RedeemPersonalInviteResult {
+  connection_id: string;
+  target_full_name: string;
+  relation_type: PersonalRelationType;
+  status: string;
 }
 
 export interface PrivateCardWithMembers extends PrivateCardRow {
@@ -401,7 +429,7 @@ export const VISIBILITY_META: Record<
   },
   restricted: {
     label: 'Kısıtlı Mod',
-    description: 'Yalnızca özet ve zorunlu paylaşımları görür.',
+    description: 'Bağlantı normal görünür ama kart ve planlarını göremez.',
     color: '#D97706',
     softColor: 'rgba(217, 119, 6, 0.14)',
   },

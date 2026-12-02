@@ -94,10 +94,14 @@ export function GirisEkrani({
           disabled={yukleniyor}
         >
           {yukleniyor ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color={tema.monokromButonYazi} />
           ) : (
             <>
-              <Ionicons name="arrow-forward-circle-outline" size={20} color="#FFFFFF" />
+              <Ionicons
+                name="arrow-forward-circle-outline"
+                size={20}
+                color={tema.monokromButonYazi}
+              />
               <Text style={styles.anaButonYazi}>Bağlan ve Başla</Text>
             </>
           )}

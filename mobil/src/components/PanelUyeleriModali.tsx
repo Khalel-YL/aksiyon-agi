@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useState } from 'react';
+import React, { ComponentRef, RefObject, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -23,6 +23,7 @@ interface PanelUyeleriModaliProps {
   panelEtiketleri: Record<string, string>;
   tema: Tema;
   styles: UygulamaStilleri;
+  blurTargetRef?: RefObject<ComponentRef<typeof View> | null>;
   onKapat: () => void;
 }
 
@@ -31,6 +32,7 @@ export function PanelUyeleriModali({
   panelEtiketleri,
   tema,
   styles,
+  blurTargetRef,
   onKapat,
 }: PanelUyeleriModaliProps) {
   const [uyeler, setUyeler] = useState<PanelUyesi[]>([]);
@@ -81,6 +83,7 @@ export function PanelUyeleriModali({
       onKapat={onKapat}
       tema={tema}
       styles={styles}
+      blurTargetRef={blurTargetRef}
     >
       <View style={styles.modalUst}>
         <View style={{ flex: 1, paddingRight: 8 }}>

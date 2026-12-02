@@ -1,16 +1,28 @@
-# Son Değişiklik
+# Son Değişiklik Kaydı
 
 ## Tarih ve Özet
 - **Tarih:** 2026-12-03
-- Kök `AGENTS.md` dosyasına **5. Kod Kalitesi ve Sızdırmazlık Kuralları** bölümü (şema doğrulama, RLS/RPC, sessiz hata yutma yasağı, SQL repo senkronu, bilinçli kapsam) eklendi.
-- `mobil/AGENTS.md` içindeki tekrar eden bölümler kök `../AGENTS.md` dosyasına referans verilerek kısaltıldı.
-- `mobil/AGENTS.md` dosyasına **4. React Native & Expo Hata Kalkanı** bölümü (iç içe `<Modal>` yasağı, çıkışta state sıfırlama, tema tokenları, `blurTargetRef`, form sıfırlama koruyucusu, asset/`app.json` doğrulaması, 10 saniye öz-denetim) eklendi.
-- Uygulama kodlarına (`mobil/src/`, `mobil/App.tsx`, `app.json`) dokunulmadı.
+- `mobil/src/types.ts` ve `mobil/src/services/personalPrivacyService.ts` güncellendi: `PrivateCardMemberRow` ve `getMyPrivateCards` içinden olmayan `role` alanı kaldırıldı; `VISIBILITY_META.restricted` açıklaması RLS davranışına göre düzeltildi; `kullaniciAdlariniGetir` doğrudan tablo sorgusu yerine `get_connected_user_names` RPC'sine geçirildi ve 5 yeni kişisel davet RPC fonksiyonu (`createPersonalInvite`, `listMyPersonalInvites`, `revokePersonalInvite`, `previewPersonalInvite`, `redeemPersonalInvite`) eklendi.
+- `mobil/app.json` içindeki var olmayan `expo-notifications` `sounds` dizisi kaldırıldı; `GirisEkrani.tsx` sabit `#FFFFFF` renkleri `tema.monokromButonYazi` ile değiştirildi; `KartlarSekmesi.tsx` üzerindeki `+ + İzole Kart` metin tekrarı düzeltildi.
+- `CreateIsolatedCardModal.tsx` form sıfırlama etkisi yalnızca `visible` `false -> true` geçişine bağlandı ve `blurTargetRef` desteği eklendi.
+- `PersonalConnectionsPanel.tsx` içindeki iç içe `PrivacyControlModal` kaldırılarak `App.tsx` seviyesine kardeş modal olarak taşındı; `cikisYap()` state sıfırlamaları, `bireyselVerileriYukle` hata loglaması, `yeniKartKaydet` ek yükleme hatasında çift kart koruması ve tüm modallara `blurTargetRef` aktarımı tamamlandı.
 
 ## Doğrulama
-- Uygulama kodlarında değişiklik yapılmadığı için yalnızca `git status` ile değişen dosyalar ve `.env` / `mobil/.env` gizlilik koruması doğrulandı.
+- `mobil/` dizininde `npx tsc --noEmit` komutu **0 hata** ile geçti.
 
 ## Değişen Dosyalar
-- `AGENTS.md`
-- `mobil/AGENTS.md`
+- `mobil/app.json`
+- `mobil/App.tsx`
+- `mobil/src/types.ts`
+- `mobil/src/services/personalPrivacyService.ts`
+- `mobil/src/components/GirisEkrani.tsx`
+- `mobil/src/components/KartlarSekmesi.tsx`
+- `mobil/src/components/CreateIsolatedCardModal.tsx`
+- `mobil/src/components/PersonalConnectionsPanel.tsx`
+- `mobil/src/components/PrivacyControlModal.tsx`
+- `mobil/src/components/YeniKartModali.tsx`
+- `mobil/src/components/YeniPanelModali.tsx`
+- `mobil/src/components/KodaGoreKatilModali.tsx`
+- `mobil/src/components/PanelUyeleriModali.tsx`
+- `ortak/PROJE_DURUMU.md`
 - `SON_DEGISIKLIK.md`

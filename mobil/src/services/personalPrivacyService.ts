@@ -4,12 +4,15 @@ import {
   ConnectionsWithPrivacyResult,
   PersonalConnectionRow,
   PersonalConnectionWithPrivacy,
+  PersonalInvitePreview,
+  PersonalInviteRow,
   PersonalRelationType,
   PrivacyVisibilityMode,
   PrivateCardMemberRow,
   PrivateCardRow,
   PrivateCardTemplate,
   PrivateCardWithMembers,
+  RedeemPersonalInviteResult,
 } from '../types';
 
 async function requireAuthUserId(): Promise<string> {
@@ -48,15 +51,23 @@ async function kullaniciAdlariniGetir(
   const benzersiz = Array.from(new Set(authUserIds.filter(Boolean)));
   if (benzersiz.length === 0) return {};
 
-  const { data, error } = await supabase
-    .from('kullanicilar')
-    .select('auth_user_id, ad_soyad')
-    .in('auth_user_id', benzersiz);
+  const { data, error } = await supabase.rpc('get_connected_user_names', {
+    p_auth_user_ids: benzersiz,
+  });
 
-  if (error || !data) return {};
+  if (error || !data) {
+    if (error) {
+      console.warn('get_connected_user_names RPC hatası:', error);
+    }
+    return {};
+  }
 
   const harita: Record<string, string> = {};
-  for (const satir of data) {
+  const satirlar = Array.isArray(data) ? data : [];
+  for (const satir of satirlar as Array<{
+    auth_user_id?: string | null;
+    ad_soyad?: string | null;
+  }>) {
     if (satir.auth_user_id) {
       harita[satir.auth_user_id] = satir.ad_soyad || 'Kullanıcı';
     }
@@ -341,10 +352,14 @@ export async function getMyPrivateCards(): Promise<PrivateCardWithMembers[]> {
   const [uyelerYaniti, adHaritasi] = await Promise.all([
     supabase
       .from('private_card_members')
-      .select('card_id, member_id, role, added_at')
+      .select('card_id, member_id, added_at')
       .in('card_id', kartIdleri),
     kullaniciAdlariniGetir(olusturanIdleri),
   ]);
+
+  if (uyelerYaniti.error) {
+    console.warn('private_card_members sorgu hatası:', uyelerYaniti.error);
+  }
 
   const uyeHaritasi = new Map<string, PrivateCardMemberRow[]>();
   if (!uyelerYaniti.error && uyelerYaniti.data) {
@@ -362,6 +377,107 @@ export async function getMyPrivateCards(): Promise<PrivateCardWithMembers[]> {
   }));
 }
 
+/** Süreli bireysel davet bağlantısı / kodu oluşturur (`create_personal_invite`). */
+export async function createPersonalInvite(
+  relationType: PersonalRelationType,
+  expiresMinutes?: number,
+  note?: string | null
+): Promise<PersonalInviteRow> {
+  await requireAuthUserId();
+
+  const { data, error } = await supabase.rpc('create_personal_invite', {
+    p_relation_type: relationType,
+    ...(expiresMinutes !== undefined
+      ? { p_expires_minutes: expiresMinutes }
+      : {}),
+    p_note: note?.trim() || null,
+  });
+
+  const kayit = Array.isArray(data) ? data[0] : data;
+  if (error || !kayit) {
+    throw hataMesajiniCevir(error, 'Kişisel davet oluşturulamadı.');
+  }
+
+  return kayit as PersonalInviteRow;
+}
+
+/** Kullanıcının oluşturduğu kişisel davetleri listeler (`list_my_personal_invites`). */
+export async function listMyPersonalInvites(): Promise<PersonalInviteRow[]> {
+  await requireAuthUserId();
+
+  const { data, error } = await supabase.rpc('list_my_personal_invites');
+
+  if (error) {
+    throw hataMesajiniCevir(error, 'Kişisel davetler yüklenemedi.');
+  }
+
+  return (Array.isArray(data) ? data : []) as PersonalInviteRow[];
+}
+
+/** Aktif bir kişisel daveti iptal eder (`revoke_personal_invite`). */
+export async function revokePersonalInvite(
+  inviteId: string
+): Promise<PersonalInviteRow> {
+  await requireAuthUserId();
+
+  const { data, error } = await supabase.rpc('revoke_personal_invite', {
+    p_invite_id: inviteId,
+  });
+
+  const kayit = Array.isArray(data) ? data[0] : data;
+  if (error || !kayit) {
+    throw hataMesajiniCevir(error, 'Davet iptal edilemedi.');
+  }
+
+  return kayit as PersonalInviteRow;
+}
+
+/** Kişisel davet kodunu önizler (`preview_personal_invite`). */
+export async function previewPersonalInvite(
+  inviteCode: string
+): Promise<PersonalInvitePreview> {
+  await requireAuthUserId();
+
+  const temizKod = inviteCode.trim();
+  if (!temizKod) {
+    throw new Error('Davet kodu boş bırakılamaz.');
+  }
+
+  const { data, error } = await supabase.rpc('preview_personal_invite', {
+    p_invite_code: temizKod,
+  });
+
+  const kayit = Array.isArray(data) ? data[0] : data;
+  if (error || !kayit) {
+    throw hataMesajiniCevir(error, 'Davet önizlemesi alınamadı.');
+  }
+
+  return kayit as PersonalInvitePreview;
+}
+
+/** Kişisel davet kodunu kullanarak bağlantıyı kurar (`redeem_personal_invite`). */
+export async function redeemPersonalInvite(
+  inviteCode: string
+): Promise<RedeemPersonalInviteResult> {
+  await requireAuthUserId();
+
+  const temizKod = inviteCode.trim();
+  if (!temizKod) {
+    throw new Error('Davet kodu boş bırakılamaz.');
+  }
+
+  const { data, error } = await supabase.rpc('redeem_personal_invite', {
+    p_invite_code: temizKod,
+  });
+
+  const kayit = Array.isArray(data) ? data[0] : data;
+  if (error || !kayit) {
+    throw hataMesajiniCevir(error, 'Davet kodu kullanılamadı.');
+  }
+
+  return kayit as RedeemPersonalInviteResult;
+}
+
 export const personalPrivacyService = {
   getMyConnectionsWithPrivacy,
   sendConnectionInvite,
@@ -370,4 +486,9 @@ export const personalPrivacyService = {
   upsertPrivacyControl,
   createIsolatedCard,
   getMyPrivateCards,
+  createPersonalInvite,
+  listMyPersonalInvites,
+  revokePersonalInvite,
+  previewPersonalInvite,
+  redeemPersonalInvite,
 };

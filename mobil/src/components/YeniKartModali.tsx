@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import React, { useEffect, useState } from 'react';
+import React, { ComponentRef, RefObject, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -67,6 +67,7 @@ interface YeniKartModaliProps {
   yukleniyor: boolean;
   tema: Tema;
   styles: UygulamaStilleri;
+  blurTargetRef?: RefObject<ComponentRef<typeof View> | null>;
   onKapat: () => void;
   onKaydet: (girdi: YeniKartGirdisi) => Promise<void>;
   onTopluTahsilatOlustur?: (
@@ -84,6 +85,7 @@ export function YeniKartModali({
   yukleniyor,
   tema,
   styles,
+  blurTargetRef,
   onKapat,
   onKaydet,
   onTopluTahsilatOlustur,
@@ -383,6 +385,7 @@ export function YeniKartModali({
       onKapat={onKapat}
       tema={tema}
       styles={styles}
+      blurTargetRef={blurTargetRef}
       klavyeKorumali
     >
       <View style={styles.modalUst}>

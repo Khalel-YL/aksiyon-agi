@@ -32,6 +32,7 @@ import { PanelSessizSaatModali } from './src/components/PanelSessizSaatModali';
 import { PanellerSekmesi } from './src/components/PanellerSekmesi';
 import { PanelUyeleriModali } from './src/components/PanelUyeleriModali';
 import { PersonalConnectionsPanel } from './src/components/PersonalConnectionsPanel';
+import { PrivacyControlModal } from './src/components/PrivacyControlModal';
 import {
   YeniKartGirdisi,
   YeniKartModali,
@@ -72,6 +73,7 @@ import { supabase } from './src/supabase';
 import { MOD_BILGILERI, useUygulamaTemasi } from './src/theme';
 import {
   ConnectionsWithPrivacyResult,
+  EnrichedConnection,
   GorunumModu,
   HareketKaydi,
   KartKaydi,
@@ -142,6 +144,9 @@ export default function App() {
   );
   const [izoleKartModalAcik, setIzoleKartModalAcik] = useState(false);
   const [cemberModalAcik, setCemberModalAcik] = useState(false);
+  const [seciliGizlilikBaglanti, setSeciliGizlilikBaglanti] =
+    useState<EnrichedConnection | null>(null);
+  const [cemberRefreshKey, setCemberRefreshKey] = useState(0);
 
   const [kisiselSessizAktif, setKisiselSessizAktif] = useState(false);
   const [kisiselSessizBaslangic, setKisiselSessizBaslangic] = useState('22:00');
@@ -164,9 +169,13 @@ export default function App() {
 
     if (baglantiSonuc.status === 'fulfilled') {
       setBireyselBaglantilar(baglantiSonuc.value);
+    } else {
+      console.warn('Bireysel bağlantılar yüklenemedi:', baglantiSonuc.reason);
     }
     if (kartSonuc.status === 'fulfilled') {
       setIzoleKartlar(kartSonuc.value);
+    } else {
+      console.warn('İzole kartlar yüklenemedi:', kartSonuc.reason);
     }
   }, []);
 
@@ -420,6 +429,8 @@ export default function App() {
     setUyelerModaliPaneli(null);
     setIbanModaliPaneli(null);
     setDavetModaliPaneli(null);
+    setSessizModaliPaneli(null);
+    setBekleyenDavetKodu(null);
     setDetayKartId(null);
     setBireyselBaglantilar({
       accepted: [],
@@ -429,6 +440,7 @@ export default function App() {
     setIzoleKartlar([]);
     setIzoleKartModalAcik(false);
     setCemberModalAcik(false);
+    setSeciliGizlilikBaglanti(null);
     setDurumNotu('');
   };
 
@@ -501,16 +513,22 @@ export default function App() {
     setYukleniyor(true);
     try {
       const olusanKartId = await yeniKartEkle(girdi, kullanici.id);
+      let ekYuklemeHatasi = false;
       if (girdi.hazirEkler && girdi.hazirEkler.length > 0) {
-        await Promise.all(
-          girdi.hazirEkler.map((ek) =>
-            kartEkiYukle({
-              panelId: girdi.panelId,
-              kartId: olusanKartId,
-              ek,
-            })
-          )
-        );
+        try {
+          await Promise.all(
+            girdi.hazirEkler.map((ek) =>
+              kartEkiYukle({
+                panelId: girdi.panelId,
+                kartId: olusanKartId,
+                ek,
+              })
+            )
+          );
+        } catch (ekHata) {
+          console.warn('Kart eki yükleme hatası:', ekHata);
+          ekYuklemeHatasi = true;
+        }
       }
       void olayBildirimiTetikle({
         hedefKullaniciIdleri: girdi.hedefKullaniciId ? [girdi.hedefKullaniciId] : null,
@@ -526,6 +544,11 @@ export default function App() {
       setYeniKartAcikMi(false);
       setAktifSekme('gelenler');
       await verileriYukle(kullanici);
+      if (ekYuklemeHatasi) {
+        setDurumNotu(
+          'Kart yayınlandı ancak ek yüklenemedi. Kart detayından tekrar ekleyebilirsiniz.'
+        );
+      }
     } finally {
       setYukleniyor(false);
     }
@@ -855,6 +878,7 @@ export default function App() {
         yukleniyor={yukleniyor}
         tema={tema}
         styles={styles}
+        blurTargetRef={blurTargetRef}
         onKapat={() => setYeniKartAcikMi(false)}
         onKaydet={yeniKartKaydet}
         onTopluTahsilatOlustur={topluTahsilatKaydet}
@@ -869,6 +893,7 @@ export default function App() {
         }}
         tema={tema}
         styles={styles}
+        blurTargetRef={blurTargetRef}
       />
 
       <BottomSheetKapsayici
@@ -876,6 +901,7 @@ export default function App() {
         onKapat={() => setCemberModalAcik(false)}
         tema={tema}
         styles={styles}
+        blurTargetRef={blurTargetRef}
       >
         <View style={styles.modalUst}>
           <View style={{ flex: 1 }}>
@@ -895,12 +921,33 @@ export default function App() {
           <PersonalConnectionsPanel
             tema={tema}
             styles={styles}
+            refreshKey={cemberRefreshKey}
+            onOpenPrivacy={(baglanti) => {
+              setCemberModalAcik(false);
+              setSeciliGizlilikBaglanti(baglanti);
+            }}
             onChanged={() => {
               void bireyselVerileriYukle();
             }}
           />
         </ScrollView>
       </BottomSheetKapsayici>
+
+      <PrivacyControlModal
+        visible={Boolean(seciliGizlilikBaglanti)}
+        connection={seciliGizlilikBaglanti}
+        onClose={() => {
+          setSeciliGizlilikBaglanti(null);
+          setCemberModalAcik(true);
+        }}
+        onSaved={() => {
+          setCemberRefreshKey((onceki) => onceki + 1);
+          void bireyselVerileriYukle();
+        }}
+        tema={tema}
+        styles={styles}
+        blurTargetRef={blurTargetRef}
+      />
 
       <YeniPanelModali
         acikMi={yeniPanelModalAcik}
@@ -909,6 +956,7 @@ export default function App() {
         yukleniyor={yukleniyor}
         tema={tema}
         styles={styles}
+        blurTargetRef={blurTargetRef}
         onKapat={() => setYeniPanelModalAcik(false)}
         onOlustur={yeniPanelKaydet}
       />
@@ -920,6 +968,7 @@ export default function App() {
         yukleniyor={yukleniyor}
         tema={tema}
         styles={styles}
+        blurTargetRef={blurTargetRef}
         onKapat={() => {
           setKatilModalAcik(false);
           setBekleyenDavetKodu(null);
@@ -942,6 +991,7 @@ export default function App() {
         panelEtiketleri={panelEtiketleri}
         tema={tema}
         styles={styles}
+        blurTargetRef={blurTargetRef}
         onKapat={() => setUyelerModaliPaneli(null)}
       />
 

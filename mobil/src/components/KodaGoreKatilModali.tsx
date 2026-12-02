@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { ComponentRef, RefObject, useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -39,6 +39,7 @@ interface KodaGoreKatilModaliProps {
   yukleniyor: boolean;
   tema: Tema;
   styles: UygulamaStilleri;
+  blurTargetRef?: RefObject<ComponentRef<typeof View> | null>;
   onKapat: () => void;
   onKatil: (girdi: PaneleKatilGirdisi) => Promise<void>;
   onSureliDavetKatil?: (
@@ -54,6 +55,7 @@ export function KodaGoreKatilModali({
   yukleniyor,
   tema,
   styles,
+  blurTargetRef,
   onKapat,
   onKatil,
   onSureliDavetKatil,
@@ -198,6 +200,7 @@ export function KodaGoreKatilModali({
       onKapat={onKapat}
       tema={tema}
       styles={styles}
+      blurTargetRef={blurTargetRef}
       klavyeKorumali
     >
       <View style={styles.modalUst}>

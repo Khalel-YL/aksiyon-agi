@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { ComponentRef, RefObject, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -29,6 +29,7 @@ interface PrivacyControlModalProps {
   onSaved: () => void;
   tema?: Tema;
   styles?: UygulamaStilleri;
+  blurTargetRef?: RefObject<ComponentRef<typeof View> | null>;
 }
 
 const GORUNURLUK_MODLARI: VisibilityMode[] = [
@@ -50,6 +51,7 @@ export function PrivacyControlModal({
   onSaved,
   tema: disTema,
   styles: disStyles,
+  blurTargetRef,
 }: PrivacyControlModalProps) {
   const varsayilanTema = useUygulamaTemasi('bireysel');
   const tema = disTema ?? varsayilanTema;
@@ -139,6 +141,7 @@ export function PrivacyControlModal({
       onKapat={onClose}
       tema={tema}
       styles={styles}
+      blurTargetRef={blurTargetRef}
       klavyeKorumali
     >
       <View style={styles.modalUst}>

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useState } from 'react';
+import React, { ComponentRef, RefObject, useEffect, useState } from 'react';
 import {
   ScrollView,
   Text,
@@ -33,6 +33,7 @@ interface YeniPanelModaliProps {
   yukleniyor: boolean;
   tema: Tema;
   styles: UygulamaStilleri;
+  blurTargetRef?: RefObject<ComponentRef<typeof View> | null>;
   onKapat: () => void;
   onOlustur: (girdi: YeniPanelGirdisi) => Promise<void>;
 }
@@ -44,6 +45,7 @@ export function YeniPanelModali({
   yukleniyor,
   tema,
   styles,
+  blurTargetRef,
   onKapat,
   onOlustur,
 }: YeniPanelModaliProps) {
@@ -113,6 +115,7 @@ export function YeniPanelModali({
       onKapat={onKapat}
       tema={tema}
       styles={styles}
+      blurTargetRef={blurTargetRef}
       klavyeKorumali
     >
       <View style={styles.modalUst}>
