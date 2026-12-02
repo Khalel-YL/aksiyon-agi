@@ -364,6 +364,9 @@ export interface PrivateCardWithMembers extends PrivateCardRow {
   creatorFullName?: string;
 }
 
+export type EnrichedConnection = PersonalConnectionWithPrivacy;
+export type VisibilityMode = PrivacyVisibilityMode;
+
 export const RELATION_LABELS: Record<PersonalRelationType, string> = {
   spouse: 'Eş',
   sibling: 'Kardeş',

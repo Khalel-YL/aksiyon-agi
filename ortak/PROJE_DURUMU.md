@@ -91,6 +91,8 @@
   - `YeniPanelModali.tsx`: Görünüm moduna duyarlı bağ tipi ve `etiket_basligi` destekli panel oluşturma modalı.
   - `KodaGoreKatilModali.tsx`: `panel_kod_onizle` önizlemeli ve dinamik etiketli panele katılma modalı.
   - `KvkkGorselModali.tsx`: Parmakla çizilebilir mozaik/siyah bant sansür editörü, saklama süresi seçimi ve zorunlu KVKK onay modalı.
+  - `PrivacyControlModal.tsx`: Tek taraflı gizlilik kontrol modalı (Tam Güven / Saat Pencereli / Kısıtlı Mod / Görünmez, bildirim sessize alma).
+  - `PersonalConnectionsPanel.tsx`: Bireysel bağlantılarım, gelen/giden davetler ve tek taraflı gizlilik yönetimi paneli.
 
 ## 5. Sıradaki Fazlar
 1. **Faz 2 — Toplu/Bireysel Tahsilat ve Sessiz Saatler:** Tutarsız toplu / kişiye özel değişkenli tahsilat kartları, bildirim kademeleri ve şapka bazlı sessiz saat kalkanı.
