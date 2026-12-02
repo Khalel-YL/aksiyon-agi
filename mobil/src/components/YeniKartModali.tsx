@@ -102,6 +102,8 @@ export function YeniKartModali({
   const [aliciAdi, setAliciAdi] = useState('');
   const [bankaAdi, setBankaAdi] = useState('');
   const [acilMi, setAcilMi] = useState(false);
+  const [ekSeceneklerAcik, setEkSeceneklerAcik] = useState(false);
+  const [ibanAlaniAcik, setIbanAlaniAcik] = useState(false);
   const [hazirEkler, setHazirEkler] = useState<HazirKartEki[]>([]);
   const [duzenlenecekGorsel, setDuzenlenecekGorsel] =
     useState<HazirlananGorsel | null>(null);
@@ -129,6 +131,8 @@ export function YeniKartModali({
     setAliciAdi('');
     setBankaAdi('');
     setAcilMi(false);
+    setEkSeceneklerAcik(false);
+    setIbanAlaniAcik(false);
     setHazirEkler([]);
     setDuzenlenecekGorsel(null);
     setYeniKalip('bilgi_duyuru');
@@ -252,6 +256,8 @@ export function YeniKartModali({
     setYeniTutar('');
     setVadeTarihi('');
     setAcilMi(false);
+    setEkSeceneklerAcik(false);
+    setIbanAlaniAcik(false);
     setHazirEkler([]);
     setDuzenlenecekGorsel(null);
     setFormHatasi('');
@@ -387,8 +393,46 @@ export function YeniKartModali({
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false}>
-        <Text style={styles.alanEtiketi}>1. Kart Kalıbı Seç</Text>
-        <View style={styles.filtreSatir}>
+        <Text style={styles.alanEtiketi}>1. Panel</Text>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          overScrollMode="never"
+          contentContainerStyle={{ gap: 8, paddingBottom: 6 }}
+        >
+          {paneller.map((panel) => {
+            const aktifMi = seciliYeniPanelId === panel.id;
+            return (
+              <TouchableOpacity
+                key={panel.id}
+                style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
+                onPress={() => {
+                  setFormHatasi('');
+                  setYeniPanelId(panel.id);
+                }}
+              >
+                <Text
+                  style={[
+                    styles.filtreYazi,
+                    aktifMi && styles.aktifFiltreYazi,
+                  ]}
+                >
+                  {panel.ad}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
+        <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>
+          2. Kart Tipi
+        </Text>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          overScrollMode="never"
+          contentContainerStyle={{ gap: 8, paddingBottom: 6 }}
+        >
           {KALIP_SECENEKLERI.map((secenek) => {
             const aktifMi = yeniKalip === secenek.deger;
             const gorsel = KALIP_GORSELLERI[secenek.deger];
@@ -415,35 +459,7 @@ export function YeniKartModali({
               </TouchableOpacity>
             );
           })}
-        </View>
-
-        <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>
-          2. Panel Seç
-        </Text>
-        <View style={styles.filtreSatir}>
-          {paneller.map((panel) => {
-            const aktifMi = seciliYeniPanelId === panel.id;
-            return (
-              <TouchableOpacity
-                key={panel.id}
-                style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
-                onPress={() => {
-                  setFormHatasi('');
-                  setYeniPanelId(panel.id);
-                }}
-              >
-                <Text
-                  style={[
-                    styles.filtreYazi,
-                    aktifMi && styles.aktifFiltreYazi,
-                  ]}
-                >
-                  {panel.ad}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+        </ScrollView>
 
         <View
           style={{
@@ -650,40 +666,74 @@ export function YeniKartModali({
               placeholderTextColor={tema.placeholder}
             />
 
-            <Text style={styles.alanEtiketi}>IBAN (İsteğe Bağlı)</Text>
-            <TextInput
-              style={styles.girdi}
-              value={iban}
-              onChangeText={(metin) =>
-                setIban(ibanBicimle(ibanTemizle(metin).slice(0, 26)))
-              }
-              placeholder="TR00 0000 0000 0000 0000 0000 00"
-              placeholderTextColor={tema.placeholder}
-              autoCapitalize="characters"
-            />
+            <TouchableOpacity
+              onPress={() => setIbanAlaniAcik((o) => !o)}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: tema.sinir,
+                backgroundColor: tema.ikincilYuzey,
+                marginBottom: 10,
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                <Ionicons name="wallet-outline" size={16} color={tema.metin} />
+                <Text style={{ fontSize: 12.5, fontWeight: '600', color: tema.metin }} numberOfLines={1}>
+                  {iban.trim()
+                    ? `IBAN: ${iban.slice(0, 14)}...`
+                    : 'IBAN / Alıcı Bilgisi Ekle (İsteğe Bağlı)'}
+                </Text>
+              </View>
+              <Ionicons
+                name={ibanAlaniAcik ? 'chevron-up' : 'chevron-down'}
+                size={16}
+                color={tema.ikincilMetin}
+              />
+            </TouchableOpacity>
 
-            <Text style={styles.alanEtiketi}>Alıcı Adı (İsteğe Bağlı)</Text>
-            <TextInput
-              style={styles.girdi}
-              value={aliciAdi}
-              onChangeText={setAliciAdi}
-              placeholder="Örn: Güneş Sitesi Yönetimi"
-              placeholderTextColor={tema.placeholder}
-            />
+            {ibanAlaniAcik ? (
+              <>
+                <Text style={styles.alanEtiketi}>IBAN (İsteğe Bağlı)</Text>
+                <TextInput
+                  style={styles.girdi}
+                  value={iban}
+                  onChangeText={(metin) =>
+                    setIban(ibanBicimle(ibanTemizle(metin).slice(0, 26)))
+                  }
+                  placeholder="TR00 0000 0000 0000 0000 0000 00"
+                  placeholderTextColor={tema.placeholder}
+                  autoCapitalize="characters"
+                />
 
-            <Text style={styles.alanEtiketi}>Banka Adı (İsteğe Bağlı)</Text>
-            <TextInput
-              style={styles.girdi}
-              value={bankaAdi}
-              onChangeText={setBankaAdi}
-              placeholder="Örn: Ziraat Bankası"
-              placeholderTextColor={tema.placeholder}
-            />
+                <Text style={styles.alanEtiketi}>Alıcı Adı (İsteğe Bağlı)</Text>
+                <TextInput
+                  style={styles.girdi}
+                  value={aliciAdi}
+                  onChangeText={setAliciAdi}
+                  placeholder="Örn: Güneş Sitesi Yönetimi"
+                  placeholderTextColor={tema.placeholder}
+                />
+
+                <Text style={styles.alanEtiketi}>Banka Adı (İsteğe Bağlı)</Text>
+                <TextInput
+                  style={styles.girdi}
+                  value={bankaAdi}
+                  onChangeText={setBankaAdi}
+                  placeholder="Örn: Ziraat Bankası"
+                  placeholderTextColor={tema.placeholder}
+                />
+              </>
+            ) : null}
           </>
         )}
 
         <Text style={styles.alanEtiketi}>
-          4. Kısa Açıklama (İsteğe Bağlı)
+          Kısa Not (İsteğe Bağlı)
         </Text>
         <TextInput
           style={[styles.girdi, { minHeight: 74, textAlignVertical: 'top' }]}
@@ -694,10 +744,52 @@ export function YeniKartModali({
           multiline
         />
 
-        {!(yeniKalip === 'tahsilat_odeme' && topluMod && yoneticiMi) ? (
-          <View
-            style={{
-              borderRadius: 14,
+        {/* Kompakt Ek Seçenekler (Kademeli Gösterim) */}
+        <TouchableOpacity
+          onPress={() => setEkSeceneklerAcik((o) => !o)}
+          activeOpacity={0.85}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 14,
+            paddingVertical: 11,
+            borderRadius: 14,
+            borderWidth: 1,
+            borderColor: acilMi ? 'rgba(255, 56, 92, 0.45)' : tema.sinir,
+            backgroundColor: tema.ikincilYuzey,
+            marginBottom: 12,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+            <Ionicons name="options-outline" size={17} color={tema.metin} />
+            <Text style={{ fontSize: 13, fontWeight: '700', color: tema.metin }}>
+              Ek Seçenekler
+            </Text>
+            <Text style={{ fontSize: 11.5, color: tema.ikincilMetin }} numberOfLines={1}>
+              {acilMi || hazirEkler.length > 0
+                ? [
+                    hazirEkler.length > 0 ? `${hazirEkler.length} ek` : null,
+                    acilMi ? 'Acil' : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')
+                : 'Fotoğraf ekle · Acil işaretle'}
+            </Text>
+          </View>
+          <Ionicons
+            name={ekSeceneklerAcik ? 'chevron-up' : 'chevron-down'}
+            size={16}
+            color={tema.ikincilMetin}
+          />
+        </TouchableOpacity>
+
+        {ekSeceneklerAcik ? (
+          <>
+            {!(yeniKalip === 'tahsilat_odeme' && topluMod && yoneticiMi) ? (
+              <View
+                style={{
+                  borderRadius: 14,
               borderWidth: 1,
               borderColor: tema.sinir,
               backgroundColor: tema.ikincilYuzey,
@@ -886,6 +978,8 @@ export function YeniKartModali({
             </Text>
           ) : null}
         </View>
+          </>
+        ) : null}
 
         {formHatasi ? (
           <Text style={styles.hataYazi}>{formHatasi}</Text>

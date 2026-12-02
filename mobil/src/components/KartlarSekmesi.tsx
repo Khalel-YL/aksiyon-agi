@@ -2,26 +2,22 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { UygulamaStilleri } from '../styles';
-import { KALIP_GORSELLERI, Tema } from '../theme';
+import { Tema } from '../theme';
 import {
   GorunumModu,
   HareketKaydi,
   KART_DURUM_ETIKETLERI,
+  KartDurumu,
   KartKaydi,
   KartYonFiltresi,
   KullaniciKaydi,
   PanelGorunumu,
 } from '../types';
 import {
-  kalipBilgisi,
-  karsiTarafOnayiBekleniyorMu,
   kisiAdiVeEtiketiBul,
   panelAdiBul,
   sessizSaatteMi,
-  tarihKisaBicimle,
-  tarihSaatBicimle,
   tutarBicimle,
-  vadeDurumuHesapla,
 } from '../utils/helpers';
 
 interface KartlarSekmesiProps {
@@ -46,11 +42,22 @@ interface KartlarSekmesiProps {
   onModSifirla: () => void;
 }
 
+type AkisSegmenti = 'aktif' | 'tamamlanan';
+
+const KAPANAN_DURUMLAR: KartDurumu[] = [
+  'tamamlandi',
+  'gecersiz_kilindi',
+  'arsivlendi',
+];
+
+function kapananKartMi(durum: KartDurumu): boolean {
+  return KAPANAN_DURUMLAR.includes(durum);
+}
+
 export function KartlarSekmesi({
   kullanici,
   kartlar,
   paneller,
-  hareketler,
   kullaniciAdlari,
   panelEtiketleri,
   gorunumModu,
@@ -58,26 +65,22 @@ export function KartlarSekmesi({
   setKartYonFiltresi,
   seciliPanelFiltresi,
   setSeciliPanelFiltresi,
-  islemdekiKartId,
   tema,
   styles,
-  onKartIslemYap,
-  onDuzeltmeKaydiAc,
   onKartDetayAc,
   onYeniPanelAc,
   onModSifirla,
 }: KartlarSekmesiProps) {
+  const [akisSegmenti, setAkisSegmenti] = useState<AkisSegmenti>('aktif');
   const [sessizBekletilenleriGoster, setSessizBekletilenleriGoster] =
     useState(false);
 
-  const filtrelenmisKartlar = useMemo(() => {
+  const panelVeYonFiltreliKartlar = useMemo(() => {
     let liste = kartlar;
     if (seciliPanelFiltresi) {
       liste = liste.filter((k) => k.panel_id === seciliPanelFiltresi);
     }
-    if (kartYonFiltresi === 'bekleyen') {
-      liste = liste.filter((k) => k.durum !== 'tamamlandi');
-    } else if (kartYonFiltresi === 'bana_gelenler') {
+    if (kartYonFiltresi === 'bana_gelenler') {
       liste = liste.filter((k) => k.hedef_kullanici_id === kullanici.id);
     } else if (kartYonFiltresi === 'gonderdiklerim') {
       liste = liste.filter(
@@ -86,14 +89,31 @@ export function KartlarSekmesi({
           k.hedef_kullanici_id !== kullanici.id
       );
     }
-
-    return [...liste].sort((a, b) => {
-      const aAcilAktif = Boolean(a.acil_mi) && a.durum !== 'tamamlandi' ? 1 : 0;
-      const bAcilAktif = Boolean(b.acil_mi) && b.durum !== 'tamamlandi' ? 1 : 0;
-      if (aAcilAktif !== bAcilAktif) return bAcilAktif - aAcilAktif;
-      return 0;
-    });
+    return liste;
   }, [kartlar, seciliPanelFiltresi, kartYonFiltresi, kullanici.id]);
+
+  const { aktifSayisi, tamamlananSayisi, segmentKartlari } = useMemo(() => {
+    const aktifListe: KartKaydi[] = [];
+    const tamamListe: KartKaydi[] = [];
+
+    for (const kart of panelVeYonFiltreliKartlar) {
+      if (kapananKartMi(kart.durum)) {
+        tamamListe.push(kart);
+      } else {
+        aktifListe.push(kart);
+      }
+    }
+
+    const siralanmisAktif = [...aktifListe].sort(
+      (a, b) => (b.acil_mi ? 1 : 0) - (a.acil_mi ? 1 : 0)
+    );
+
+    return {
+      aktifSayisi: siralanmisAktif.length,
+      tamamlananSayisi: tamamListe.length,
+      segmentKartlari: akisSegmenti === 'aktif' ? siralanmisAktif : tamamListe,
+    };
+  }, [panelVeYonFiltreliKartlar, akisSegmenti]);
 
   const kisiselSessizAktifMi = sessizSaatteMi(
     kullanici.sessiz_saat_aktif,
@@ -103,16 +123,16 @@ export function KartlarSekmesi({
   );
 
   const { bekletilenSayisi, gorunenKartlar } = useMemo(() => {
+    if (akisSegmenti === 'tamamlanan') {
+      return { bekletilenSayisi: 0, gorunenKartlar: segmentKartlari };
+    }
+
     const panelHaritasi = new Map(paneller.map((p) => [p.id, p]));
     let bekletilen = 0;
     const acikListe: KartKaydi[] = [];
 
-    for (const kart of filtrelenmisKartlar) {
-      const tamamlandi =
-        kart.durum === 'tamamlandi' ||
-        kart.durum === 'gecersiz_kilindi' ||
-        kart.durum === 'arsivlendi';
-      if (tamamlandi || kart.acil_mi) {
+    for (const kart of segmentKartlari) {
+      if (kart.acil_mi) {
         acikListe.push(kart);
         continue;
       }
@@ -139,16 +159,12 @@ export function KartlarSekmesi({
       gorunenKartlar: acikListe,
     };
   }, [
-    filtrelenmisKartlar,
+    akisSegmenti,
+    segmentKartlari,
     paneller,
     kisiselSessizAktifMi,
     sessizBekletilenleriGoster,
   ]);
-
-  const bekleyenSayisi = useMemo(
-    () => kartlar.filter((k) => k.durum !== 'tamamlandi').length,
-    [kartlar]
-  );
 
   if (paneller.length === 0 && gorunumModu !== 'tumu') {
     const kurumsalMi = gorunumModu === 'kurumsal';
@@ -168,8 +184,8 @@ export function KartlarSekmesi({
         </Text>
         <Text style={styles.bosModAciklama}>
           {kurumsalMi
-            ? 'Müşteri, daire veya veli gibi üyelerin birbirini görmediği izole yönetim panelini tek dokunuşla kurabilirsin.'
-            : 'Ev, aile veya yakın ekip içi herkesin birbirini görebildiği ortak havuz panelini hemen açabilirsin.'}
+            ? 'Üyelerin birbirini görmediği izole yönetim panelini tek dokunuşla kurabilirsin.'
+            : 'Aile veya ekip içi herkesin birbirini görebildiği ortak havuzu hemen açabilirsin.'}
         </Text>
         <View style={styles.bosModButonSatir}>
           <TouchableOpacity style={styles.anaButon} onPress={onYeniPanelAc}>
@@ -207,6 +223,54 @@ export function KartlarSekmesi({
         </View>
       ) : null}
 
+      {/* İnce Monokrom Segment Geçişi: Aktif | Tamamlananlar */}
+      <View
+        style={{
+          flexDirection: 'row',
+          padding: 4,
+          borderRadius: 999,
+          backgroundColor: tema.ikincilYuzey,
+          borderWidth: 1,
+          borderColor: tema.sinir,
+          marginBottom: 10,
+        }}
+      >
+        {(
+          [
+            ['aktif', `Aktif (${aktifSayisi})`],
+            ['tamamlanan', `Tamamlananlar (${tamamlananSayisi})`],
+          ] as const
+        ).map(([deger, etiket]) => {
+          const secili = akisSegmenti === deger;
+          return (
+            <TouchableOpacity
+              key={deger}
+              onPress={() => setAkisSegmenti(deger)}
+              activeOpacity={0.85}
+              style={{
+                flex: 1,
+                paddingVertical: 8,
+                borderRadius: 999,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: secili ? tema.monokromButonZemin : 'transparent',
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 12.5,
+                  fontWeight: '700',
+                  color: secili ? tema.monokromButonYazi : tema.ikincilMetin,
+                }}
+              >
+                {etiket}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      {/* Sade Yön Filtresi */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -217,15 +281,13 @@ export function KartlarSekmesi({
         {(
           [
             ['tumu', 'Tümü'],
-            [
-              'bekleyen',
-              bekleyenSayisi > 0 ? `Bekleyen (${bekleyenSayisi})` : 'Bekleyen',
-            ],
             ['bana_gelenler', 'Bana Gelen'],
             ['gonderdiklerim', 'Gönderdiğim'],
           ] as const
         ).map(([deger, etiket]) => {
-          const aktifMi = kartYonFiltresi === deger;
+          const aktifMi =
+            kartYonFiltresi === deger ||
+            (deger === 'tumu' && kartYonFiltresi === 'bekleyen');
           return (
             <TouchableOpacity
               key={deger}
@@ -268,7 +330,7 @@ export function KartlarSekmesi({
                 flex: 1,
               }}
             >
-              Sessiz Saat Aktif · {bekletilenSayisi} standart kayıt bekletiliyor
+              Sessiz Saat Aktif · {bekletilenSayisi} kayıt bekletiliyor
             </Text>
           </View>
           <TouchableOpacity
@@ -287,51 +349,65 @@ export function KartlarSekmesi({
                 color: tema.vurgu,
               }}
             >
-              {sessizBekletilenleriGoster ? 'Gizle' : 'Yine de Göster'}
+              {sessizBekletilenleriGoster ? 'Gizle' : 'Göster'}
             </Text>
           </TouchableOpacity>
         </View>
       ) : null}
 
       {gorunenKartlar.length === 0 ? (
-        <View style={styles.bosModKart}>
-          <View style={styles.bosModIkonDaire}>
-            <Ionicons
-              name={
-                bekletilenSayisi > 0 ? 'moon-outline' : 'checkmark-done-outline'
-              }
-              size={24}
-              color={tema.vurgu}
-            />
-          </View>
-          <Text style={styles.bosModBaslik}>
+        <View
+          style={{
+            paddingVertical: 34,
+            paddingHorizontal: 20,
+            borderRadius: 20,
+            borderWidth: 1,
+            borderColor: tema.sinir,
+            backgroundColor: tema.kart,
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+            marginTop: 4,
+          }}
+        >
+          <Ionicons
+            name={
+              bekletilenSayisi > 0
+                ? 'moon-outline'
+                : akisSegmenti === 'tamamlanan'
+                ? 'archive-outline'
+                : 'checkmark-circle-outline'
+            }
+            size={28}
+            color={tema.ikincilMetin}
+          />
+          <Text
+            style={{
+              fontSize: 14,
+              fontWeight: '600',
+              color: tema.ikincilMetin,
+              textAlign: 'center',
+            }}
+          >
             {bekletilenSayisi > 0
-              ? 'Sessiz Saat Koruması Devrede'
-              : 'Gösterilecek Kart Yok'}
-          </Text>
-          <Text style={styles.bosModAciklama}>
-            {bekletilenSayisi > 0
-              ? `${bekletilenSayisi} standart kayıt sessiz saat bitene kadar bekletiliyor. İstersen yukarıdan "Yine de Göster" ile açabilirsin.`
-              : 'Seçili filtrede aksiyon kartı bulunmuyor. Sağ alttaki Yeni düğmesinden yeni bir kart yayınlayabilirsin.'}
+              ? `${bekletilenSayisi} kayıt sessiz saat bitene kadar bekletiliyor.`
+              : akisSegmenti === 'tamamlanan'
+              ? 'Tamamlanmış aksiyon henüz yok.'
+              : 'Bekleyen aksiyon yok — her şey yolunda'}
           </Text>
         </View>
       ) : null}
 
+      {/* Sadeleştirilmiş 3 Katmanlı Kart Satırları */}
       {gorunenKartlar.map((kart) => {
-        const bilgi = kalipBilgisi(kart.kalip);
-        const gorsel = KALIP_GORSELLERI[kart.kalip];
-        const kalipRenk = tema.koyuMu ? gorsel.renkKoyu : gorsel.renkAcik;
-        const tamamlandi = kart.durum === 'tamamlandi';
+        const tamamlandi = kapananKartMi(kart.durum);
         const teyitBekliyor = kart.durum === 'teyit_bekliyor';
-        const karsiOnayKilidi = karsiTarafOnayiBekleniyorMu(
-          kart,
-          kullanici.id,
-          hareketler
-        );
-        const mesgul = islemdekiKartId === kart.id;
         const gonderdigimMi =
           kart.gonderen_kullanici_id === kullanici.id &&
           kart.hedef_kullanici_id !== kullanici.id;
+        const kendimeMi =
+          kart.gonderen_kullanici_id === kullanici.id &&
+          (!kart.hedef_kullanici_id || kart.hedef_kullanici_id === kullanici.id);
 
         const karsiTarafId = gonderdigimMi
           ? kart.hedef_kullanici_id
@@ -343,11 +419,12 @@ export function KartlarSekmesi({
           panelEtiketleri,
           kullanici
         );
-        const yonOnEki = gonderdigimMi
-          ? 'Muhatap'
-          : kart.gonderen_kullanici_id === kullanici.id
-          ? 'Kayıt'
-          : 'Gönderen';
+
+        const yonSatiri = kendimeMi
+          ? `Sen • ${panelAdiBul(kart.panel_id, paneller)}`
+          : gonderdigimMi
+          ? `Sen → ${karsiTarafMetni}`
+          : `${karsiTarafMetni} → Sen`;
 
         const durumArkaPlan = tamamlandi
           ? tema.basariYumusak
@@ -363,39 +440,39 @@ export function KartlarSekmesi({
         return (
           <TouchableOpacity
             key={kart.id}
-            style={styles.kart}
+            style={[styles.kart, { gap: 8 }]}
             activeOpacity={0.86}
             onPress={() => onKartDetayAc(kart)}
           >
-            <View style={styles.kartUst}>
-              <View style={styles.kategoriSatir}>
-                <Ionicons name={gorsel.ikon} size={15} color={kalipRenk} />
-                <Text style={styles.kalipRozet}>{bilgi.etiket}</Text>
-                {kart.acil_mi ? (
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 3,
-                      paddingHorizontal: 7,
-                      paddingVertical: 2,
-                      borderRadius: 999,
-                      backgroundColor: 'rgba(255, 56, 92, 0.14)',
-                    }}
-                  >
-                    <Ionicons name="alert-circle" size={11} color="#FF385C" />
-                    <Text
-                      style={{
-                        fontSize: 10.5,
-                        fontWeight: '700',
-                        color: '#FF385C',
-                      }}
-                    >
-                      Acil
-                    </Text>
-                  </View>
+            {/* 1. Katman: Başlık + Tutar / Acil Vurgusu */}
+            <View style={styles.modernKartOrta}>
+              <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                {kart.acil_mi && !tamamlandi ? (
+                  <Ionicons name="alert-circle" size={16} color="#FF385C" />
                 ) : null}
+                <Text style={[styles.kartBaslik, { flex: 1 }]} numberOfLines={2}>
+                  {kart.baslik}
+                </Text>
               </View>
+              {kart.tutar !== null && kart.tutar !== undefined ? (
+                <Text style={styles.tutarVurgu}>
+                  {tutarBicimle(kart.tutar, kart.para_birimi)}
+                </Text>
+              ) : null}
+            </View>
+
+            {/* 2. Katman & 3. Katman: Net Yön/Birim + Tek Sade Durum Rozeti */}
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+              }}
+            >
+              <Text style={[styles.kisiSatiri, { flex: 1, marginTop: 0 }]} numberOfLines={1}>
+                {yonSatiri}
+              </Text>
               <View
                 style={[styles.durumRozet, { backgroundColor: durumArkaPlan }]}
               >
@@ -403,145 +480,6 @@ export function KartlarSekmesi({
                   {KART_DURUM_ETIKETLERI[kart.durum] ?? kart.durum}
                 </Text>
               </View>
-            </View>
-
-            <View style={styles.modernKartOrta}>
-              <Text style={styles.kartBaslik} numberOfLines={2}>
-                {kart.baslik}
-              </Text>
-              {kart.tutar !== null && kart.tutar !== undefined ? (
-                <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                  <Text style={styles.tutarVurgu}>
-                    {tutarBicimle(kart.tutar, kart.para_birimi)}
-                  </Text>
-                  {kart.kalip === 'tahsilat_odeme' &&
-                  !tamamlandi &&
-                  kart.vade_tarihi
-                    ? (() => {
-                        const vade = vadeDurumuHesapla(kart.vade_tarihi);
-                        if (!vade) return null;
-                        return (
-                          <View
-                            style={{
-                              paddingHorizontal: 8,
-                              paddingVertical: 3,
-                              borderRadius: 999,
-                              backgroundColor: vade.geciktiMi
-                                ? tema.hataYumusak
-                                : vade.bugunMu
-                                ? tema.uyariYumusak
-                                : tema.ikincilYuzey,
-                            }}
-                          >
-                            <Text
-                              style={{
-                                fontSize: 11,
-                                fontWeight: '700',
-                                color: vade.geciktiMi
-                                  ? tema.hata
-                                  : vade.bugunMu
-                                  ? tema.uyari
-                                  : tema.solukMetin,
-                              }}
-                            >
-                              {vade.etiket} • {tarihKisaBicimle(kart.vade_tarihi)}
-                            </Text>
-                          </View>
-                        );
-                      })()
-                    : null}
-                </View>
-              ) : null}
-            </View>
-
-            <Text style={styles.kisiSatiri} numberOfLines={1}>
-              {yonOnEki}: {karsiTarafMetni} •{' '}
-              {panelAdiBul(kart.panel_id, paneller)}
-            </Text>
-
-            <View style={styles.aksiyonSatir}>
-              {!tamamlandi ? (
-                karsiOnayKilidi ? (
-                  <View style={styles.karsiOnayBekliyorKutu}>
-                    <Ionicons
-                      name="hourglass-outline"
-                      size={14}
-                      color={tema.uyari}
-                    />
-                    <Text style={styles.karsiOnayBekliyorYazi}>
-                      Karşı tarafın onayı bekleniyor
-                    </Text>
-                  </View>
-                ) : (
-                  <TouchableOpacity
-                    style={[
-                      styles.monokromHapButon,
-                      teyitBekliyor && styles.teyitHapButon,
-                      mesgul && { opacity: 0.6 },
-                    ]}
-                    onPress={(e) => {
-                      e.stopPropagation?.();
-                      onKartIslemYap(kart);
-                    }}
-                    disabled={mesgul}
-                  >
-                    <Ionicons
-                      name={
-                        teyitBekliyor
-                          ? 'shield-checkmark-outline'
-                          : 'checkmark-circle-outline'
-                      }
-                      size={15}
-                      color={
-                        teyitBekliyor ? '#FFFFFF' : tema.monokromButonYazi
-                      }
-                    />
-                    <Text
-                      style={[
-                        styles.monokromHapButonYazi,
-                        teyitBekliyor && styles.teyitHapButonYazi,
-                      ]}
-                    >
-                      {mesgul
-                        ? 'Kaydediliyor...'
-                        : kart.kalip === 'tahsilat_odeme'
-                        ? teyitBekliyor
-                          ? 'Ödemeyi Onayla'
-                          : 'Ödemeyi Yaptım · Teyit İste'
-                        : bilgi.kritikMi && !teyitBekliyor
-                        ? 'Teyit Adımına Al'
-                        : teyitBekliyor
-                        ? 'Onayı Tamamla'
-                        : 'Tamamla'}
-                    </Text>
-                  </TouchableOpacity>
-                )
-              ) : (
-                <View style={styles.tamamSatir}>
-                  <View style={styles.detayIpucu}>
-                    <Text style={styles.detayIpucuYazi}>
-                      {tarihSaatBicimle(kart.olusturulma_tarihi)} • Detay
-                    </Text>
-                    <Ionicons
-                      name="chevron-forward"
-                      size={13}
-                      color={tema.solukMetin}
-                    />
-                  </View>
-                  <TouchableOpacity
-                    style={styles.duzeltmeButon}
-                    onPress={(e) => {
-                      e.stopPropagation?.();
-                      onDuzeltmeKaydiAc(kart);
-                    }}
-                    disabled={mesgul}
-                  >
-                    <Text style={styles.duzeltmeYazi}>
-                      {mesgul ? 'İşleniyor...' : 'Düzeltme Kaydı Aç'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              )}
             </View>
           </TouchableOpacity>
         );
