@@ -29,3 +29,10 @@ Tamamlanan ve doğrulanan (`mobil/` içinde `npx tsc --noEmit` **0 hata** ile ge
      git commit -m "<kısa Türkçe özet>"
      git push origin main
      ```
+
+## 5. Kod Kalitesi ve Sızdırmazlık Kuralları
+- **Şema Doğrulama (Sütun Uydurma Yasağı):** Herhangi bir `.from(...).select(...)` veya `.rpc(...)` yazmadan önce tablo/sütun adlarını `supabase/*.sql` ve `ortak/PROJE_DURUMU.md` ile birebir doğrula. Var olmayan sütunu asla sorgulama.
+- **RLS ve Başka Kullanıcı Verisi:** Başka kullanıcıların profil/ad bilgisi için doğrudan `public.kullanicilar` tablosuna `SELECT` atma (RLS engeller). Her zaman yetkili `SECURITY DEFINER` RPC kullan; yoksa yeni RPC ihtiyacını kullanıcıya bildir.
+- **Sessiz Hata Yutma Yasağı:** `Promise.allSettled`, `catch` veya Supabase yanıt hatalarını sessizce yutma; en azından `console.warn` ile logla ve kritik akışlarda kullanıcıya Türkçe hata mesajı göster.
+- **SQL Repo Senkronu:** Yeni tablo, RLS, trigger veya RPC eklendiğinde ilgili `.sql` dosyasını `supabase/` klasörüne kaydet ve `ortak/PROJE_DURUMU.md` içine işle.
+- **Bilinçli Kapsam:** Bir servis fonksiyonu eklendiyse (örn. davet gönderme), kullanıcıya ulaşan gerçek UI giriş noktası yoksa bunu raporunda açıkça "eksik UI bağlantısı" olarak belirt.

@@ -1,22 +1,16 @@
-# Son Değişiklik Kaydı
+# Son Değişiklik
 
 ## Tarih ve Özet
 - **Tarih:** 2026-12-03
-- **Bireysel Mahremiyet ve İzole Kart** modülünün 3. ve son adımı tamamlandı; mevcut kurumsal/panel akışlarına dokunulmadı.
-- `mobil/src/components/CreateIsolatedCardModal.tsx` oluşturuldu: `Sadece Eş` (onaylı eşe kilitli, üye seçimi kapalı), `Aile Planı` ve `Özel Çember` (kısıtlı/görünmez mod uyarı etiketli ve canlı izolasyon özetli çoklu seçim) şablonlarıyla `createIsolatedCard` RPC'sine bağlandı.
-- `mobil/src/components/KartlarSekmesi.tsx` ve `mobil/App.tsx` içine yalnızca `gorunumModu === 'bireysel'` iken görünen `+ İzole Kart` ve `Çember & Gizlilik` (bekleyen davet rozetli) aksiyon hapları ile `İzole Kartlarım` listesi entegre edildi.
-- `App.tsx` içinde `cikisYap` ve hesap değişimi akışında tüm bireysel mahremiyet state'leri (bağlantılar, izole kartlar, modallar) sıfırlandı.
-- `ortak/PROJE_DURUMU.md` yeni bileşen ve özellik özetiyle güncellendi.
+- Kök `AGENTS.md` dosyasına **5. Kod Kalitesi ve Sızdırmazlık Kuralları** bölümü (şema doğrulama, RLS/RPC, sessiz hata yutma yasağı, SQL repo senkronu, bilinçli kapsam) eklendi.
+- `mobil/AGENTS.md` içindeki tekrar eden bölümler kök `../AGENTS.md` dosyasına referans verilerek kısaltıldı.
+- `mobil/AGENTS.md` dosyasına **4. React Native & Expo Hata Kalkanı** bölümü (iç içe `<Modal>` yasağı, çıkışta state sıfırlama, tema tokenları, `blurTargetRef`, form sıfırlama koruyucusu, asset/`app.json` doğrulaması, 10 saniye öz-denetim) eklendi.
+- Uygulama kodlarına (`mobil/src/`, `mobil/App.tsx`, `app.json`) dokunulmadı.
 
 ## Doğrulama
-- `mobil/` dizininde `npx tsc --noEmit` komutu çalıştırıldı ve **0 hata** ile geçti.
-- `git status` ile `.env` ve `mobil/.env` dosyalarının sahnelenmediği doğrulandı.
+- Uygulama kodlarında değişiklik yapılmadığı için yalnızca `git status` ile değişen dosyalar ve `.env` / `mobil/.env` gizlilik koruması doğrulandı.
 
 ## Değişen Dosyalar
-- `mobil/src/types.ts`
-- `mobil/src/components/PersonalConnectionsPanel.tsx`
-- `mobil/src/components/CreateIsolatedCardModal.tsx`
-- `mobil/src/components/KartlarSekmesi.tsx`
-- `mobil/App.tsx`
-- `ortak/PROJE_DURUMU.md`
+- `AGENTS.md`
+- `mobil/AGENTS.md`
 - `SON_DEGISIKLIK.md`

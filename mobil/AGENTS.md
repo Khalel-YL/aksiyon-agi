@@ -2,10 +2,8 @@
 
 Bu dizin bir Expo / React Native (TypeScript) mobil uygulamasıdır. Mobil öncelikli kalıplara, performansa ve platformlar arası uyumluluğa öncelik ver.
 
-## 1. Dil, Bağlam ve Mimari Kurallar
-- **Dil ve Planlama:** Kullanıcıyla her zaman açık ve doğal **Türkçe** ile iletişim kur. Çok dosyalı değişikliklerden önce kısa bir plan paylaş.
-- **Token Dostu Bağlam:** Yeni sohbet başında önce `../ortak/PROJE_DURUMU.md` dosyasını oku, ardından yalnızca görevle ilgili `mobil/src/` dosyalarını aç. Yeni özellik, modül veya Supabase RPC eklendiğinde `../ortak/PROJE_DURUMU.md` dosyasını kısaca güncelle.
-- **Mimari Sınır (Expo Router Yok):** Bu proje `mobil/index.ts` -> `mobil/App.tsx` + `mobil/src/` bileşen mimarisini kullanır. **Expo Router veya `src/app/` ekleme.**
+## 1. Genel Kurallar Referansı
+- Dil/planlama, mimari sınır (`mobil/index.ts` -> `mobil/App.tsx` + `mobil/src/`, **Expo Router veya `src/app/` yok**), token dostu bağlam (`../ortak/PROJE_DURUMU.md`) ve kod kalitesi/sızdırmazlık kuralları için kök **`../AGENTS.md`** (Bölüm 1–3 ve 5) geçerlidir.
 
 ## 2. Expo SDK Kuralları ve Komutlar
 Expo API'lerine dokunmadan önce `package.json` içindeki `expo` ana sürümünü kontrol et; ezberden eski API kullanma (`https://docs.expo.dev/llms.txt`).
@@ -19,8 +17,14 @@ npx expo-doctor             # Bağımlılık ve yapılandırma kontrolü
 
 - `ios/` ve `android/` klasörlerini elle oluşturma veya düzenleme (`app.json` üzerinden yönetilir).
 
-## 3. Hafif `SON_DEGISIKLIK.md` ve Otomatik Git Yedekleme
-Her hatasız kod değişikliğinden sonra (`npx tsc --noEmit` **0 hata** ile geçince):
-1. `.env` ve `mobil/.env` dosyalarının asla okunmadığını, değiştirilmediğini ve sahnelenmediğini `git status` ile doğrula.
-2. Commit atmadan **önce** kök dizindeki `../SON_DEGISIKLIK.md` dosyasının üzerine yazarak yalnızca **Tarih ve Özet** (4-5 kısa Türkçe madde), **Doğrulama** ve **Değişen Dosyalar** bölümlerini kaydet (uzun diff çıktısı ekleme).
-3. Kök dizinden `git add .`, `git commit -m "<kısa Türkçe özet>"` ve `git push origin main` komutlarını çalıştır.
+## 3. Devir Kaydı ve Git Yedekleme
+- `npx tsc --noEmit` **0 hata** ile geçtikten sonra `../AGENTS.md` (Bölüm 4) adımlarını uygula (`.env` ve `mobil/.env` kontrolü, `../SON_DEGISIKLIK.md` güncellemesi, kök dizinden commit ve push).
+
+## 4. React Native & Expo Hata Kalkanı
+- **İç İçe `<Modal>` Yasağı:** Bir `<Modal>` / `BottomSheetKapsayici` içinde ikinci bir `<Modal>` render etme (Android odak/geri tuşu, iOS açılmama hatası yapar). Kardeş modalları üst bileşene (`App.tsx`) taşı.
+- **Çıkışta Tam State Sıfırlama:** `App.tsx` içine eklenen her yeni state ve modal bayrağını mutlaka `cikisYap()` içinde sıfırla.
+- **Tema ve Kontrast Kuralı:** `styles.anaButon` veya temalı bileşenlerde sabit `#FFFFFF` / `#000000` yazma; daima `tema.monokromButonYazi`, `tema.metin` vb. tema tokenlarını kullan (açık/koyu tema uyumu).
+- **Android Blur Uyumu:** `BottomSheetKapsayici` kullanan tüm modallara `blurTargetRef` geç.
+- **Form Sıfırlama Koruyucusu:** Modal içi `useEffect` resetlerinde yalnızca `visible`/`acikMi` açılışını izle; arka plan veri yenilenmesinde kullanıcının yazdığı formu silme.
+- **Asset & `app.json` Doğrulaması:** `app.json` içine eklenen her yerel dosya yolunun (`sounds`, `icon`, vb.) diskte fiziksel olarak var olduğunu doğrula; olmayan dosyayı asla `app.json`'a yazma.
+- **Teslim Öncesi 10 Saniye Öz-Denetim:** İkon + metin tekrarlarını (örn. `+` ikonu yanında `+ ` metni) ve UI açıklama metinlerinin gerçek RLS davranışıyla örtüştüğünü kontrol et.
