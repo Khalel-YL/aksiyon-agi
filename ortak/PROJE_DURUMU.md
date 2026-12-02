@@ -17,7 +17,7 @@
   - `panel_davetleri`: `id`, `panel_id`, `olusturan_id`, `davet_kodu`, `etiket`, `bitis_tarihi`, `maks_kullanim`, `kullanim_sayisi`, `aktif`, `olusturma_tarihi`
   - `kullanici_push_tokenlari`: `id`, `kullanici_id`, `expo_push_token`, `platform`, `cihaz_etiketi`, `aktif`, `guncellenme_tarihi`
   - `kart_ekleri`: `id`, `kart_id`, `panel_id`, `yukleyen_id`, `ek_tipi` (`dekont` | `foto` | `belge`), `dosya_yolu`, `dosya_boyutu`, `mime_tipi`, `kvkk_onayli`, `sansur_uygulandi`, `exif_temizlendi`, `saklama_bitis_tarihi`, `olusturma_tarihi` (gizli `kart-ekleri` Storage bucket'ı)
-  - `personal_connections`, `connection_privacy_controls`, `private_cards`, `private_card_members` (Bireysel Mahremiyet ve İzole Kartlar — `auth.users(id)` / `kullanicilar.auth_user_id` bağlı)
+  - `personal_connections`, `connection_privacy_controls`, `private_cards`, `private_card_members`, `personal_invites` (Bireysel Mahremiyet ve İzole Kartlar — `auth.users(id)` / `kullanicilar.auth_user_id` bağlı)
 - **Supabase RPC Fonksiyonları:**
   - `panel_kod_onizle({ p_panel_kodu })`: Davet koduna göre panelin adını, bağ tipini (`yildiz_panel` / `ortak_havuz`) ve `etiket_basligi` bilgisini önizler.
   - `koda_gore_panele_katil({ p_panel_kodu, p_sapka_etiketi })`: Davet kodu ve dinamik birim/şapka etiketi ile panele katılım sağlar.
@@ -67,6 +67,7 @@
 - `supabase/07_sessiz_saatler_ve_acil_oncelik.sql`: `kullanicilar`, `paneller`, `kartlar` sessiz saat / `acil_mi` sütunları ve 2 `SECURITY DEFINER` sessiz saat RPC fonksiyonu.
 - `supabase/08_canli_push_bildirimleri.sql`: `kullanici_push_tokenlari` tablosu, RLS politikaları ve 3 `SECURITY DEFINER` push bildirim RPC fonksiyonu.
 - `supabase/09_ekler_ve_kvkk_gizlilik.sql`: `kart_ekleri` tablosu, `paneller` KVKK saklama sütunları, gizli `kart-ekleri` Storage bucket'ı, RLS politikaları ve 3 `SECURITY DEFINER` ek RPC fonksiyonu.
+- `supabase/11_kisisel_davetler_ve_isim_rpc.sql`: `set_updated_at_timestamp` trigger'ları, `get_connected_user_names`, `personal_invites` tablosu + RLS ve 5 kişisel davet RPC'si.
 - `mobil/App.tsx`: Oturum, görünüm modu (`tumu`/`bireysel`/`kurumsal`), minimalist üst bar ve veri koordinasyonu.
 - `mobil/src/supabase.ts`: AsyncStorage destekli Supabase istemcisi.
 - `mobil/src/theme.ts`: `useColorScheme()` tabanlı açık/koyu tema tokenları, mod ve kart kalıbı renk/ikon tanımları.

@@ -417,26 +417,50 @@ export const VISIBILITY_META: Record<
 > = {
   full: {
     label: 'Tam Güven',
-    description: 'Bağlantıdaki içerikleri ve durumu tam görür.',
+    description: 'Dahil olduğun izole kartları kısıtlamasız görür.',
     color: '#059669',
     softColor: 'rgba(5, 150, 105, 0.14)',
   },
   time_window: {
     label: 'Saat Pencereli',
-    description: 'Yalnızca belirlenen saat aralığında görünür olur.',
+    description: 'Dahil olduğu kartları yalnızca belirlediğin saat aralığında görür.',
     color: '#3E6AE1',
     softColor: 'rgba(62, 106, 225, 0.14)',
   },
   restricted: {
     label: 'Kısıtlı Mod',
-    description: 'Bağlantı normal görünür ama kart ve planlarını göremez.',
+    description: 'Bağlantı normal görünür ama dahil olduğu kartları bile göremez.',
     color: '#D97706',
     softColor: 'rgba(217, 119, 6, 0.14)',
   },
   invisible: {
     label: 'Görünmez',
-    description: 'Karşı tarafa görünmez ve bildirim iletilmez.',
+    description: 'Karşı tarafa tamamen kapalı olursun; kartlarını görmez, bildirim iletilmez.',
     color: '#6B7280',
     softColor: 'rgba(107, 114, 128, 0.16)',
+  },
+};
+
+export const PRIVATE_CARD_TEMPLATE_META: Record<
+  PrivateCardTemplate,
+  {
+    label: string;
+    description: string;
+  }
+> = {
+  spouse_only: {
+    label: 'Sadece Eş',
+    description:
+      'Çekirdek hane içinde yalnızca onaylı eşine özeldir; diğer aile bireyleri dahil edilmez.',
+  },
+  family_plan: {
+    label: 'Çekirdek Aile',
+    description:
+      'Geniş aile, akraba, kayın ailesi veya yakın arkadaşlar otomatik eklenmez; yalnızca seçtiğin kişiler görür. Eşe özel kartlar ayrıca bağımsız açılabilir.',
+  },
+  custom_group: {
+    label: 'Geniş Aile & Çevre',
+    description:
+      'Akraba, kayın ailesi veya yakın arkadaşlardan yalnızca işaretlediğin kişilere özel izole kart oluşturur.',
   },
 };

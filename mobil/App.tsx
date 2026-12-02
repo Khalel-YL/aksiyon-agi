@@ -791,6 +791,7 @@ export default function App() {
           />
         ) : (
           <ScrollView
+            style={{ flex: 1, backgroundColor: tema.zemin }}
             contentContainerStyle={styles.icerikKutu}
             showsVerticalScrollIndicator={false}
             overScrollMode="never"

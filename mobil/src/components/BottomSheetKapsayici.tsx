@@ -5,6 +5,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  StyleSheet,
   View,
 } from 'react-native';
 import { UygulamaStilleri } from '../styles';
@@ -38,6 +39,13 @@ export function BottomSheetKapsayici({
           blurMethod="dimezisBlurView"
           blurTarget={blurTargetRef}
           style={{ flex: 1 }}
+        />
+        <View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: tema.overlay },
+          ]}
         />
       </Pressable>
       <View style={styles.modalKutu} collapsable={false}>

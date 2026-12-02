@@ -402,7 +402,7 @@ export function PersonalConnectionsPanel({
                       size={14}
                       color={tema.vurgu}
                     />
-                    <Text style={styles.uyelerButonYazi}>Gizlilik</Text>
+                    <Text style={styles.uyelerButonYazi}>Gizlilik Ayarları</Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
