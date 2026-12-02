@@ -28,6 +28,8 @@ interface PersonalConnectionsPanelProps {
   styles?: UygulamaStilleri;
   onChanged?: () => void;
   onOpenPrivacy?: (connection: EnrichedConnection) => void;
+  onOpenInviteCreate?: () => void;
+  onOpenInviteRedeem?: () => void;
   refreshKey?: number;
 }
 
@@ -36,6 +38,8 @@ export function PersonalConnectionsPanel({
   styles: disStyles,
   onChanged,
   onOpenPrivacy,
+  onOpenInviteCreate,
+  onOpenInviteRedeem,
   refreshKey = 0,
 }: PersonalConnectionsPanelProps) {
   const varsayilanTema = useUygulamaTemasi('bireysel');
@@ -124,36 +128,76 @@ export function PersonalConnectionsPanel({
     );
   };
 
+  const davetAksiyonBari =
+    onOpenInviteCreate || onOpenInviteRedeem ? (
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {onOpenInviteCreate ? (
+          <TouchableOpacity
+            style={[
+              styles.monokromHapButon,
+              { flex: 1, paddingVertical: 10, paddingHorizontal: 12 },
+            ]}
+            onPress={onOpenInviteCreate}
+          >
+            <Ionicons
+              name="qr-code-outline"
+              size={15}
+              color={tema.monokromButonYazi}
+            />
+            <Text style={styles.monokromHapButonYazi}>Davet Oluştur</Text>
+          </TouchableOpacity>
+        ) : null}
+        {onOpenInviteRedeem ? (
+          <TouchableOpacity
+            style={[
+              styles.ikincilButon,
+              { flex: 1, paddingVertical: 10, paddingHorizontal: 12 },
+            ]}
+            onPress={onOpenInviteRedeem}
+          >
+            <Ionicons name="key-outline" size={15} color={tema.metin} />
+            <Text style={styles.ikincilButonYazi}>Kod ile Bağlan</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+    ) : null;
+
   if (yukleniyor) {
     return (
-      <View
-        style={[
-          styles.kart,
-          { alignItems: 'center', justifyContent: 'center', paddingVertical: 28, gap: 10 },
-        ]}
-      >
-        <ActivityIndicator size="small" color={tema.vurgu} />
-        <Text style={styles.panelEtiket}>Bağlantılar yükleniyor...</Text>
+      <View style={{ gap: 14 }}>
+        {davetAksiyonBari}
+        <View
+          style={[
+            styles.kart,
+            { alignItems: 'center', justifyContent: 'center', paddingVertical: 28, gap: 10 },
+          ]}
+        >
+          <ActivityIndicator size="small" color={tema.vurgu} />
+          <Text style={styles.panelEtiket}>Bağlantılar yükleniyor...</Text>
+        </View>
       </View>
     );
   }
 
   if (hataMesaji && veriler.accepted.length === 0 && veriler.incomingPending.length === 0 && veriler.outgoingPending.length === 0) {
     return (
-      <View style={styles.bosModKart}>
-        <View style={styles.bosModIkonDaire}>
-          <Ionicons name="alert-circle-outline" size={24} color={tema.hata} />
+      <View style={{ gap: 14 }}>
+        {davetAksiyonBari}
+        <View style={styles.bosModKart}>
+          <View style={styles.bosModIkonDaire}>
+            <Ionicons name="alert-circle-outline" size={24} color={tema.hata} />
+          </View>
+          <Text style={styles.bosModBaslik}>Bağlantılar Yüklenemedi</Text>
+          <Text style={styles.bosModAciklama}>{hataMesaji}</Text>
+          <TouchableOpacity style={styles.anaButon} onPress={listeyiYukle}>
+            <Ionicons
+              name="refresh-outline"
+              size={17}
+              color={tema.monokromButonYazi}
+            />
+            <Text style={styles.anaButonYazi}>Yeniden Dene</Text>
+          </TouchableOpacity>
         </View>
-        <Text style={styles.bosModBaslik}>Bağlantılar Yüklenemedi</Text>
-        <Text style={styles.bosModAciklama}>{hataMesaji}</Text>
-        <TouchableOpacity style={styles.anaButon} onPress={listeyiYukle}>
-          <Ionicons
-            name="refresh-outline"
-            size={17}
-            color={tema.monokromButonYazi}
-          />
-          <Text style={styles.anaButonYazi}>Yeniden Dene</Text>
-        </TouchableOpacity>
       </View>
     );
   }
@@ -165,6 +209,8 @@ export function PersonalConnectionsPanel({
 
   return (
     <View style={{ gap: 14 }}>
+      {davetAksiyonBari}
+
       {hataMesaji ? (
         <Text style={[styles.hataYazi, { marginTop: 0 }]}>{hataMesaji}</Text>
       ) : null}

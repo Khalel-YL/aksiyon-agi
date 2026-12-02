@@ -234,12 +234,17 @@ export const davetLinkiUret = (davetKodu: string): string => {
   return Linking.createURL(`davet/${temiz}`);
 };
 
+export const kisiselDavetLinkiUret = (davetKodu: string): string => {
+  const temiz = davetKodu.trim().toUpperCase();
+  return Linking.createURL(`kisi-davet/${temiz}`);
+};
+
 export const davetKoduAyristir = (hamGirdi?: string | null): string => {
   if (!hamGirdi) return '';
   const temiz = hamGirdi.trim();
   if (!temiz) return '';
 
-  const yolEslesme = temiz.match(/\/davet\/([^/?#\s]+)/i);
+  const yolEslesme = temiz.match(/\/(?:kisi-)?davet\/([^/?#\s]+)/i);
   if (yolEslesme?.[1]) {
     try {
       return decodeURIComponent(yolEslesme[1]).trim().toUpperCase();
@@ -256,7 +261,10 @@ export const davetKoduAyristir = (hamGirdi?: string | null): string => {
     }
     if (parsed.path) {
       const parcalar = parsed.path.split('/').filter(Boolean);
-      const davetIdx = parcalar.findIndex((p) => p.toLowerCase() === 'davet');
+      const davetIdx = parcalar.findIndex((p) => {
+        const alt = p.toLowerCase();
+        return alt === 'davet' || alt === 'kisi-davet';
+      });
       if (davetIdx >= 0 && parcalar[davetIdx + 1]) {
         return parcalar[davetIdx + 1].trim().toUpperCase();
       }
@@ -270,6 +278,9 @@ export const davetKoduAyristir = (hamGirdi?: string | null): string => {
 
 export const sureliDavetKoduMu = (kod?: string | null): boolean =>
   /^DVT-[A-Z0-9]{4,12}$/.test((kod ?? '').trim().toUpperCase());
+
+export const kisiselDavetKoduMu = (kod?: string | null): boolean =>
+  /^KIS-[A-Z0-9]{6,12}$/.test((kod ?? '').trim().toUpperCase());
 
 export const davetKalanSureBicimle = (
   bitisTarihi?: string | null

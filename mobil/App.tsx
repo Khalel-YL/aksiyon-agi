@@ -32,7 +32,9 @@ import { PanelSessizSaatModali } from './src/components/PanelSessizSaatModali';
 import { PanellerSekmesi } from './src/components/PanellerSekmesi';
 import { PanelUyeleriModali } from './src/components/PanelUyeleriModali';
 import { PersonalConnectionsPanel } from './src/components/PersonalConnectionsPanel';
+import { PersonalInviteModal } from './src/components/PersonalInviteModal';
 import { PrivacyControlModal } from './src/components/PrivacyControlModal';
+import { QrTarayiciModali } from './src/components/QrTarayiciModali';
 import {
   YeniKartGirdisi,
   YeniKartModali,
@@ -89,6 +91,7 @@ import {
   basHarfleriBul,
   davetKoduAyristir,
   karsiTarafOnayiBekleniyorMu,
+  kisiselDavetKoduMu,
   saatFormatGecerliMi,
   saatMetniFormatla,
   sessizSaatteMi,
@@ -144,6 +147,10 @@ export default function App() {
   );
   const [izoleKartModalAcik, setIzoleKartModalAcik] = useState(false);
   const [cemberModalAcik, setCemberModalAcik] = useState(false);
+  const [kisiselDavetModalAcik, setKisiselDavetModalAcik] = useState(false);
+  const [kisiselDavetSekme, setKisiselDavetSekme] = useState<'olustur' | 'kullan'>('olustur');
+  const [bekleyenKisiselDavetKodu, setBekleyenKisiselDavetKodu] = useState<string | null>(null);
+  const [kisiselQrTarayiciAcik, setKisiselQrTarayiciAcik] = useState(false);
   const [seciliGizlilikBaglanti, setSeciliGizlilikBaglanti] =
     useState<EnrichedConnection | null>(null);
   const [cemberRefreshKey, setCemberRefreshKey] = useState(0);
@@ -440,6 +447,9 @@ export default function App() {
     setIzoleKartlar([]);
     setIzoleKartModalAcik(false);
     setCemberModalAcik(false);
+    setKisiselDavetModalAcik(false);
+    setBekleyenKisiselDavetKodu(null);
+    setKisiselQrTarayiciAcik(false);
     setSeciliGizlilikBaglanti(null);
     setDurumNotu('');
   };
@@ -636,8 +646,20 @@ export default function App() {
 
   useEffect(() => {
     const urlIsle = (url: string | null) => {
-      if (!url || !url.toLowerCase().includes('davet')) return;
+      if (!url) return;
       const kod = davetKoduAyristir(url);
+      if (url.toLowerCase().includes('kisi-davet') || kisiselDavetKoduMu(kod)) {
+        if (!kod) return;
+        setBekleyenKisiselDavetKodu(kod);
+        if (kullanici) {
+          setGorunumModu('bireysel');
+          setKisiselDavetSekme('kullan');
+          setKisiselDavetModalAcik(true);
+        }
+        return;
+      }
+
+      if (!url.toLowerCase().includes('davet')) return;
       if (!kod) return;
       setBekleyenDavetKodu(kod);
       if (kullanici) {
@@ -659,6 +681,24 @@ export default function App() {
       setKatilModalAcik(true);
     }
   }, [kullanici, bekleyenDavetKodu, katilModalAcik]);
+
+  useEffect(() => {
+    if (
+      kullanici &&
+      bekleyenKisiselDavetKodu &&
+      !kisiselDavetModalAcik &&
+      !kisiselQrTarayiciAcik
+    ) {
+      setGorunumModu('bireysel');
+      setKisiselDavetSekme('kullan');
+      setKisiselDavetModalAcik(true);
+    }
+  }, [
+    kullanici,
+    bekleyenKisiselDavetKodu,
+    kisiselDavetModalAcik,
+    kisiselQrTarayiciAcik,
+  ]);
 
   const panelKoduPaylas = async (panel: PanelGorunumu) => {
     try {
@@ -926,12 +966,60 @@ export default function App() {
               setCemberModalAcik(false);
               setSeciliGizlilikBaglanti(baglanti);
             }}
+            onOpenInviteCreate={() => {
+              setCemberModalAcik(false);
+              setKisiselDavetSekme('olustur');
+              setKisiselDavetModalAcik(true);
+            }}
+            onOpenInviteRedeem={() => {
+              setCemberModalAcik(false);
+              setKisiselDavetSekme('kullan');
+              setKisiselDavetModalAcik(true);
+            }}
             onChanged={() => {
               void bireyselVerileriYukle();
             }}
           />
         </ScrollView>
       </BottomSheetKapsayici>
+
+      <PersonalInviteModal
+        visible={kisiselDavetModalAcik}
+        initialTab={kisiselDavetSekme}
+        initialCode={bekleyenKisiselDavetKodu}
+        tema={tema}
+        styles={styles}
+        blurTargetRef={blurTargetRef}
+        onClose={() => {
+          setKisiselDavetModalAcik(false);
+          setBekleyenKisiselDavetKodu(null);
+        }}
+        onOpenQrScanner={() => {
+          setKisiselDavetModalAcik(false);
+          setKisiselQrTarayiciAcik(true);
+        }}
+        onChanged={(bilgiMesaji) => {
+          if (bilgiMesaji) setDurumNotu(bilgiMesaji);
+          setCemberRefreshKey((onceki) => onceki + 1);
+          void bireyselVerileriYukle();
+        }}
+      />
+
+      <QrTarayiciModali
+        acikMi={kisiselQrTarayiciAcik}
+        tema={tema}
+        onKapat={() => {
+          setKisiselQrTarayiciAcik(false);
+          setKisiselDavetSekme('kullan');
+          setKisiselDavetModalAcik(true);
+        }}
+        onKodOkundu={(kod) => {
+          setKisiselQrTarayiciAcik(false);
+          setBekleyenKisiselDavetKodu(kod);
+          setKisiselDavetSekme('kullan');
+          setKisiselDavetModalAcik(true);
+        }}
+      />
 
       <PrivacyControlModal
         visible={Boolean(seciliGizlilikBaglanti)}
