@@ -17,6 +17,7 @@
   - `panel_davetleri`: `id`, `panel_id`, `olusturan_id`, `davet_kodu`, `etiket`, `bitis_tarihi`, `maks_kullanim`, `kullanim_sayisi`, `aktif`, `olusturma_tarihi`
   - `kullanici_push_tokenlari`: `id`, `kullanici_id`, `expo_push_token`, `platform`, `cihaz_etiketi`, `aktif`, `guncellenme_tarihi`
   - `kart_ekleri`: `id`, `kart_id`, `panel_id`, `yukleyen_id`, `ek_tipi` (`dekont` | `foto` | `belge`), `dosya_yolu`, `dosya_boyutu`, `mime_tipi`, `kvkk_onayli`, `sansur_uygulandi`, `exif_temizlendi`, `saklama_bitis_tarihi`, `olusturma_tarihi` (gizli `kart-ekleri` Storage bucket'ı)
+  - `personal_connections`, `connection_privacy_controls`, `private_cards`, `private_card_members` (Bireysel Mahremiyet ve İzole Kartlar — `auth.users(id)` / `kullanicilar.auth_user_id` bağlı)
 - **Supabase RPC Fonksiyonları:**
   - `panel_kod_onizle({ p_panel_kodu })`: Davet koduna göre panelin adını, bağ tipini (`yildiz_panel` / `ortak_havuz`) ve `etiket_basligi` bilgisini önizler.
   - `koda_gore_panele_katil({ p_panel_kodu, p_sapka_etiketi })`: Davet kodu ve dinamik birim/şapka etiketi ile panele katılım sağlar.
@@ -39,6 +40,7 @@
   - `kart_eki_kaydet(...)`: KVKK onayını doğrulayarak kart ekini saklama bitiş tarihiyle kaydeder.
   - `kart_eklerini_listele({ p_kart_id })`: Yıldız Panel mahremiyetiyle yalnızca karta yetkili kullanıcılara ekleri listeler.
   - `kart_eki_sil({ p_ek_id })`: Yükleyen veya panel sahibi/yöneticisi için eki kalıcı siler ve `dosya_yolu` döndürür.
+  - `create_isolated_card({ p_template, p_title, p_content, p_target_member_ids })`: Bireysel mahremiyet için izole kart (`spouse_only` / `family_plan` / `custom_group`) oluşturur.
 
 ## 3. Tamamlanan Özellikler (Canlıda Çalışanlar)
 - Canlı Supabase Auth oturumu, otomatik `kullanicilar` profil eşlemesi ve ilk giriş başlangıç panelleri/kartları.
@@ -71,6 +73,7 @@
 - `mobil/src/utils/kvkkGorsel.ts`: `expo-image-picker`, `expo-image-manipulator`, `jpeg-js` ve `buffer` ile cihaz içi EXIF temizleme ve kalıcı piksel sansürleme yardımcıları.
 - `mobil/src/services/veriServisi.ts`: Supabase Auth, tablo sorguları, RPC çağrıları ve başlangıç verisi işlemleri.
 - `mobil/src/services/bildirimServisi.ts`: `expo-notifications` izin/token yönetimi, Android kanalları, sessiz saat kontrolü ve Expo Push API + yerel bildirim servisi.
+- `mobil/src/services/personalPrivacyService.ts`: Bireysel Mahremiyet ve İzole Kart servis katmanı (`getMyConnectionsWithPrivacy`, `sendConnectionInvite`, `respondToConnectionInvite`, `removeConnection`, `upsertPrivacyControl`, `createIsolatedCard`, `getMyPrivateCards`).
 - `mobil/src/components/`:
   - `AltMenuDock.tsx`: `BlurView`, alt `LinearGradient` perde ve squircle çekirdek butonlu yüzen oval alt menü.
   - `BottomSheetKapsayici.tsx`: Tüm bottom sheet modallar için ortak `BlurView` karartmalı ve sıfır alt boşluklu kapsayıcı.

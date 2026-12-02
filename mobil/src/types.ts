@@ -285,3 +285,126 @@ export interface KartEkiKaydi {
   olusturma_tarihi: string;
   imzaliUrl?: string | null;
 }
+
+export type PersonalRelationType =
+  | 'spouse'
+  | 'sibling'
+  | 'parent'
+  | 'child'
+  | 'in_law'
+  | 'relative'
+  | 'close_friend';
+
+export type PersonalConnectionStatus = 'pending' | 'accepted' | 'rejected';
+
+export type PrivacyVisibilityMode =
+  | 'full'
+  | 'time_window'
+  | 'restricted'
+  | 'invisible';
+
+export type PrivateCardTemplate =
+  | 'spouse_only'
+  | 'family_plan'
+  | 'custom_group';
+
+export interface PersonalConnectionRow {
+  id: string;
+  requester_id: string;
+  addressee_id: string;
+  relation_type: PersonalRelationType;
+  status: PersonalConnectionStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ConnectionPrivacyControlRow {
+  owner_id: string;
+  target_id: string;
+  visibility_mode: PrivacyVisibilityMode;
+  allowed_start_time: string | null;
+  allowed_end_time: string | null;
+  timezone: string;
+  mute_notifications: boolean;
+  updated_at: string;
+}
+
+export interface PersonalConnectionWithPrivacy {
+  connection: PersonalConnectionRow;
+  otherAuthUserId: string;
+  otherFullName: string;
+  isIncoming: boolean;
+  privacyControl: ConnectionPrivacyControlRow | null;
+}
+
+export interface ConnectionsWithPrivacyResult {
+  accepted: PersonalConnectionWithPrivacy[];
+  incomingPending: PersonalConnectionWithPrivacy[];
+  outgoingPending: PersonalConnectionWithPrivacy[];
+}
+
+export interface PrivateCardRow {
+  id: string;
+  creator_id: string;
+  template: PrivateCardTemplate;
+  title: string;
+  content: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface PrivateCardMemberRow {
+  card_id: string;
+  member_id: string;
+  role?: string | null;
+  added_at?: string;
+}
+
+export interface PrivateCardWithMembers extends PrivateCardRow {
+  members: PrivateCardMemberRow[];
+  creatorFullName?: string;
+}
+
+export const RELATION_LABELS: Record<PersonalRelationType, string> = {
+  spouse: 'Eş',
+  sibling: 'Kardeş',
+  parent: 'Anne / Baba',
+  child: 'Çocuk',
+  in_law: 'Kayın Ailesi',
+  relative: 'Akraba',
+  close_friend: 'Yakın Arkadaş',
+};
+
+export const VISIBILITY_META: Record<
+  PrivacyVisibilityMode,
+  {
+    label: string;
+    description: string;
+    color: string;
+    softColor: string;
+  }
+> = {
+  full: {
+    label: 'Tam Güven',
+    description: 'Bağlantıdaki içerikleri ve durumu tam görür.',
+    color: '#059669',
+    softColor: 'rgba(5, 150, 105, 0.14)',
+  },
+  time_window: {
+    label: 'Saat Pencereli',
+    description: 'Yalnızca belirlenen saat aralığında görünür olur.',
+    color: '#3E6AE1',
+    softColor: 'rgba(62, 106, 225, 0.14)',
+  },
+  restricted: {
+    label: 'Kısıtlı Mod',
+    description: 'Yalnızca özet ve zorunlu paylaşımları görür.',
+    color: '#D97706',
+    softColor: 'rgba(217, 119, 6, 0.14)',
+  },
+  invisible: {
+    label: 'Görünmez',
+    description: 'Karşı tarafa görünmez ve bildirim iletilmez.',
+    color: '#6B7280',
+    softColor: 'rgba(107, 114, 128, 0.16)',
+  },
+};
