@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { AltMenuDock } from './src/components/AltMenuDock';
 import { BottomSheetKapsayici } from './src/components/BottomSheetKapsayici';
+import { CreateIsolatedCardModal } from './src/components/CreateIsolatedCardModal';
 import { GecmisSekmesi } from './src/components/GecmisSekmesi';
 import { GirisEkrani } from './src/components/GirisEkrani';
 import { KartDetayModali } from './src/components/KartDetayModali';
@@ -30,6 +31,7 @@ import { PanelIbanModali } from './src/components/PanelIbanModali';
 import { PanelSessizSaatModali } from './src/components/PanelSessizSaatModali';
 import { PanellerSekmesi } from './src/components/PanellerSekmesi';
 import { PanelUyeleriModali } from './src/components/PanelUyeleriModali';
+import { PersonalConnectionsPanel } from './src/components/PersonalConnectionsPanel';
 import {
   YeniKartGirdisi,
   YeniKartModali,
@@ -46,6 +48,10 @@ import {
   kullaniciPushTokeniniSil,
   olayBildirimiTetikle,
 } from './src/services/bildirimServisi';
+import {
+  getMyConnectionsWithPrivacy,
+  getMyPrivateCards,
+} from './src/services/personalPrivacyService';
 import {
   kartDurumuIlerlet,
   kartDuzeltmeAc,
@@ -65,12 +71,14 @@ import { createStyles } from './src/styles';
 import { supabase } from './src/supabase';
 import { MOD_BILGILERI, useUygulamaTemasi } from './src/theme';
 import {
+  ConnectionsWithPrivacyResult,
   GorunumModu,
   HareketKaydi,
   KartKaydi,
   KartYonFiltresi,
   KullaniciKaydi,
   PanelGorunumu,
+  PrivateCardWithMembers,
   SapkaFiltresi,
   SekmeAdi,
 } from './src/types';
@@ -123,6 +131,18 @@ export default function App() {
   const [bekleyenBildirimKartId, setBekleyenBildirimKartId] = useState<string | null>(null);
   const [hesapModaliAcik, setHesapModaliAcik] = useState(false);
 
+  const [bireyselBaglantilar, setBireyselBaglantilar] =
+    useState<ConnectionsWithPrivacyResult>({
+      accepted: [],
+      incomingPending: [],
+      outgoingPending: [],
+    });
+  const [izoleKartlar, setIzoleKartlar] = useState<PrivateCardWithMembers[]>(
+    []
+  );
+  const [izoleKartModalAcik, setIzoleKartModalAcik] = useState(false);
+  const [cemberModalAcik, setCemberModalAcik] = useState(false);
+
   const [kisiselSessizAktif, setKisiselSessizAktif] = useState(false);
   const [kisiselSessizBaslangic, setKisiselSessizBaslangic] = useState('22:00');
   const [kisiselSessizBitis, setKisiselSessizBitis] = useState('08:00');
@@ -136,14 +156,32 @@ export default function App() {
   const tema = useUygulamaTemasi(gorunumModu);
   const styles = useMemo(() => createStyles(tema), [tema]);
 
+  const bireyselVerileriYukle = useCallback(async () => {
+    const [baglantiSonuc, kartSonuc] = await Promise.allSettled([
+      getMyConnectionsWithPrivacy(),
+      getMyPrivateCards(),
+    ]);
+
+    if (baglantiSonuc.status === 'fulfilled') {
+      setBireyselBaglantilar(baglantiSonuc.value);
+    }
+    if (kartSonuc.status === 'fulfilled') {
+      setIzoleKartlar(kartSonuc.value);
+    }
+  }, []);
+
   const verileriYukle = useCallback(async (aktifKullanici: KullaniciKaydi) => {
+    const [anaVeri] = await Promise.all([
+      kullaniciVerileriniGetir(aktifKullanici),
+      bireyselVerileriYukle(),
+    ]);
     const {
       panelListesi,
       adHaritasi,
       panelEtiketHaritasi,
       kartListesi,
       hareketListesi,
-    } = await kullaniciVerileriniGetir(aktifKullanici);
+    } = anaVeri;
 
     setPaneller(panelListesi);
     setYeniPanelId((onceki) =>
@@ -383,6 +421,14 @@ export default function App() {
     setIbanModaliPaneli(null);
     setDavetModaliPaneli(null);
     setDetayKartId(null);
+    setBireyselBaglantilar({
+      accepted: [],
+      incomingPending: [],
+      outgoingPending: [],
+    });
+    setIzoleKartlar([]);
+    setIzoleKartModalAcik(false);
+    setCemberModalAcik(false);
     setDurumNotu('');
   };
 
@@ -728,6 +774,10 @@ export default function App() {
                 onKartDetayAc={(kart) => setDetayKartId(kart.id)}
                 onYeniPanelAc={() => setYeniPanelModalAcik(true)}
                 onModSifirla={() => setGorunumModu('tumu')}
+                izoleKartlar={izoleKartlar}
+                bekleyenDavetSayisi={bireyselBaglantilar.incomingPending.length}
+                onIzoleKartAc={() => setIzoleKartModalAcik(true)}
+                onCemberAc={() => setCemberModalAcik(true)}
               />
             )}
 
@@ -809,6 +859,48 @@ export default function App() {
         onKaydet={yeniKartKaydet}
         onTopluTahsilatOlustur={topluTahsilatKaydet}
       />
+
+      <CreateIsolatedCardModal
+        visible={izoleKartModalAcik}
+        acceptedConnections={bireyselBaglantilar.accepted}
+        onClose={() => setIzoleKartModalAcik(false)}
+        onCreated={() => {
+          void bireyselVerileriYukle();
+        }}
+        tema={tema}
+        styles={styles}
+      />
+
+      <BottomSheetKapsayici
+        acikMi={cemberModalAcik}
+        onKapat={() => setCemberModalAcik(false)}
+        tema={tema}
+        styles={styles}
+      >
+        <View style={styles.modalUst}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.modalBaslik}>Çember & Gizlilik</Text>
+            <Text style={[styles.panelEtiket, { marginTop: 2 }]}>
+              Bireysel bağlantılar ve tek taraflı görünürlük
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={styles.modalKapatButon}
+            onPress={() => setCemberModalAcik(false)}
+          >
+            <Ionicons name="close" size={18} color={tema.ikincilMetin} />
+          </TouchableOpacity>
+        </View>
+        <ScrollView showsVerticalScrollIndicator={false}>
+          <PersonalConnectionsPanel
+            tema={tema}
+            styles={styles}
+            onChanged={() => {
+              void bireyselVerileriYukle();
+            }}
+          />
+        </ScrollView>
+      </BottomSheetKapsayici>
 
       <YeniPanelModali
         acikMi={yeniPanelModalAcik}

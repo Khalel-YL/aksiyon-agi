@@ -27,11 +27,13 @@ import { PrivacyControlModal } from './PrivacyControlModal';
 interface PersonalConnectionsPanelProps {
   tema?: Tema;
   styles?: UygulamaStilleri;
+  onChanged?: () => void;
 }
 
 export function PersonalConnectionsPanel({
   tema: disTema,
   styles: disStyles,
+  onChanged,
 }: PersonalConnectionsPanelProps) {
   const varsayilanTema = useUygulamaTemasi('bireysel');
   const tema = disTema ?? varsayilanTema;
@@ -78,6 +80,7 @@ export function PersonalConnectionsPanel({
       await respondToConnectionInvite(baglantiId, karar);
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await listeyiYukle();
+      onChanged?.();
     } catch (e: any) {
       setHataMesaji(e?.message ?? 'Davet yanıtlanamadı.');
     } finally {
@@ -108,6 +111,7 @@ export function PersonalConnectionsPanel({
                 Haptics.NotificationFeedbackType.Success
               );
               await listeyiYukle();
+              onChanged?.();
             } catch (e: any) {
               setHataMesaji(e?.message ?? 'İşlem tamamlanamadı.');
             } finally {
@@ -448,6 +452,7 @@ export function PersonalConnectionsPanel({
         onClose={() => setSeciliBaglanti(null)}
         onSaved={() => {
           void listeyiYukle();
+          onChanged?.();
         }}
         tema={tema}
         styles={styles}

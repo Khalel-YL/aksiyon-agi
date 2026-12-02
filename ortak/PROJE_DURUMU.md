@@ -54,6 +54,7 @@
 - **Sessiz Saatler (Quiet Hours) ve Acil Durum Önceliği:** Hesap Modalı içinde kişisel sessiz saat/hafta sonu yönetimi (`App.tsx`), sahip/yönetici için panel bazlı sessiz saat yönetimi (`PanelSessizSaatModali` + `PanellerSekmesi`), `YeniKartModali` içinde `Acil Durum (Sessiz Saati Del)` seçeneği ve `KartlarSekmesi` üzerinde acil kart önceliklendirmesi + sessiz saat cam bandı koruması.
 - **Canlı Push Bildirimleri (`expo-notifications`):** `kullanici_push_tokenlari` tablosu ve `SECURITY DEFINER` token/hedef RPC'leri, Android `acil-kanal-v3` / `genel-kanal-v3` kanalları, sessiz saat filtreli Expo Push API gönderimi + yerel bildirim fallback'i (`bildirimServisi.ts`), oturum açılış/çıkış token yönetimi ve bildirime dokununca ilgili kart detayını açma (`App.tsx`).
 - **KVKK Korumalı Dekont & Fotoğraf Ekleri:** `expo-image-picker`, `expo-image-manipulator`, `jpeg-js` ve `buffer` ile cihaz içi EXIF/GPS temizliği ve kalıcı piksel mozaik/siyah bant sansürleme (`kvkkGorsel.ts`, `KvkkGorselModali.tsx`); gizli `kart-ekleri` Storage bucket'ı ve imzalı URL önizleme + kalıcı silme (`YeniKartModali.tsx`, `KartDetayModali.tsx`).
+- **Bireysel Mahremiyet ve İzole Kartlar:** `gorunumModu === 'bireysel'` altında `+ İzole Kart` ve `Çember & Gizlilik` aksiyonları (`KartlarSekmesi.tsx`, `App.tsx`); tek taraflı görünürlük modları (`PrivacyControlModal.tsx`), bağlantılar/davetler (`PersonalConnectionsPanel.tsx`) ve `spouse_only` kilitli / çoklu seçimli akıllı şablonlu kart oluşturma (`CreateIsolatedCardModal.tsx`).
 - Hesap değişiminde / çıkışta tüm panel, üye, etiket haritası, görünüm modu, filtre ve modal durumlarının temizlenmesi.
 
 ## 4. Klasör ve Modül Yapısı
@@ -93,6 +94,7 @@
   - `KvkkGorselModali.tsx`: Parmakla çizilebilir mozaik/siyah bant sansür editörü, saklama süresi seçimi ve zorunlu KVKK onay modalı.
   - `PrivacyControlModal.tsx`: Tek taraflı gizlilik kontrol modalı (Tam Güven / Saat Pencereli / Kısıtlı Mod / Görünmez, bildirim sessize alma).
   - `PersonalConnectionsPanel.tsx`: Bireysel bağlantılarım, gelen/giden davetler ve tek taraflı gizlilik yönetimi paneli.
+  - `CreateIsolatedCardModal.tsx`: `Sadece Eş` kilitli, `Aile Planı` ve `Özel Çember` şablonlu izole kart oluşturma modalı.
 
 ## 5. Sıradaki Fazlar
 1. **Faz 2 — Toplu/Bireysel Tahsilat ve Sessiz Saatler:** Tutarsız toplu / kişiye özel değişkenli tahsilat kartları, bildirim kademeleri ve şapka bazlı sessiz saat kalkanı.
