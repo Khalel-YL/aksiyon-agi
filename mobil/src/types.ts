@@ -246,3 +246,42 @@ export interface BildirimVerisi {
   acilMi?: boolean;
   tip?: BildirimOlayTipi;
 }
+
+export type KartEkTipi = 'dekont' | 'foto' | 'belge';
+export type SansurStili = 'mozaik' | 'siyah';
+
+export interface SansurKutusu {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface HazirKartEki {
+  ekTipi: KartEkTipi;
+  bytes: Uint8Array;
+  onizlemeBase64: string;
+  mimeTipi: string;
+  dosyaBoyutu: number;
+  kvkkOnayli: boolean;
+  sansurUygulandi: boolean;
+  saklamaGun: number;
+}
+
+export interface KartEkiKaydi {
+  id: string;
+  kart_id: string;
+  panel_id: string;
+  yukleyen_id: string;
+  yukleyen_ad_soyad?: string | null;
+  ek_tipi: KartEkTipi;
+  dosya_yolu: string;
+  dosya_boyutu: number | null;
+  mime_tipi: string;
+  kvkk_onayli: boolean;
+  sansur_uygulandi: boolean;
+  exif_temizlendi: boolean;
+  saklama_bitis_tarihi: string | null;
+  olusturma_tarihi: string;
+  imzaliUrl?: string | null;
+}

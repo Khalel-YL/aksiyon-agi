@@ -3,6 +3,7 @@ import * as Haptics from 'expo-haptics';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   ScrollView,
   Switch,
   Text,
@@ -17,12 +18,18 @@ import {
 import { UygulamaStilleri } from '../styles';
 import { KALIP_GORSELLERI, Tema } from '../theme';
 import {
+  HazirKartEki,
   KALIP_SECENEKLERI,
   KartKalibi,
   KullaniciKaydi,
   PanelGorunumu,
   PanelUyesi,
 } from '../types';
+import {
+  HazirlananGorsel,
+  kameraVeyaGaleridenGorselSec,
+} from '../utils/kvkkGorsel';
+import { KvkkGorselModali } from './KvkkGorselModali';
 import {
   birimEtiketiTemizle,
   ibanBicimle,
@@ -47,6 +54,7 @@ export interface YeniKartGirdisi {
   vadeTarihi?: string | null;
   odemeAciklamasi?: string | null;
   acilMi?: boolean;
+  hazirEkler?: HazirKartEki[];
 }
 
 interface YeniKartModaliProps {
@@ -94,6 +102,10 @@ export function YeniKartModali({
   const [aliciAdi, setAliciAdi] = useState('');
   const [bankaAdi, setBankaAdi] = useState('');
   const [acilMi, setAcilMi] = useState(false);
+  const [hazirEkler, setHazirEkler] = useState<HazirKartEki[]>([]);
+  const [duzenlenecekGorsel, setDuzenlenecekGorsel] =
+    useState<HazirlananGorsel | null>(null);
+  const [gorselSeciliyor, setGorselSeciliyor] = useState(false);
   const [formHatasi, setFormHatasi] = useState('');
 
   const seciliPanel = paneller.find((p) => p.id === yeniPanelId) ?? paneller[0];
@@ -117,6 +129,8 @@ export function YeniKartModali({
     setAliciAdi('');
     setBankaAdi('');
     setAcilMi(false);
+    setHazirEkler([]);
+    setDuzenlenecekGorsel(null);
     setYeniKalip('bilgi_duyuru');
   }, [kullanici?.id]);
 
@@ -238,7 +252,24 @@ export function YeniKartModali({
     setYeniTutar('');
     setVadeTarihi('');
     setAcilMi(false);
+    setHazirEkler([]);
+    setDuzenlenecekGorsel(null);
     setFormHatasi('');
+  };
+
+  const kvkkGorselSec = async (kaynak: 'kamera' | 'galeri') => {
+    setFormHatasi('');
+    setGorselSeciliyor(true);
+    try {
+      const secilen = await kameraVeyaGaleridenGorselSec(kaynak);
+      if (secilen) {
+        setDuzenlenecekGorsel(secilen);
+      }
+    } catch (e: any) {
+      setFormHatasi(e?.message ?? 'Görsel seçilemedi.');
+    } finally {
+      setGorselSeciliyor(false);
+    }
   };
 
   const formuGonder = async () => {
@@ -332,6 +363,7 @@ export function YeniKartModali({
         vadeTarihi: tahsilatMi ? vadeTarihi.trim() || null : null,
         odemeAciklamasi,
         acilMi,
+        hazirEkler,
       });
       formuSifirla();
     } catch (e: any) {
@@ -662,6 +694,138 @@ export function YeniKartModali({
           multiline
         />
 
+        {!(yeniKalip === 'tahsilat_odeme' && topluMod && yoneticiMi) ? (
+          <View
+            style={{
+              borderRadius: 14,
+              borderWidth: 1,
+              borderColor: tema.sinir,
+              backgroundColor: tema.ikincilYuzey,
+              padding: 12,
+              marginBottom: 12,
+              gap: 10,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Ionicons name="shield-checkmark-outline" size={16} color={tema.basari} />
+                <Text style={{ fontSize: 13, fontWeight: '700', color: tema.metin }}>
+                  Fotoğraf / Belge Ekle (KVKK Korumalı)
+                </Text>
+              </View>
+              {hazirEkler.length > 0 ? (
+                <Text style={{ fontSize: 11.5, fontWeight: '600', color: tema.basari }}>
+                  {hazirEkler.length} ek hazır
+                </Text>
+              ) : null}
+            </View>
+
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TouchableOpacity
+                onPress={() => kvkkGorselSec('kamera')}
+                disabled={gorselSeciliyor}
+                style={{
+                  flex: 1,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                  paddingVertical: 9,
+                  borderRadius: 999,
+                  borderWidth: 1,
+                  borderColor: tema.sinir,
+                  backgroundColor: tema.kart,
+                }}
+              >
+                <Ionicons name="camera-outline" size={16} color={tema.metin} />
+                <Text style={{ fontSize: 12.5, fontWeight: '600', color: tema.metin }}>
+                  Kamera
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => kvkkGorselSec('galeri')}
+                disabled={gorselSeciliyor}
+                style={{
+                  flex: 1,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                  paddingVertical: 9,
+                  borderRadius: 999,
+                  borderWidth: 1,
+                  borderColor: tema.sinir,
+                  backgroundColor: tema.kart,
+                }}
+              >
+                <Ionicons name="images-outline" size={16} color={tema.metin} />
+                <Text style={{ fontSize: 12.5, fontWeight: '600', color: tema.metin }}>
+                  Galeri
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {gorselSeciliyor ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <ActivityIndicator size="small" color={tema.metin} />
+                <Text style={{ fontSize: 12, color: tema.ikincilMetin }}>
+                  Görsel hazırlanıyor ve EXIF temizleniyor...
+                </Text>
+              </View>
+            ) : null}
+
+            {hazirEkler.length > 0 ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                {hazirEkler.map((ek, idx) => (
+                  <View
+                    key={`hazir-ek-${idx}`}
+                    style={{
+                      width: 84,
+                      borderRadius: 10,
+                      overflow: 'hidden',
+                      borderWidth: 1,
+                      borderColor: tema.sinir,
+                      backgroundColor: tema.kart,
+                    }}
+                  >
+                    <Image
+                      source={{ uri: `data:image/jpeg;base64,${ek.onizlemeBase64}` }}
+                      style={{ width: 84, height: 64 }}
+                      resizeMode="cover"
+                    />
+                    <TouchableOpacity
+                      onPress={() =>
+                        setHazirEkler((o) => o.filter((_, i) => i !== idx))
+                      }
+                      style={{
+                        position: 'absolute',
+                        top: 4,
+                        right: 4,
+                        backgroundColor: 'rgba(0,0,0,0.65)',
+                        borderRadius: 999,
+                      }}
+                    >
+                      <Ionicons name="close-circle" size={18} color="#FFFFFF" />
+                    </TouchableOpacity>
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        fontSize: 10,
+                        fontWeight: '600',
+                        color: tema.ikincilMetin,
+                        paddingHorizontal: 5,
+                        paddingVertical: 4,
+                      }}
+                    >
+                      {ek.sansurUygulandi ? 'Sansürlü' : 'EXIF Temiz'}
+                    </Text>
+                  </View>
+                ))}
+              </ScrollView>
+            ) : null}
+          </View>
+        ) : null}
+
         <View
           style={{
             borderRadius: 14,
@@ -746,6 +910,18 @@ export function YeniKartModali({
           </Text>
         </TouchableOpacity>
       </ScrollView>
+
+      <KvkkGorselModali
+        acikMi={Boolean(duzenlenecekGorsel)}
+        gorsel={duzenlenecekGorsel}
+        ekTipi={yeniKalip === 'tahsilat_odeme' ? 'dekont' : 'foto'}
+        tema={tema}
+        onKapat={() => setDuzenlenecekGorsel(null)}
+        onHazirlandi={(hazirEk) => {
+          setHazirEkler((onceki) => [...onceki, hazirEk]);
+          setDuzenlenecekGorsel(null);
+        }}
+      />
     </BottomSheetKapsayici>
   );
 }

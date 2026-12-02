@@ -16,6 +16,7 @@
   - `kayit_hareketleri`: `id`, `kart_id`, `yapan_kullanici_id`, `kanal`, `aksiyon_etiketi` (`kart_olusturuldu` | `teyit_istendi` | `tamamlandi` | `duzeltme_kaydi`), `aciklama_notu`, `onay_gerektirir_mi`, `karsi_onay_durumu`, `onaylayan_kullanici_id`, `onay_tarihi`, `olusturulma_tarihi`
   - `panel_davetleri`: `id`, `panel_id`, `olusturan_id`, `davet_kodu`, `etiket`, `bitis_tarihi`, `maks_kullanim`, `kullanim_sayisi`, `aktif`, `olusturma_tarihi`
   - `kullanici_push_tokenlari`: `id`, `kullanici_id`, `expo_push_token`, `platform`, `cihaz_etiketi`, `aktif`, `guncellenme_tarihi`
+  - `kart_ekleri`: `id`, `kart_id`, `panel_id`, `yukleyen_id`, `ek_tipi` (`dekont` | `foto` | `belge`), `dosya_yolu`, `dosya_boyutu`, `mime_tipi`, `kvkk_onayli`, `sansur_uygulandi`, `exif_temizlendi`, `saklama_bitis_tarihi`, `olusturma_tarihi` (gizli `kart-ekleri` Storage bucket'ı)
 - **Supabase RPC Fonksiyonları:**
   - `panel_kod_onizle({ p_panel_kodu })`: Davet koduna göre panelin adını, bağ tipini (`yildiz_panel` / `ortak_havuz`) ve `etiket_basligi` bilgisini önizler.
   - `koda_gore_panele_katil({ p_panel_kodu, p_sapka_etiketi })`: Davet kodu ve dinamik birim/şapka etiketi ile panele katılım sağlar.
@@ -35,6 +36,9 @@
   - `push_token_kaydet({ p_expo_push_token, p_platform, p_cihaz_etiketi })`: Giriş yapan kullanıcının Expo push token'ını kaydeder/günceller ve aktif eder.
   - `push_token_sil({ p_expo_push_token })`: Çıkışta veya devre dışı bırakmada kullanıcının push token'ını pasife çeker.
   - `hedef_push_tokenlarini_getir({ p_hedef_kullanici_idleri, p_panel_id, p_acil_mi })`: Hedef alıcıların aktif tokenlarını ve sessiz saat engel durumunu (`sessiz_saat_engelli`) döndürür.
+  - `kart_eki_kaydet(...)`: KVKK onayını doğrulayarak kart ekini saklama bitiş tarihiyle kaydeder.
+  - `kart_eklerini_listele({ p_kart_id })`: Yıldız Panel mahremiyetiyle yalnızca karta yetkili kullanıcılara ekleri listeler.
+  - `kart_eki_sil({ p_ek_id })`: Yükleyen veya panel sahibi/yöneticisi için eki kalıcı siler ve `dosya_yolu` döndürür.
 
 ## 3. Tamamlanan Özellikler (Canlıda Çalışanlar)
 - Canlı Supabase Auth oturumu, otomatik `kullanicilar` profil eşlemesi ve ilk giriş başlangıç panelleri/kartları.
@@ -46,7 +50,8 @@
 - **Toplu / Bireysel Tahsilat ve IBAN Kartları:** Panel sahibi/yöneticisi için varsayılan IBAN/alıcı/banka tanımlama ve toplu tahsilat takip özeti (`PanelIbanModali`), tekli veya çoklu üye seçimi + vade çipleriyle toplu tahsilat dağıtımı (`YeniKartModali`), kart akışında vade uyarı rozeti (`KartlarSekmesi`) ve `expo-clipboard` + `expo-haptics` ile tek dokunuşla IBAN/Alıcı/Açıklama kopyalama (`KartDetayModali`).
 - **Süreli QR Kod ve Link Davetleri:** `expo-camera` (`CameraView`), `react-native-qrcode-svg`, `react-native-svg` ve `expo-linking` (`aksiyonagi://davet/<KOD>`) ile yönetici QR/davet üretimi (`PanelDavetModali`), tam ekran kamera QR tarayıcısı (`QrTarayiciModali`), süreli davet önizlemeli katılım (`KodaGoreKatilModali`) ve deep link yakalama (`App.tsx`).
 - **Sessiz Saatler (Quiet Hours) ve Acil Durum Önceliği:** Hesap Modalı içinde kişisel sessiz saat/hafta sonu yönetimi (`App.tsx`), sahip/yönetici için panel bazlı sessiz saat yönetimi (`PanelSessizSaatModali` + `PanellerSekmesi`), `YeniKartModali` içinde `Acil Durum (Sessiz Saati Del)` seçeneği ve `KartlarSekmesi` üzerinde acil kart önceliklendirmesi + sessiz saat cam bandı koruması.
-- **Canlı Push Bildirimleri (`expo-notifications`):** `kullanici_push_tokenlari` tablosu ve `SECURITY DEFINER` token/hedef RPC'leri, Android `acil-kanal` / `genel-kanal` kanalları, sessiz saat filtreli Expo Push API gönderimi + yerel bildirim fallback'i (`bildirimServisi.ts`), oturum açılış/çıkış token yönetimi ve bildirime dokununca ilgili kart detayını açma (`App.tsx`).
+- **Canlı Push Bildirimleri (`expo-notifications`):** `kullanici_push_tokenlari` tablosu ve `SECURITY DEFINER` token/hedef RPC'leri, Android `acil-kanal-v3` / `genel-kanal-v3` kanalları, sessiz saat filtreli Expo Push API gönderimi + yerel bildirim fallback'i (`bildirimServisi.ts`), oturum açılış/çıkış token yönetimi ve bildirime dokununca ilgili kart detayını açma (`App.tsx`).
+- **KVKK Korumalı Dekont & Fotoğraf Ekleri:** `expo-image-picker`, `expo-image-manipulator`, `jpeg-js` ve `buffer` ile cihaz içi EXIF/GPS temizliği ve kalıcı piksel mozaik/siyah bant sansürleme (`kvkkGorsel.ts`, `KvkkGorselModali.tsx`); gizli `kart-ekleri` Storage bucket'ı ve imzalı URL önizleme + kalıcı silme (`YeniKartModali.tsx`, `KartDetayModali.tsx`).
 - Hesap değişiminde / çıkışta tüm panel, üye, etiket haritası, görünüm modu, filtre ve modal durumlarının temizlenmesi.
 
 ## 4. Klasör ve Modül Yapısı
@@ -56,12 +61,14 @@
 - `supabase/06_sureli_qr_ve_link_davetleri.sql`: `panel_davetleri` tablosu, RLS ve 5 `SECURITY DEFINER` davet RPC fonksiyonu.
 - `supabase/07_sessiz_saatler_ve_acil_oncelik.sql`: `kullanicilar`, `paneller`, `kartlar` sessiz saat / `acil_mi` sütunları ve 2 `SECURITY DEFINER` sessiz saat RPC fonksiyonu.
 - `supabase/08_canli_push_bildirimleri.sql`: `kullanici_push_tokenlari` tablosu, RLS politikaları ve 3 `SECURITY DEFINER` push bildirim RPC fonksiyonu.
+- `supabase/09_ekler_ve_kvkk_gizlilik.sql`: `kart_ekleri` tablosu, `paneller` KVKK saklama sütunları, gizli `kart-ekleri` Storage bucket'ı, RLS politikaları ve 3 `SECURITY DEFINER` ek RPC fonksiyonu.
 - `mobil/App.tsx`: Oturum, görünüm modu (`tumu`/`bireysel`/`kurumsal`), minimalist üst bar ve veri koordinasyonu.
 - `mobil/src/supabase.ts`: AsyncStorage destekli Supabase istemcisi.
 - `mobil/src/theme.ts`: `useColorScheme()` tabanlı açık/koyu tema tokenları, mod ve kart kalıbı renk/ikon tanımları.
 - `mobil/src/types.ts`: Ortak TypeScript tipleri, arayüzler ve kalıp/şapka/bağ tipi/durum sabitleri.
 - `mobil/src/styles.ts`: `createStyles(tema)` ile çalışan dinamik açık/koyu `StyleSheet` fabrikası.
 - `mobil/src/utils/helpers.ts`: Saf yardımcı fonksiyonlar (`telefonToDevEmail`, etiket/rol/tutar/tarih/baş harf biçimleme, karşılıklı teyit kontrolü).
+- `mobil/src/utils/kvkkGorsel.ts`: `expo-image-picker`, `expo-image-manipulator`, `jpeg-js` ve `buffer` ile cihaz içi EXIF temizleme ve kalıcı piksel sansürleme yardımcıları.
 - `mobil/src/services/veriServisi.ts`: Supabase Auth, tablo sorguları, RPC çağrıları ve başlangıç verisi işlemleri.
 - `mobil/src/services/bildirimServisi.ts`: `expo-notifications` izin/token yönetimi, Android kanalları, sessiz saat kontrolü ve Expo Push API + yerel bildirim servisi.
 - `mobil/src/components/`:
@@ -80,6 +87,7 @@
   - `YeniKartModali.tsx`: Etiketli üye seçicili yeni aksiyon kartı oluşturma modalı.
   - `YeniPanelModali.tsx`: Görünüm moduna duyarlı bağ tipi ve `etiket_basligi` destekli panel oluşturma modalı.
   - `KodaGoreKatilModali.tsx`: `panel_kod_onizle` önizlemeli ve dinamik etiketli panele katılma modalı.
+  - `KvkkGorselModali.tsx`: Parmakla çizilebilir mozaik/siyah bant sansür editörü, saklama süresi seçimi ve zorunlu KVKK onay modalı.
 
 ## 5. Sıradaki Fazlar
 1. **Faz 2 — Toplu/Bireysel Tahsilat ve Sessiz Saatler:** Tutarsız toplu / kişiye özel değişkenli tahsilat kartları, bildirim kademeleri ve şapka bazlı sessiz saat kalkanı.

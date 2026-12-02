@@ -7,7 +7,9 @@ import {
   DavetOnizleme,
   GorulebilirPanelEtiketi,
   HareketKaydi,
+  HazirKartEki,
   KartDurumu,
+  KartEkiKaydi,
   KartKaydi,
   KullaniciKaydi,
   OrtakPanelKisisi,
@@ -702,4 +704,99 @@ export async function panelSessizSaatGuncelleRpc(
   });
   if (error) throw new Error(error.message);
   return data;
+}
+
+const KART_EKLERI_BUCKET = 'kart-ekleri';
+
+function rastgeleDosyaAdiUret(): string {
+  const zaman = Date.now().toString(36);
+  const rastgele = Math.random().toString(36).slice(2, 10);
+  return `${zaman}_${rastgele}.jpg`;
+}
+
+export async function kartEkiYukle(params: {
+  panelId: string;
+  kartId: string;
+  ek: HazirKartEki;
+}): Promise<KartEkiKaydi> {
+  const { panelId, kartId, ek } = params;
+  if (!ek.kvkkOnayli) {
+    throw new Error('KVKK onayı olmadan dosya yüklenemez.');
+  }
+
+  const dosyaYolu = `${panelId}/${kartId}/${rastgeleDosyaAdiUret()}`;
+  const { error: yuklemeHatasi } = await supabase.storage
+    .from(KART_EKLERI_BUCKET)
+    .upload(dosyaYolu, ek.bytes, {
+      contentType: ek.mimeTipi || 'image/jpeg',
+      upsert: false,
+    });
+
+  if (yuklemeHatasi) {
+    throw new Error('Görsel yüklenemedi: ' + yuklemeHatasi.message);
+  }
+
+  const { data, error: rpcHatasi } = await supabase.rpc('kart_eki_kaydet', {
+    p_kart_id: kartId,
+    p_ek_tipi: ek.ekTipi,
+    p_dosya_yolu: dosyaYolu,
+    p_dosya_boyutu: ek.dosyaBoyutu,
+    p_mime_tipi: ek.mimeTipi || 'image/jpeg',
+    p_kvkk_onayli: true,
+    p_sansur_uygulandi: ek.sansurUygulandi,
+    p_saklama_gun: ek.saklamaGun,
+  });
+
+  if (rpcHatasi) {
+    await supabase.storage.from(KART_EKLERI_BUCKET).remove([dosyaYolu]).catch(() => {});
+    throw new Error(rpcHatasi.message);
+  }
+
+  const satir = Array.isArray(data) ? data[0] : data;
+  return satir as KartEkiKaydi;
+}
+
+export async function kartEkleriniGetir(kartId: string): Promise<KartEkiKaydi[]> {
+  const { data, error } = await supabase.rpc('kart_eklerini_listele', {
+    p_kart_id: kartId,
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  const kayitlar = (data ?? []) as KartEkiKaydi[];
+  if (kayitlar.length === 0) return [];
+
+  const imzaliKayitlar = await Promise.all(
+    kayitlar.map(async (kayit) => {
+      const { data: urlVerisi } = await supabase.storage
+        .from(KART_EKLERI_BUCKET)
+        .createSignedUrl(kayit.dosya_yolu, 600);
+      return {
+        ...kayit,
+        imzaliUrl: urlVerisi?.signedUrl ?? null,
+      };
+    })
+  );
+
+  return imzaliKayitlar;
+}
+
+export async function kartEkiKaliciSil(ekId: string): Promise<void> {
+  const { data, error } = await supabase.rpc('kart_eki_sil', {
+    p_ek_id: ekId,
+  });
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  const satir = Array.isArray(data) ? data[0] : data;
+  const dosyaYolu = satir?.dosya_yolu as string | undefined;
+  if (dosyaYolu) {
+    await supabase.storage
+      .from(KART_EKLERI_BUCKET)
+      .remove([dosyaYolu])
+      .catch(() => {});
+  }
 }

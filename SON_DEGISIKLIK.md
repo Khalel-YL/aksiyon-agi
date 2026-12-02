@@ -1,18 +1,28 @@
 # Son Değişiklik Kaydı
 
 ## Tarih ve Özet
-- **Tarih:** 2026-12-01
-- `mobil/app.json` içindeki `expo-notifications` eklenti yapılandırmasına özel ses dosyaları (`./assets/sounds/genel_bildirim.wav`, `./assets/sounds/acil_bildirim.wav`) ve `genel-kanal-v3` varsayılan kanalı eklendi.
-- `mobil/src/services/bildirimServisi.ts` içinde tek noktadan yönetilen `OZEL_SESLER` / `bildirimSesiGetir(acilMi)` yapısı kurularak ses dosyası yokluğunda derlemeyi kırmadan `'default'` sese düşen güvenli fallback sağlandı.
-- Android bildirim kanalları `acil-kanal-v3` (`MAX`) ve `genel-kanal-v3` (`HIGH`) olarak güncellendi; `vibrationPattern`, `enableVibrate`, `showBadge` ve ön plan `setNotificationHandler` ayarları sağlamlaştırıldı.
-- Expo Push API gönderiminde `sound`, `priority: 'high'` ve ilgili `channelId` değerleri ile token kaydı, sessiz saat atlamaları ve gönderim sonuçları için açıklayıcı loglama eklendi; `mobil/App.tsx` açılışında kanalların hazırlanması sağlandı.
+- **Tarih:** 2026-12-02
+- `supabase/09_ekler_ve_kvkk_gizlilik.sql` ile `paneller` KVKK saklama sütunları, `kart_ekleri` tablosu, gizli `kart-ekleri` Storage bucket'ı, RLS politikaları ve 3 `SECURITY DEFINER` RPC (`kart_eki_kaydet`, `kart_eklerini_listele`, `kart_eki_sil`) oluşturuldu.
+- `mobil/` içine Expo Go uyumlu `expo-image-picker`, `expo-image-manipulator`, `jpeg-js` ve `buffer` paketleri kuruldu; `mobil/app.json` kamera/galeri izin metinleriyle güncellendi.
+- `mobil/src/utils/kvkkGorsel.ts` ve `mobil/src/components/KvkkGorselModali.tsx` ile cihaz içi EXIF/GPS temizliği, parmakla çizilebilir mozaik/siyah bant kalıcı piksel sansürleme, saklama süresi seçimi ve zorunlu KVKK onay editörü eklendi.
+- `mobil/src/services/veriServisi.ts`, `YeniKartModali.tsx`, `KartDetayModali.tsx` ve `App.tsx` içine ek yükleme, 10 dakikalık imzalı URL listeleme, tam ekran önizleme ve kalıcı silme akışları entegre edildi.
+- `ortak/PROJE_DURUMU.md` yeni tablo, RPC'ler ve KVKK ekler modülüyle güncellendi.
 
 ## Doğrulama
 - `mobil/` dizininde `npx tsc --noEmit` komutu çalıştırıldı ve **0 hata** ile geçti.
 - `git status` ile `.env` ve `mobil/.env` dosyalarının sahnelenmediği doğrulandı.
 
 ## Değişen Dosyalar
+- `supabase/09_ekler_ve_kvkk_gizlilik.sql`
+- `mobil/package.json`
+- `mobil/package-lock.json`
 - `mobil/app.json`
-- `mobil/src/services/bildirimServisi.ts`
+- `mobil/src/types.ts`
+- `mobil/src/utils/kvkkGorsel.ts`
+- `mobil/src/components/KvkkGorselModali.tsx`
+- `mobil/src/services/veriServisi.ts`
+- `mobil/src/components/YeniKartModali.tsx`
+- `mobil/src/components/KartDetayModali.tsx`
 - `mobil/App.tsx`
+- `ortak/PROJE_DURUMU.md`
 - `SON_DEGISIKLIK.md`

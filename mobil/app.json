@@ -42,6 +42,13 @@
             "./assets/sounds/acil_bildirim.wav"
           ]
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Kartlara KVKK korumalı fotoğraf ve dekont ekleyebilmek için galeri erişimi gereklidir.",
+          "cameraPermission": "Kartlara KVKK korumalı fotoğraf ve dekont çekebilmek için kamera erişimi gereklidir."
+        }
       ]
     ],
     "web": {

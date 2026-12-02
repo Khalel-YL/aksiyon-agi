@@ -49,6 +49,7 @@ import {
 import {
   kartDurumuIlerlet,
   kartDuzeltmeAc,
+  kartEkiYukle,
   kodaGoreKatilRpc,
   kullaniciProfiliGetirVeyaOlustur,
   kullaniciSessizSaatGuncelleRpc,
@@ -454,6 +455,17 @@ export default function App() {
     setYukleniyor(true);
     try {
       const olusanKartId = await yeniKartEkle(girdi, kullanici.id);
+      if (girdi.hazirEkler && girdi.hazirEkler.length > 0) {
+        await Promise.all(
+          girdi.hazirEkler.map((ek) =>
+            kartEkiYukle({
+              panelId: girdi.panelId,
+              kartId: olusanKartId,
+              ek,
+            })
+          )
+        );
+      }
       void olayBildirimiTetikle({
         hedefKullaniciIdleri: girdi.hedefKullaniciId ? [girdi.hedefKullaniciId] : null,
         panelId: girdi.panelId,
