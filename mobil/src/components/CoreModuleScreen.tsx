@@ -557,6 +557,20 @@ export function CoreModuleScreen({
               onChangeText={setEsikTutari}
             />
           </View>
+          {sesliKalemTutar ? (
+            <Text style={s.solukMetin}>
+              Önizleme:{' '}
+              {(Number(sesliKalemTutar.replace(',', '.')) || 0) >
+              (Number(esikTutari.replace(',', '.')) || 0)
+                ? 'Onay Bekliyor (Eşik Aşıldı)'
+                : 'Taslak (Eşik İçinde)'}{' '}
+              • Tahmini Kâr:{' '}
+              {formatMoney(
+                (Number(sesliKalemTutar.replace(',', '.')) || 0) -
+                  (Number(sesliMaliyet.replace(',', '.')) || 0)
+              )}
+            </Text>
+          ) : null}
           <TouchableOpacity
             style={s.anaButon}
             disabled={islemde}
@@ -570,6 +584,22 @@ export function CoreModuleScreen({
       {/* Kayıtlar (Kilit / Revizyon / Tahsilat Ayrımı) */}
       {records.map((rec) => {
         const kilitli = rec.lock_status === 'locked';
+        const tutar = Number(rec.amount) || 0;
+        const maliyet = Number(rec.estimated_cost) || 0;
+        const karFarki = tutar - maliyet;
+        const durumEtiketi =
+          rec.lock_status === 'locked'
+            ? 'Kilitli'
+            : rec.lock_status === 'pending_approval'
+            ? 'Onay Bekliyor'
+            : 'Taslak';
+        const tahsilatEtiketi =
+          rec.collection_status === 'paid'
+            ? 'Tahsil Edildi'
+            : rec.collection_status === 'partial'
+            ? 'Kısmi'
+            : 'Bekliyor';
+
         return (
           <View key={rec.id} style={s.kart}>
             <View style={s.baslikSatir}>
@@ -581,9 +611,27 @@ export function CoreModuleScreen({
               <Text style={s.metinBold}>{rec.title}</Text>
             </View>
             <Text style={s.solukMetin}>
-              Tutar: {formatMoney(Number(rec.amount))} • Durum: {rec.lock_status}
-              {rec.voice_threshold_exceeded ? ' • Eşik Aşıldı' : ''}
+              Tutar: {formatMoney(tutar)} • Maliyet: {formatMoney(maliyet)} • Kâr:{' '}
+              {formatMoney(karFarki)}
             </Text>
+            <Text style={s.solukMetin}>
+              Durum: {durumEtiketi}
+              {rec.voice_threshold_amount !== null
+                ? ` • Eşik: ${formatMoney(Number(rec.voice_threshold_amount))} (${
+                    rec.voice_threshold_exceeded ? 'Eşik Aşıldı' : 'Eşik İçinde'
+                  })`
+                : ''}
+            </Text>
+            {Array.isArray(rec.voice_items) && rec.voice_items.length > 0 ? (
+              <View style={{ gap: 2 }}>
+                {rec.voice_items.map((kalem, idx) => (
+                  <Text key={`${rec.id}-kalem-${idx}`} style={s.solukMetin}>
+                    • {kalem.label} ({kalem.quantity} × {formatMoney(Number(kalem.unit_price))}) ={' '}
+                    {formatMoney(Number(kalem.total))}
+                  </Text>
+                ))}
+              </View>
+            ) : null}
             {rec.parent_record_id ? (
               <Text style={s.solukMetin}>Revizyon Kaydı (Üst kayıt kilitli)</Text>
             ) : null}
@@ -599,9 +647,16 @@ export function CoreModuleScreen({
             ) : (
               <>
                 <Text style={s.solukMetin}>
-                  Tahsilat: {rec.collection_status} ({formatMoney(Number(rec.collected_amount))})
+                  Tahsilat: {tahsilatEtiketi} ({formatMoney(Number(rec.collected_amount))})
                 </Text>
                 <View style={s.satirButonlar}>
+                  <TouchableOpacity
+                    style={s.ikincilButon}
+                    disabled={islemde}
+                    onPress={() => tahsilatDegistir(rec, 'pending')}
+                  >
+                    <Text style={s.ikincilButonYazi}>Bekliyor</Text>
+                  </TouchableOpacity>
                   <TouchableOpacity
                     style={s.ikincilButon}
                     disabled={islemde}
