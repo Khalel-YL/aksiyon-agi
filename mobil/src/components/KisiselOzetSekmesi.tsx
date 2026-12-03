@@ -1,0 +1,226 @@
+import { Ionicons } from '@expo/vector-icons';
+import React, { useMemo } from 'react';
+import { Text, TouchableOpacity, View } from 'react-native';
+import { UygulamaStilleri } from '../styles';
+import { Tema } from '../theme';
+import {
+  ARKETIP_ETIKETLERI,
+  KART_DURUM_ETIKETLERI,
+  KartKaydi,
+  PanelGorunumu,
+  PrivateCardWithMembers,
+} from '../types';
+import { panelAdiBul, tarihKisaBicimle } from '../utils/helpers';
+
+interface KisiselOzetSekmesiProps {
+  paneller: PanelGorunumu[];
+  kartlar: KartKaydi[];
+  izoleKartlar: PrivateCardWithMembers[];
+  kabulEdilenBaglantiSayisi: number;
+  bekleyenDavetSayisi: number;
+  tema: Tema;
+  styles: UygulamaStilleri;
+  onKartDetayAc: (kart: KartKaydi) => void;
+  onIzoleKartAc: () => void;
+  onCemberAc: () => void;
+}
+
+export function KisiselOzetSekmesi({
+  paneller,
+  kartlar,
+  izoleKartlar,
+  kabulEdilenBaglantiSayisi,
+  bekleyenDavetSayisi,
+  tema,
+  styles,
+  onKartDetayAc,
+  onIzoleKartAc,
+  onCemberAc,
+}: KisiselOzetSekmesiProps) {
+  const { aktifKartlar, tamamlananSayisi } = useMemo(() => {
+    const aktif: KartKaydi[] = [];
+    let tamamlanan = 0;
+    for (const k of kartlar) {
+      if (
+        k.durum === 'tamamlandi' ||
+        k.durum === 'gecersiz_kilindi' ||
+        k.durum === 'arsivlendi'
+      ) {
+        tamamlanan += 1;
+      } else {
+        aktif.push(k);
+      }
+    }
+    return { aktifKartlar: aktif, tamamlananSayisi: tamamlanan };
+  }, [kartlar]);
+
+  return (
+    <View style={{ gap: 12, paddingBottom: 20 }}>
+      {/* 4'lü Kişisel Özet Izgarası */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        <View
+          style={[
+            styles.kart,
+            { width: '48%', padding: 14, gap: 4, marginBottom: 0 },
+          ]}
+        >
+          <Text style={styles.panelEtiket}>Aktif Kartlar</Text>
+          <Text style={{ fontSize: 22, fontWeight: '800', color: tema.metin }}>
+            {aktifKartlar.length}
+          </Text>
+        </View>
+        <View
+          style={[
+            styles.kart,
+            { width: '48%', padding: 14, gap: 4, marginBottom: 0 },
+          ]}
+        >
+          <Text style={styles.panelEtiket}>Tamamlanan</Text>
+          <Text style={{ fontSize: 22, fontWeight: '800', color: tema.basari }}>
+            {tamamlananSayisi}
+          </Text>
+        </View>
+        <View
+          style={[
+            styles.kart,
+            { width: '48%', padding: 14, gap: 4, marginBottom: 0 },
+          ]}
+        >
+          <Text style={styles.panelEtiket}>Kişisel Alanlar</Text>
+          <Text style={{ fontSize: 22, fontWeight: '800', color: tema.metin }}>
+            {paneller.length}
+          </Text>
+        </View>
+        <View
+          style={[
+            styles.kart,
+            { width: '48%', padding: 14, gap: 4, marginBottom: 0 },
+          ]}
+        >
+          <Text style={styles.panelEtiket}>Bağlantılarım</Text>
+          <Text style={{ fontSize: 22, fontWeight: '800', color: tema.vurgu }}>
+            {kabulEdilenBaglantiSayisi}
+          </Text>
+        </View>
+      </View>
+
+      {/* İzole Çember & Kişisel Kartlar Özeti */}
+      <View style={[styles.kart, { gap: 10 }]}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Ionicons name="shield-outline" size={18} color={tema.vurgu} />
+            <Text style={styles.kartBaslik}>Çember & İzole Paylaşım</Text>
+          </View>
+          {bekleyenDavetSayisi > 0 ? (
+            <View
+              style={{
+                paddingHorizontal: 8,
+                paddingVertical: 3,
+                borderRadius: 999,
+                backgroundColor: tema.vurgu,
+              }}
+            >
+              <Text style={{ fontSize: 11, fontWeight: '700', color: '#FFFFFF' }}>
+                {bekleyenDavetSayisi} davet
+              </Text>
+            </View>
+          ) : null}
+        </View>
+        <Text style={styles.panelEtiket}>
+          {izoleKartlar.length} izole kart • {kabulEdilenBaglantiSayisi} onaylı
+          kişisel bağlantı
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <TouchableOpacity
+            onPress={onIzoleKartAc}
+            style={[
+              styles.monokromHapButon,
+              { flex: 1, paddingVertical: 10, backgroundColor: tema.vurgu },
+            ]}
+          >
+            <Ionicons name="add" size={16} color="#FFFFFF" />
+            <Text style={[styles.monokromHapButonYazi, { color: '#FFFFFF' }]}>
+              İzole Kart
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={onCemberAc}
+            style={[
+              styles.ikincilButon,
+              { flex: 1, paddingVertical: 10, alignItems: 'center' },
+            ]}
+          >
+            <Text style={styles.ikincilButonYazi}>Çember & Gizlilik</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Aktif Kişisel Hatırlatmalar ve Görevler */}
+      <View style={[styles.kart, { gap: 10 }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Ionicons name="calendar-outline" size={18} color={tema.metin} />
+          <Text style={styles.kartBaslik}>
+            Aktif Kişisel Hatırlatmalar ({aktifKartlar.length})
+          </Text>
+        </View>
+
+        {aktifKartlar.length === 0 ? (
+          <Text style={styles.panelEtiket}>
+            Bekleyen kişisel kart veya hatırlatma bulunmuyor.
+          </Text>
+        ) : (
+          aktifKartlar.slice(0, 5).map((kart) => (
+            <TouchableOpacity
+              key={kart.id}
+              activeOpacity={0.85}
+              onPress={() => onKartDetayAc(kart)}
+              style={{
+                paddingTop: 10,
+                borderTopWidth: 1,
+                borderTopColor: tema.sinir,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+              }}
+            >
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text
+                  style={{ fontSize: 13.5, fontWeight: '700', color: tema.metin }}
+                  numberOfLines={1}
+                >
+                  {kart.baslik}
+                </Text>
+                <Text style={styles.panelEtiket} numberOfLines={1}>
+                  {panelAdiBul(kart.panel_id, paneller)}
+                  {kart.arketip
+                    ? ` • ${ARKETIP_ETIKETLERI[kart.arketip] ?? kart.arketip}`
+                    : ''}
+                  {kart.vade_tarihi
+                    ? ` • ${tarihKisaBicimle(kart.vade_tarihi)}`
+                    : ''}
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.durumRozet,
+                  { backgroundColor: tema.ikincilYuzey },
+                ]}
+              >
+                <Text style={[styles.durumRozetYazi, { color: tema.solukMetin }]}>
+                  {KART_DURUM_ETIKETLERI[kart.durum] ?? kart.durum}
+                </Text>
+              </View>
+            </TouchableOpacity>
+          ))
+        )}
+      </View>
+    </View>
+  );
+}

@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import {
   ARKETIP_ETIKETLERI,
+  AlanSemasiAlani,
   ArketipTipi,
   CATI_ARKETIP_SECENEKLERI,
   DisBaglanti,
@@ -50,6 +51,69 @@ import {
   vadeHizliTarihUret,
 } from '../utils/helpers';
 import { BottomSheetKapsayici } from './BottomSheetKapsayici';
+
+const ARKETIP_VARSAYILAN_ALANLARI: Record<ArketipTipi, AlanSemasiAlani[]> = {
+  surec_gorev: [
+    {
+      anahtar: 'oncelik',
+      etiket: 'Öncelik',
+      tip: 'secim',
+      secenekler: ['Normal', 'Yüksek', 'Acil'],
+      varsayilan: 'Normal',
+      zorunlu: false,
+    },
+    {
+      anahtar: 'hedef_tarih',
+      etiket: 'Hedef Tarih',
+      tip: 'tarih',
+      zorunlu: false,
+    },
+  ],
+  zaman_kaynak: [
+    {
+      anahtar: 'plan_tarihi',
+      etiket: 'Planlanan Tarih',
+      tip: 'tarih',
+      zorunlu: false,
+    },
+    {
+      anahtar: 'saat_sure',
+      etiket: 'Saat / Süre',
+      tip: 'metin',
+      zorunlu: false,
+    },
+  ],
+  varlik_dongu: [
+    {
+      anahtar: 'varlik_adi',
+      etiket: 'Varlık / Plaka / Cihaz',
+      tip: 'metin',
+      zorunlu: false,
+    },
+    {
+      anahtar: 'sayac_degeri',
+      etiket: 'Sayaç / KM',
+      tip: 'sayi',
+      zorunlu: false,
+    },
+  ],
+  transfer_deger: [
+    {
+      anahtar: 'referans_no',
+      etiket: 'Referans / Belge No',
+      tip: 'metin',
+      zorunlu: false,
+    },
+    {
+      anahtar: 'kategori',
+      etiket: 'Kategori',
+      tip: 'secim',
+      secenekler: ['Aidat', 'Hakediş', 'Masraf'],
+      varsayilan: 'Aidat',
+      zorunlu: false,
+    },
+  ],
+};
 
 export interface YeniKartGirdisi {
   panelId: string;
@@ -189,8 +253,14 @@ export function YeniKartModali({
       setFormHatasi('');
       setSeciliSablon(null);
       setOzelAlanDegerleri({});
+      if (
+        modPanelleri.length > 0 &&
+        !modPanelleri.some((p) => p.id === yeniPanelId)
+      ) {
+        setYeniPanelId(modPanelleri[0].id);
+      }
     }
-  }, [acikMi]);
+  }, [acikMi, gorunumModu, modPanelleri.length]);
 
   useEffect(() => {
     if (!gorunenStandartArketipler.includes(standartArketip)) {
@@ -553,6 +623,18 @@ export function YeniKartModali({
         return;
       }
 
+      const standartAlanlar = ARKETIP_VARSAYILAN_ALANLARI[standartArketip] ?? [];
+      const temizStandartAlanlar: Record<string, any> = {};
+      for (const alan of standartAlanlar) {
+        const ham = ozelAlanDegerleri[alan.anahtar];
+        if (ham !== undefined && ham !== null && String(ham).trim() !== '') {
+          temizStandartAlanlar[alan.anahtar] =
+            alan.tip === 'sayi'
+              ? Number(String(ham).replace(',', '.'))
+              : String(ham).trim();
+        }
+      }
+
       const seciliHedefId = seciliDisBaglantiId
         ? null
         : hedefKullaniciId || kullanici.id;
@@ -563,6 +645,7 @@ export function YeniKartModali({
         kapanis: tahsilatMi ? 'ikili_mutabakat' : 'tekil',
         maliKritik: tahsilatMi,
         aciklama: yeniOzet.trim() || null,
+        ozelAlanlar: temizStandartAlanlar,
         tutar: tahsilatMi ? sayisalTutar : null,
         paraBirimi: 'TRY',
         hedefKullaniciId: seciliHedefId,
@@ -941,75 +1024,83 @@ export function YeniKartModali({
           placeholderTextColor={tema.placeholder}
         />
 
-        {seciliSablon && (seciliSablon.alan_semasi ?? []).length > 0 ? (
-          <View style={{ marginBottom: 6 }}>
-            {(seciliSablon.alan_semasi ?? []).slice(0, 3).map((alan) => {
-              const deger = String(ozelAlanDegerleri[alan.anahtar] ?? '');
-              return (
-                <View key={alan.anahtar}>
-                  <Text style={styles.alanEtiketi}>
-                    {alan.etiket}
-                    {alan.zorunlu ? ' *' : ''}
-                  </Text>
-                  {alan.tip === 'secim' && alan.secenekler?.length ? (
-                    <View style={[styles.filtreSatir, { marginBottom: 8 }]}>
-                      {alan.secenekler.map((secenek) => {
-                        const seciliMi = deger === secenek;
-                        return (
-                          <TouchableOpacity
-                            key={secenek}
-                            style={[
-                              styles.filtreHap,
-                              seciliMi && styles.aktifFiltreHap,
-                            ]}
-                            onPress={() =>
-                              setOzelAlanDegerleri((o) => ({
-                                ...o,
-                                [alan.anahtar]: secenek,
-                              }))
-                            }
-                          >
-                            <Text
+        {(() => {
+          const aktifDinamikAlanlar = seciliSablon
+            ? (seciliSablon.alan_semasi ?? []).slice(0, 3)
+            : (ARKETIP_VARSAYILAN_ALANLARI[standartArketip] ?? []).slice(0, 3);
+          if (aktifDinamikAlanlar.length === 0) return null;
+          return (
+            <View style={{ marginBottom: 6 }}>
+              {aktifDinamikAlanlar.map((alan) => {
+                const deger = String(
+                  ozelAlanDegerleri[alan.anahtar] ?? alan.varsayilan ?? ''
+                );
+                return (
+                  <View key={alan.anahtar}>
+                    <Text style={styles.alanEtiketi}>
+                      {alan.etiket}
+                      {alan.zorunlu ? ' *' : ''}
+                    </Text>
+                    {alan.tip === 'secim' && alan.secenekler?.length ? (
+                      <View style={[styles.filtreSatir, { marginBottom: 8 }]}>
+                        {alan.secenekler.map((secenek) => {
+                          const seciliMi = deger === secenek;
+                          return (
+                            <TouchableOpacity
+                              key={secenek}
                               style={[
-                                styles.filtreYazi,
-                                seciliMi && styles.aktifFiltreYazi,
+                                styles.filtreHap,
+                                seciliMi && styles.aktifFiltreHap,
                               ]}
+                              onPress={() =>
+                                setOzelAlanDegerleri((o) => ({
+                                  ...o,
+                                  [alan.anahtar]: secenek,
+                                }))
+                              }
                             >
-                              {secenek}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-                  ) : (
-                    <TextInput
-                      style={styles.girdi}
-                      value={deger}
-                      onChangeText={(m) => {
-                        setOzelAlanDegerleri((o) => ({
-                          ...o,
-                          [alan.anahtar]: m,
-                        }));
-                        if (formHatasi) setFormHatasi('');
-                      }}
-                      placeholder={
-                        alan.tip === 'tarih'
-                          ? 'YYYY-AA-GG'
-                          : alan.tip === 'tarih_saat'
-                          ? 'YYYY-AA-GG SS:DD'
-                          : alan.tip === 'sayi'
-                          ? 'Örn: 10'
-                          : alan.etiket
-                      }
-                      placeholderTextColor={tema.placeholder}
-                      keyboardType={alan.tip === 'sayi' ? 'numeric' : 'default'}
-                    />
-                  )}
-                </View>
-              );
-            })}
-          </View>
-        ) : null}
+                              <Text
+                                style={[
+                                  styles.filtreYazi,
+                                  seciliMi && styles.aktifFiltreYazi,
+                                ]}
+                              >
+                                {secenek}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    ) : (
+                      <TextInput
+                        style={styles.girdi}
+                        value={deger}
+                        onChangeText={(m) => {
+                          setOzelAlanDegerleri((o) => ({
+                            ...o,
+                            [alan.anahtar]: m,
+                          }));
+                          if (formHatasi) setFormHatasi('');
+                        }}
+                        placeholder={
+                          alan.tip === 'tarih'
+                            ? 'YYYY-AA-GG'
+                            : alan.tip === 'tarih_saat'
+                            ? 'YYYY-AA-GG SS:DD'
+                            : alan.tip === 'sayi'
+                            ? 'Örn: 10'
+                            : alan.etiket
+                        }
+                        placeholderTextColor={tema.placeholder}
+                        keyboardType={alan.tip === 'sayi' ? 'numeric' : 'default'}
+                      />
+                    )}
+                  </View>
+                );
+              })}
+            </View>
+          );
+        })()}
 
         {finansAktifMi &&
           ((seciliSablon && seciliSablon.mali_kritik) ||

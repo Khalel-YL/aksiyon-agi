@@ -24,6 +24,7 @@ import { GecmisSekmesi } from './src/components/GecmisSekmesi';
 import { GirisEkrani } from './src/components/GirisEkrani';
 import { KartDetayModali } from './src/components/KartDetayModali';
 import { KartlarSekmesi } from './src/components/KartlarSekmesi';
+import { KisiselOzetSekmesi } from './src/components/KisiselOzetSekmesi';
 import {
   KodaGoreKatilModali,
   PaneleKatilGirdisi,
@@ -785,7 +786,9 @@ export default function App() {
     : aktifSekme === 'paneller'
     ? 'Panellerim'
     : aktifSekme === 'ozet'
-    ? 'Çekirdek Özet'
+    ? gorunumModu === 'bireysel'
+      ? 'Kişisel Özet'
+      : 'Çekirdek Özet'
     : 'Geçmiş';
 
   const modEtiketi = MOD_BILGILERI[gorunumModu].baslikEtiket;
@@ -1006,13 +1009,27 @@ export default function App() {
               />
             )}
 
-            {aktifSekme === 'ozet' && (
-              <CoreModuleScreen
-                kullanici={kullanici}
-                gorunumModu={gorunumModu}
-                tema={tema}
-              />
-            )}
+            {aktifSekme === 'ozet' &&
+              (gorunumModu === 'kurumsal' ? (
+                <CoreModuleScreen
+                  kullanici={kullanici}
+                  gorunumModu={gorunumModu}
+                  tema={tema}
+                />
+              ) : (
+                <KisiselOzetSekmesi
+                  paneller={modPanelleri}
+                  kartlar={modKartlari}
+                  izoleKartlar={izoleKartlar}
+                  kabulEdilenBaglantiSayisi={bireyselBaglantilar.accepted.length}
+                  bekleyenDavetSayisi={bireyselBaglantilar.incomingPending.length}
+                  tema={tema}
+                  styles={styles}
+                  onKartDetayAc={(kart) => setDetayKartId(kart.id)}
+                  onIzoleKartAc={() => setIzoleKartModalAcik(true)}
+                  onCemberAc={() => setCemberModalAcik(true)}
+                />
+              ))}
 
             {aktifSekme === 'gecmis' && (
               <GecmisSekmesi
