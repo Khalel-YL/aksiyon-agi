@@ -1,8 +1,9 @@
 import { BlurView } from 'expo-blur';
-import React, { ComponentRef, RefObject } from 'react';
+import React, { ComponentRef, RefObject, useMemo } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
+  PanResponder,
   Platform,
   Pressable,
   StyleSheet,
@@ -30,6 +31,20 @@ export function BottomSheetKapsayici({
   klavyeKorumali = false,
   children,
 }: BottomSheetKapsayiciProps) {
+  const tutamacPanResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gesture) =>
+          gesture.dy > 8 || (gesture.dx > 16 && Math.abs(gesture.dy) < 20),
+        onPanResponderRelease: (_, gesture) => {
+          if (gesture.dy > 55 || gesture.dx > 75) {
+            onKapat();
+          }
+        },
+      }),
+    [onKapat]
+  );
+
   const icerik = (
     <View style={styles.modalArkaPlan}>
       <Pressable style={styles.modalKarartma} onPress={onKapat}>
@@ -49,7 +64,12 @@ export function BottomSheetKapsayici({
         />
       </Pressable>
       <View style={styles.modalKutu} collapsable={false}>
-        <View style={styles.cekmeTutacagi} />
+        <View
+          {...tutamacPanResponder.panHandlers}
+          style={{ paddingVertical: 6, alignItems: 'center' }}
+        >
+          <View style={styles.cekmeTutacagi} />
+        </View>
         {children}
       </View>
     </View>

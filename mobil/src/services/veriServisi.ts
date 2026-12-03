@@ -5,6 +5,7 @@ import { supabase } from '../supabase';
 import {
   AktifBaglam,
   ArketipTipi,
+  ArsivPanelKaydi,
   BagTipi,
   DavetOnizleme,
   DisBaglanti,
@@ -29,6 +30,8 @@ import {
   PanelKodOnizleme,
   PanelTipi,
   PanelUyesi,
+  PanelYasamDongusuIslem,
+  PanelYasamDongusuSonuc,
   SapkaKodu,
   TopluTahsilatOzeti,
 } from '../types';
@@ -1229,4 +1232,41 @@ export async function finansHareketiTersKayit(params: {
     p_hareket_id: params.hareketId,
     p_gerekce: params.gerekce.trim(),
   });
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Panel Yaşam Döngüsü: Durum Kontrol / Sil / Arşivle / Geri Aç              */
+/* -------------------------------------------------------------------------- */
+
+export async function panelYasamDongusuIslem(
+  panelId: string,
+  islem: PanelYasamDongusuIslem,
+  gerekce?: string
+): Promise<PanelYasamDongusuSonuc> {
+  const { data, error } = await supabase.rpc('panel_yasam_dongusu_islem', {
+    p_panel_id: panelId,
+    p_islem: islem,
+    p_gerekce: gerekce?.trim() || null,
+  });
+  if (error) {
+    console.warn('[veriServisi] panel_yasam_dongusu_islem hatası:', error.message);
+    throw new Error(error.message);
+  }
+  const satir = (Array.isArray(data) ? data[0] : data) ?? {};
+  return {
+    kalici_silinebilir_mi: Boolean(satir.kalici_silinebilir_mi),
+    toplam_kayit: Number(satir.toplam_kayit ?? 0),
+    acik_kayit: Number(satir.acik_kayit ?? 0),
+    durum: satir.durum,
+    mesaj: satir.mesaj,
+  };
+}
+
+export async function arsivPanellerimiGetir(): Promise<ArsivPanelKaydi[]> {
+  const { data, error } = await supabase.rpc('arsiv_panellerimi_getir');
+  if (error) {
+    console.warn('[veriServisi] arsiv_panellerimi_getir hatası:', error.message);
+    throw new Error(error.message);
+  }
+  return (Array.isArray(data) ? data : []) as ArsivPanelKaydi[];
 }

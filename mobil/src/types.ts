@@ -79,7 +79,8 @@ export type KartAksiyonTipi =
   | 'sec'
   | 'onayla'
   | 'reddet'
-  | 'kapat';
+  | 'kapat'
+  | 'geri_cek';
 
 export type AlanSemasiTipi =
   | 'metin'
@@ -469,6 +470,60 @@ export const ODEME_KANALI_ETIKETLERI: Record<OdemeKanali, string> = {
   kart: 'Kart',
   cek_senet: 'Çek/Senet',
   diger: 'Diğer',
+};
+
+export type PanelYasamDongusuIslem =
+  | 'durum_kontrol'
+  | 'sil'
+  | 'arsivle'
+  | 'geri_ac';
+
+export interface PanelYasamDongusuSonuc {
+  kalici_silinebilir_mi: boolean;
+  toplam_kayit: number;
+  acik_kayit: number;
+  durum?: string;
+  mesaj?: string;
+}
+
+export interface ArsivPanelKaydi {
+  id: string;
+  panel_kodu: string;
+  ad: string;
+  tip?: PanelTipi;
+  bag_tipi?: BagTipi;
+  arsivlenme_tarihi?: string | null;
+  guncellenme_tarihi?: string | null;
+}
+
+export const ALT_BOLUM_MATRISI: Record<
+  ArketipTipi,
+  { kod: string; etiket: string; ornekPlaceholder: string }[]
+> = {
+  surec_gorev: [
+    { kod: 'gorev_is', etiket: 'Görev & İş', ornekPlaceholder: 'Örn: Haftalık kontrolü tamamla' },
+    { kod: 'talep_istek', etiket: 'Talep & İstek', ornekPlaceholder: 'Örn: Malzeme veya izin talebi' },
+    { kod: 'onay_karar', etiket: 'Onay & Karar', ornekPlaceholder: 'Örn: Teklif veya plan onayı' },
+    { kod: 'kontrol_teslim', etiket: 'Kontrol & Teslim', ornekPlaceholder: 'Örn: İş teslim ve kalite kontrolü' },
+  ],
+  zaman_kaynak: [
+    { kod: 'randevu_bulusma', etiket: 'Randevu & Buluşma', ornekPlaceholder: 'Örn: Servis / doktor randevusu' },
+    { kod: 'plan_program', etiket: 'Plan & Program', ornekPlaceholder: 'Örn: Haftalık çalışma planı' },
+    { kod: 'vardiya_paylasim', etiket: 'Vardiya & Paylaşım', ornekPlaceholder: 'Örn: Nöbet / vardiya değişimi' },
+    { kod: 'rezervasyon_tahsis', etiket: 'Rezervasyon & Tahsis', ornekPlaceholder: 'Örn: Araç veya toplantı odası tahsisi' },
+  ],
+  varlik_dongu: [
+    { kod: 'periyodik_bakim', etiket: 'Periyodik Bakım', ornekPlaceholder: 'Örn: Asansör / araç periyodik bakımı' },
+    { kod: 'sayac_esik', etiket: 'Sayaç & Eşik', ornekPlaceholder: 'Örn: 10.000 km veya su sayacı okuma' },
+    { kod: 'sozlesme_yenileme', etiket: 'Sözleşme & Yenileme', ornekPlaceholder: 'Örn: Kira / sigorta poliçe yenilemesi' },
+    { kod: 'envanter_zimmet', etiket: 'Envanter & Zimmet', ornekPlaceholder: 'Örn: Ekipman veya cihaz zimmeti' },
+  ],
+  transfer_deger: [
+    { kod: 'alacak_tahsilat', etiket: 'Alacak & Tahsilat', ornekPlaceholder: 'Örn: Aidat veya fatura tahsilatı' },
+    { kod: 'odeme_gider', etiket: 'Ödeme & Gider', ornekPlaceholder: 'Örn: Tedarik veya bakım ödemesi' },
+    { kod: 'teklif_hakedis', etiket: 'Teklif & Hakediş', ornekPlaceholder: 'Örn: Aylık hakediş onayı' },
+    { kod: 'paylasim_dagitim', etiket: 'Paylaşım & Dağıtım', ornekPlaceholder: 'Örn: Ortak gider paylaşımı' },
+  ],
 };
 
 export const UYE_KIMLIK_BASLIGI_SECENEKLERI: string[] = [

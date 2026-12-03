@@ -23,6 +23,9 @@ interface KisiselOzetSekmesiProps {
   onKartDetayAc: (kart: KartKaydi) => void;
   onIzoleKartAc: () => void;
   onCemberAc: () => void;
+  onAktifKartlarAc: () => void;
+  onTamamlananKartlarAc: () => void;
+  onKisiselAlanlarAc: () => void;
 }
 
 export function KisiselOzetSekmesi({
@@ -36,6 +39,9 @@ export function KisiselOzetSekmesi({
   onKartDetayAc,
   onIzoleKartAc,
   onCemberAc,
+  onAktifKartlarAc,
+  onTamamlananKartlarAc,
+  onKisiselAlanlarAc,
 }: KisiselOzetSekmesiProps) {
   const { aktifKartlar, tamamlananSayisi } = useMemo(() => {
     const aktif: KartKaydi[] = [];
@@ -56,52 +62,115 @@ export function KisiselOzetSekmesi({
 
   return (
     <View style={{ gap: 12, paddingBottom: 20 }}>
-      {/* 4'lü Kişisel Özet Izgarası */}
+      {/* 4'lü Tıklanabilir Kişisel Özet Izgarası */}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        <View
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={onAktifKartlarAc}
           style={[
             styles.kart,
             { width: '48%', padding: 14, gap: 4, marginBottom: 0 },
           ]}
         >
-          <Text style={styles.panelEtiket}>Aktif Kartlar</Text>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <Text style={styles.panelEtiket}>Aktif Kartlar</Text>
+            <Ionicons
+              name="chevron-forward"
+              size={14}
+              color={tema.solukMetin}
+            />
+          </View>
           <Text style={{ fontSize: 22, fontWeight: '800', color: tema.metin }}>
             {aktifKartlar.length}
           </Text>
-        </View>
-        <View
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={onTamamlananKartlarAc}
           style={[
             styles.kart,
             { width: '48%', padding: 14, gap: 4, marginBottom: 0 },
           ]}
         >
-          <Text style={styles.panelEtiket}>Tamamlanan</Text>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <Text style={styles.panelEtiket}>Tamamlanan</Text>
+            <Ionicons
+              name="chevron-forward"
+              size={14}
+              color={tema.solukMetin}
+            />
+          </View>
           <Text style={{ fontSize: 22, fontWeight: '800', color: tema.basari }}>
             {tamamlananSayisi}
           </Text>
-        </View>
-        <View
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={onKisiselAlanlarAc}
           style={[
             styles.kart,
             { width: '48%', padding: 14, gap: 4, marginBottom: 0 },
           ]}
         >
-          <Text style={styles.panelEtiket}>Kişisel Alanlar</Text>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <Text style={styles.panelEtiket}>Kişisel Alanlar</Text>
+            <Ionicons
+              name="chevron-forward"
+              size={14}
+              color={tema.solukMetin}
+            />
+          </View>
           <Text style={{ fontSize: 22, fontWeight: '800', color: tema.metin }}>
             {paneller.length}
           </Text>
-        </View>
-        <View
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={onCemberAc}
           style={[
             styles.kart,
             { width: '48%', padding: 14, gap: 4, marginBottom: 0 },
           ]}
         >
-          <Text style={styles.panelEtiket}>Bağlantılarım</Text>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <Text style={styles.panelEtiket}>Bağlantılarım</Text>
+            <Ionicons
+              name="chevron-forward"
+              size={14}
+              color={tema.solukMetin}
+            />
+          </View>
           <Text style={{ fontSize: 22, fontWeight: '800', color: tema.vurgu }}>
             {kabulEdilenBaglantiSayisi}
           </Text>
-        </View>
+        </TouchableOpacity>
       </View>
 
       {/* İzole Çember & Kişisel Kartlar Özeti */}

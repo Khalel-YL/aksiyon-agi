@@ -45,6 +45,8 @@ interface KartlarSekmesiProps {
   izoleKartlar?: PrivateCardWithMembers[];
   bekleyenDavetSayisi?: number;
   hata?: string | null;
+  akisSegmenti?: 'aktif' | 'tamamlanan';
+  setAkisSegmenti?: (seg: 'aktif' | 'tamamlanan') => void;
   onTekrarDene?: () => void;
   onIzoleKartAc?: () => void;
   onCemberAc?: () => void;
@@ -87,11 +89,15 @@ export function KartlarSekmesi({
   izoleKartlar = [],
   bekleyenDavetSayisi = 0,
   hata = null,
+  akisSegmenti: disAkisSegmenti,
+  setAkisSegmenti: disSetAkisSegmenti,
   onTekrarDene,
   onIzoleKartAc,
   onCemberAc,
 }: KartlarSekmesiProps) {
-  const [akisSegmenti, setAkisSegmenti] = useState<AkisSegmenti>('aktif');
+  const [icAkisSegmenti, setIcAkisSegmenti] = useState<AkisSegmenti>('aktif');
+  const akisSegmenti = disAkisSegmenti ?? icAkisSegmenti;
+  const setAkisSegmenti = disSetAkisSegmenti ?? setIcAkisSegmenti;
   const [sessizBekletilenleriGoster, setSessizBekletilenleriGoster] =
     useState(false);
 
@@ -656,6 +662,20 @@ export function KartlarSekmesi({
           ? tema.uyari
           : tema.solukMetin;
 
+        const altTurEtiket =
+          kart.ozel_alanlar &&
+          typeof kart.ozel_alanlar.alt_tur_etiket === 'string'
+            ? kart.ozel_alanlar.alt_tur_etiket
+            : null;
+        const gidenMi = gonderdigimMi;
+        const gelenMi = !kendimeMi && !gonderdigimMi;
+
+        const yonRozetMetni = kendimeMi
+          ? 'Kendine'
+          : gidenMi
+          ? `Sen → ${karsiTarafMetni}`
+          : `${karsiTarafMetni} → Sen`;
+
         return (
           <TouchableOpacity
             key={kart.id}
@@ -663,6 +683,74 @@ export function KartlarSekmesi({
             activeOpacity={0.86}
             onPress={() => onKartDetayAc(kart)}
           >
+            {/* Üst Satır: Zarif Yön Rozeti + Alt Tür Etiketi */}
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 5,
+                  paddingHorizontal: 9,
+                  paddingVertical: 4,
+                  borderRadius: 999,
+                  backgroundColor: gidenMi
+                    ? tema.vurguYumusak
+                    : gelenMi
+                    ? tema.ikincilYuzey
+                    : tema.ikincilYuzey,
+                  borderWidth: 1,
+                  borderColor: gelenMi
+                    ? tema.vurgu
+                    : gidenMi
+                    ? 'transparent'
+                    : tema.sinir,
+                  maxWidth: '72%',
+                }}
+              >
+                <Ionicons
+                  name={
+                    gidenMi
+                      ? 'arrow-up-outline'
+                      : gelenMi
+                      ? 'arrow-down-outline'
+                      : 'ellipse-outline'
+                  }
+                  size={12}
+                  color={gidenMi || gelenMi ? tema.vurgu : tema.solukMetin}
+                />
+                <Text
+                  style={{
+                    fontSize: 11,
+                    fontWeight: '700',
+                    color: gidenMi || gelenMi ? tema.metin : tema.solukMetin,
+                  }}
+                  numberOfLines={1}
+                >
+                  {yonRozetMetni}
+                </Text>
+              </View>
+
+              {altTurEtiket ? (
+                <Text
+                  style={{
+                    fontSize: 11,
+                    fontWeight: '600',
+                    color: tema.solukMetin,
+                  }}
+                  numberOfLines={1}
+                >
+                  {altTurEtiket}
+                </Text>
+              ) : null}
+            </View>
+
             {/* 1. Katman: Başlık + Tutar / Acil Vurgusu */}
             <View style={styles.modernKartOrta}>
               <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -683,7 +771,7 @@ export function KartlarSekmesi({
               ) : null}
             </View>
 
-            {/* 2. Katman & 3. Katman: Net Yön/Birim + Tek Sade Durum Rozeti */}
+            {/* 2. Katman & 3. Katman: Panel Adı + Tek Sade Durum Rozeti */}
             <View
               style={{
                 flexDirection: 'row',
@@ -693,7 +781,7 @@ export function KartlarSekmesi({
               }}
             >
               <Text style={[styles.kisiSatiri, { flex: 1, marginTop: 0 }]} numberOfLines={1}>
-                {yonSatiri}
+                {panelAdiBul(kart.panel_id, paneller)}
               </Text>
               <View
                 style={[styles.durumRozet, { backgroundColor: durumArkaPlan }]}

@@ -120,6 +120,8 @@ export function KartDetayModali({
   const [tahsilatKanali, setTahsilatKanali] = useState<OdemeKanali>('havale_eft');
   const [tahsilatNotu, setTahsilatNotu] = useState('');
   const [tahsilatKaydediliyor, setTahsilatKaydediliyor] = useState(false);
+  const [geriCekFormAcik, setGeriCekFormAcik] = useState(false);
+  const [geriCekGerekce, setGeriCekGerekce] = useState('');
   const [duzenlenecekGorsel, setDuzenlenecekGorsel] =
     useState<HazirlananGorsel | null>(null);
   const [onizlemeEki, setOnizlemeEki] = useState<KartEkiKaydi | null>(null);
@@ -136,6 +138,8 @@ export function KartDetayModali({
     setTahsilatTutarMetni('');
     setTahsilatKanali('havale_eft');
     setTahsilatNotu('');
+    setGeriCekFormAcik(false);
+    setGeriCekGerekce('');
     setDuzenlenecekGorsel(null);
     setOnizlemeEki(null);
     if (!kart?.id) {
@@ -227,7 +231,8 @@ export function KartDetayModali({
 
   const yeniKapanisAksiyonuCalistir = async (
     aksiyon: KartAksiyonTipi,
-    hedefKatilimciId?: string
+    hedefKatilimciId?: string,
+    ozelNot?: string
   ) => {
     if (denetciMi) return;
     setAksiyonYukleniyor(true);
@@ -238,10 +243,12 @@ export function KartDetayModali({
         aksiyon,
         beklenenVersiyon: kart.versiyon ?? null,
         hedefKatilimciId: hedefKatilimciId ?? null,
-        not: aksiyonNotu.trim() || null,
+        not: ozelNot ?? (aksiyonNotu.trim() || null),
       });
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setAksiyonNotu('');
+      setGeriCekFormAcik(false);
+      setGeriCekGerekce('');
       if (onKartYenile) {
         await onKartYenile(
           sonuc.kuyrugaAlindi
@@ -683,6 +690,27 @@ export function KartDetayModali({
           </Text>
         ) : null}
 
+        {kart.ozel_alanlar?.tamamlanma_notu ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              alignSelf: 'flex-start',
+              paddingHorizontal: 10,
+              paddingVertical: 5,
+              borderRadius: 999,
+              backgroundColor: tema.basariYumusak,
+              marginBottom: 10,
+            }}
+          >
+            <Ionicons name="checkmark-done" size={14} color={tema.basari} />
+            <Text style={{ fontSize: 11.5, fontWeight: '700', color: tema.basari }}>
+              {String(kart.ozel_alanlar.tamamlanma_notu)}
+            </Text>
+          </View>
+        ) : null}
+
         {kart.ozel_alanlar && Object.keys(kart.ozel_alanlar).length > 0 ? (
           <View style={[styles.detayBilgiKutu, { marginBottom: 12 }]}>
             {Object.entries(kart.ozel_alanlar).map(([anahtar, deger]) => (
@@ -844,139 +872,318 @@ export function KartDetayModali({
         ) : null}
 
         {/* Birincil Aksiyon — Salt-Okunur Denetimde gizli */}
-        {!tamamlandi && !denetciMi ? (
-          <View style={{ marginBottom: 14, gap: 8 }}>
-            {kart.kapanis === 'havuz_secim' ? (
-              <TouchableOpacity
-                style={[
-                  styles.monokromHapButon,
-                  { width: '100%', paddingVertical: 14 },
-                  aksiyonYukleniyor && { opacity: 0.6 },
-                ]}
-                onPress={() => yeniKapanisAksiyonuCalistir('uygunum')}
-                disabled={aksiyonYukleniyor}
-              >
-                <Ionicons
-                  name="hand-left-outline"
-                  size={18}
-                  color={tema.monokromButonYazi}
-                />
-                <Text style={styles.monokromHapButonYazi}>
-                  {aksiyonYukleniyor ? 'Gönderiliyor...' : 'Ben Uygunum'}
-                </Text>
-              </TouchableOpacity>
-            ) : kart.kapanis === 'ikili_mutabakat' ||
-              kart.kapanis === 'kademeli_onay' ||
-              kart.kapanis === 'cogunluk_onayi' ||
-              kart.kapanis === 'pasif_onay' ? (
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                <TouchableOpacity
-                  style={[
-                    styles.monokromHapButon,
-                    { flex: 1, paddingVertical: 14 },
-                    aksiyonYukleniyor && { opacity: 0.6 },
-                  ]}
-                  onPress={() => yeniKapanisAksiyonuCalistir('onayla')}
-                  disabled={aksiyonYukleniyor}
-                >
-                  <Ionicons
-                    name="checkmark-circle-outline"
-                    size={18}
-                    color={tema.monokromButonYazi}
-                  />
-                  <Text style={styles.monokromHapButonYazi}>Onayla</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={{
-                    flex: 1,
-                    paddingVertical: 14,
-                    borderRadius: 999,
-                    borderWidth: 1,
-                    borderColor: tema.hata,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexDirection: 'row',
-                    gap: 6,
-                    opacity: aksiyonYukleniyor ? 0.6 : 1,
-                  }}
-                  onPress={() => yeniKapanisAksiyonuCalistir('reddet')}
-                  disabled={aksiyonYukleniyor}
-                >
-                  <Ionicons name="close-circle-outline" size={18} color={tema.hata} />
-                  <Text style={{ fontSize: 13.5, fontWeight: '700', color: tema.hata }}>
-                    İtiraz Et
-                  </Text>
-                </TouchableOpacity>
+        {!tamamlandi && !denetciMi && kart.durum !== 'gecersiz_kilindi' && kart.durum !== 'arsivlendi' ? (
+          (() => {
+            const bireyselPanelMi = seciliPanel?.tip === 'kisisel';
+            const benGonderenim = kart.gonderen_kullanici_id === kullanici.id;
+            const baskasinaGiden =
+              benGonderenim &&
+              Boolean(kart.hedef_kullanici_id) &&
+              kart.hedef_kullanici_id !== kullanici.id;
+            const benMuhatabim = kart.hedef_kullanici_id === kullanici.id;
+
+            const geriCekKutusu = (
+              <View style={{ gap: 8 }}>
+                {!geriCekFormAcik ? (
+                  <TouchableOpacity
+                    style={{
+                      paddingVertical: 12,
+                      borderRadius: 999,
+                      borderWidth: 1,
+                      borderColor: tema.hata,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexDirection: 'row',
+                      gap: 6,
+                      opacity: aksiyonYukleniyor ? 0.6 : 1,
+                    }}
+                    onPress={() => setGeriCekFormAcik(true)}
+                    disabled={aksiyonYukleniyor}
+                  >
+                    <Ionicons name="return-up-back-outline" size={17} color={tema.hata} />
+                    <Text style={{ fontSize: 13.5, fontWeight: '700', color: tema.hata }}>
+                      Geri Çek / İptal Et
+                    </Text>
+                  </TouchableOpacity>
+                ) : (
+                  <View
+                    style={{
+                      backgroundColor: tema.ikincilYuzey,
+                      borderWidth: 1,
+                      borderColor: tema.hata,
+                      borderRadius: 14,
+                      padding: 12,
+                      gap: 8,
+                    }}
+                  >
+                    <Text style={styles.alanEtiketi}>Geri Çekme Gerekçesi</Text>
+                    <TextInput
+                      style={[styles.girdi, { marginBottom: 0 }]}
+                      value={geriCekGerekce}
+                      onChangeText={setGeriCekGerekce}
+                      placeholder="Örn: Yanlış kişiye gönderildi"
+                      placeholderTextColor={tema.placeholder}
+                    />
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      <TouchableOpacity
+                        style={[
+                          styles.ikincilButon,
+                          { flex: 1, alignItems: 'center', paddingVertical: 10 },
+                        ]}
+                        onPress={() => setGeriCekFormAcik(false)}
+                      >
+                        <Text style={styles.ikincilButonYazi}>Vazgeç</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[
+                          styles.monokromHapButon,
+                          { flex: 1, paddingVertical: 10, backgroundColor: tema.hata },
+                        ]}
+                        disabled={aksiyonYukleniyor}
+                        onPress={() =>
+                          yeniKapanisAksiyonuCalistir(
+                            'geri_cek',
+                            undefined,
+                            geriCekGerekce.trim() || 'Gönderen tarafından geri çekildi'
+                          )
+                        }
+                      >
+                        <Text style={[styles.monokromHapButonYazi, { color: '#FFFFFF' }]}>
+                          Onayla
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
               </View>
-            ) : kart.kapanis === 'tekil' ? (
-              yoneticiMi || kart.gonderen_kullanici_id === kullanici.id ? (
-                <TouchableOpacity
-                  style={[
-                    styles.monokromHapButon,
-                    { width: '100%', paddingVertical: 14 },
-                    aksiyonYukleniyor && { opacity: 0.6 },
-                  ]}
-                  onPress={() => yeniKapanisAksiyonuCalistir('kapat')}
-                  disabled={aksiyonYukleniyor}
-                >
-                  <Ionicons
-                    name="checkmark-circle-outline"
-                    size={18}
-                    color={tema.monokromButonYazi}
-                  />
-                  <Text style={styles.monokromHapButonYazi}>
-                    {aksiyonYukleniyor ? 'Kaydediliyor...' : 'Tamamla'}
-                  </Text>
-                </TouchableOpacity>
-              ) : null
-            ) : karsiOnayKilidi ? (
-              <View style={styles.karsiOnayBekliyorKutu}>
-                <Ionicons name="time-outline" size={16} color={tema.uyari} />
-                <Text style={styles.karsiOnayBekliyorYazi}>
-                  Karşı tarafın onayı bekleniyor
-                </Text>
+            );
+
+            // 1. Kurumsal + Başkasına Giden: Gönderen "Tamamla" görmez, sadece "Geri Çek / İptal Et" görür
+            if (!bireyselPanelMi && baskasinaGiden) {
+              return <View style={{ marginBottom: 14, gap: 8 }}>{geriCekKutusu}</View>;
+            }
+
+            // 2. Bireysel + Başkasına Giden:
+            if (bireyselPanelMi && baskasinaGiden) {
+              return (
+                <View style={{ marginBottom: 14, gap: 8 }}>
+                  {!kart.mali_kritik ? (
+                    <TouchableOpacity
+                      style={[
+                        styles.monokromHapButon,
+                        { width: '100%', paddingVertical: 13 },
+                        aksiyonYukleniyor && { opacity: 0.6 },
+                      ]}
+                      onPress={() =>
+                        yeniKapanisAksiyonuCalistir(
+                          'kapat',
+                          undefined,
+                          'Gönderen tarafından halledildi'
+                        )
+                      }
+                      disabled={aksiyonYukleniyor}
+                    >
+                      <Ionicons
+                        name="checkmark-done-outline"
+                        size={18}
+                        color={tema.monokromButonYazi}
+                      />
+                      <Text style={styles.monokromHapButonYazi}>Ben Hallettim</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                  {geriCekKutusu}
+                </View>
+              );
+            }
+
+            // 3. Başkasından Bana Gelen (Muhatap) veya Kendime / Ortak Havuz:
+            if (benMuhatabim && !benGonderenim && kart.kapanis !== 'havuz_secim') {
+              return (
+                <View style={{ marginBottom: 14, flexDirection: 'row', gap: 8 }}>
+                  <TouchableOpacity
+                    style={[
+                      styles.monokromHapButon,
+                      { flex: 1, paddingVertical: 14 },
+                      aksiyonYukleniyor && { opacity: 0.6 },
+                    ]}
+                    onPress={() =>
+                      yeniKapanisAksiyonuCalistir(
+                        kart.kapanis === 'tekil' || !kart.kapanis ? 'kapat' : 'onayla'
+                      )
+                    }
+                    disabled={aksiyonYukleniyor}
+                  >
+                    <Ionicons
+                      name="checkmark-circle-outline"
+                      size={18}
+                      color={tema.monokromButonYazi}
+                    />
+                    <Text style={styles.monokromHapButonYazi}>
+                      {bireyselPanelMi ? 'Tamamladım' : 'Tamamladım / Onayla'}
+                    </Text>
+                  </TouchableOpacity>
+                  {!bireyselPanelMi || kart.mali_kritik ? (
+                    <TouchableOpacity
+                      style={{
+                        flex: 1,
+                        paddingVertical: 14,
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        borderColor: tema.hata,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexDirection: 'row',
+                        gap: 6,
+                        opacity: aksiyonYukleniyor ? 0.6 : 1,
+                      }}
+                      onPress={() => yeniKapanisAksiyonuCalistir('reddet')}
+                      disabled={aksiyonYukleniyor}
+                    >
+                      <Ionicons name="close-circle-outline" size={18} color={tema.hata} />
+                      <Text style={{ fontSize: 13.5, fontWeight: '700', color: tema.hata }}>
+                        İtiraz Et
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              );
+            }
+
+            return (
+              <View style={{ marginBottom: 14, gap: 8 }}>
+                {kart.kapanis === 'havuz_secim' ? (
+                  <TouchableOpacity
+                    style={[
+                      styles.monokromHapButon,
+                      { width: '100%', paddingVertical: 14 },
+                      aksiyonYukleniyor && { opacity: 0.6 },
+                    ]}
+                    onPress={() => yeniKapanisAksiyonuCalistir('uygunum')}
+                    disabled={aksiyonYukleniyor}
+                  >
+                    <Ionicons
+                      name="hand-left-outline"
+                      size={18}
+                      color={tema.monokromButonYazi}
+                    />
+                    <Text style={styles.monokromHapButonYazi}>
+                      {aksiyonYukleniyor ? 'Gönderiliyor...' : 'Ben Uygunum'}
+                    </Text>
+                  </TouchableOpacity>
+                ) : kart.kapanis === 'ikili_mutabakat' ||
+                  kart.kapanis === 'kademeli_onay' ||
+                  kart.kapanis === 'cogunluk_onayi' ||
+                  kart.kapanis === 'pasif_onay' ? (
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <TouchableOpacity
+                      style={[
+                        styles.monokromHapButon,
+                        { flex: 1, paddingVertical: 14 },
+                        aksiyonYukleniyor && { opacity: 0.6 },
+                      ]}
+                      onPress={() => yeniKapanisAksiyonuCalistir('onayla')}
+                      disabled={aksiyonYukleniyor}
+                    >
+                      <Ionicons
+                        name="checkmark-circle-outline"
+                        size={18}
+                        color={tema.monokromButonYazi}
+                      />
+                      <Text style={styles.monokromHapButonYazi}>Onayla</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={{
+                        flex: 1,
+                        paddingVertical: 14,
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        borderColor: tema.hata,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexDirection: 'row',
+                        gap: 6,
+                        opacity: aksiyonYukleniyor ? 0.6 : 1,
+                      }}
+                      onPress={() => yeniKapanisAksiyonuCalistir('reddet')}
+                      disabled={aksiyonYukleniyor}
+                    >
+                      <Ionicons name="close-circle-outline" size={18} color={tema.hata} />
+                      <Text style={{ fontSize: 13.5, fontWeight: '700', color: tema.hata }}>
+                        İtiraz Et
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : kart.kapanis === 'tekil' ? (
+                  yoneticiMi || benGonderenim ? (
+                    <TouchableOpacity
+                      style={[
+                        styles.monokromHapButon,
+                        { width: '100%', paddingVertical: 14 },
+                        aksiyonYukleniyor && { opacity: 0.6 },
+                      ]}
+                      onPress={() => yeniKapanisAksiyonuCalistir('kapat')}
+                      disabled={aksiyonYukleniyor}
+                    >
+                      <Ionicons
+                        name="checkmark-circle-outline"
+                        size={18}
+                        color={tema.monokromButonYazi}
+                      />
+                      <Text style={styles.monokromHapButonYazi}>
+                        {aksiyonYukleniyor ? 'Kaydediliyor...' : 'Tamamla'}
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null
+                ) : karsiOnayKilidi ? (
+                  <View style={styles.karsiOnayBekliyorKutu}>
+                    <Ionicons name="time-outline" size={16} color={tema.uyari} />
+                    <Text style={styles.karsiOnayBekliyorYazi}>
+                      Karşı tarafın onayı bekleniyor
+                    </Text>
+                  </View>
+                ) : (
+                  <TouchableOpacity
+                    style={[
+                      styles.monokromHapButon,
+                      { width: '100%', paddingVertical: 14 },
+                      teyitBekliyor && styles.teyitHapButon,
+                      mesgul && { opacity: 0.6 },
+                    ]}
+                    onPress={() => onKartIslemYap(kart)}
+                    disabled={mesgul}
+                  >
+                    <Ionicons
+                      name={
+                        teyitBekliyor
+                          ? 'shield-checkmark-outline'
+                          : 'checkmark-circle-outline'
+                      }
+                      size={18}
+                      color={teyitBekliyor ? '#FFFFFF' : tema.monokromButonYazi}
+                    />
+                    <Text
+                      style={[
+                        styles.monokromHapButonYazi,
+                        teyitBekliyor && styles.teyitHapButonYazi,
+                      ]}
+                    >
+                      {mesgul
+                        ? 'Kaydediliyor...'
+                        : kart.kalip === 'tahsilat_odeme'
+                        ? teyitBekliyor
+                          ? 'Ödemeyi Onayla'
+                          : 'Ödemeyi Yaptım'
+                        : bilgi.kritikMi && !teyitBekliyor
+                        ? 'Teyit Adımına Al'
+                        : teyitBekliyor
+                        ? 'Onayı Tamamla'
+                        : 'Tamamlandı İşaretle'}
+                    </Text>
+                  </TouchableOpacity>
+                )}
               </View>
-            ) : (
-              <TouchableOpacity
-                style={[
-                  styles.monokromHapButon,
-                  { width: '100%', paddingVertical: 14 },
-                  teyitBekliyor && styles.teyitHapButon,
-                  mesgul && { opacity: 0.6 },
-                ]}
-                onPress={() => onKartIslemYap(kart)}
-                disabled={mesgul}
-              >
-                <Ionicons
-                  name={
-                    teyitBekliyor
-                      ? 'shield-checkmark-outline'
-                      : 'checkmark-circle-outline'
-                  }
-                  size={18}
-                  color={teyitBekliyor ? '#FFFFFF' : tema.monokromButonYazi}
-                />
-                <Text
-                  style={[
-                    styles.monokromHapButonYazi,
-                    teyitBekliyor && styles.teyitHapButonYazi,
-                  ]}
-                >
-                  {mesgul
-                    ? 'Kaydediliyor...'
-                    : kart.kalip === 'tahsilat_odeme'
-                    ? teyitBekliyor
-                      ? 'Ödemeyi Onayla'
-                      : 'Ödemeyi Yaptım'
-                    : bilgi.kritikMi && !teyitBekliyor
-                    ? 'Teyit Adımına Al'
-                    : teyitBekliyor
-                    ? 'Onayı Tamamla'
-                    : 'Tamamlandı İşaretle'}
-                </Text>
-              </TouchableOpacity>
-            )}
-          </View>
+            );
+          })()
         ) : null}
 
         {odemeBilgisiVarMi ? (

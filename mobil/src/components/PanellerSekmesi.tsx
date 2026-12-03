@@ -36,6 +36,7 @@ interface PanellerSekmesiProps {
   onPanelSessizSaatAc: (panel: PanelGorunumu) => void;
   onPanelDavetAc: (panel: PanelGorunumu) => void;
   onPanelKoduPaylas: (panel: PanelGorunumu) => void;
+  onPanelKaldirVeyaArsivle?: (panel: PanelGorunumu) => void;
   onModSifirla: () => void;
 }
 
@@ -57,6 +58,7 @@ export function PanellerSekmesi({
   onPanelSessizSaatAc,
   onPanelDavetAc,
   onPanelKoduPaylas,
+  onPanelKaldirVeyaArsivle,
   onModSifirla,
 }: PanellerSekmesiProps) {
   const [yonetilenPanel, setYonetilenPanel] = useState<PanelGorunumu | null>(
@@ -152,17 +154,33 @@ export function PanellerSekmesi({
       });
     }
 
+    if (
+      onPanelKaldirVeyaArsivle &&
+      (yonetilenPanel.rol === 'sahip' || yonetilenPanel.rol === 'yedek_sahip')
+    ) {
+      liste.push({
+        anahtar: 'kaldir_arsivle',
+        etiket: 'Paneli Kaldır / Arşivle',
+        altEtiket: 'Kayıtsızsa kalıcı silinir, kayıt varsa arşive alınır',
+        ikon: 'trash-outline',
+        ikonRenk: tema.hata,
+        onPress: () => onPanelKaldirVeyaArsivle(yonetilenPanel),
+      });
+    }
+
     return liste;
   }, [
     yonetilenPanel,
     tema.basari,
     tema.uyari,
+    tema.hata,
     onPanelSec,
     onPanelDavetAc,
     onPanelIbanAc,
     onPanelSessizSaatAc,
     onPanelUyeleriAc,
     onPanelKoduPaylas,
+    onPanelKaldirVeyaArsivle,
   ]);
 
   if (paneller.length === 0) {

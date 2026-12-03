@@ -5,7 +5,9 @@ import * as Linking from 'expo-linking';
 import * as Notifications from 'expo-notifications';
 import React, { ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   AppState,
+  BackHandler,
   RefreshControl,
   ScrollView,
   Share,
@@ -65,6 +67,7 @@ import {
   kuyruguTemizle,
 } from './src/services/offlineKuyrukServisi';
 import {
+  arsivPanellerimiGetir,
   kartDurumuIlerlet,
   kartDuzeltmeAc,
   kartEkiYukle,
@@ -72,6 +75,7 @@ import {
   kullaniciProfiliGetirVeyaOlustur,
   kullaniciSessizSaatGuncelleRpc,
   kullaniciVerileriniGetir,
+  panelYasamDongusuIslem,
   sureliDavetIleKatilRpc,
   telefonIleGirisVeyaKayit,
   TopluTahsilatGirdisi,
@@ -84,6 +88,7 @@ import { createStyles } from './src/styles';
 import { supabase } from './src/supabase';
 import { MOD_BILGILERI, useUygulamaTemasi } from './src/theme';
 import {
+  ArsivPanelKaydi,
   ConnectionsWithPrivacyResult,
   EnrichedConnection,
   GorunumModu,
@@ -92,6 +97,7 @@ import {
   KartYonFiltresi,
   KullaniciKaydi,
   PanelGorunumu,
+  PanelYasamDongusuSonuc,
   PrivateCardWithMembers,
   SapkaFiltresi,
   SekmeAdi,
@@ -173,9 +179,18 @@ export default function App() {
   const [kisiselSessizKaydediliyor, setKisiselSessizKaydediliyor] = useState(false);
   const [kisiselSessizHata, setKisiselSessizHata] = useState('');
   const [bekleyenKuyrukSayisi, setBekleyenKuyrukSayisi] = useState(0);
+  const [akisSegmenti, setAkisSegmenti] = useState<'aktif' | 'tamamlanan'>('aktif');
+  const [panelYasamModalPaneli, setPanelYasamModalPaneli] =
+    useState<PanelGorunumu | null>(null);
+  const [panelYasamKontrolSonucu, setPanelYasamKontrolSonucu] =
+    useState<PanelYasamDongusuSonuc | null>(null);
+  const [panelYasamYukleniyor, setPanelYasamYukleniyor] = useState(false);
+  const [arsivPaneller, setArsivPaneller] = useState<ArsivPanelKaydi[]>([]);
+  const [arsivYukleniyor, setArsivYukleniyor] = useState(false);
 
   const blurTargetRef = useRef<ComponentRef<typeof View> | null>(null);
   const aktifPushTokenRef = useRef<string | null>(null);
+  const cikisOnayZamaniRef = useRef<number>(0);
 
   const tema = useUygulamaTemasi(gorunumModu);
   const styles = useMemo(() => createStyles(tema), [tema]);
@@ -252,6 +267,125 @@ export default function App() {
     setKisiselHaftaSonuSessiz(Boolean(kullanici.hafta_sonu_sessiz));
     setKisiselSessizHata('');
   }, [kullanici, hesapModaliAcik]);
+
+  useEffect(() => {
+    if (!kullanici || !hesapModaliAcik) return;
+    setArsivYukleniyor(true);
+    arsivPanellerimiGetir()
+      .then(setArsivPaneller)
+      .catch((err) => {
+        console.warn('[App] Arşiv panelleri alınamadı:', err);
+      })
+      .finally(() => setArsivYukleniyor(false));
+  }, [kullanici, hesapModaliAcik]);
+
+  useEffect(() => {
+    const abonelik = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (seciliGizlilikBaglanti) {
+        setSeciliGizlilikBaglanti(null);
+        return true;
+      }
+      if (kisiselQrTarayiciAcik) {
+        setKisiselQrTarayiciAcik(false);
+        return true;
+      }
+      if (kisiselDavetModalAcik) {
+        setKisiselDavetModalAcik(false);
+        return true;
+      }
+      if (cemberModalAcik) {
+        setCemberModalAcik(false);
+        return true;
+      }
+      if (izoleKartModalAcik) {
+        setIzoleKartModalAcik(false);
+        return true;
+      }
+      if (yeniKartAcikMi) {
+        setYeniKartAcikMi(false);
+        return true;
+      }
+      if (yeniPanelModalAcik) {
+        setYeniPanelModalAcik(false);
+        return true;
+      }
+      if (katilModalAcik) {
+        setKatilModalAcik(false);
+        return true;
+      }
+      if (uyelerModaliPaneli) {
+        setUyelerModaliPaneli(null);
+        return true;
+      }
+      if (ibanModaliPaneli) {
+        setIbanModaliPaneli(null);
+        return true;
+      }
+      if (sessizModaliPaneli) {
+        setSessizModaliPaneli(null);
+        return true;
+      }
+      if (davetModaliPaneli) {
+        setDavetModaliPaneli(null);
+        return true;
+      }
+      if (detayKartId) {
+        setDetayKartId(null);
+        return true;
+      }
+      if (panelYasamModalPaneli) {
+        setPanelYasamModalPaneli(null);
+        setPanelYasamKontrolSonucu(null);
+        return true;
+      }
+      if (hesapModaliAcik) {
+        setHesapModaliAcik(false);
+        return true;
+      }
+
+      if (kullanici && aktifSekme !== 'gelenler') {
+        setAktifSekme('gelenler');
+        return true;
+      }
+
+      if (kullanici) {
+        const simdi = Date.now();
+        if (simdi - cikisOnayZamaniRef.current < 2000) {
+          return false;
+        }
+        cikisOnayZamaniRef.current = simdi;
+        setDurumNotu('Çıkmak için tekrar kaydırın');
+        setTimeout(() => {
+          setDurumNotu((onceki) =>
+            onceki === 'Çıkmak için tekrar kaydırın' ? '' : onceki
+          );
+        }, 2000);
+        return true;
+      }
+
+      return false;
+    });
+
+    return () => abonelik.remove();
+  }, [
+    kullanici,
+    aktifSekme,
+    seciliGizlilikBaglanti,
+    kisiselQrTarayiciAcik,
+    kisiselDavetModalAcik,
+    cemberModalAcik,
+    izoleKartModalAcik,
+    yeniKartAcikMi,
+    yeniPanelModalAcik,
+    katilModalAcik,
+    uyelerModaliPaneli,
+    ibanModaliPaneli,
+    sessizModaliPaneli,
+    davetModaliPaneli,
+    detayKartId,
+    panelYasamModalPaneli,
+    hesapModaliAcik,
+  ]);
 
   const kisiselSessizSaatKaydet = async () => {
     if (!kullanici) return;
@@ -499,6 +633,10 @@ export default function App() {
     setSeciliGizlilikBaglanti(null);
     setBekleyenKuyrukSayisi(0);
     setVeriYuklemeHatasi(null);
+    setAkisSegmenti('aktif');
+    setPanelYasamModalPaneli(null);
+    setPanelYasamKontrolSonucu(null);
+    setArsivPaneller([]);
     void kuyruguTemizle();
     setDurumNotu('');
   };
@@ -767,6 +905,62 @@ export default function App() {
     }
   };
 
+  const panelKaldirVeyaArsivleBaslat = async (panel: PanelGorunumu) => {
+    setPanelYasamModalPaneli(panel);
+    setPanelYasamKontrolSonucu(null);
+    setPanelYasamYukleniyor(true);
+    try {
+      const sonuc = await panelYasamDongusuIslem(panel.id, 'durum_kontrol');
+      setPanelYasamKontrolSonucu(sonuc);
+    } catch (e: any) {
+      setPanelYasamModalPaneli(null);
+      setDurumNotu('Panel durumu kontrol edilemedi: ' + (e?.message ?? String(e)));
+    } finally {
+      setPanelYasamYukleniyor(false);
+    }
+  };
+
+  const panelYasamOnayla = async () => {
+    if (!panelYasamModalPaneli || !panelYasamKontrolSonucu || !kullanici) return;
+    const islem = panelYasamKontrolSonucu.kalici_silinebilir_mi
+      ? 'sil'
+      : 'arsivle';
+    setPanelYasamYukleniyor(true);
+    try {
+      await panelYasamDongusuIslem(panelYasamModalPaneli.id, islem);
+      const kaldirilanId = panelYasamModalPaneli.id;
+      const kaldirilanAd = panelYasamModalPaneli.ad;
+      setPaneller((onceki) => onceki.filter((p) => p.id !== kaldirilanId));
+      setPanelYasamModalPaneli(null);
+      setPanelYasamKontrolSonucu(null);
+      setDurumNotu(
+        islem === 'sil'
+          ? `"${kaldirilanAd}" kalıcı olarak silindi.`
+          : `"${kaldirilanAd}" arşive kaldırıldı.`
+      );
+      await verileriYukle(kullanici);
+    } catch (e: any) {
+      setDurumNotu('İşlem hatası: ' + (e?.message ?? String(e)));
+    } finally {
+      setPanelYasamYukleniyor(false);
+    }
+  };
+
+  const arsivPanelGeriAc = async (panel: ArsivPanelKaydi) => {
+    if (!kullanici) return;
+    setArsivYukleniyor(true);
+    try {
+      await panelYasamDongusuIslem(panel.id, 'geri_ac');
+      setArsivPaneller((onceki) => onceki.filter((p) => p.id !== panel.id));
+      setDurumNotu(`"${panel.ad}" arşivden geri açıldı.`);
+      await verileriYukle(kullanici);
+    } catch (e: any) {
+      setDurumNotu('Arşivden açılamadı: ' + (e?.message ?? String(e)));
+    } finally {
+      setArsivYukleniyor(false);
+    }
+  };
+
   const yeniKartModaliniAc = () => {
     const hedefListe = modPanelleri.length > 0 ? modPanelleri : paneller;
     if (hedefListe.length === 0) {
@@ -973,6 +1167,8 @@ export default function App() {
                 izoleKartlar={izoleKartlar}
                 bekleyenDavetSayisi={bireyselBaglantilar.incomingPending.length}
                 hata={veriYuklemeHatasi}
+                akisSegmenti={akisSegmenti}
+                setAkisSegmenti={setAkisSegmenti}
                 onTekrarDene={() => void yenile()}
                 onIzoleKartAc={() => setIzoleKartModalAcik(true)}
                 onCemberAc={() => setCemberModalAcik(true)}
@@ -1001,6 +1197,9 @@ export default function App() {
                 onPanelSessizSaatAc={(panel) => setSessizModaliPaneli(panel)}
                 onPanelDavetAc={(panel) => setDavetModaliPaneli(panel)}
                 onPanelKoduPaylas={panelKoduPaylas}
+                onPanelKaldirVeyaArsivle={(panel) => {
+                  void panelKaldirVeyaArsivleBaslat(panel);
+                }}
                 onModSifirla={() =>
                   setGorunumModu(
                     gorunumModu === 'kurumsal' ? 'bireysel' : 'kurumsal'
@@ -1035,6 +1234,15 @@ export default function App() {
                   onKartDetayAc={(kart) => setDetayKartId(kart.id)}
                   onIzoleKartAc={() => setIzoleKartModalAcik(true)}
                   onCemberAc={() => setCemberModalAcik(true)}
+                  onAktifKartlarAc={() => {
+                    setAkisSegmenti('aktif');
+                    setAktifSekme('gelenler');
+                  }}
+                  onTamamlananKartlarAc={() => {
+                    setAkisSegmenti('tamamlanan');
+                    setAktifSekme('gelenler');
+                  }}
+                  onKisiselAlanlarAc={() => setAktifSekme('paneller')}
                 />
               ))}
 
@@ -1526,6 +1734,66 @@ export default function App() {
               </TouchableOpacity>
             </View>
 
+            <View
+              style={[
+                styles.detayBilgiKutu,
+                { marginTop: 12, gap: 8 },
+              ]}
+            >
+              <Text style={styles.kartBaslik}>Arşivlenen Paneller</Text>
+              {arsivYukleniyor ? (
+                <ActivityIndicator size="small" color={tema.vurgu} />
+              ) : arsivPaneller.length === 0 ? (
+                <Text style={styles.kisiSatiri}>
+                  Arşivde bekleyen panel bulunmuyor.
+                </Text>
+              ) : (
+                arsivPaneller.map((ap) => (
+                  <View
+                    key={ap.id}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                      paddingTop: 8,
+                      borderTopWidth: 1,
+                      borderTopColor: tema.sinir,
+                    }}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={{
+                          fontSize: 13.5,
+                          fontWeight: '700',
+                          color: tema.metin,
+                        }}
+                      >
+                        {ap.ad}
+                      </Text>
+                      <Text style={styles.panelEtiket}>{ap.panel_kodu}</Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => void arsivPanelGeriAc(ap)}
+                      style={[
+                        styles.monokromHapButon,
+                        { paddingHorizontal: 12, paddingVertical: 7 },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.monokromHapButonYazi,
+                          { fontSize: 11.5 },
+                        ]}
+                      >
+                        Geri Aç
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                ))
+              )}
+            </View>
+
             <TouchableOpacity
               style={[
                 styles.ikincilButon,
@@ -1543,6 +1811,85 @@ export default function App() {
               </Text>
             </TouchableOpacity>
           </ScrollView>
+        ) : null}
+      </BottomSheetKapsayici>
+
+      {/* Panel Silme / Arşivleme Onay Modalı */}
+      <BottomSheetKapsayici
+        acikMi={Boolean(panelYasamModalPaneli)}
+        onKapat={() => {
+          setPanelYasamModalPaneli(null);
+          setPanelYasamKontrolSonucu(null);
+        }}
+        tema={tema}
+        styles={styles}
+        blurTargetRef={blurTargetRef}
+      >
+        <View style={styles.modalUst}>
+          <Text style={styles.modalBaslik} numberOfLines={1}>
+            {panelYasamModalPaneli?.ad ?? 'Panel İşlemi'}
+          </Text>
+          <TouchableOpacity
+            style={styles.modalKapatButon}
+            onPress={() => {
+              setPanelYasamModalPaneli(null);
+              setPanelYasamKontrolSonucu(null);
+            }}
+          >
+            <Ionicons name="close" size={18} color={tema.ikincilMetin} />
+          </TouchableOpacity>
+        </View>
+
+        {panelYasamYukleniyor && !panelYasamKontrolSonucu ? (
+          <View style={{ padding: 24, alignItems: 'center' }}>
+            <ActivityIndicator color={tema.vurgu} />
+          </View>
+        ) : panelYasamKontrolSonucu ? (
+          <View style={{ gap: 14 }}>
+            <Text style={[styles.kartOzet, { lineHeight: 20 }]}>
+              {panelYasamKontrolSonucu.kalici_silinebilir_mi
+                ? 'Bu panelde hiç kayıt ve başka üye bulunmuyor. Kalıcı olarak silinecek.'
+                : `Bu panelde ${panelYasamKontrolSonucu.toplam_kayit} kayıt (${panelYasamKontrolSonucu.acik_kayit} açık) bulunduğu için hukuki/mali iz bütünlüğü adına silinmez, Arşiv'e kaldırılır. Dilediğiniz zaman Ayarlar > Arşivlenen Paneller'den geri açabilirsiniz.`}
+            </Text>
+
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <TouchableOpacity
+                style={[
+                  styles.ikincilButon,
+                  { flex: 1, alignItems: 'center', paddingVertical: 12 },
+                ]}
+                onPress={() => {
+                  setPanelYasamModalPaneli(null);
+                  setPanelYasamKontrolSonucu(null);
+                }}
+              >
+                <Text style={styles.ikincilButonYazi}>İptal</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.monokromHapButon,
+                  {
+                    flex: 1,
+                    paddingVertical: 12,
+                    backgroundColor: panelYasamKontrolSonucu.kalici_silinebilir_mi
+                      ? tema.hata
+                      : tema.uyari,
+                  },
+                  panelYasamYukleniyor && { opacity: 0.6 },
+                ]}
+                disabled={panelYasamYukleniyor}
+                onPress={() => void panelYasamOnayla()}
+              >
+                <Text style={[styles.monokromHapButonYazi, { color: '#FFFFFF' }]}>
+                  {panelYasamYukleniyor
+                    ? 'İşleniyor...'
+                    : panelYasamKontrolSonucu.kalici_silinebilir_mi
+                    ? 'Kalıcı Sil'
+                    : 'Arşive Kaldır'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
         ) : null}
       </BottomSheetKapsayici>
     </View>
