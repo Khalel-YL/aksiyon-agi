@@ -61,6 +61,13 @@ function formatMoney(val: number): string {
   })} ₺`;
 }
 
+const HIZLI_KALEM_KATALOGU = [
+  { etiket: 'Aidat', tutar: '1500', maliyet: '0' },
+  { etiket: 'Bakım / Onarım', tutar: '3500', maliyet: '1200' },
+  { etiket: 'Malzeme / Montaj', tutar: '6500', maliyet: '3800' },
+  { etiket: 'Danışmanlık', tutar: '2500', maliyet: '0' },
+] as const;
+
 export function CoreModuleScreen({
   kullanici,
   gorunumModu,
@@ -517,12 +524,27 @@ export function CoreModuleScreen({
         </View>
       ) : null}
 
-      {/* Sesli Taslak Tek Ekran Girişi */}
+      {/* Sesli Taslak & Hızlı Kalem Tek Ekran Girişi */}
       {seciliContext ? (
         <View style={s.kart}>
           <View style={s.baslikSatir}>
             <Ionicons name="mic-outline" size={18} color={tema.vurgu} />
-            <Text style={s.kartBaslik}>Sesli Taslak (Ön Onaylı)</Text>
+            <Text style={s.kartBaslik}>Sesli Taslak & Hızlı Kalem</Text>
+          </View>
+          <View style={s.satirButonlar}>
+            {HIZLI_KALEM_KATALOGU.map((item) => (
+              <TouchableOpacity
+                key={item.etiket}
+                style={s.ikincilButon}
+                onPress={() => {
+                  setSesliMetin(item.etiket);
+                  setSesliKalemTutar(item.tutar);
+                  setSesliMaliyet(item.maliyet);
+                }}
+              >
+                <Text style={s.ikincilButonYazi}>+ {item.etiket}</Text>
+              </TouchableOpacity>
+            ))}
           </View>
           <TextInput
             style={s.girdi}
@@ -870,7 +892,11 @@ export function CoreModuleScreen({
               </Text>
               <Text style={s.solukMetin}>
                 {rule.rule_type === 'odometer_km'
-                  ? `Sonraki Eşik: ${rule.next_threshold_numeric ?? '-'} km (Gözlenen: ${rule.base_value_numeric ?? 0} km)`
+                  ? `Sonraki Eşik: ${
+                      rule.next_threshold_numeric ?? rule.target_value ?? '-'
+                    } km (Gözlenen: ${
+                      rule.last_observed_value ?? rule.base_value_numeric ?? 0
+                    } km)`
                   : `Sonraki Tarih: ${rule.next_due_date ?? '-'}${
                       rule.verified_by ? ` • Doğrulayan: ${rule.verified_by}` : ''
                     }`}

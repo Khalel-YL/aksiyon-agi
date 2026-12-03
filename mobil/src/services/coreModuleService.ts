@@ -32,7 +32,7 @@ const AUDIT_COLUMNS =
   'id, context_id, record_id, actor_user_id, action, previous_state, new_state, created_at';
 
 const SCHEDULE_RULE_COLUMNS =
-  'id, context_id, record_id, created_by, rule_category, rule_type, title, sector_label, base_value_numeric, interval_numeric, next_threshold_numeric, base_date, interval_days, next_due_date, verified_by, status, created_at, updated_at';
+  'id, context_id, record_id, created_by, rule_category, rule_type, title, sector_label, base_value_numeric, interval_numeric, next_threshold_numeric, target_value, step_delta, last_observed_value, base_date, interval_days, next_due_date, verified_by, status, created_at, updated_at';
 
 /**
  * Kullanıcının tek adımlı KVKK onay kaydını kontrol eder.
@@ -423,6 +423,9 @@ export async function createScheduleRule(params: {
       base_value_numeric: params.baseValueNumeric ?? null,
       interval_numeric: params.intervalNumeric ?? null,
       next_threshold_numeric: nextThresholdNumeric,
+      target_value: nextThresholdNumeric,
+      step_delta: params.intervalNumeric ?? null,
+      last_observed_value: params.baseValueNumeric ?? null,
       base_date: params.baseDate ?? null,
       interval_days: params.intervalDays ?? null,
       next_due_date: computedDueDate,

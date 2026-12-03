@@ -15,6 +15,9 @@ CREATE TABLE IF NOT EXISTS public.core_schedule_rules (
   base_value_numeric NUMERIC(14, 2),
   interval_numeric NUMERIC(14, 2),
   next_threshold_numeric NUMERIC(14, 2),
+  target_value NUMERIC(14, 2),
+  step_delta NUMERIC(14, 2),
+  last_observed_value NUMERIC(14, 2),
   -- Tarih eşikleri (interval_days, date, tax_official_date)
   base_date DATE,
   interval_days INTEGER CHECK (interval_days IS NULL OR interval_days >= 0),
@@ -125,11 +128,13 @@ BEGIN
     IF p_observed_numeric IS NULL OR p_observed_numeric < 0 THEN
       RAISE EXCEPTION 'Geçerli bir gözlenen km değeri girin.';
     END IF;
-    v_next_num := p_observed_numeric + COALESCE(v_rule.interval_numeric, 0);
+    v_next_num := p_observed_numeric + COALESCE(v_rule.step_delta, v_rule.interval_numeric, 0);
 
     UPDATE public.core_schedule_rules
     SET base_value_numeric = p_observed_numeric,
+        last_observed_value = p_observed_numeric,
         next_threshold_numeric = v_next_num,
+        target_value = v_next_num,
         status = 'active',
         updated_at = now()
     WHERE id = p_rule_id

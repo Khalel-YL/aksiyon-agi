@@ -33,6 +33,9 @@ export interface CoreScheduleRule {
   base_value_numeric: number | null;
   interval_numeric: number | null;
   next_threshold_numeric: number | null;
+  target_value: number | null;
+  step_delta: number | null;
+  last_observed_value: number | null;
   base_date: string | null;
   interval_days: number | null;
   next_due_date: string | null;
