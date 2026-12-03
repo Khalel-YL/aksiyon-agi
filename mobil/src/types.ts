@@ -383,7 +383,7 @@ export const PANEL_BASLANGIC_PAKETLERI: PanelBaslangicPaketi[] = [
   {
     kod: 'ekip_nobet',
     ad: 'Ekip & Nöbet',
-    altBaslik: 'Finans Kapalı · Görev & Vardiya',
+    altBaslik: 'Görev & Vardiya',
     tip: 'departman',
     bagTipi: 'ortak_havuz',
     finansKatmaniAktif: false,
@@ -393,7 +393,7 @@ export const PANEL_BASLANGIC_PAKETLERI: PanelBaslangicPaketi[] = [
   {
     kod: 'teknik_esnaf',
     ad: 'Teknik Servis & Esnaf',
-    altBaslik: 'Finans Açık · İş Emri & Tahsilat',
+    altBaslik: 'İş Emri & Tahsilat',
     tip: 'bagimsiz_birim',
     bagTipi: 'yildiz_panel',
     finansKatmaniAktif: true,
@@ -403,7 +403,7 @@ export const PANEL_BASLANGIC_PAKETLERI: PanelBaslangicPaketi[] = [
   {
     kod: 'site_topluluk',
     ad: 'Site & Topluluk',
-    altBaslik: 'Finans Açık · Aidat & Duyuru',
+    altBaslik: 'Aidat & Duyuru',
     tip: 'kurum',
     bagTipi: 'yildiz_panel',
     finansKatmaniAktif: true,
@@ -413,7 +413,7 @@ export const PANEL_BASLANGIC_PAKETLERI: PanelBaslangicPaketi[] = [
   {
     kod: 'bakim_hatirlatma',
     ad: 'Bakım & Hatırlatma',
-    altBaslik: 'Finans Kapalı · Periyodik Takip',
+    altBaslik: 'Periyodik Takip',
     tip: 'kisisel',
     bagTipi: 'ortak_havuz',
     finansKatmaniAktif: false,

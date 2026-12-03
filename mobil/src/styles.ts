@@ -70,8 +70,8 @@ export function createStyles(tema: Tema) {
     },
     icerikKutu: {
       paddingHorizontal: 18,
-      paddingTop: 2,
-      paddingBottom: 138,
+      paddingTop: 6,
+      paddingBottom: 148,
       gap: 14,
     },
     bilgiSeridi: {
@@ -79,7 +79,9 @@ export function createStyles(tema: Tema) {
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: 8,
-      paddingVertical: 11,
+      minHeight: 44,
+      flexShrink: 0,
+      paddingVertical: 12,
       paddingHorizontal: 14,
       borderRadius: 14,
       backgroundColor: tema.ikincilYuzey,
@@ -88,6 +90,7 @@ export function createStyles(tema: Tema) {
     },
     bilgiSeridiYazi: {
       flex: 1,
+      flexShrink: 1,
       color: tema.ikincilMetin,
       fontSize: 12.5,
       lineHeight: 18,

@@ -44,6 +44,8 @@ interface KartlarSekmesiProps {
   onModSifirla: () => void;
   izoleKartlar?: PrivateCardWithMembers[];
   bekleyenDavetSayisi?: number;
+  hata?: string | null;
+  onTekrarDene?: () => void;
   onIzoleKartAc?: () => void;
   onCemberAc?: () => void;
 }
@@ -84,6 +86,8 @@ export function KartlarSekmesi({
   onModSifirla,
   izoleKartlar = [],
   bekleyenDavetSayisi = 0,
+  hata = null,
+  onTekrarDene,
   onIzoleKartAc,
   onCemberAc,
 }: KartlarSekmesiProps) {
@@ -528,7 +532,47 @@ export function KartlarSekmesi({
         </View>
       ) : null}
 
-      {gorunenKartlar.length === 0 ? (
+      {hata ? (
+        <View
+          style={{
+            paddingVertical: 28,
+            paddingHorizontal: 20,
+            borderRadius: 20,
+            borderWidth: 1,
+            borderColor: tema.hata,
+            backgroundColor: tema.kart,
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 10,
+            marginTop: 4,
+          }}
+        >
+          <Ionicons name="alert-circle-outline" size={28} color={tema.hata} />
+          <Text
+            style={{
+              fontSize: 13.5,
+              fontWeight: '600',
+              color: tema.metin,
+              textAlign: 'center',
+              lineHeight: 19,
+            }}
+          >
+            {hata}
+          </Text>
+          {onTekrarDene ? (
+            <TouchableOpacity
+              onPress={onTekrarDene}
+              style={[
+                styles.monokromHapButon,
+                { paddingHorizontal: 18, paddingVertical: 10, marginTop: 2 },
+              ]}
+            >
+              <Ionicons name="refresh-outline" size={16} color={tema.monokromButonYazi} />
+              <Text style={styles.monokromHapButonYazi}>Tekrar Dene</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      ) : gorunenKartlar.length === 0 ? (
         <View
           style={{
             paddingVertical: 34,

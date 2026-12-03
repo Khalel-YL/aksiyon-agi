@@ -118,6 +118,7 @@ export default function App() {
   const [yenileniyor, setYenileniyor] = useState(false);
   const [islemdekiKartId, setIslemdekiKartId] = useState<string | null>(null);
   const [durumNotu, setDurumNotu] = useState('');
+  const [veriYuklemeHatasi, setVeriYuklemeHatasi] = useState<string | null>(null);
 
   const [kullanici, setKullanici] = useState<KullaniciKaydi | null>(null);
   const [paneller, setPaneller] = useState<PanelGorunumu[]>([]);
@@ -197,6 +198,7 @@ export default function App() {
   }, []);
 
   const verileriYukle = useCallback(async (aktifKullanici: KullaniciKaydi) => {
+    setVeriYuklemeHatasi(null);
     const [anaVeri] = await Promise.all([
       kullaniciVerileriniGetir(aktifKullanici),
       bireyselVerileriYukle(),
@@ -207,6 +209,7 @@ export default function App() {
       panelEtiketHaritasi,
       kartListesi,
       hareketListesi,
+      kartHatasi,
     } = anaVeri;
 
     setPaneller(panelListesi);
@@ -220,11 +223,12 @@ export default function App() {
     setPanelEtiketleri(panelEtiketHaritasi);
     setKartlar(kartListesi);
     setHareketler(hareketListesi);
+    setVeriYuklemeHatasi(kartHatasi ?? null);
 
     if (panelListesi[0]?.id) {
       void zamanliTetikleyicileriTetikle(panelListesi[0].id);
     }
-  }, []);
+  }, [bireyselVerileriYukle]);
 
   const profiliHazirlaVeYukle = useCallback(
     async (authUserId: string, tel: string, ad: string) => {
@@ -498,6 +502,7 @@ export default function App() {
     setKisiselQrTarayiciAcik(false);
     setSeciliGizlilikBaglanti(null);
     setBekleyenKuyrukSayisi(0);
+    setVeriYuklemeHatasi(null);
     void kuyruguTemizle();
     setDurumNotu('');
   };
@@ -510,7 +515,9 @@ export default function App() {
       setBekleyenKuyrukSayisi(kuyrukSonuc.kalan);
       await verileriYukle(kullanici);
     } catch (e: any) {
-      setDurumNotu('Yenileme hatası: ' + (e?.message ?? String(e)));
+      const mesaj = e?.message ?? String(e);
+      setVeriYuklemeHatasi('Veriler yüklenemedi: ' + mesaj);
+      setDurumNotu('Yenileme hatası: ' + mesaj);
     } finally {
       setYenileniyor(false);
     }
@@ -946,6 +953,8 @@ export default function App() {
                 onModSifirla={() => setGorunumModu('tumu')}
                 izoleKartlar={izoleKartlar}
                 bekleyenDavetSayisi={bireyselBaglantilar.incomingPending.length}
+                hata={veriYuklemeHatasi}
+                onTekrarDene={() => void yenile()}
                 onIzoleKartAc={() => setIzoleKartModalAcik(true)}
                 onCemberAc={() => setCemberModalAcik(true)}
               />
@@ -960,6 +969,8 @@ export default function App() {
                 setSapkaFiltresi={setSapkaFiltresi}
                 tema={tema}
                 styles={styles}
+                hata={veriYuklemeHatasi}
+                onTekrarDene={() => void yenile()}
                 onYeniPanelAc={() => setYeniPanelModalAcik(true)}
                 onKodIleKatilAc={() => setKatilModalAcik(true)}
                 onPanelSec={(panelId) => {

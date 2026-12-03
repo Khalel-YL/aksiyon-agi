@@ -441,8 +441,18 @@ export function CoreModuleScreen({
         </View>
       ) : null}
 
-      {hataMesaji ? <Text style={s.hataYazi}>{hataMesaji}</Text> : null}
-      {bilgiMesaji ? <Text style={s.bilgiYazi}>{bilgiMesaji}</Text> : null}
+      {hataMesaji ? (
+        <View style={s.hataKutu}>
+          <Ionicons name="alert-circle-outline" size={16} color="#EF4444" />
+          <Text style={s.hataYazi}>{hataMesaji}</Text>
+        </View>
+      ) : null}
+      {bilgiMesaji ? (
+        <View style={s.bilgiKutu}>
+          <Ionicons name="information-circle-outline" size={16} color={tema.vurgu} />
+          <Text style={s.bilgiYazi}>{bilgiMesaji}</Text>
+        </View>
+      ) : null}
 
       {/* Bağlam Seçimi / Oluşturma */}
       {contexts.length === 0 ? (
@@ -564,31 +574,40 @@ export function CoreModuleScreen({
             value={sesliMetin}
             onChangeText={setSesliMetin}
           />
-          <View style={s.satirButonlar}>
-            <TextInput
-              style={[s.girdi, { flex: 1 }]}
-              placeholder="Tutar (₺)"
-              placeholderTextColor={tema.solukMetin}
-              keyboardType="numeric"
-              value={sesliKalemTutar}
-              onChangeText={setSesliKalemTutar}
-            />
-            <TextInput
-              style={[s.girdi, { flex: 1 }]}
-              placeholder="Tahmini Maliyet"
-              placeholderTextColor={tema.solukMetin}
-              keyboardType="numeric"
-              value={sesliMaliyet}
-              onChangeText={setSesliMaliyet}
-            />
-            <TextInput
-              style={[s.girdi, { flex: 1 }]}
-              placeholder="Eşik (₺)"
-              placeholderTextColor={tema.solukMetin}
-              keyboardType="numeric"
-              value={esikTutari}
-              onChangeText={setEsikTutari}
-            />
+          <View style={s.ucAlanSatir}>
+            <View style={s.ucAlanSutun}>
+              <Text style={s.alanUstEtiket}>Tutar (₺)</Text>
+              <TextInput
+                style={s.girdi}
+                placeholder="0"
+                placeholderTextColor={tema.solukMetin}
+                keyboardType="numeric"
+                value={sesliKalemTutar}
+                onChangeText={setSesliKalemTutar}
+              />
+            </View>
+            <View style={s.ucAlanSutun}>
+              <Text style={s.alanUstEtiket}>Tahmini Maliyet</Text>
+              <TextInput
+                style={s.girdi}
+                placeholder="0"
+                placeholderTextColor={tema.solukMetin}
+                keyboardType="numeric"
+                value={sesliMaliyet}
+                onChangeText={setSesliMaliyet}
+              />
+            </View>
+            <View style={s.ucAlanSutun}>
+              <Text style={s.alanUstEtiket}>Onay Eşiği (₺)</Text>
+              <TextInput
+                style={s.girdi}
+                placeholder="5000"
+                placeholderTextColor={tema.solukMetin}
+                keyboardType="numeric"
+                value={esikTutari}
+                onChangeText={setEsikTutari}
+              />
+            </View>
           </View>
           {sesliKalemTutar ? (
             <Text style={s.solukMetin}>
@@ -959,7 +978,7 @@ export function CoreModuleScreen({
 
 function createCoreStyles(tema: Tema) {
   return StyleSheet.create({
-    kapsayici: { gap: 12, paddingBottom: 24 },
+    kapsayici: { gap: 12, paddingTop: 4, paddingBottom: 140 },
     merkez: { padding: 32, alignItems: 'center', justifyContent: 'center' },
     uyariKart: {
       backgroundColor: tema.kart,
@@ -982,8 +1001,49 @@ function createCoreStyles(tema: Tema) {
     baslikSatir: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     metinBold: { color: tema.metin, fontSize: 14, fontWeight: '600', flex: 1 },
     solukMetin: { color: tema.solukMetin, fontSize: 12 },
-    hataYazi: { color: '#EF4444', fontSize: 13, fontWeight: '600' },
-    bilgiYazi: { color: tema.vurgu, fontSize: 13, fontWeight: '600' },
+    hataKutu: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      minHeight: 44,
+      flexShrink: 0,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      borderRadius: 12,
+      backgroundColor: 'rgba(239, 68, 68, 0.12)',
+      borderWidth: 1,
+      borderColor: 'rgba(239, 68, 68, 0.35)',
+    },
+    hataYazi: { color: '#EF4444', fontSize: 13, fontWeight: '600', flex: 1, lineHeight: 18 },
+    bilgiKutu: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      minHeight: 44,
+      flexShrink: 0,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      borderRadius: 12,
+      backgroundColor: tema.ikincilYuzey,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+    },
+    bilgiYazi: { color: tema.vurgu, fontSize: 13, fontWeight: '600', flex: 1, lineHeight: 18 },
+    ucAlanSatir: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    ucAlanSutun: {
+      flex: 1,
+      minWidth: 96,
+      gap: 4,
+    },
+    alanUstEtiket: {
+      color: tema.solukMetin,
+      fontSize: 11,
+      fontWeight: '600',
+    },
     baglamSerit: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     cip: {
       paddingHorizontal: 12,

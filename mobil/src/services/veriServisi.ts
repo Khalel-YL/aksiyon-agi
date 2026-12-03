@@ -318,33 +318,54 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
     }
   }
 
-  const { data: kartVerisi, error: kartHata } = await supabase
-    .from('kartlar')
-    .select(
-      'id, panel_id, gonderen_kullanici_id, hedef_kullanici_id, kalip, durum, baslik, aciklama, tutar, para_birimi, iban, alici_adi, banka_adi, vade_tarihi, odeme_aciklamasi, toplu_dagitim_id, acil_mi, olusturulma_tarihi, sablon_id, ust_kart_id, bagimli_kart_id, dis_baglanti_id, arketip, kapanis, mali_kritik, ortak_vitrin, hedef_miktar, tamamlanan_miktar, birim, onay_esik_yuzde, pasif_onay_bitis, ozel_alanlar, versiyon'
-    )
-    .order('olusturulma_tarihi', { ascending: false });
+  const [kartSonuc, hareketSonuc] = await Promise.allSettled([
+    supabase
+      .from('kartlar')
+      .select(
+        'id, panel_id, gonderen_kullanici_id, hedef_kullanici_id, kalip, durum, baslik, aciklama, tutar, para_birimi, iban, alici_adi, banka_adi, vade_tarihi, odeme_aciklamasi, toplu_dagitim_id, acil_mi, olusturulma_tarihi, sablon_id, ust_kart_id, bagimli_kart_id, dis_baglanti_id, arketip, kapanis, mali_kritik, ortak_vitrin, hedef_miktar, tamamlanan_miktar, birim, onay_esik_yuzde, pasif_onay_bitis, ozel_alanlar, versiyon'
+      )
+      .order('olusturulma_tarihi', { ascending: false }),
+    supabase
+      .from('kayit_hareketleri')
+      .select(
+        'id, kart_id, yapan_kullanici_id, aksiyon_etiketi, aciklama_notu, karsi_onay_durumu, olusturulma_tarihi'
+      )
+      .order('olusturulma_tarihi', { ascending: false })
+      .limit(100),
+  ]);
 
-  if (kartHata) throw new Error('Kartlar okunamadı: ' + kartHata.message);
+  let kartListesi: KartKaydi[] = [];
+  let kartHatasi: string | null = null;
+  if (kartSonuc.status === 'fulfilled') {
+    if (kartSonuc.value.error) {
+      kartHatasi = 'Kartlar yüklenemedi: ' + kartSonuc.value.error.message;
+      console.warn('[veriServisi] Kartlar okunamadı:', kartSonuc.value.error.message);
+    } else {
+      kartListesi = (kartSonuc.value.data ?? []) as KartKaydi[];
+    }
+  } else {
+    kartHatasi = 'Kartlar yüklenemedi.';
+    console.warn('[veriServisi] Kartlar sorgu istisnası:', kartSonuc.reason);
+  }
 
-  const { data: hareketVerisi, error: hareketHata } = await supabase
-    .from('kayit_hareketleri')
-    .select(
-      'id, kart_id, yapan_kullanici_id, aksiyon_etiketi, aciklama_notu, karsi_onay_durumu, olusturulma_tarihi'
-    )
-    .order('olusturulma_tarihi', { ascending: false })
-    .limit(100);
-
-  if (hareketHata) {
-    throw new Error('Hareket geçmişi okunamadı: ' + hareketHata.message);
+  let hareketListesi: HareketKaydi[] = [];
+  if (hareketSonuc.status === 'fulfilled') {
+    if (hareketSonuc.value.error) {
+      console.warn('[veriServisi] Hareket geçmişi okunamadı:', hareketSonuc.value.error.message);
+    } else {
+      hareketListesi = (hareketSonuc.value.data ?? []) as HareketKaydi[];
+    }
+  } else {
+    console.warn('[veriServisi] Hareket geçmişi istisnası:', hareketSonuc.reason);
   }
 
   return {
     panelListesi,
     adHaritasi,
     panelEtiketHaritasi,
-    kartListesi: (kartVerisi ?? []) as KartKaydi[],
-    hareketListesi: (hareketVerisi ?? []) as HareketKaydi[],
+    kartListesi,
+    hareketListesi,
+    kartHatasi,
   };
 }
 

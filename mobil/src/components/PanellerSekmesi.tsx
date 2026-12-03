@@ -28,6 +28,8 @@ interface PanellerSekmesiProps {
   setSapkaFiltresi: (filtre: SapkaFiltresi) => void;
   tema: Tema;
   styles: UygulamaStilleri;
+  hata?: string | null;
+  onTekrarDene?: () => void;
   onYeniPanelAc: () => void;
   onKodIleKatilAc: () => void;
   onPanelSec: (panelId: string) => void;
@@ -47,6 +49,8 @@ export function PanellerSekmesi({
   setSapkaFiltresi,
   tema,
   styles,
+  hata = null,
+  onTekrarDene,
   onYeniPanelAc,
   onKodIleKatilAc,
   onPanelSec,
@@ -283,6 +287,36 @@ export function PanellerSekmesi({
           );
         })}
       </ScrollView>
+
+      {hata && filtrelenmisPaneller.length === 0 ? (
+        <View
+          style={{
+            paddingVertical: 26,
+            paddingHorizontal: 18,
+            borderRadius: 18,
+            borderWidth: 1,
+            borderColor: tema.hata,
+            backgroundColor: tema.kart,
+            alignItems: 'center',
+            gap: 10,
+            marginBottom: 12,
+          }}
+        >
+          <Ionicons name="alert-circle-outline" size={26} color={tema.hata} />
+          <Text style={{ fontSize: 13.5, fontWeight: '600', color: tema.metin, textAlign: 'center' }}>
+            {hata}
+          </Text>
+          {onTekrarDene ? (
+            <TouchableOpacity
+              onPress={onTekrarDene}
+              style={[styles.monokromHapButon, { paddingHorizontal: 16, paddingVertical: 9 }]}
+            >
+              <Ionicons name="refresh-outline" size={15} color={tema.monokromButonYazi} />
+              <Text style={styles.monokromHapButonYazi}>Tekrar Dene</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      ) : null}
 
       {filtrelenmisPaneller.map((panel) => {
         const yildizMi = panel.bag_tipi === 'yildiz_panel';
