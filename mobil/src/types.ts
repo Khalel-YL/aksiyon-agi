@@ -102,6 +102,7 @@ export interface KartSablonu {
   panel_id: string | null;
   ad: string;
   kapsam?: GorunumModu | null;
+  ozel_akis?: boolean | null;
   arketip: ArketipTipi;
   varsayilan_kapanis: KapanisKurali;
   mali_kritik: boolean;

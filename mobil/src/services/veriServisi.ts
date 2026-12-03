@@ -911,7 +911,7 @@ export async function kartSablonlariniGetir(
   const { data, error } = await supabase
     .from('kart_sablonlari')
     .select(
-      'id, panel_id, ad, kapsam, arketip, varsayilan_kapanis, mali_kritik, alan_semasi, aktif'
+      'id, panel_id, ad, kapsam, ozel_akis, arketip, varsayilan_kapanis, mali_kritik, alan_semasi, aktif'
     )
     .eq('aktif', true)
     .or(`panel_id.is.null,panel_id.eq.${panelId}`)

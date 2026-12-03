@@ -55,14 +55,6 @@ import { BottomSheetKapsayici } from './BottomSheetKapsayici';
 const ARKETIP_VARSAYILAN_ALANLARI: Record<ArketipTipi, AlanSemasiAlani[]> = {
   surec_gorev: [
     {
-      anahtar: 'oncelik',
-      etiket: 'Öncelik',
-      tip: 'secim',
-      secenekler: ['Normal', 'Yüksek', 'Acil'],
-      varsayilan: 'Normal',
-      zorunlu: false,
-    },
-    {
       anahtar: 'hedef_tarih',
       etiket: 'Hedef Tarih',
       tip: 'tarih',
@@ -114,6 +106,39 @@ const ARKETIP_VARSAYILAN_ALANLARI: Record<ArketipTipi, AlanSemasiAlani[]> = {
     },
   ],
 };
+
+function gunEkleyerekIsoUret(gun: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + gun);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const g = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${g}`;
+}
+
+function ggAaYyyyOtomatikFormatla(ham: string): string {
+  const rakam = ham.replace(/\D/g, '').slice(0, 8);
+  if (rakam.length <= 2) return rakam;
+  if (rakam.length <= 4) return `${rakam.slice(0, 2)}.${rakam.slice(2)}`;
+  return `${rakam.slice(0, 2)}.${rakam.slice(2, 4)}.${rakam.slice(4)}`;
+}
+
+function ggAaYyyyToIso(metin: string): string {
+  const temiz = metin.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(temiz)) return temiz;
+  const parca = temiz.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+  if (parca) return `${parca[3]}-${parca[2]}-${parca[1]}`;
+  return temiz;
+}
+
+const HIZLI_TARIH_CIPLERI = [
+  { kod: 'yok', etiket: 'Tarih Yok', gun: null },
+  { kod: 'bugun', etiket: 'Bugün', gun: 0 },
+  { kod: 'yarin', etiket: 'Yarın', gun: 1 },
+  { kod: '3_gun', etiket: '3 Gün', gun: 3 },
+  { kod: '1_hafta', etiket: '1 Hafta', gun: 7 },
+  { kod: 'ozel', etiket: 'Özel', gun: null },
+] as const;
 
 export interface YeniKartGirdisi {
   panelId: string;
@@ -188,6 +213,8 @@ export function YeniKartModali({
   const [yeniOzet, setYeniOzet] = useState('');
   const [yeniTutar, setYeniTutar] = useState('');
   const [vadeTarihi, setVadeTarihi] = useState('');
+  const [ozelTarihModlari, setOzelTarihModlari] = useState<Record<string, boolean>>({});
+  const [vadeOzelTarihAcik, setVadeOzelTarihAcik] = useState(false);
   const [iban, setIban] = useState('');
   const [aliciAdi, setAliciAdi] = useState('');
   const [bankaAdi, setBankaAdi] = useState('');
@@ -213,6 +240,9 @@ export function YeniKartModali({
     seciliPanel?.bag_tipi === 'yildiz_panel' &&
     (seciliPanel.rol === 'katilimci' || seciliPanel.rol === 'uye');
 
+  const genelSablonlar = sablonlar.filter((s) => !s.ozel_akis);
+  const ozelAkisSablonlari = sablonlar.filter((s) => s.ozel_akis === true);
+
   const aktifPanelArketipleri = (
     seciliPanel?.aktif_arketipler && seciliPanel.aktif_arketipler.length > 0
       ? seciliPanel.aktif_arketipler
@@ -237,6 +267,8 @@ export function YeniKartModali({
     setYeniOzet('');
     setYeniTutar('');
     setVadeTarihi('');
+    setOzelTarihModlari({});
+    setVadeOzelTarihAcik(false);
     setIban('');
     setAliciAdi('');
     setBankaAdi('');
@@ -439,6 +471,8 @@ export function YeniKartModali({
     setYeniOzet('');
     setYeniTutar('');
     setVadeTarihi('');
+    setOzelTarihModlari({});
+    setVadeOzelTarihAcik(false);
     setAcilMi(false);
     setEkSeceneklerAcik(false);
     setIbanAlaniAcik(false);
@@ -493,7 +527,11 @@ export function YeniKartModali({
         const ham = ozelAlanDegerleri[alan.anahtar];
         if (ham !== undefined && ham !== null && String(ham).trim() !== '') {
           temizOzelAlanlar[alan.anahtar] =
-            alan.tip === 'sayi' ? Number(String(ham).replace(',', '.')) : String(ham).trim();
+            alan.tip === 'sayi'
+              ? Number(String(ham).replace(',', '.'))
+              : alan.tip === 'tarih'
+              ? ggAaYyyyToIso(String(ham))
+              : String(ham).trim();
         }
       }
 
@@ -522,7 +560,7 @@ export function YeniKartModali({
               seciliTopluUyeler.length > 0 ? seciliTopluUyeler : null,
             aciklama: yeniOzet.trim() || null,
             ozelAlanlar: temizOzelAlanlar,
-            vadeTarihi: finansAktifMi ? vadeTarihi.trim() || null : null,
+            vadeTarihi: finansAktifMi ? ggAaYyyyToIso(vadeTarihi) || null : null,
           });
           await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           const baslikKopya = yeniBaslik.trim();
@@ -586,9 +624,9 @@ export function YeniKartModali({
         setFormHatasi('TR IBAN 26 karakter olmalıdır (TR + 24 rakam).');
         return;
       }
-      const temizVade = vadeTarihi.trim();
+      const temizVade = ggAaYyyyToIso(vadeTarihi);
       if (temizVade && !/^\d{4}-\d{2}-\d{2}$/.test(temizVade)) {
-        setFormHatasi('Son ödeme tarihi YYYY-AA-GG formatında olmalıdır.');
+        setFormHatasi('Son ödeme tarihi GG.AA.YYYY formatında olmalıdır.');
         return;
       }
     }
@@ -608,7 +646,7 @@ export function YeniKartModali({
           paylasimTipi: 'esit',
           hedefKullaniciIdleri: seciliTopluUyeler,
           aciklama: yeniOzet.trim() || null,
-          vadeTarihi: vadeTarihi.trim() || null,
+          vadeTarihi: ggAaYyyyToIso(vadeTarihi) || null,
         });
         await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         const baslikKopya = yeniBaslik.trim();
@@ -631,6 +669,8 @@ export function YeniKartModali({
           temizStandartAlanlar[alan.anahtar] =
             alan.tip === 'sayi'
               ? Number(String(ham).replace(',', '.'))
+              : alan.tip === 'tarih'
+              ? ggAaYyyyToIso(String(ham))
               : String(ham).trim();
         }
       }
@@ -684,7 +724,11 @@ export function YeniKartModali({
         </TouchableOpacity>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={{ flexShrink: 1 }}
+        contentContainerStyle={{ paddingBottom: 12 }}
+        showsVerticalScrollIndicator={false}
+      >
         <Text style={styles.alanEtiketi}>
           {bireyselMi ? '1. Kişisel Alan' : '1. Panel'}
         </Text>
@@ -718,7 +762,7 @@ export function YeniKartModali({
           })}
         </ScrollView>
 
-        {sablonlar.length > 0 ? (
+        {!bireyselMi && genelSablonlar.length > 0 ? (
           <>
             <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>
               Hızlı Şablon (İsteğe Bağlı)
@@ -742,7 +786,7 @@ export function YeniKartModali({
                   Standart Kart
                 </Text>
               </TouchableOpacity>
-              {sablonlar.map((sablon) => {
+              {genelSablonlar.map((sablon) => {
                 const aktifMi = seciliSablon?.id === sablon.id;
                 return (
                   <TouchableOpacity
@@ -1041,7 +1085,76 @@ export function YeniKartModali({
                       {alan.etiket}
                       {alan.zorunlu ? ' *' : ''}
                     </Text>
-                    {alan.tip === 'secim' && alan.secenekler?.length ? (
+                    {alan.tip === 'tarih' ? (
+                      <>
+                        <View style={[styles.filtreSatir, { marginBottom: 8 }]}>
+                          {HIZLI_TARIH_CIPLERI.map((cip) => {
+                            const hedefIso =
+                              cip.kod === 'yok'
+                                ? ''
+                                : cip.gun !== null
+                                ? gunEkleyerekIsoUret(cip.gun)
+                                : '';
+                            const ozelAcik = Boolean(ozelTarihModlari[alan.anahtar]);
+                            const seciliMi =
+                              cip.kod === 'ozel'
+                                ? ozelAcik
+                                : !ozelAcik && deger === hedefIso;
+                            return (
+                              <TouchableOpacity
+                                key={cip.kod}
+                                style={[
+                                  styles.filtreHap,
+                                  seciliMi && styles.aktifFiltreHap,
+                                ]}
+                                onPress={() => {
+                                  if (cip.kod === 'ozel') {
+                                    setOzelTarihModlari((o) => ({
+                                      ...o,
+                                      [alan.anahtar]: true,
+                                    }));
+                                  } else {
+                                    setOzelTarihModlari((o) => ({
+                                      ...o,
+                                      [alan.anahtar]: false,
+                                    }));
+                                    setOzelAlanDegerleri((o) => ({
+                                      ...o,
+                                      [alan.anahtar]: hedefIso,
+                                    }));
+                                  }
+                                }}
+                              >
+                                <Text
+                                  style={[
+                                    styles.filtreYazi,
+                                    seciliMi && styles.aktifFiltreYazi,
+                                  ]}
+                                >
+                                  {cip.etiket}
+                                </Text>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
+                        {ozelTarihModlari[alan.anahtar] ? (
+                          <TextInput
+                            style={styles.girdi}
+                            value={deger}
+                            onChangeText={(m) => {
+                              setOzelAlanDegerleri((o) => ({
+                                ...o,
+                                [alan.anahtar]: ggAaYyyyOtomatikFormatla(m),
+                              }));
+                              if (formHatasi) setFormHatasi('');
+                            }}
+                            placeholder="GG.AA.YYYY"
+                            placeholderTextColor={tema.placeholder}
+                            keyboardType="numeric"
+                          />
+                        ) : null}
+                      </>
+                    ) : alan.tip === 'secim' && alan.secenekler?.length ? (
                       <View style={[styles.filtreSatir, { marginBottom: 8 }]}>
                         {alan.secenekler.map((secenek) => {
                           const seciliMi = deger === secenek;
@@ -1083,10 +1196,8 @@ export function YeniKartModali({
                           if (formHatasi) setFormHatasi('');
                         }}
                         placeholder={
-                          alan.tip === 'tarih'
-                            ? 'YYYY-AA-GG'
-                            : alan.tip === 'tarih_saat'
-                            ? 'YYYY-AA-GG SS:DD'
+                          alan.tip === 'tarih_saat'
+                            ? 'GG.AA.YYYY SS:DD'
                             : alan.tip === 'sayi'
                             ? 'Örn: 10'
                             : alan.etiket
@@ -1123,22 +1234,29 @@ export function YeniKartModali({
               Son Ödeme Tarihi (İsteğe Bağlı)
             </Text>
             <View style={[styles.filtreSatir, { marginBottom: 8 }]}>
-              {(
-                [
-                  ['3_gun', '+3 Gün'],
-                  ['7_gun', '+7 Gün'],
-                  ['ay_sonu', 'Ay Sonu'],
-                  ['vadesiz', 'Vadesiz'],
-                ] as const
-              ).map(([kod, etiket]) => {
+              {HIZLI_TARIH_CIPLERI.map((cip) => {
                 const hedefDeger =
-                  kod === 'vadesiz' ? '' : vadeHizliTarihUret(kod);
-                const seciliMi = vadeTarihi === hedefDeger;
+                  cip.kod === 'yok'
+                    ? ''
+                    : cip.gun !== null
+                    ? gunEkleyerekIsoUret(cip.gun)
+                    : '';
+                const seciliMi =
+                  cip.kod === 'ozel'
+                    ? vadeOzelTarihAcik
+                    : !vadeOzelTarihAcik && vadeTarihi === hedefDeger;
                 return (
                   <TouchableOpacity
-                    key={kod}
+                    key={cip.kod}
                     style={[styles.filtreHap, seciliMi && styles.aktifFiltreHap]}
-                    onPress={() => setVadeTarihi(hedefDeger)}
+                    onPress={() => {
+                      if (cip.kod === 'ozel') {
+                        setVadeOzelTarihAcik(true);
+                      } else {
+                        setVadeOzelTarihAcik(false);
+                        setVadeTarihi(hedefDeger);
+                      }
+                    }}
                   >
                     <Text
                       style={[
@@ -1146,19 +1264,22 @@ export function YeniKartModali({
                         seciliMi && styles.aktifFiltreYazi,
                       ]}
                     >
-                      {etiket}
+                      {cip.etiket}
                     </Text>
                   </TouchableOpacity>
                 );
               })}
             </View>
-            <TextInput
-              style={styles.girdi}
-              value={vadeTarihi}
-              onChangeText={setVadeTarihi}
-              placeholder="YYYY-AA-GG (örn: 2026-12-15)"
-              placeholderTextColor={tema.placeholder}
-            />
+            {vadeOzelTarihAcik ? (
+              <TextInput
+                style={styles.girdi}
+                value={vadeTarihi}
+                onChangeText={(m) => setVadeTarihi(ggAaYyyyOtomatikFormatla(m))}
+                placeholder="GG.AA.YYYY"
+                placeholderTextColor={tema.placeholder}
+                keyboardType="numeric"
+              />
+            ) : null}
 
             <TouchableOpacity
               onPress={() => setIbanAlaniAcik((o) => !o)}
@@ -1477,11 +1598,65 @@ export function YeniKartModali({
             </Text>
           ) : null}
         </View>
+
+        {!bireyselMi && ozelAkisSablonlari.length > 0 ? (
+          <View
+            style={{
+              borderRadius: 14,
+              borderWidth: 1,
+              borderColor: tema.sinir,
+              backgroundColor: tema.ikincilYuzey,
+              padding: 12,
+              marginBottom: 12,
+              gap: 8,
+            }}
+          >
+            <Text style={{ fontSize: 12.5, fontWeight: '700', color: tema.metin }}>
+              Özel Akışlar (Oylama, Vardiya, Toplu Dağıtım...)
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              overScrollMode="never"
+              contentContainerStyle={{ gap: 8 }}
+            >
+              {ozelAkisSablonlari.map((sablon) => {
+                const aktifMi = seciliSablon?.id === sablon.id;
+                return (
+                  <TouchableOpacity
+                    key={sablon.id}
+                    style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
+                    onPress={() => sablonSec(aktifMi ? null : sablon)}
+                  >
+                    <Text
+                      style={[
+                        styles.filtreYazi,
+                        aktifMi && styles.aktifFiltreYazi,
+                      ]}
+                    >
+                      {sablon.ad}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        ) : null}
           </>
         ) : null}
+      </ScrollView>
 
+      {/* Sabit Alt Alan (Sticky Footer) */}
+      <View
+        style={{
+          paddingTop: 10,
+          borderTopWidth: 1,
+          borderTopColor: tema.sinir,
+          gap: 8,
+        }}
+      >
         {formHatasi ? (
-          <Text style={styles.hataYazi}>{formHatasi}</Text>
+          <Text style={[styles.hataYazi, { marginTop: 0 }]}>{formHatasi}</Text>
         ) : null}
 
         {denetciMi ? (
@@ -1493,7 +1668,7 @@ export function YeniKartModali({
           </View>
         ) : (
           <TouchableOpacity
-            style={[styles.anaButon, yukleniyor && { opacity: 0.7 }]}
+            style={[styles.anaButon, { marginTop: 0 }, yukleniyor && { opacity: 0.7 }]}
             onPress={formuGonder}
             disabled={yukleniyor}
           >
@@ -1516,7 +1691,7 @@ export function YeniKartModali({
             </Text>
           </TouchableOpacity>
         )}
-      </ScrollView>
+      </View>
 
       <KvkkGorselModali
         acikMi={Boolean(duzenlenecekGorsel)}

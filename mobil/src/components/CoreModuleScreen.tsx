@@ -978,7 +978,7 @@ export function CoreModuleScreen({
 
 function createCoreStyles(tema: Tema) {
   return StyleSheet.create({
-    kapsayici: { gap: 12, paddingTop: 4, paddingBottom: 140 },
+    kapsayici: { gap: 12, paddingTop: 4, paddingBottom: 160 },
     merkez: { padding: 32, alignItems: 'center', justifyContent: 'center' },
     uyariKart: {
       backgroundColor: tema.kart,

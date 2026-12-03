@@ -71,7 +71,7 @@ export function createStyles(tema: Tema) {
     icerikKutu: {
       paddingHorizontal: 18,
       paddingTop: 6,
-      paddingBottom: 148,
+      paddingBottom: 160,
       gap: 14,
     },
     bilgiSeridi: {

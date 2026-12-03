@@ -108,7 +108,7 @@ import {
   telefonToDevEmail,
 } from './src/utils/helpers';
 
-const MOD_SIRASI: GorunumModu[] = ['kurumsal', 'bireysel'];
+const MOD_SIRASI: GorunumModu[] = ['bireysel', 'kurumsal'];
 
 export default function App() {
   const [telefon, setTelefon] = useState('+905000000000');
@@ -129,7 +129,7 @@ export default function App() {
   const [panelEtiketleri, setPanelEtiketleri] = useState<Record<string, string>>({});
 
   const [aktifSekme, setAktifSekme] = useState<SekmeAdi>('gelenler');
-  const [gorunumModu, setGorunumModu] = useState<GorunumModu>('kurumsal');
+  const [gorunumModu, setGorunumModu] = useState<GorunumModu>('bireysel');
   const [sapkaFiltresi, setSapkaFiltresi] = useState<SapkaFiltresi>('hepsi');
   const [kartYonFiltresi, setKartYonFiltresi] = useState<KartYonFiltresi>('tumu');
   const [seciliPanelFiltresi, setSeciliPanelFiltresi] = useState<string | null>(null);
@@ -473,7 +473,7 @@ export default function App() {
     setPanelEtiketleri({});
     setYeniPanelId('');
     setSeciliPanelFiltresi(null);
-    setGorunumModu('kurumsal');
+    setGorunumModu('bireysel');
     setSapkaFiltresi('hepsi');
     setKartYonFiltresi('tumu');
     setYeniKartAcikMi(false);

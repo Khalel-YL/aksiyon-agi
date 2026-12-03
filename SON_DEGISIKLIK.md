@@ -2,15 +2,21 @@
 
 ## Tarih ve Özet
 - **Tarih:** 2026-12-03
-- `mobil/src/components/KisiselOzetSekmesi.tsx` oluşturularak `bireysel` modda `Özet` sekmesi kurumsal `CoreModuleScreen`'den tamamen ayrıldı; kişisel kartlar, kişisel alanlar ve izole çember/bağlantı özeti sade biçimde gösterildi.
-- `App.tsx` içinde `CoreModuleScreen` yalnızca `gorunumModu === 'kurumsal'` iken render edilecek şekilde sınırlandı; üst başlıktaki sabit ayar ikonu (`settings-outline`) korundu (kod tabanında yüzen çark butonu bulunmadığı doğrulandı).
-- `YeniKartModali.tsx` içinde açılışta `modPanelleri` uyumu zorunlu hale getirildi ve `kartSablonlari` boş dönse bile seçili arketipe göre (`ARKETIP_VARSAYILAN_ALANLARI`) 2 dinamik alanın her zaman kullanılabilir olması sağlandı.
+- `App.tsx`, `theme.ts` ve `AltMenuDock.tsx` içinde varsayılan açılış modu `bireysel` (1. nokta sol, 2. nokta `kurumsal` sağ) olarak ayarlandı.
+- `AltMenuDock.tsx` içindeki köşeli kalkan butonu kaldırılarak yerine nefes alan dış parlama halkalı, aurora `LinearGradient` geçişli ve yaylanan 58x58 Siri tarzı yuvarlak Orb mod küresi eklendi.
+- `YeniKartModali.tsx` içinde `ozel_akis` şablonları `Ek Seçenekler` altına taşındı, çift "Acil" alanı kaldırıldı, manuel `YYYY-AA-GG` yerine hızlı tarih çipleri (`Tarih Yok`, `Bugün`, `Yarın`, `3 Gün`, `1 Hafta`, `Özel`) + `GG.AA.YYYY` formatlayıcı eklendi ve `Kartı Yayınla` butonu sabit (sticky) alt alana alındı.
+- `CoreModuleScreen.tsx` ve `styles.ts` alt boşlukları `paddingBottom: 160` olarak güncellendi.
 
 ## Doğrulama
 - `cd mobil; npx tsc --noEmit` komutu **0 hata** ile geçti.
 
 ## Değişen Dosyalar
-- `mobil/src/components/KisiselOzetSekmesi.tsx` (yeni)
-- `mobil/src/components/YeniKartModali.tsx` (güncellendi)
 - `mobil/App.tsx` (güncellendi)
+- `mobil/src/theme.ts` (güncellendi)
+- `mobil/src/types.ts` (güncellendi)
+- `mobil/src/styles.ts` (güncellendi)
+- `mobil/src/services/veriServisi.ts` (güncellendi)
+- `mobil/src/components/AltMenuDock.tsx` (güncellendi)
+- `mobil/src/components/YeniKartModali.tsx` (güncellendi)
+- `mobil/src/components/CoreModuleScreen.tsx` (güncellendi)
 - `SON_DEGISIKLIK.md` (güncellendi)

@@ -8,7 +8,13 @@ import { UygulamaStilleri } from '../styles';
 import { MOD_BILGILERI, Tema } from '../theme';
 import { GorunumModu, SekmeAdi } from '../types';
 
-const MOD_LISTESI: GorunumModu[] = ['kurumsal', 'bireysel'];
+// 1. nokta = Bireysel (sol), 2. nokta = Kurumsal (sağ)
+const MOD_LISTESI: GorunumModu[] = ['bireysel', 'kurumsal'];
+
+const ORB_GRADYAN: Record<GorunumModu, [string, string, string]> = {
+  bireysel: ['#FF4D8D', '#A855F7', '#38BDF8'],
+  kurumsal: ['#2563EB', '#06B6D4', '#6366F1'],
+};
 
 interface AltMenuDockProps {
   aktifSekme: SekmeAdi;
@@ -34,13 +40,48 @@ export function AltMenuDock({
   onYeniKartAc,
 }: AltMenuDockProps) {
   const modBilgi = MOD_BILGILERI[gorunumModu];
+  const orbRenkleri = ORB_GRADYAN[gorunumModu];
 
   const olcekAnim = useRef(new Animated.Value(1)).current;
-  const radiusAnim = useRef(new Animated.Value(modBilgi.hedefRadius)).current;
-  const halkaRadiusAnim = useRef(
-    new Animated.Value(modBilgi.hedefRadius + 4)
-  ).current;
+  const nabizOlcek = useRef(new Animated.Value(1)).current;
+  const nabizOpaklik = useRef(new Animated.Value(0.42)).current;
   const ilkRenderMi = useRef(true);
+
+  useEffect(() => {
+    const nefesDongusu = Animated.loop(
+      Animated.parallel([
+        Animated.sequence([
+          Animated.timing(nabizOlcek, {
+            toValue: 1.16,
+            duration: 2100,
+            useNativeDriver: true,
+          }),
+          Animated.timing(nabizOlcek, {
+            toValue: 1,
+            duration: 2100,
+            useNativeDriver: true,
+          }),
+        ]),
+        Animated.sequence([
+          Animated.timing(nabizOpaklik, {
+            toValue: 0.16,
+            duration: 2100,
+            useNativeDriver: true,
+          }),
+          Animated.timing(nabizOpaklik, {
+            toValue: 0.45,
+            duration: 2100,
+            useNativeDriver: true,
+          }),
+        ]),
+      ])
+    );
+
+    nefesDongusu.start();
+    return () => {
+      nefesDongusu.stop();
+    };
+  }, [nabizOlcek, nabizOpaklik]);
 
   useEffect(() => {
     if (ilkRenderMi.current) {
@@ -48,29 +89,14 @@ export function AltMenuDock({
       return;
     }
 
-    olcekAnim.setValue(0.86);
-
-    Animated.parallel([
-      Animated.spring(olcekAnim, {
-        toValue: 1,
-        friction: 5,
-        tension: 165,
-        useNativeDriver: true,
-      }),
-      Animated.spring(radiusAnim, {
-        toValue: modBilgi.hedefRadius,
-        friction: 6,
-        tension: 140,
-        useNativeDriver: false,
-      }),
-      Animated.spring(halkaRadiusAnim, {
-        toValue: modBilgi.hedefRadius + 4,
-        friction: 6,
-        tension: 140,
-        useNativeDriver: false,
-      }),
-    ]).start();
-  }, [gorunumModu, modBilgi.hedefRadius, olcekAnim, radiusAnim, halkaRadiusAnim]);
+    olcekAnim.setValue(0.84);
+    Animated.spring(olcekAnim, {
+      toValue: 1,
+      friction: 5,
+      tension: 170,
+      useNativeDriver: true,
+    }).start();
+  }, [gorunumModu, olcekAnim]);
 
   const modButonunaBasildi = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -124,59 +150,101 @@ export function AltMenuDock({
         </View>
 
         <View style={styles.dockOnKatman} collapsable={false}>
-          {gorunumModu === 'kurumsal'
-            ? sekmeOgesi('ozet', 'Özet', 'pie-chart', 'pie-chart-outline')
-            : sekmeOgesi('gelenler', 'Akış', 'layers', 'layers-outline')}
-          {gorunumModu === 'kurumsal'
-            ? sekmeOgesi('paneller', 'Paneller', 'grid', 'grid-outline')
-            : sekmeOgesi('ozet', 'Özet', 'pie-chart', 'pie-chart-outline')}
+          {sekmeOgesi('gelenler', 'Akış', 'layers', 'layers-outline')}
+          {sekmeOgesi('ozet', 'Özet', 'pie-chart', 'pie-chart-outline')}
 
+          {/* Siri Tarzı Yuvarlak Modern Orb Mod Geçiş Küresi */}
           <View style={styles.dockOrtaYuva} collapsable={false}>
-            <Animated.View style={{ transform: [{ scale: olcekAnim }] }}>
+            <View
+              style={{
+                marginTop: -24,
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: 66,
+                height: 66,
+              }}
+            >
+              {/* Dış katman: Yumuşak nefes alan parlama halkası */}
               <Animated.View
-                style={[
-                  styles.cekirdekCamHalka,
-                  { borderRadius: halkaRadiusAnim },
-                ]}
-              >
+                pointerEvents="none"
+                style={{
+                  position: 'absolute',
+                  width: 64,
+                  height: 64,
+                  borderRadius: 32,
+                  backgroundColor: orbRenkleri[0],
+                  opacity: nabizOpaklik,
+                  transform: [{ scale: nabizOlcek }],
+                }}
+              />
+
+              <Animated.View style={{ transform: [{ scale: olcekAnim }] }}>
                 <TouchableOpacity
                   activeOpacity={0.86}
                   onPress={modButonunaBasildi}
+                  style={{
+                    width: 58,
+                    height: 58,
+                    borderRadius: 29,
+                    overflow: 'hidden',
+                    shadowColor: orbRenkleri[1],
+                    shadowOffset: { width: 0, height: 6 },
+                    shadowOpacity: 0.45,
+                    shadowRadius: 12,
+                    elevation: 12,
+                  }}
                 >
-                  <Animated.View
-                    style={[
-                      styles.cekirdekButon,
-                      { borderRadius: radiusAnim },
-                    ]}
+                  {/* Orta katman: Çok renkli canlı aurora küre */}
+                  <LinearGradient
+                    colors={orbRenkleri}
+                    start={{ x: 0.1, y: 0.05 }}
+                    end={{ x: 0.9, y: 0.95 }}
+                    style={{
+                      width: 58,
+                      height: 58,
+                      borderRadius: 29,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
                   >
-                    <LinearGradient
-                      colors={tema.vurguGradient}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 1 }}
+                    {/* İç katman: Yarı saydam ince cam parlama halkası ve üst yansıma */}
+                    <View
+                      pointerEvents="none"
                       style={{
-                        width: '100%',
-                        height: '100%',
-                        alignItems: 'center',
-                        justifyContent: 'center',
+                        position: 'absolute',
+                        top: 1.5,
+                        left: 1.5,
+                        right: 1.5,
+                        bottom: 1.5,
+                        borderRadius: 28,
+                        borderWidth: 1.2,
+                        borderColor: 'rgba(255, 255, 255, 0.28)',
                       }}
-                    >
-                      <LinearGradient
-                        colors={[
-                          'rgba(255,255,255,0.24)',
-                          'rgba(255,255,255,0)',
-                        ]}
-                        style={styles.cekirdekUstParlama}
-                      />
-                      <Ionicons
-                        name={modBilgi.ikon}
-                        size={24}
-                        color={tema.cekirdekIkonRenk}
-                      />
-                    </LinearGradient>
-                  </Animated.View>
+                    />
+                    <LinearGradient
+                      pointerEvents="none"
+                      colors={[
+                        'rgba(255, 255, 255, 0.36)',
+                        'rgba(255, 255, 255, 0)',
+                      ]}
+                      style={{
+                        position: 'absolute',
+                        top: 2,
+                        left: 10,
+                        right: 10,
+                        height: 20,
+                        borderRadius: 14,
+                      }}
+                    />
+                    <Ionicons
+                      name={modBilgi.ikon}
+                      size={24}
+                      color="#FFFFFF"
+                    />
+                  </LinearGradient>
                 </TouchableOpacity>
               </Animated.View>
-            </Animated.View>
+            </View>
 
             <Text style={[styles.kureAltEtiket, { color: tema.vurgu }]}>
               {modBilgi.kisaEtiket}
@@ -201,11 +269,7 @@ export function AltMenuDock({
             </View>
           </View>
 
-          {gorunumModu === 'bireysel'
-            ? sekmeOgesi('gecmis', 'Geçmiş', 'time', 'time-outline')
-            : gorunumModu === 'kurumsal'
-            ? sekmeOgesi('gelenler', 'Akış', 'layers', 'layers-outline')
-            : sekmeOgesi('paneller', 'Paneller', 'grid', 'grid-outline')}
+          {sekmeOgesi('paneller', 'Paneller', 'grid', 'grid-outline')}
 
           {!yazmaKapaliMi ? (
             <TouchableOpacity

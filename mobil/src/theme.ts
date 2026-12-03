@@ -14,37 +14,37 @@ export interface ModStilBilgisi {
   yumusakKoyu: string;
   kisaEtiket: string;
   baslikEtiket: string;
-  ikon: 'aperture-outline' | 'person' | 'shield-checkmark';
+  ikon: 'person-outline' | 'briefcase-outline';
 }
 
 export const MOD_BILGILERI: Record<GorunumModu, ModStilBilgisi> = {
   bireysel: {
-    anaKoyu: '#FF385C',
-    anaAcik: '#FF385C',
-    gradientKoyu: ['#FF385C', '#E01948'],
-    gradientAcik: ['#FF385C', '#E01948'],
+    anaKoyu: '#FF4D8D',
+    anaAcik: '#FF4D8D',
+    gradientKoyu: ['#FF4D8D', '#A855F7'],
+    gradientAcik: ['#FF4D8D', '#A855F7'],
     ikonRenkKoyu: '#FFFFFF',
     ikonRenkAcik: '#FFFFFF',
-    hedefRadius: 28,
-    yumusakAcik: 'rgba(255, 56, 92, 0.10)',
-    yumusakKoyu: 'rgba(255, 56, 92, 0.18)',
+    hedefRadius: 29,
+    yumusakAcik: 'rgba(255, 77, 141, 0.12)',
+    yumusakKoyu: 'rgba(255, 77, 141, 0.20)',
     kisaEtiket: 'Bireysel',
     baslikEtiket: 'Bireysel',
-    ikon: 'person',
+    ikon: 'person-outline',
   },
   kurumsal: {
-    anaKoyu: '#3E6AE1',
-    anaAcik: '#3E6AE1',
-    gradientKoyu: ['#3E6AE1', '#2447B2'],
-    gradientAcik: ['#3E6AE1', '#2447B2'],
+    anaKoyu: '#2563EB',
+    anaAcik: '#2563EB',
+    gradientKoyu: ['#2563EB', '#06B6D4'],
+    gradientAcik: ['#2563EB', '#06B6D4'],
     ikonRenkKoyu: '#FFFFFF',
     ikonRenkAcik: '#FFFFFF',
-    hedefRadius: 15,
-    yumusakAcik: 'rgba(62, 106, 225, 0.10)',
-    yumusakKoyu: 'rgba(62, 106, 225, 0.20)',
+    hedefRadius: 29,
+    yumusakAcik: 'rgba(37, 99, 235, 0.12)',
+    yumusakKoyu: 'rgba(37, 99, 235, 0.20)',
     kisaEtiket: 'Kurumsal',
     baslikEtiket: 'Kurumsal',
-    ikon: 'shield-checkmark',
+    ikon: 'briefcase-outline',
   },
 };
 
@@ -121,7 +121,7 @@ export interface Tema {
   hataYumusak: string;
 }
 
-export function temaOlustur(koyuMu: boolean, mod: GorunumModu = 'kurumsal'): Tema {
+export function temaOlustur(koyuMu: boolean, mod: GorunumModu = 'bireysel'): Tema {
   const modBilgi = MOD_BILGILERI[mod];
   if (koyuMu) {
     return {
@@ -192,7 +192,7 @@ export function temaOlustur(koyuMu: boolean, mod: GorunumModu = 'kurumsal'): Tem
   };
 }
 
-export function useUygulamaTemasi(mod: GorunumModu = 'kurumsal'): Tema {
+export function useUygulamaTemasi(mod: GorunumModu = 'bireysel'): Tema {
   const sistemSemasi = useColorScheme();
   const koyuMu = sistemSemasi === 'dark';
   return useMemo(() => temaOlustur(koyuMu, mod), [koyuMu, mod]);
