@@ -65,10 +65,17 @@ export function validateLockTransition(
     };
   }
 
-  if (record.amount < 0 || Number.isNaN(record.amount)) {
+  if (!record.title || !record.title.trim()) {
     return {
       allowed: false,
-      reason: 'Geçerli bir tutar girilmeden kayıt kilitlenemez.',
+      reason: 'Başlığı boş olan bir kayıt kilitlenemez.',
+    };
+  }
+
+  if (record.amount <= 0 || Number.isNaN(record.amount)) {
+    return {
+      allowed: false,
+      reason: 'Tutarı 0 veya altında olan bir kayıt kilitlenemez.',
     };
   }
 
@@ -97,10 +104,10 @@ export function validateRevisionCreation(
     };
   }
 
-  if (revisionAmount < 0 || Number.isNaN(revisionAmount)) {
+  if (revisionAmount <= 0 || Number.isNaN(revisionAmount)) {
     return {
       allowed: false,
-      reason: 'Revizyon tutarı sıfırdan küçük olamaz.',
+      reason: "Revizyon tutarı 0'dan büyük olmalıdır.",
     };
   }
 
@@ -108,13 +115,36 @@ export function validateRevisionCreation(
 }
 
 /**
+ * Bir ana kayda bağlı onaylı (locked) revizyon tutarlarının toplamını hesaplar.
+ */
+export function computeApprovedRevisionTotal(
+  parentRecordId: string,
+  records: CoreRecord[]
+): number {
+  return records
+    .filter(
+      (r) =>
+        r.parent_record_id === parentRecordId &&
+        r.record_kind === 'revision' &&
+        r.lock_status === 'locked'
+    )
+    .reduce((sum, r) => sum + Math.max(0, Number(r.amount) || 0), 0);
+}
+
+/**
  * Tahsilat durumunu iş kilidinden bağımsız olarak doğrular.
+ * Tahsil edilen tutar, kayıt + onaylı revizyon toplamını aşamaz.
  */
 export function validateCollectionTransition(
   record: CoreRecord,
   nextStatus: CollectionStatus,
-  collectedAmount: number
+  collectedAmount: number,
+  approvedRevisionTotal = 0
 ): StateValidationResult {
+  const effectiveTotal =
+    Math.max(0, Number(record.amount) || 0) +
+    Math.max(0, Number(approvedRevisionTotal) || 0);
+
   if (collectedAmount < 0 || Number.isNaN(collectedAmount)) {
     return {
       allowed: false,
@@ -122,10 +152,10 @@ export function validateCollectionTransition(
     };
   }
 
-  if (collectedAmount > record.amount) {
+  if (collectedAmount > effectiveTotal) {
     return {
       allowed: false,
-      reason: 'Tahsil edilen tutar toplam kayıt tutarını aşamaz.',
+      reason: 'Tahsil edilen tutar kayıt ve onaylı revizyon toplamını aşamaz.',
     };
   }
 
@@ -136,17 +166,17 @@ export function validateCollectionTransition(
     };
   }
 
-  if (nextStatus === 'partial' && (collectedAmount <= 0 || collectedAmount >= record.amount)) {
+  if (nextStatus === 'partial' && (collectedAmount <= 0 || collectedAmount >= effectiveTotal)) {
     return {
       allowed: false,
-      reason: 'Kısmi (partial) tahsilatta tutar 0 ile toplam tutar arasında olmalıdır.',
+      reason: 'Kısmi (partial) tahsilatta tutar 0 ile kayıt + onaylı revizyon toplamı arasında olmalıdır.',
     };
   }
 
-  if (nextStatus === 'paid' && collectedAmount !== record.amount) {
+  if (nextStatus === 'paid' && collectedAmount !== effectiveTotal) {
     return {
       allowed: false,
-      reason: 'Tamamlanan (paid) tahsilatta tahsil edilen tutar toplam tutara eşit olmalıdır.',
+      reason: 'Tamamlanan (paid) tahsilatta tutar kayıt + onaylı revizyon toplamına eşit olmalıdır.',
     };
   }
 

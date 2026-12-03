@@ -44,6 +44,7 @@ import {
   VoiceDraftItem,
 } from '../types/coreTypes';
 import {
+  computeApprovedRevisionTotal,
   computeCoreSummary,
   shouldShowHierarchy,
 } from '../utils/coreStateMachine';
@@ -276,11 +277,13 @@ export function CoreModuleScreen({
     record: CoreRecord,
     yeniDurum: CollectionStatus
   ) => {
+    const onayliRevizyonToplami = computeApprovedRevisionTotal(record.id, records);
+    const etkinToplam = (Number(record.amount) || 0) + onayliRevizyonToplami;
     const yeniTutar =
       yeniDurum === 'paid'
-        ? record.amount
+        ? etkinToplam
         : yeniDurum === 'partial'
-        ? Math.round((record.amount / 2) * 100) / 100
+        ? Math.round((etkinToplam / 2) * 100) / 100
         : 0;
 
     setIslemde(true);
@@ -290,6 +293,7 @@ export function CoreModuleScreen({
         record,
         nextStatus: yeniDurum,
         collectedAmount: yeniTutar,
+        approvedRevisionTotal: onayliRevizyonToplami,
       });
       setBilgiMesaji('Tahsilat durumu iş kilidinden bağımsız güncellendi.');
       await verileriYukle();
@@ -382,6 +386,9 @@ export function CoreModuleScreen({
         }
         await updateScheduleThreshold({ ruleId: rule.id, observedNumeric: km });
       } else if (rule.rule_type === 'interval_days') {
+        if (ham && !/^\d{4}-\d{2}-\d{2}$/.test(ham)) {
+          throw new Error('Tarihi YYYY-AA-GG formatında girin veya boş bırakın.');
+        }
         const tarih = ham || new Date().toISOString().slice(0, 10);
         await updateScheduleThreshold({ ruleId: rule.id, observedDate: tarih });
       } else {

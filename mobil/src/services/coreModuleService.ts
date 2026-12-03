@@ -281,11 +281,13 @@ export async function updateCollectionStatus(params: {
   record: CoreRecord;
   nextStatus: CollectionStatus;
   collectedAmount: number;
+  approvedRevisionTotal?: number;
 }): Promise<CoreRecord> {
   const check = validateCollectionTransition(
     params.record,
     params.nextStatus,
-    params.collectedAmount
+    params.collectedAmount,
+    params.approvedRevisionTotal ?? 0
   );
   if (!check.allowed) {
     throw new Error(check.reason || 'Tahsilat güncellenemez.');

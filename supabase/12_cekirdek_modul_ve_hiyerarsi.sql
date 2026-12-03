@@ -62,8 +62,7 @@ CREATE TABLE IF NOT EXISTS public.core_records (
   CONSTRAINT chk_revision_requires_parent CHECK (
     (record_kind = 'revision' AND parent_record_id IS NOT NULL)
     OR (record_kind <> 'revision' AND parent_record_id IS NULL)
-  ),
-  CONSTRAINT chk_collected_within_amount CHECK (collected_amount <= amount)
+  )
 );
 
 CREATE INDEX IF NOT EXISTS idx_core_records_context ON public.core_records(context_id);
@@ -361,6 +360,10 @@ BEGIN
     RETURN v_record;
   END IF;
 
+  IF v_record.amount <= 0 OR char_length(trim(v_record.title)) = 0 THEN
+    RAISE EXCEPTION 'Tutar 0 veya altında olan ya da başlığı boş kayıt kilitlenemez.';
+  END IF;
+
   UPDATE public.core_records
   SET lock_status = 'locked',
       locked_at = now(),
@@ -416,6 +419,10 @@ BEGIN
     RAISE EXCEPTION 'Yalnızca kilitli (locked) kayıtlar için revizyon açılabilir.';
   END IF;
 
+  IF p_amount <= 0 OR char_length(trim(COALESCE(p_title, ''))) = 0 THEN
+    RAISE EXCEPTION 'Revizyon başlığı boş olamaz ve tutar 0''dan büyük olmalıdır.';
+  END IF;
+
   INSERT INTO public.core_records (
     context_id,
     created_by,
@@ -469,6 +476,7 @@ DECLARE
   v_user_id UUID := public.aktif_kullanici_id();
   v_record public.core_records;
   v_updated public.core_records;
+  v_effective_total NUMERIC(14, 2);
 BEGIN
   IF v_user_id IS NULL THEN
     RAISE EXCEPTION 'Oturum bulunamadı.';
@@ -489,8 +497,15 @@ BEGIN
     RAISE EXCEPTION 'Kayıt bulunamadı veya yetkiniz yok.';
   END IF;
 
-  IF p_collected_amount < 0 OR p_collected_amount > v_record.amount THEN
-    RAISE EXCEPTION 'Tahsil edilen tutar 0 ile kayıt tutarı arasında olmalıdır.';
+  SELECT v_record.amount + COALESCE(SUM(rev.amount), 0)
+  INTO v_effective_total
+  FROM public.core_records rev
+  WHERE rev.parent_record_id = v_record.id
+    AND rev.record_kind = 'revision'
+    AND rev.lock_status = 'locked';
+
+  IF p_collected_amount < 0 OR p_collected_amount > v_effective_total THEN
+    RAISE EXCEPTION 'Tahsil edilen tutar 0 ile kayıt + onaylı revizyon toplamı (%) arasında olmalıdır.', v_effective_total;
   END IF;
 
   UPDATE public.core_records

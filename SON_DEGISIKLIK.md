@@ -2,17 +2,17 @@
 
 ## Tarih ve Özet
 - **Tarih:** 2026-12-03
-- `core_schedule_rules` tablosu ve `cekirdek_esik_guncelle` RPC'si (`supabase/13_sektorel_esik_ve_mali_takvim.sql`) `target_value`, `step_delta` ve `last_observed_value` alanlarıyla tam uyumlu hale getirildi.
-- `coreTypes.ts` ve `coreModuleService.ts` yeni eşik alanlarıyla senkronize edildi.
-- `CoreModuleScreen.tsx` içine ayrı mağaza modu açmadan bağlam içi tek dokunuşluk **Hızlı Kalem** çipleri (`Aidat`, `Bakım / Onarım`, `Malzeme / Montaj`, `Danışmanlık`) ve sade %20 çekirdek akışı eklendi.
-- Tek adımlı KVKK onayı, kilitli kayıt + `parent_record_id` revizyonu, tahsilat ayrımı ve `micro` ölçekte hiyerarşi gizleme kuralları korundu.
+- 6. adım uç durum korumaları tamamlandı: Tutar <= 0 veya boş başlık ile taslak/revizyon kilitlenmesi hem `coreStateMachine.ts` hem de `supabase/12_cekirdek_modul_ve_hiyerarsi.sql` RPC'lerinde engellendi.
+- Tahsil edilen tutarın kayıt + onaylı (`locked`) revizyon toplamını aşmaması için `computeApprovedRevisionTotal` ve `cekirdek_tahsilat_guncelle` üst sınır kontrolü eklendi.
+- `interval_days` tarih güncellemesinde geçersiz format girişine karşı mevcut eşiği koruyan doğrulama eklendi.
+- `micro` ölçekte hiyerarşi gizliliği, kilitli kayıt değişmezliği ve %20 sade arayüz korundu.
 
 ## Doğrulama
 - `cd mobil; npx tsc --noEmit` komutu **0 hata** ile geçti.
 
 ## Değişen Dosyalar
-- `supabase/13_sektorel_esik_ve_mali_takvim.sql` (güncellendi)
-- `mobil/src/types/coreTypes.ts` (güncellendi)
+- `supabase/12_cekirdek_modul_ve_hiyerarsi.sql` (güncellendi)
+- `mobil/src/utils/coreStateMachine.ts` (güncellendi)
 - `mobil/src/services/coreModuleService.ts` (güncellendi)
 - `mobil/src/components/CoreModuleScreen.tsx` (güncellendi)
 - `SON_DEGISIKLIK.md` (güncellendi)
