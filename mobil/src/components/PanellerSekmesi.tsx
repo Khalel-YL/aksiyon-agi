@@ -8,8 +8,6 @@ import {
   GorunumModu,
   KartKaydi,
   PanelGorunumu,
-  SAPKA_ETIKETLERI,
-  SAPKA_SECENEKLERI,
   SapkaFiltresi,
 } from '../types';
 import {
@@ -65,23 +63,7 @@ export function PanellerSekmesi({
     null
   );
 
-  const filtrelenmisPaneller = useMemo(() => {
-    if (sapkaFiltresi === 'hepsi') return paneller;
-    const seciliOnEk = SAPKA_SECENEKLERI.find(
-      (s) => s.deger === sapkaFiltresi
-    )?.onEk;
-    return paneller.filter((p) => {
-      if (p.sapka_etiketi === sapkaFiltresi) return true;
-      if (
-        seciliOnEk &&
-        !SAPKA_ETIKETLERI[p.sapka_etiketi] &&
-        p.panel_kodu.toUpperCase().startsWith(`${seciliOnEk}-`)
-      ) {
-        return true;
-      }
-      return false;
-    });
-  }, [paneller, sapkaFiltresi]);
+  const filtrelenmisPaneller = paneller;
 
   const panelAcikKartSayisi = (panelId: string) =>
     kartlar.filter(
@@ -199,15 +181,13 @@ export function PanellerSekmesi({
         </View>
         <Text style={styles.bosModBaslik}>
           {gorunumModu === 'kurumsal'
-            ? 'Kurumsal Yıldız Panelin Henüz Yok'
-            : gorunumModu === 'bireysel'
-            ? 'Bireysel Ortak Havuzun Henüz Yok'
-            : 'Henüz Bir Panelin Yok'}
+            ? 'Kurumsal Panelin Henüz Yok'
+            : 'Kişisel Alanın Henüz Yok'}
         </Text>
         <Text style={styles.bosModAciklama}>
           {gorunumModu === 'kurumsal'
-            ? 'Üyelerin birbirini görmediği, daire/müşteri etiketli Yıldız Paneli hemen kurabilir veya davet koduyla katılabilirsin.'
-            : 'İlk panelini kurarak aksiyon kartları paylaşmaya başla ya da davet QR/koduyla mevcut bir panele katıl.'}
+            ? 'Kurumsal operasyon ve ekip takibi için ilk panelini kurabilir veya davet koduyla katılabilirsin.'
+            : 'Kişisel işlerini ve günlük takiplerini yönetmek için ilk kişisel alanını hemen açabilirsin.'}
         </Text>
         <View style={styles.bosModButonSatir}>
           <TouchableOpacity style={styles.anaButon} onPress={onYeniPanelAc}>
@@ -216,17 +196,19 @@ export function PanellerSekmesi({
               size={18}
               color={tema.monokromButonYazi}
             />
-            <Text style={styles.anaButonYazi}>İlk Panelini Kur</Text>
+            <Text style={styles.anaButonYazi}>
+              {gorunumModu === 'kurumsal' ? 'Kurumsal Panel Kur' : 'Kişisel Alan Kur'}
+            </Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.ikincilButon} onPress={onKodIleKatilAc}>
             <Ionicons name="qr-code-outline" size={16} color={tema.metin} />
             <Text style={styles.ikincilButonYazi}>QR / Kod ile Katıl</Text>
           </TouchableOpacity>
-          {gorunumModu !== 'tumu' ? (
-            <TouchableOpacity style={styles.ikincilButon} onPress={onModSifirla}>
-              <Text style={styles.ikincilButonYazi}>Tümünü Göster</Text>
-            </TouchableOpacity>
-          ) : null}
+          <TouchableOpacity style={styles.ikincilButon} onPress={onModSifirla}>
+            <Text style={styles.ikincilButonYazi}>
+              {gorunumModu === 'kurumsal' ? 'Bireysele Geç' : 'Kurumsala Geç'}
+            </Text>
+          </TouchableOpacity>
         </View>
       </View>
     );
@@ -255,38 +237,6 @@ export function PanellerSekmesi({
           <Text style={styles.panelAksiyonIkincilYazi}>QR / Kod ile Katıl</Text>
         </TouchableOpacity>
       </View>
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        overScrollMode="never"
-        style={styles.yatayFiltreScroll}
-        contentContainerStyle={styles.yatayFiltreIcerik}
-      >
-        {(
-          [
-            ['hepsi', 'Tümü'],
-            ['ev_aile', 'Ev / Aile'],
-            ['is_mesai', 'İş / Mesai'],
-            ['gunluk_hayat', 'Günlük'],
-          ] as const
-        ).map(([deger, etiket]) => {
-          const aktifMi = sapkaFiltresi === deger;
-          return (
-            <TouchableOpacity
-              key={deger}
-              style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
-              onPress={() => setSapkaFiltresi(deger)}
-            >
-              <Text
-                style={[styles.filtreYazi, aktifMi && styles.aktifFiltreYazi]}
-              >
-                {etiket}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
 
       {hata && filtrelenmisPaneller.length === 0 ? (
         <View

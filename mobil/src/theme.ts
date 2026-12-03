@@ -18,20 +18,6 @@ export interface ModStilBilgisi {
 }
 
 export const MOD_BILGILERI: Record<GorunumModu, ModStilBilgisi> = {
-  tumu: {
-    anaKoyu: '#FFFFFF',
-    anaAcik: '#171A20',
-    gradientKoyu: ['#FFFFFF', '#D4D8E2'],
-    gradientAcik: ['#171A20', '#2C313A'],
-    ikonRenkKoyu: '#0B0D12',
-    ikonRenkAcik: '#FFFFFF',
-    hedefRadius: 20,
-    yumusakAcik: 'rgba(23, 26, 32, 0.08)',
-    yumusakKoyu: 'rgba(255, 255, 255, 0.14)',
-    kisaEtiket: 'Tümü',
-    baslikEtiket: 'Tüm Ağ',
-    ikon: 'aperture-outline',
-  },
   bireysel: {
     anaKoyu: '#FF385C',
     anaAcik: '#FF385C',
@@ -135,7 +121,7 @@ export interface Tema {
   hataYumusak: string;
 }
 
-export function temaOlustur(koyuMu: boolean, mod: GorunumModu = 'tumu'): Tema {
+export function temaOlustur(koyuMu: boolean, mod: GorunumModu = 'kurumsal'): Tema {
   const modBilgi = MOD_BILGILERI[mod];
   if (koyuMu) {
     return {
@@ -206,7 +192,7 @@ export function temaOlustur(koyuMu: boolean, mod: GorunumModu = 'tumu'): Tema {
   };
 }
 
-export function useUygulamaTemasi(mod: GorunumModu = 'tumu'): Tema {
+export function useUygulamaTemasi(mod: GorunumModu = 'kurumsal'): Tema {
   const sistemSemasi = useColorScheme();
   const koyuMu = sistemSemasi === 'dark';
   return useMemo(() => temaOlustur(koyuMu, mod), [koyuMu, mod]);

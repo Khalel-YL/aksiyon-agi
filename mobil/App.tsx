@@ -107,7 +107,7 @@ import {
   telefonToDevEmail,
 } from './src/utils/helpers';
 
-const MOD_SIRASI: GorunumModu[] = ['tumu', 'bireysel', 'kurumsal'];
+const MOD_SIRASI: GorunumModu[] = ['kurumsal', 'bireysel'];
 
 export default function App() {
   const [telefon, setTelefon] = useState('+905000000000');
@@ -128,7 +128,7 @@ export default function App() {
   const [panelEtiketleri, setPanelEtiketleri] = useState<Record<string, string>>({});
 
   const [aktifSekme, setAktifSekme] = useState<SekmeAdi>('gelenler');
-  const [gorunumModu, setGorunumModu] = useState<GorunumModu>('tumu');
+  const [gorunumModu, setGorunumModu] = useState<GorunumModu>('kurumsal');
   const [sapkaFiltresi, setSapkaFiltresi] = useState<SapkaFiltresi>('hepsi');
   const [kartYonFiltresi, setKartYonFiltresi] = useState<KartYonFiltresi>('tumu');
   const [seciliPanelFiltresi, setSeciliPanelFiltresi] = useState<string | null>(null);
@@ -391,26 +391,21 @@ export default function App() {
   }, [kullanici, kartlar, bekleyenBildirimKartId]);
 
   const modPanelleri = useMemo(() => {
-    if (gorunumModu === 'kurumsal') {
-      return paneller.filter((p) => p.bag_tipi === 'yildiz_panel');
-    }
     if (gorunumModu === 'bireysel') {
-      return paneller.filter((p) => p.bag_tipi === 'ortak_havuz');
+      return paneller.filter((p) => p.tip === 'kisisel');
     }
-    return paneller;
+    return paneller.filter((p) => p.tip !== 'kisisel');
   }, [paneller, gorunumModu]);
 
   const modKartlari = useMemo(() => {
-    if (gorunumModu === 'tumu') return kartlar;
     const panelIdKumesi = new Set(modPanelleri.map((p) => p.id));
     return kartlar.filter((k) => panelIdKumesi.has(k.panel_id));
-  }, [kartlar, modPanelleri, gorunumModu]);
+  }, [kartlar, modPanelleri]);
 
   const modHareketleri = useMemo(() => {
-    if (gorunumModu === 'tumu') return hareketler;
     const kartIdKumesi = new Set(modKartlari.map((k) => k.id));
     return hareketler.filter((h) => kartIdKumesi.has(h.kart_id));
-  }, [hareketler, modKartlari, gorunumModu]);
+  }, [hareketler, modKartlari]);
 
   useEffect(() => {
     if (
@@ -477,7 +472,7 @@ export default function App() {
     setPanelEtiketleri({});
     setYeniPanelId('');
     setSeciliPanelFiltresi(null);
-    setGorunumModu('tumu');
+    setGorunumModu('kurumsal');
     setSapkaFiltresi('hepsi');
     setKartYonFiltresi('tumu');
     setYeniKartAcikMi(false);
@@ -655,10 +650,14 @@ export default function App() {
     setYukleniyor(true);
     try {
       const olusanPanel = await yeniPanelEkle(girdi, kullanici.id);
+      setPaneller((onceki) => [
+        olusanPanel,
+        ...onceki.filter((p) => p.id !== olusanPanel.id),
+      ]);
       setYeniPanelModalAcik(false);
       setYeniPanelId(olusanPanel.id);
       setDurumNotu(
-        `"${olusanPanel.ad}" paneli açıldı • Kod: ${olusanPanel.panel_kodu}`
+        `"${olusanPanel.ad}" açıldı • Kod: ${olusanPanel.panel_kodu}`
       );
       await verileriYukle(kullanici);
     } finally {
@@ -836,15 +835,28 @@ export default function App() {
           </View>
 
           {kullanici ? (
-            <TouchableOpacity
-              style={styles.avatarButon}
-              activeOpacity={0.8}
-              onPress={() => setHesapModaliAcik(true)}
-            >
-              <Text style={styles.avatarYazi}>
-                {basHarfleriBul(kullanici.ad_soyad)}
-              </Text>
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <TouchableOpacity
+                style={styles.avatarButon}
+                activeOpacity={0.8}
+                onPress={() => setHesapModaliAcik(true)}
+              >
+                <Ionicons
+                  name="settings-outline"
+                  size={18}
+                  color={tema.metin}
+                />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.avatarButon}
+                activeOpacity={0.8}
+                onPress={() => setHesapModaliAcik(true)}
+              >
+                <Text style={styles.avatarYazi}>
+                  {basHarfleriBul(kullanici.ad_soyad)}
+                </Text>
+              </TouchableOpacity>
+            </View>
           ) : null}
         </View>
 
@@ -950,7 +962,11 @@ export default function App() {
                 onDuzeltmeKaydiAc={duzeltmeKaydiAc}
                 onKartDetayAc={(kart) => setDetayKartId(kart.id)}
                 onYeniPanelAc={() => setYeniPanelModalAcik(true)}
-                onModSifirla={() => setGorunumModu('tumu')}
+                onModSifirla={() =>
+                  setGorunumModu(
+                    gorunumModu === 'kurumsal' ? 'bireysel' : 'kurumsal'
+                  )
+                }
                 izoleKartlar={izoleKartlar}
                 bekleyenDavetSayisi={bireyselBaglantilar.incomingPending.length}
                 hata={veriYuklemeHatasi}
@@ -982,7 +998,11 @@ export default function App() {
                 onPanelSessizSaatAc={(panel) => setSessizModaliPaneli(panel)}
                 onPanelDavetAc={(panel) => setDavetModaliPaneli(panel)}
                 onPanelKoduPaylas={panelKoduPaylas}
-                onModSifirla={() => setGorunumModu('tumu')}
+                onModSifirla={() =>
+                  setGorunumModu(
+                    gorunumModu === 'kurumsal' ? 'bireysel' : 'kurumsal'
+                  )
+                }
               />
             )}
 
@@ -1044,6 +1064,7 @@ export default function App() {
       <YeniKartModali
         acikMi={yeniKartAcikMi}
         kullanici={kullanici}
+        gorunumModu={gorunumModu}
         paneller={kartModaliPanelleri}
         panelEtiketleri={panelEtiketleri}
         yeniPanelId={yeniPanelId}

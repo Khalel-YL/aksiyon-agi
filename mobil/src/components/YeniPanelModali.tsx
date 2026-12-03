@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { ComponentRef, RefObject, useEffect, useState } from 'react';
 import {
   ScrollView,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -11,21 +12,19 @@ import { UygulamaStilleri } from '../styles';
 import { Tema } from '../theme';
 import {
   ArketipTipi,
-  BAG_TIPI_ACIKLAMALARI,
   BagTipi,
-  ETIKET_BASLIGI_CIPLERI,
+  CATI_ARKETIP_SECENEKLERI,
   GorunumModu,
-  PANEL_BASLANGIC_PAKETLERI,
-  PanelBaslangicPaketiKodu,
   PanelTipi,
-  SAPKA_SECENEKLERI,
   SapkaKodu,
+  UYE_KIMLIK_BASLIGI_SECENEKLERI,
 } from '../types';
 import { BottomSheetKapsayici } from './BottomSheetKapsayici';
 
 export interface YeniPanelGirdisi {
   ad: string;
   sapka: SapkaKodu;
+  sapkaEtiketi?: string;
   bagTipi: BagTipi;
   etiketBasligi: string | null;
   tip?: PanelTipi;
@@ -57,77 +56,85 @@ export function YeniPanelModali({
   onKapat,
   onOlustur,
 }: YeniPanelModaliProps) {
-  const varsayilanBagTipi: BagTipi =
-    gorunumModu === 'bireysel' ? 'ortak_havuz' : 'yildiz_panel';
-
+  const bireyselMi = gorunumModu === 'bireysel';
   const [yeniPanelAdi, setYeniPanelAdi] = useState('');
-  const [seciliPaketKodu, setSeciliPaketKodu] =
-    useState<PanelBaslangicPaketiKodu>('ekip_nobet');
-  const [yeniPanelBagTipi, setYeniPanelBagTipi] =
-    useState<BagTipi>(varsayilanBagTipi);
-  const [etiketBasligi, setEtiketBasligi] = useState('');
-  const [yeniPanelSapka, setYeniPanelSapka] = useState<SapkaKodu>('ev_aile');
+  const [seciliArketipler, setSeciliArketipler] = useState<ArketipTipi[]>([
+    'surec_gorev',
+  ]);
+  const [finansAcik, setFinansAcik] = useState(false);
+  const [finansKullaniciDokundu, setFinansKullaniciDokundu] = useState(false);
+  const [yeniPanelBagTipi, setYeniPanelBagTipi] = useState<BagTipi>(
+    bireyselMi ? 'ortak_havuz' : 'yildiz_panel'
+  );
+  const [etiketBasligi, setEtiketBasligi] = useState('Ad Soyad');
   const [gelismisAcik, setGelismisAcik] = useState(false);
   const [panelFormHatasi, setPanelFormHatasi] = useState('');
 
-  const seciliPaket =
-    PANEL_BASLANGIC_PAKETLERI.find((p) => p.kod === seciliPaketKodu) ??
-    PANEL_BASLANGIC_PAKETLERI[0];
-  const seciliCervereRengi = tema.koyuMu ? '#FFFFFF' : '#3E6AE1';
+  const seciliCerceveRengi = tema.koyuMu ? '#FFFFFF' : '#3E6AE1';
 
   useEffect(() => {
     setYeniPanelAdi('');
-    setSeciliPaketKodu('ekip_nobet');
-    setYeniPanelBagTipi(varsayilanBagTipi);
-    setEtiketBasligi('');
-    setYeniPanelSapka('ev_aile');
+    setSeciliArketipler(['surec_gorev']);
+    setFinansAcik(false);
+    setFinansKullaniciDokundu(false);
+    setYeniPanelBagTipi(bireyselMi ? 'ortak_havuz' : 'yildiz_panel');
+    setEtiketBasligi('Ad Soyad');
     setGelismisAcik(false);
     setPanelFormHatasi('');
-  }, [kullaniciId]);
+  }, [kullaniciId, bireyselMi]);
 
   useEffect(() => {
     if (acikMi) {
       setPanelFormHatasi('');
       setGelismisAcik(false);
-      const varsayilanPaket =
-        gorunumModu === 'bireysel' ? 'bakim_hatirlatma' : 'site_topluluk';
-      setSeciliPaketKodu(varsayilanPaket);
-      const paketObj = PANEL_BASLANGIC_PAKETLERI.find(
-        (p) => p.kod === varsayilanPaket
-      );
-      setYeniPanelBagTipi(
-        paketObj?.bagTipi ??
-          (gorunumModu === 'bireysel' ? 'ortak_havuz' : 'yildiz_panel')
-      );
-      if (gorunumModu === 'kurumsal') {
-        setYeniPanelSapka('is_mesai');
-      } else if (gorunumModu === 'bireysel') {
-        setYeniPanelSapka('ev_aile');
-      } else {
-        setYeniPanelSapka(varsayilanPaket === 'bakim_hatirlatma' ? 'ev_aile' : 'is_mesai');
-      }
+      setFinansKullaniciDokundu(false);
+      setSeciliArketipler(['surec_gorev']);
+      setFinansAcik(false);
+      setYeniPanelBagTipi(bireyselMi ? 'ortak_havuz' : 'yildiz_panel');
+      setEtiketBasligi('Ad Soyad');
     }
-  }, [acikMi, gorunumModu]);
+  }, [acikMi, bireyselMi]);
 
-  const paketSec = (kod: PanelBaslangicPaketiKodu) => {
-    setSeciliPaketKodu(kod);
-    const paket = PANEL_BASLANGIC_PAKETLERI.find((p) => p.kod === kod);
-    if (paket) {
-      setYeniPanelBagTipi(paket.bagTipi);
-      setYeniPanelSapka(
-        kod === 'bakim_hatirlatma' ? 'ev_aile' : 'is_mesai'
-      );
-    }
+  const arketipDegistir = (kod: ArketipTipi) => {
+    setPanelFormHatasi('');
+    setSeciliArketipler((onceki) => {
+      const varMi = onceki.includes(kod);
+      let sonraki: ArketipTipi[];
+      if (varMi) {
+        if (onceki.length <= 1) return onceki; // En az 1 arketip seçili kalır
+        sonraki = onceki.filter((x) => x !== kod);
+      } else {
+        sonraki = [...onceki, kod];
+      }
+
+      const transferSecili = sonraki.includes('transfer_deger');
+      if (bireyselMi) {
+        setFinansAcik(transferSecili);
+      } else if (!finansKullaniciDokundu) {
+        setFinansAcik(transferSecili);
+      }
+
+      return sonraki;
+    });
   };
 
   const formuGonder = async () => {
     if (!kullaniciId) return;
     if (!yeniPanelAdi.trim()) {
-      setPanelFormHatasi('Panel adı boş bırakılamaz.');
+      setPanelFormHatasi(
+        bireyselMi ? 'Alan adı boş bırakılamaz.' : 'Panel adı boş bırakılamaz.'
+      );
       return;
     }
 
+    const aktifArketipler: ArketipTipi[] =
+      seciliArketipler.length > 0 ? seciliArketipler : ['surec_gorev'];
+    const etkinFinans = bireyselMi
+      ? aktifArketipler.includes('transfer_deger')
+      : finansAcik;
+
     const temizBaslik =
+      !bireyselMi &&
       etiketBasligi.trim() &&
       etiketBasligi.trim().toLowerCase() !== 'isteğe bağlı'
         ? etiketBasligi.trim()
@@ -136,16 +143,16 @@ export function YeniPanelModali({
     try {
       await onOlustur({
         ad: yeniPanelAdi.trim(),
-        sapka: yeniPanelSapka,
-        bagTipi: yeniPanelBagTipi,
+        sapka: bireyselMi ? 'ev_aile' : 'is_mesai',
+        sapkaEtiketi: bireyselMi ? 'Ev / Aile' : 'İş / Mesai',
+        bagTipi: bireyselMi ? 'ortak_havuz' : yeniPanelBagTipi,
         etiketBasligi: temizBaslik,
-        tip: seciliPaket.tip,
-        finansKatmaniAktif: seciliPaket.finansKatmaniAktif,
-        aktifArketipler: seciliPaket.aktifArketipler,
-        pasifOnaySaat: seciliPaket.pasifOnaySaat,
+        tip: bireyselMi ? 'kisisel' : 'bagimsiz_birim',
+        finansKatmaniAktif: etkinFinans,
+        aktifArketipler,
+        pasifOnaySaat: 48,
       });
       setYeniPanelAdi('');
-      setEtiketBasligi('');
       setPanelFormHatasi('');
     } catch (e: any) {
       setPanelFormHatasi('Panel hatası: ' + (e?.message ?? String(e)));
@@ -162,7 +169,9 @@ export function YeniPanelModali({
       klavyeKorumali
     >
       <View style={styles.modalUst}>
-        <Text style={styles.modalBaslik}>Yeni Panel Oluştur</Text>
+        <Text style={styles.modalBaslik}>
+          {bireyselMi ? 'Yeni Kişisel Alan' : 'Yeni Kurumsal Panel'}
+        </Text>
         <TouchableOpacity style={styles.modalKapatButon} onPress={onKapat}>
           <Ionicons name="close" size={18} color={tema.ikincilMetin} />
         </TouchableOpacity>
@@ -173,7 +182,9 @@ export function YeniPanelModali({
         contentContainerStyle={{ paddingTop: 6, paddingBottom: 16 }}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.alanEtiketi}>1. Panel Adı</Text>
+        <Text style={styles.alanEtiketi}>
+          {bireyselMi ? '1. Alan Adı' : '1. Panel Adı'}
+        </Text>
         <TextInput
           style={styles.girdi}
           value={yeniPanelAdi}
@@ -181,32 +192,53 @@ export function YeniPanelModali({
             setYeniPanelAdi(m);
             if (panelFormHatasi) setPanelFormHatasi('');
           }}
-          placeholder="Örn: Çamlık Apartmanı veya Aile Havuzu"
+          placeholder={
+            bireyselMi
+              ? 'Örn: Araç & Ev Takip, Aile Planı'
+              : 'Örn: Çamlık Sitesi veya Teknik Servis'
+          }
           placeholderTextColor={tema.placeholder}
         />
 
-        <Text style={styles.alanEtiketi}>2. Başlangıç Paketi</Text>
+        <Text style={styles.alanEtiketi}>2. Çatı Arketipleri (En az 1 seçin)</Text>
         <View style={{ gap: 8, marginBottom: 12 }}>
-          {PANEL_BASLANGIC_PAKETLERI.map((paket) => {
-            const aktifMi = seciliPaketKodu === paket.kod;
+          {CATI_ARKETIP_SECENEKLERI.map((ark) => {
+            const aktifMi = seciliArketipler.includes(ark.deger);
             return (
               <TouchableOpacity
-                key={paket.kod}
-                onPress={() => paketSec(paket.kod)}
+                key={ark.deger}
+                onPress={() => arketipDegistir(ark.deger)}
                 activeOpacity={0.85}
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
-                  justifyContent: 'space-between',
                   paddingHorizontal: 13,
                   paddingVertical: 10,
                   borderRadius: 14,
                   borderWidth: aktifMi ? 1.5 : 1,
-                  borderColor: aktifMi ? seciliCervereRengi : tema.sinir,
+                  borderColor: aktifMi ? seciliCerceveRengi : tema.sinir,
                   backgroundColor: aktifMi ? tema.kart : tema.ikincilYuzey,
                   gap: 10,
                 }}
               >
+                <View
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 16,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: aktifMi
+                      ? tema.ikincilYuzey
+                      : tema.kart,
+                  }}
+                >
+                  <Ionicons
+                    name={ark.ikon}
+                    size={17}
+                    color={aktifMi ? seciliCerceveRengi : tema.solukMetin}
+                  />
+                </View>
                 <View style={{ flex: 1 }}>
                   <Text
                     style={{
@@ -215,169 +247,164 @@ export function YeniPanelModali({
                       color: tema.metin,
                     }}
                   >
-                    {paket.ad}
+                    {ark.baslik}
                   </Text>
                   <Text
                     style={{
                       fontSize: 11.5,
                       color: tema.ikincilMetin,
-                      marginTop: 2,
+                      marginTop: 1,
                     }}
                   >
-                    {paket.altBaslik}
+                    {ark.aciklama}
                   </Text>
                 </View>
-                <View
-                  style={{
-                    paddingHorizontal: 9,
-                    paddingVertical: 4,
-                    borderRadius: 999,
-                    backgroundColor: paket.finansKatmaniAktif
-                      ? tema.basariYumusak
-                      : tema.ikincilYuzey,
-                    borderWidth: 1,
-                    borderColor: paket.finansKatmaniAktif
-                      ? tema.basari
-                      : tema.sinir,
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontSize: 10.5,
-                      fontWeight: '700',
-                      color: paket.finansKatmaniAktif
-                        ? tema.basari
-                        : tema.solukMetin,
-                    }}
-                  >
-                    {paket.finansKatmaniAktif ? 'Finans Açık' : 'Finans Kapalı'}
-                  </Text>
-                </View>
+                <Ionicons
+                  name={aktifMi ? 'checkbox' : 'square-outline'}
+                  size={20}
+                  color={aktifMi ? seciliCerceveRengi : tema.solukMetin}
+                />
               </TouchableOpacity>
             );
           })}
         </View>
 
-        <TouchableOpacity
-          onPress={() => setGelismisAcik((o) => !o)}
-          activeOpacity={0.85}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            paddingHorizontal: 13,
-            paddingVertical: 10,
-            borderRadius: 12,
-            borderWidth: 1,
-            borderColor: tema.sinir,
-            backgroundColor: tema.ikincilYuzey,
-            marginBottom: 12,
-          }}
-        >
-          <Text style={{ fontSize: 12.5, fontWeight: '700', color: tema.metin }}>
-            Gelişmiş Ayarlar (İsteğe Bağlı)
-          </Text>
-          <Ionicons
-            name={gelismisAcik ? 'chevron-up' : 'chevron-down'}
-            size={16}
-            color={tema.ikincilMetin}
-          />
-        </TouchableOpacity>
-
-        {gelismisAcik ? (
-          <View style={{ marginBottom: 10 }}>
-            <Text style={styles.alanEtiketi}>Panel Bağ Tipi</Text>
-            <View style={styles.filtreSatir}>
-              {(['yildiz_panel', 'ortak_havuz'] as const).map((deger) => {
-                const aktifMi = yeniPanelBagTipi === deger;
-                return (
-                  <TouchableOpacity
-                    key={deger}
-                    style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
-                    onPress={() => setYeniPanelBagTipi(deger)}
-                  >
-                    <Ionicons
-                      name={
-                        deger === 'yildiz_panel'
-                          ? 'shield-checkmark-outline'
-                          : 'people-outline'
-                      }
-                      size={14}
-                      color={aktifMi ? tema.monokromButonYazi : tema.solukMetin}
-                    />
-                    <Text
-                      style={[
-                        styles.filtreYazi,
-                        aktifMi && styles.aktifFiltreYazi,
-                      ]}
-                    >
-                      {BAG_TIPI_ACIKLAMALARI[deger]}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
+        {!bireyselMi ? (
+          <>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingHorizontal: 13,
+                paddingVertical: 10,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: tema.sinir,
+                backgroundColor: tema.ikincilYuzey,
+                marginBottom: 10,
+                gap: 10,
+              }}
+            >
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={{
+                    fontSize: 13,
+                    fontWeight: '700',
+                    color: tema.metin,
+                  }}
+                >
+                  Finans / Tahsilat Katmanı
+                </Text>
+                <Text style={{ fontSize: 11, color: tema.ikincilMetin }}>
+                  {finansAcik ? 'Açık (Tutar ve IBAN alanları görünür)' : 'Kapalı'}
+                </Text>
+              </View>
+              <Switch
+                value={finansAcik}
+                onValueChange={(val) => {
+                  setFinansKullaniciDokundu(true);
+                  setFinansAcik(val);
+                }}
+                trackColor={{ false: tema.sinir, true: seciliCerceveRengi }}
+                thumbColor="#FFFFFF"
+              />
             </View>
 
-            <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>
-              Üyeden İstenecek Bilgi Başlığı
-            </Text>
-            <TextInput
-              style={[styles.girdi, { marginBottom: 8 }]}
-              value={etiketBasligi}
-              onChangeText={setEtiketBasligi}
-              placeholder="Örn: Daire No, Firma Adı, Öğrenci Adı"
-              placeholderTextColor={tema.placeholder}
-            />
-            <View style={styles.filtreSatir}>
-              {ETIKET_BASLIGI_CIPLERI.map((cip) => {
-                const istegeBagliMi = cip === 'İsteğe Bağlı';
-                const aktifMi = istegeBagliMi
-                  ? etiketBasligi.trim() === ''
-                  : etiketBasligi.trim() === cip;
-                return (
-                  <TouchableOpacity
-                    key={cip}
-                    style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
-                    onPress={() => setEtiketBasligi(istegeBagliMi ? '' : cip)}
-                  >
-                    <Text
-                      style={[
-                        styles.filtreYazi,
-                        aktifMi && styles.aktifFiltreYazi,
-                      ]}
-                    >
-                      {cip}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+            <TouchableOpacity
+              onPress={() => setGelismisAcik((o) => !o)}
+              activeOpacity={0.85}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingHorizontal: 13,
+                paddingVertical: 10,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: tema.sinir,
+                backgroundColor: tema.ikincilYuzey,
+                marginBottom: 12,
+              }}
+            >
+              <Text style={{ fontSize: 12.5, fontWeight: '700', color: tema.metin }}>
+                Gelişmiş Ayarlar (İsteğe Bağlı)
+              </Text>
+              <Ionicons
+                name={gelismisAcik ? 'chevron-up' : 'chevron-down'}
+                size={16}
+                color={tema.ikincilMetin}
+              />
+            </TouchableOpacity>
 
-            <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>
-              Hangi Şapkada Görünsün?
-            </Text>
-            <View style={styles.filtreSatir}>
-              {SAPKA_SECENEKLERI.map((s) => {
-                const aktifMi = yeniPanelSapka === s.deger;
-                return (
-                  <TouchableOpacity
-                    key={s.deger}
-                    style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
-                    onPress={() => setYeniPanelSapka(s.deger)}
-                  >
-                    <Text
-                      style={[
-                        styles.filtreYazi,
-                        aktifMi && styles.aktifFiltreYazi,
-                      ]}
-                    >
-                      {s.etiket}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
+            {gelismisAcik ? (
+              <View style={{ marginBottom: 10 }}>
+                <Text style={styles.alanEtiketi}>Panel Bağ Tipi</Text>
+                <View style={styles.filtreSatir}>
+                  {(
+                    [
+                      ['yildiz_panel', 'Yıldız Panel (Üyeler birbirini görmez)'],
+                      ['ortak_havuz', 'Ortak Havuz (Ekip içi görünür)'],
+                    ] as const
+                  ).map(([deger, etiket]) => {
+                    const aktifMi = yeniPanelBagTipi === deger;
+                    return (
+                      <TouchableOpacity
+                        key={deger}
+                        style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
+                        onPress={() => setYeniPanelBagTipi(deger)}
+                      >
+                        <Ionicons
+                          name={
+                            deger === 'yildiz_panel'
+                              ? 'shield-checkmark-outline'
+                              : 'people-outline'
+                          }
+                          size={14}
+                          color={
+                            aktifMi ? tema.monokromButonYazi : tema.solukMetin
+                          }
+                        />
+                        <Text
+                          style={[
+                            styles.filtreYazi,
+                            aktifMi && styles.aktifFiltreYazi,
+                          ]}
+                        >
+                          {etiket}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>
+                  Üye Kimlik Başlığı
+                </Text>
+                <View style={styles.filtreSatir}>
+                  {UYE_KIMLIK_BASLIGI_SECENEKLERI.map((cip) => {
+                    const aktifMi = etiketBasligi === cip;
+                    return (
+                      <TouchableOpacity
+                        key={cip}
+                        style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
+                        onPress={() => setEtiketBasligi(cip)}
+                      >
+                        <Text
+                          style={[
+                            styles.filtreYazi,
+                            aktifMi && styles.aktifFiltreYazi,
+                          ]}
+                        >
+                          {cip}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+            ) : null}
+          </>
         ) : null}
 
         {panelFormHatasi ? (
@@ -395,7 +422,11 @@ export function YeniPanelModali({
             color={tema.monokromButonYazi}
           />
           <Text style={styles.anaButonYazi}>
-            {yukleniyor ? 'Panel Açılıyor...' : 'Paneli Oluştur ve Kod Üret'}
+            {yukleniyor
+              ? 'Oluşturuluyor...'
+              : bireyselMi
+              ? 'Kişisel Alanı Oluştur'
+              : 'Paneli Oluştur ve Kod Üret'}
           </Text>
         </TouchableOpacity>
       </ScrollView>

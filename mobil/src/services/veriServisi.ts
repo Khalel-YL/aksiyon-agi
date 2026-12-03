@@ -46,10 +46,11 @@ async function baslangicPanelleriniHazirla(
     kod: string;
     sapka: SapkaKodu;
     bag: BagTipi;
+    tip: PanelTipi;
   }[] = [
-    { ad: 'Aile & Ev Ortak', kod: `EV-${ek}`, sapka: 'ev_aile', bag: 'ortak_havuz' },
-    { ad: 'Saha & Operasyon', kod: `IS-${ek}`, sapka: 'is_mesai', bag: 'yildiz_panel' },
-    { ad: 'Hafta Sonu Buluşma', kod: `GN-${ek}`, sapka: 'gunluk_hayat', bag: 'ortak_havuz' },
+    { ad: 'Aile & Ev Ortak', kod: `EV-${ek}`, sapka: 'ev_aile', bag: 'ortak_havuz', tip: 'kisisel' as PanelTipi },
+    { ad: 'Saha & Operasyon', kod: `IS-${ek}`, sapka: 'is_mesai', bag: 'yildiz_panel', tip: 'bagimsiz_birim' as PanelTipi },
+    { ad: 'Hafta Sonu Buluşma', kod: `GN-${ek}`, sapka: 'gunluk_hayat', bag: 'ortak_havuz', tip: 'kisisel' as PanelTipi },
   ];
 
   const olusanPaneller: PanelGorunumu[] = [];
@@ -61,12 +62,13 @@ async function baslangicPanelleriniHazirla(
         panel_kodu: p.kod,
         ad: p.ad,
         bag_tipi: p.bag,
+        tip: p.tip,
         gorunurluk: 'kapali',
         dogrulanmis_mi: false,
         aktif_mi: true,
         olusturan_kullanici_id: aktifKullanici.id,
       })
-      .select('id, panel_kodu, ad, bag_tipi')
+      .select('id, panel_kodu, ad, bag_tipi, tip')
       .single();
 
     if (pHata || !yeniPanel) {
@@ -93,6 +95,9 @@ async function baslangicPanelleriniHazirla(
       panel_kodu: yeniPanel.panel_kodu,
       ad: yeniPanel.ad,
       bag_tipi: yeniPanel.bag_tipi as BagTipi,
+      tip: ((yeniPanel as any).tip as PanelTipi) ?? p.tip,
+      finans_katmani_aktif: true,
+      aktif_arketipler: ['surec_gorev', 'zaman_kaynak', 'varlik_dongu', 'transfer_deger'],
       rol: 'sahip',
       sapka_etiketi: p.sapka,
     });
@@ -480,7 +485,10 @@ export async function yeniKartEkle(girdi: YeniKartGirdisi, kullaniciId: string) 
   return olusanKart.id as string;
 }
 
-export async function yeniPanelEkle(girdi: YeniPanelGirdisi, kullaniciId: string) {
+export async function yeniPanelEkle(
+  girdi: YeniPanelGirdisi,
+  kullaniciId: string
+): Promise<PanelGorunumu> {
   const kod = rastgelePanelKodu(girdi.sapka);
   const temizEtiketBasligi =
     girdi.etiketBasligi &&
@@ -489,21 +497,24 @@ export async function yeniPanelEkle(girdi: YeniPanelGirdisi, kullaniciId: string
       ? girdi.etiketBasligi.trim()
       : null;
 
+  const etkinTip: PanelTipi = girdi.tip ?? 'bagimsiz_birim';
+  const etkinFinans =
+    typeof girdi.finansKatmaniAktif === 'boolean' ? girdi.finansKatmaniAktif : false;
+  const etkinArketipler: ArketipTipi[] =
+    girdi.aktifArketipler && girdi.aktifArketipler.length > 0
+      ? girdi.aktifArketipler
+      : ['surec_gorev'];
+  const etkinSapkaEtiketi = girdi.sapkaEtiketi ?? girdi.sapka;
+
   const { data: olusanPanel, error: pHata } = await supabase
     .from('paneller')
     .insert({
       panel_kodu: kod,
       ad: girdi.ad,
       bag_tipi: girdi.bagTipi,
-      tip: girdi.tip ?? 'kurum',
-      finans_katmani_aktif:
-        typeof girdi.finansKatmaniAktif === 'boolean' ? girdi.finansKatmaniAktif : true,
-      aktif_arketipler: girdi.aktifArketipler ?? [
-        'surec_gorev',
-        'zaman_kaynak',
-        'varlik_dongu',
-        'transfer_deger',
-      ],
+      tip: etkinTip,
+      finans_katmani_aktif: etkinFinans,
+      aktif_arketipler: etkinArketipler,
       pasif_onay_saat: girdi.pasifOnaySaat ?? 48,
       etiket_basligi: temizEtiketBasligi,
       gorunurluk: 'kapali',
@@ -511,7 +522,9 @@ export async function yeniPanelEkle(girdi: YeniPanelGirdisi, kullaniciId: string
       aktif_mi: true,
       olusturan_kullanici_id: kullaniciId,
     })
-    .select('id, panel_kodu, ad, bag_tipi, etiket_basligi')
+    .select(
+      'id, panel_kodu, ad, bag_tipi, tip, finans_katmani_aktif, aktif_arketipler, pasif_onay_saat, etiket_basligi'
+    )
     .single();
   if (pHata || !olusanPanel) {
     throw new Error(pHata?.message ?? 'Panel oluşturulamadı');
@@ -521,7 +534,7 @@ export async function yeniPanelEkle(girdi: YeniPanelGirdisi, kullaniciId: string
     panel_id: olusanPanel.id,
     kullanici_id: kullaniciId,
     rol: 'sahip',
-    sapka_etiketi: girdi.sapka,
+    sapka_etiketi: etkinSapkaEtiketi,
     telefon_maskeli_mi: false,
     talep_yetkisi_acik_mi: true,
     sessize_alindi_mi: false,
@@ -529,7 +542,24 @@ export async function yeniPanelEkle(girdi: YeniPanelGirdisi, kullaniciId: string
   });
   if (uHata) throw new Error(uHata.message);
 
-  return olusanPanel;
+  return {
+    id: olusanPanel.id,
+    panel_kodu: olusanPanel.panel_kodu,
+    ad: olusanPanel.ad,
+    bag_tipi: (olusanPanel.bag_tipi as BagTipi) ?? girdi.bagTipi,
+    tip: ((olusanPanel as any).tip as PanelTipi) ?? etkinTip,
+    ust_panel_id: null,
+    finans_katmani_aktif:
+      typeof (olusanPanel as any).finans_katmani_aktif === 'boolean'
+        ? (olusanPanel as any).finans_katmani_aktif
+        : etkinFinans,
+    aktif_arketipler:
+      ((olusanPanel as any).aktif_arketipler as ArketipTipi[]) ?? etkinArketipler,
+    pasif_onay_saat: (olusanPanel as any).pasif_onay_saat ?? 48,
+    etiket_basligi: olusanPanel.etiket_basligi ?? null,
+    rol: 'sahip',
+    sapka_etiketi: etkinSapkaEtiketi,
+  };
 }
 
 export async function panelKodOnizleRpc(
@@ -881,7 +911,7 @@ export async function kartSablonlariniGetir(
   const { data, error } = await supabase
     .from('kart_sablonlari')
     .select(
-      'id, panel_id, ad, arketip, varsayilan_kapanis, mali_kritik, alan_semasi, aktif'
+      'id, panel_id, ad, kapsam, arketip, varsayilan_kapanis, mali_kritik, alan_semasi, aktif'
     )
     .eq('aktif', true)
     .or(`panel_id.is.null,panel_id.eq.${panelId}`)

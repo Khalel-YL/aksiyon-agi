@@ -8,7 +8,7 @@ import { UygulamaStilleri } from '../styles';
 import { MOD_BILGILERI, Tema } from '../theme';
 import { GorunumModu, SekmeAdi } from '../types';
 
-const MOD_LISTESI: GorunumModu[] = ['tumu', 'bireysel', 'kurumsal'];
+const MOD_LISTESI: GorunumModu[] = ['kurumsal', 'bireysel'];
 
 interface AltMenuDockProps {
   aktifSekme: SekmeAdi;

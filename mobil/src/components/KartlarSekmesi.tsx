@@ -337,7 +337,7 @@ export function KartlarSekmesi({
       </View>
     ) : null;
 
-  if (paneller.length === 0 && gorunumModu !== 'tumu') {
+  if (paneller.length === 0) {
     const kurumsalMi = gorunumModu === 'kurumsal';
     return (
       <>
@@ -373,7 +373,9 @@ export function KartlarSekmesi({
             </Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.ikincilButon} onPress={onModSifirla}>
-            <Text style={styles.ikincilButonYazi}>Tümünü Göster</Text>
+            <Text style={styles.ikincilButonYazi}>
+              {kurumsalMi ? 'Bireysele Geç' : 'Kurumsala Geç'}
+            </Text>
           </TouchableOpacity>
         </View>
       </View>

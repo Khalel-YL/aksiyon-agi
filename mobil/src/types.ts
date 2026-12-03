@@ -1,5 +1,5 @@
 export type SekmeAdi = 'gelenler' | 'paneller' | 'ozet' | 'gecmis';
-export type GorunumModu = 'tumu' | 'bireysel' | 'kurumsal';
+export type GorunumModu = 'bireysel' | 'kurumsal';
 export type SapkaKodu = 'ev_aile' | 'is_mesai' | 'gunluk_hayat';
 export type SapkaFiltresi = 'hepsi' | SapkaKodu;
 export type KartYonFiltresi = 'tumu' | 'bekleyen' | 'bana_gelenler' | 'gonderdiklerim';
@@ -101,6 +101,7 @@ export interface KartSablonu {
   id: string;
   panel_id: string | null;
   ad: string;
+  kapsam?: GorunumModu | null;
   arketip: ArketipTipi;
   varsayilan_kapanis: KapanisKurali;
   mali_kritik: boolean;
@@ -362,64 +363,49 @@ export const KATILIM_TIPI_ETIKETLERI: Record<KatilimTipi, string> = {
   muhatap: 'Muhatap',
 };
 
-export type PanelBaslangicPaketiKodu =
-  | 'ekip_nobet'
-  | 'teknik_esnaf'
-  | 'site_topluluk'
-  | 'bakim_hatirlatma';
+export const CATI_ARKETIP_SECENEKLERI: {
+  deger: ArketipTipi;
+  baslik: string;
+  aciklama: string;
+  ikon:
+    | 'checkmark-done-outline'
+    | 'calendar-outline'
+    | 'construct-outline'
+    | 'wallet-outline';
+}[] = [
+  {
+    deger: 'surec_gorev',
+    baslik: 'Süreç & Görev',
+    aciklama: 'İş akışı, görev dağılımı, onay ve takip',
+    ikon: 'checkmark-done-outline',
+  },
+  {
+    deger: 'zaman_kaynak',
+    baslik: 'Zaman & Kaynak',
+    aciklama: 'Planlama, randevu, çizelge, vardiya, rezervasyon',
+    ikon: 'calendar-outline',
+  },
+  {
+    deger: 'varlik_dongu',
+    baslik: 'Varlık & Döngü',
+    aciklama: 'Araç, cihaz, tesis, periyodik bakım ve sayaç',
+    ikon: 'construct-outline',
+  },
+  {
+    deger: 'transfer_deger',
+    baslik: 'Transfer & Değer',
+    aciklama: 'Tahsilat, ödeme, aidat, tedarik ve hakediş',
+    ikon: 'wallet-outline',
+  },
+];
 
-export interface PanelBaslangicPaketi {
-  kod: PanelBaslangicPaketiKodu;
-  ad: string;
-  altBaslik: string;
-  tip: PanelTipi;
-  bagTipi: BagTipi;
-  finansKatmaniAktif: boolean;
-  aktifArketipler: ArketipTipi[];
-  pasifOnaySaat: number;
-}
-
-export const PANEL_BASLANGIC_PAKETLERI: PanelBaslangicPaketi[] = [
-  {
-    kod: 'ekip_nobet',
-    ad: 'Ekip & Nöbet',
-    altBaslik: 'Görev & Vardiya',
-    tip: 'departman',
-    bagTipi: 'ortak_havuz',
-    finansKatmaniAktif: false,
-    aktifArketipler: ['surec_gorev', 'zaman_kaynak'],
-    pasifOnaySaat: 24,
-  },
-  {
-    kod: 'teknik_esnaf',
-    ad: 'Teknik Servis & Esnaf',
-    altBaslik: 'İş Emri & Tahsilat',
-    tip: 'bagimsiz_birim',
-    bagTipi: 'yildiz_panel',
-    finansKatmaniAktif: true,
-    aktifArketipler: ['surec_gorev', 'varlik_dongu', 'transfer_deger'],
-    pasifOnaySaat: 48,
-  },
-  {
-    kod: 'site_topluluk',
-    ad: 'Site & Topluluk',
-    altBaslik: 'Aidat & Duyuru',
-    tip: 'kurum',
-    bagTipi: 'yildiz_panel',
-    finansKatmaniAktif: true,
-    aktifArketipler: ['surec_gorev', 'zaman_kaynak', 'transfer_deger'],
-    pasifOnaySaat: 72,
-  },
-  {
-    kod: 'bakim_hatirlatma',
-    ad: 'Bakım & Hatırlatma',
-    altBaslik: 'Periyodik Takip',
-    tip: 'kisisel',
-    bagTipi: 'ortak_havuz',
-    finansKatmaniAktif: false,
-    aktifArketipler: ['varlik_dongu', 'zaman_kaynak'],
-    pasifOnaySaat: 24,
-  },
+export const UYE_KIMLIK_BASLIGI_SECENEKLERI: string[] = [
+  'Ad Soyad',
+  'Birim / Görev',
+  'Daire / Kapı No',
+  'Firma / Kurum',
+  'Plaka / Kod',
+  'İsteğe Bağlı',
 ];
 
 export const SAPKA_ETIKETLERI: Record<string, string> = {

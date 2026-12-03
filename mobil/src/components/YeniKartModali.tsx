@@ -12,16 +12,18 @@ import {
   View,
 } from 'react-native';
 import {
+  ARKETIP_ETIKETLERI,
+  ArketipTipi,
+  CATI_ARKETIP_SECENEKLERI,
   DisBaglanti,
+  GorunumModu,
   HazirKartEki,
-  KALIP_SECENEKLERI,
+  KAPANIS_ETIKETLERI,
   KartKalibi,
   KartSablonu,
   KullaniciKaydi,
   PanelGorunumu,
   PanelUyesi,
-  ARKETIP_ETIKETLERI,
-  KAPANIS_ETIKETLERI,
 } from '../types';
 import {
   TopluTahsilatGirdisi,
@@ -32,7 +34,7 @@ import {
   topluKartDagitRpc,
 } from '../services/veriServisi';
 import { UygulamaStilleri } from '../styles';
-import { KALIP_GORSELLERI, Tema } from '../theme';
+import { Tema } from '../theme';
 import {
   HazirlananGorsel,
   kameraVeyaGaleridenGorselSec,
@@ -68,6 +70,7 @@ export interface YeniKartGirdisi {
 interface YeniKartModaliProps {
   acikMi: boolean;
   kullanici: KullaniciKaydi | null;
+  gorunumModu: GorunumModu;
   paneller: PanelGorunumu[];
   panelEtiketleri: Record<string, string>;
   yeniPanelId: string;
@@ -90,6 +93,7 @@ interface YeniKartModaliProps {
 export function YeniKartModali({
   acikMi,
   kullanici,
+  gorunumModu,
   paneller,
   panelEtiketleri,
   yeniPanelId,
@@ -103,7 +107,9 @@ export function YeniKartModali({
   onTopluTahsilatOlustur,
   onEvrenselKartOlusturuldu,
 }: YeniKartModaliProps) {
-  const [yeniKalip, setYeniKalip] = useState<KartKalibi>('bilgi_duyuru');
+  const bireyselMi = gorunumModu === 'bireysel';
+  const [standartArketip, setStandartArketip] =
+    useState<ArketipTipi>('surec_gorev');
   const [sablonlar, setSablonlar] = useState<KartSablonu[]>([]);
   const [seciliSablon, setSeciliSablon] = useState<KartSablonu | null>(null);
   const [ozelAlanDegerleri, setOzelAlanDegerleri] = useState<Record<string, any>>({});
@@ -130,7 +136,11 @@ export function YeniKartModali({
   const [gorselSeciliyor, setGorselSeciliyor] = useState(false);
   const [formHatasi, setFormHatasi] = useState('');
 
-  const seciliPanel = paneller.find((p) => p.id === yeniPanelId) ?? paneller[0];
+  const modPanelleri = paneller.filter((p) =>
+    bireyselMi ? p.tip === 'kisisel' : p.tip !== 'kisisel'
+  );
+  const seciliPanel =
+    modPanelleri.find((p) => p.id === yeniPanelId) ?? modPanelleri[0];
   const seciliYeniPanelId = seciliPanel?.id ?? '';
   const finansAktifMi = seciliPanel?.finans_katmani_aktif !== false;
   const denetciMi = seciliPanel?.rol === 'mali_musavir_denetci';
@@ -138,6 +148,15 @@ export function YeniKartModali({
   const yildizKatilimciMi =
     seciliPanel?.bag_tipi === 'yildiz_panel' &&
     (seciliPanel.rol === 'katilimci' || seciliPanel.rol === 'uye');
+
+  const aktifPanelArketipleri = (
+    seciliPanel?.aktif_arketipler && seciliPanel.aktif_arketipler.length > 0
+      ? seciliPanel.aktif_arketipler
+      : (['surec_gorev', 'zaman_kaynak', 'varlik_dongu', 'transfer_deger'] as ArketipTipi[])
+  ).filter((a) => finansAktifMi || a !== 'transfer_deger');
+
+  const gorunenStandartArketipler: ArketipTipi[] =
+    aktifPanelArketipleri.length > 0 ? aktifPanelArketipleri : ['surec_gorev'];
 
   useEffect(() => {
     setPanelUyeleri([]);
@@ -162,30 +181,31 @@ export function YeniKartModali({
     setIbanAlaniAcik(false);
     setHazirEkler([]);
     setDuzenlenecekGorsel(null);
-    setYeniKalip('bilgi_duyuru');
-  }, [kullanici?.id]);
+    setStandartArketip('surec_gorev');
+  }, [kullanici?.id, gorunumModu]);
 
   useEffect(() => {
     if (acikMi) {
       setFormHatasi('');
+      setSeciliSablon(null);
+      setOzelAlanDegerleri({});
     }
   }, [acikMi]);
 
   useEffect(() => {
-    if (!finansAktifMi && yeniKalip === 'tahsilat_odeme') {
-      setYeniKalip('bilgi_duyuru');
-      setTopluMod(false);
+    if (!gorunenStandartArketipler.includes(standartArketip)) {
+      setStandartArketip(gorunenStandartArketipler[0] ?? 'surec_gorev');
     }
-  }, [finansAktifMi, yeniKalip]);
+  }, [seciliYeniPanelId, finansAktifMi]);
 
   useEffect(() => {
-    if (!yoneticiMi || yeniKalip !== 'tahsilat_odeme') {
+    if (!finansAktifMi || !yoneticiMi || standartArketip !== 'transfer_deger') {
       setTopluMod(false);
     }
-  }, [yoneticiMi, yeniKalip]);
+  }, [finansAktifMi, yoneticiMi, standartArketip]);
 
   useEffect(() => {
-    if (!seciliPanel || yeniKalip !== 'tahsilat_odeme') return;
+    if (!seciliPanel || !finansAktifMi || standartArketip !== 'transfer_deger') return;
     setIban(ibanBicimle(seciliPanel.varsayilan_iban ?? ''));
     setAliciAdi(seciliPanel.varsayilan_alici_adi ?? '');
     setBankaAdi(seciliPanel.varsayilan_banka_adi ?? '');
@@ -194,7 +214,8 @@ export function YeniKartModali({
     seciliPanel?.varsayilan_iban,
     seciliPanel?.varsayilan_alici_adi,
     seciliPanel?.varsayilan_banka_adi,
-    yeniKalip,
+    finansAktifMi,
+    standartArketip,
   ]);
 
   useEffect(() => {
@@ -267,10 +288,20 @@ export function YeniKartModali({
       .then((liste) => {
         if (!iptalEdildi) {
           const panelArketipleri = seciliPanel?.aktif_arketipler;
-          const filtreli =
-            panelArketipleri && panelArketipleri.length > 0
-              ? liste.filter((s) => panelArketipleri.includes(s.arketip))
-              : liste;
+          const filtreli = liste.filter((s) => {
+            if (s.kapsam !== gorunumModu) return false;
+            if (
+              panelArketipleri &&
+              panelArketipleri.length > 0 &&
+              !panelArketipleri.includes(s.arketip)
+            ) {
+              return false;
+            }
+            if (!finansAktifMi && s.mali_kritik) {
+              return false;
+            }
+            return true;
+          });
           setSablonlar(filtreli);
         }
       })
@@ -469,7 +500,7 @@ export function YeniKartModali({
       }
     }
 
-    const tahsilatMi = finansAktifMi && yeniKalip === 'tahsilat_odeme';
+    const tahsilatMi = finansAktifMi && standartArketip === 'transfer_deger';
     const sayisalTutar =
       tahsilatMi && yeniTutar.trim()
         ? Number(yeniTutar.replace(',', '.'))
@@ -492,68 +523,63 @@ export function YeniKartModali({
       }
     }
 
-    if (tahsilatMi && topluMod && yoneticiMi) {
-      if (seciliTopluUyeler.length === 0) {
-        setFormHatasi('Toplu dağıtım için en az bir üye seçiniz.');
-        return;
-      }
-      if (!onTopluTahsilatOlustur) {
-        setFormHatasi('Toplu tahsilat servisi bağlanmadı.');
-        return;
-      }
-      try {
-        await onTopluTahsilatOlustur({
+    try {
+      if (tahsilatMi && topluMod && yoneticiMi) {
+        if (seciliTopluUyeler.length === 0) {
+          setFormHatasi('Toplu dağıtım için en az bir üye seçiniz.');
+          return;
+        }
+        const sonuc = await topluKartDagitRpc({
           panelId: seciliYeniPanelId,
-          hedefKullaniciIdleri: seciliTopluUyeler,
           baslik: yeniBaslik.trim(),
+          arketip: 'transfer_deger',
+          maliKritik: true,
+          toplamTutar: sayisalTutar,
+          paylasimTipi: 'esit',
+          hedefKullaniciIdleri: seciliTopluUyeler,
           aciklama: yeniOzet.trim() || null,
-          tutar: sayisalTutar!,
-          paraBirimi: 'TRY',
-          iban: ibanTemizle(iban) || null,
-          aliciAdi: aliciAdi.trim() || null,
-          bankaAdi: bankaAdi.trim() || null,
           vadeTarihi: vadeTarihi.trim() || null,
-          acilMi,
         });
         await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        const baslikKopya = yeniBaslik.trim();
         formuSifirla();
         setTopluMod(false);
-      } catch (e: any) {
-        setFormHatasi('Veritabanı hatası: ' + (e?.message ?? String(e)));
+        if (onEvrenselKartOlusturuldu) {
+          await onEvrenselKartOlusturuldu({
+            kuyrugaAlindi: sonuc.kuyrugaAlindi,
+            baslik: baslikKopya,
+          });
+        }
+        return;
       }
-      return;
-    }
 
-    const seciliHedefId = hedefKullaniciId || kullanici.id;
-    const hedefUye = panelUyeleri.find((u) => u.kullanici_id === seciliHedefId);
-    const hedefEtiket =
-      birimEtiketiTemizle(hedefUye?.sapka_etiketi) ||
-      panelKisiEtiketiBul(seciliYeniPanelId, seciliHedefId, panelEtiketleri);
-    const odemeAciklamasi = tahsilatMi
-      ? hedefEtiket
-        ? `${hedefEtiket} - ${yeniBaslik.trim()}`
-        : yeniBaslik.trim()
-      : null;
-
-    try {
-      await onKaydet({
+      const seciliHedefId = seciliDisBaglantiId
+        ? null
+        : hedefKullaniciId || kullanici.id;
+      const sonuc = await evrenselKartOlusturRpc({
         panelId: seciliYeniPanelId,
-        hedefKullaniciId: seciliHedefId,
-        kalip: yeniKalip,
         baslik: yeniBaslik.trim(),
+        arketip: standartArketip,
+        kapanis: tahsilatMi ? 'ikili_mutabakat' : 'tekil',
+        maliKritik: tahsilatMi,
         aciklama: yeniOzet.trim() || null,
-        tutar: Number.isFinite(sayisalTutar) ? sayisalTutar : null,
-        iban: tahsilatMi ? ibanTemizle(iban) || null : null,
-        aliciAdi: tahsilatMi ? aliciAdi.trim() || null : null,
-        bankaAdi: tahsilatMi ? bankaAdi.trim() || null : null,
-        vadeTarihi: tahsilatMi ? vadeTarihi.trim() || null : null,
-        odemeAciklamasi,
+        tutar: tahsilatMi ? sayisalTutar : null,
+        paraBirimi: 'TRY',
+        hedefKullaniciId: seciliHedefId,
+        disBaglantiId: seciliDisBaglantiId || null,
         acilMi,
-        hazirEkler,
       });
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      const baslikKopya = yeniBaslik.trim();
       formuSifirla();
+      if (onEvrenselKartOlusturuldu) {
+        await onEvrenselKartOlusturuldu({
+          kuyrugaAlindi: sonuc.kuyrugaAlindi,
+          baslik: baslikKopya,
+        });
+      }
     } catch (e: any) {
-      setFormHatasi('Veritabanı hatası: ' + (e?.message ?? String(e)));
+      setFormHatasi('İşlem hatası: ' + (e?.message ?? String(e)));
     }
   };
 
@@ -567,21 +593,25 @@ export function YeniKartModali({
       klavyeKorumali
     >
       <View style={styles.modalUst}>
-        <Text style={styles.modalBaslik}>Yeni Aksiyon Kartı</Text>
+        <Text style={styles.modalBaslik}>
+          {bireyselMi ? 'Yeni Kişisel Kart' : 'Yeni İşlem Kartı'}
+        </Text>
         <TouchableOpacity style={styles.modalKapatButon} onPress={onKapat}>
           <Ionicons name="close" size={18} color={tema.ikincilMetin} />
         </TouchableOpacity>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false}>
-        <Text style={styles.alanEtiketi}>1. Panel</Text>
+        <Text style={styles.alanEtiketi}>
+          {bireyselMi ? '1. Kişisel Alan' : '1. Panel'}
+        </Text>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           overScrollMode="never"
           contentContainerStyle={{ gap: 8, paddingBottom: 6 }}
         >
-          {paneller.map((panel) => {
+          {modPanelleri.map((panel) => {
             const aktifMi = seciliYeniPanelId === panel.id;
             return (
               <TouchableOpacity
@@ -667,7 +697,7 @@ export function YeniKartModali({
         {!seciliSablon ? (
           <>
             <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>
-              2. Kart Tipi
+              2. Çatı Arketipi
             </Text>
             <ScrollView
               horizontal
@@ -675,22 +705,21 @@ export function YeniKartModali({
               overScrollMode="never"
               contentContainerStyle={{ gap: 8, paddingBottom: 6 }}
             >
-              {KALIP_SECENEKLERI.filter(
-                (s) => finansAktifMi || s.deger !== 'tahsilat_odeme'
-              ).map((secenek) => {
-                const aktifMi = yeniKalip === secenek.deger;
-                const gorsel = KALIP_GORSELLERI[secenek.deger];
-                const kalipRenk = tema.koyuMu ? gorsel.renkKoyu : gorsel.renkAcik;
+              {gorunenStandartArketipler.map((arkKod) => {
+                const aktifMi = standartArketip === arkKod;
+                const arkBilgi = CATI_ARKETIP_SECENEKLERI.find(
+                  (x) => x.deger === arkKod
+                );
                 return (
                   <TouchableOpacity
-                    key={secenek.deger}
+                    key={arkKod}
                     style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
-                    onPress={() => setYeniKalip(secenek.deger)}
+                    onPress={() => setStandartArketip(arkKod)}
                   >
                     <Ionicons
-                      name={gorsel.ikon}
+                      name={arkBilgi?.ikon ?? 'layers-outline'}
                       size={14}
-                      color={aktifMi ? tema.monokromButonYazi : kalipRenk}
+                      color={aktifMi ? tema.monokromButonYazi : tema.ikincilMetin}
                     />
                     <Text
                       style={[
@@ -698,7 +727,7 @@ export function YeniKartModali({
                         aktifMi && styles.aktifFiltreYazi,
                       ]}
                     >
-                      {secenek.etiket}
+                      {ARKETIP_ETIKETLERI[arkKod]}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -736,7 +765,10 @@ export function YeniKartModali({
           ) : null}
         </View>
 
-        {finansAktifMi && !seciliSablon && yeniKalip === 'tahsilat_odeme' && yoneticiMi ? (
+        {finansAktifMi &&
+        !seciliSablon &&
+        standartArketip === 'transfer_deger' &&
+        yoneticiMi ? (
           <View style={[styles.filtreSatir, { marginBottom: 8 }]}>
             <TouchableOpacity
               style={[styles.filtreHap, !topluMod && styles.aktifFiltreHap]}
@@ -901,7 +933,11 @@ export function YeniKartModali({
             setYeniBaslik(metin);
             if (formHatasi) setFormHatasi('');
           }}
-          placeholder="Örn: Aralık aidat ödemesi"
+          placeholder={
+            bireyselMi
+              ? 'Örn: Araç muayene hatırlatması'
+              : 'Örn: Haftalık bakım kontrolü'
+          }
           placeholderTextColor={tema.placeholder}
         />
 
@@ -977,7 +1013,7 @@ export function YeniKartModali({
 
         {finansAktifMi &&
           ((seciliSablon && seciliSablon.mali_kritik) ||
-            (!seciliSablon && yeniKalip === 'tahsilat_odeme')) && (
+            (!seciliSablon && standartArketip === 'transfer_deger')) && (
           <>
             <Text style={styles.alanEtiketi}>Tutar (TRY - Zorunlu)</Text>
             <TextInput
@@ -1153,7 +1189,12 @@ export function YeniKartModali({
 
         {ekSeceneklerAcik ? (
           <>
-            {!(yeniKalip === 'tahsilat_odeme' && topluMod && yoneticiMi) ? (
+            {!(
+              finansAktifMi &&
+              standartArketip === 'transfer_deger' &&
+              topluMod &&
+              yoneticiMi
+            ) ? (
               <View
                 style={{
                   borderRadius: 14,
@@ -1375,7 +1416,10 @@ export function YeniKartModali({
                 ? 'Gönderiliyor...'
                 : seciliSablon?.varsayilan_kapanis === 'toplu_dagitim'
                 ? 'Toplu Kart Dağıt'
-                : finansAktifMi && yeniKalip === 'tahsilat_odeme' && topluMod && yoneticiMi
+                : finansAktifMi &&
+                  standartArketip === 'transfer_deger' &&
+                  topluMod &&
+                  yoneticiMi
                 ? `${seciliTopluUyeler.length} Kişiye Tahsilat Gönder`
                 : 'Kartı Yayınla'}
             </Text>
@@ -1386,7 +1430,11 @@ export function YeniKartModali({
       <KvkkGorselModali
         acikMi={Boolean(duzenlenecekGorsel)}
         gorsel={duzenlenecekGorsel}
-        ekTipi={yeniKalip === 'tahsilat_odeme' ? 'dekont' : 'foto'}
+        ekTipi={
+          finansAktifMi && standartArketip === 'transfer_deger'
+            ? 'dekont'
+            : 'foto'
+        }
         tema={tema}
         onKapat={() => setDuzenlenecekGorsel(null)}
         onHazirlandi={(hazirEk) => {
