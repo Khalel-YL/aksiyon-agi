@@ -19,6 +19,7 @@
   - `kart_ekleri`: `id`, `kart_id`, `panel_id`, `yukleyen_id`, `ek_tipi` (`dekont` | `foto` | `belge`), `dosya_yolu`, `dosya_boyutu`, `mime_tipi`, `kvkk_onayli`, `sansur_uygulandi`, `exif_temizlendi`, `saklama_bitis_tarihi`, `olusturma_tarihi` (gizli `kart-ekleri` Storage bucket'ı)
   - `personal_connections`, `connection_privacy_controls`, `private_cards`, `private_card_members`, `personal_invites` (Bireysel Mahremiyet ve İzole Kartlar — `auth.users(id)` / `kullanicilar.auth_user_id` bağlı)
   - `contexts`, `kvkk_consents`, `core_records`, `audit_logs`, `core_schedule_rules` (Çekirdek Modül: tek adımlı KVKK onayı, kilitli kayıt + `parent_record_id` revizyonu, tahsilat ayrımı, sesli taslak eşiği, `micro` gizlemeli "Adalar + Tek Çatı Başlık / Veri Tüneli" hiyerarşisi ve sektörel dinamik eşik / doğrulanmış mali takvim)
+  - `kart_sablonlari`, `kart_katilimcilari`, `dis_baglantilar` (Aşama 2 & 3: 4 Evrensel Arketip, 6 Kapanış Kuralı, Dinamik Şablonlar, Dış Tünel, Mali Müşavir Salt-Okunur Denetim)
 - **Supabase RPC Fonksiyonları:**
   - `panel_kod_onizle({ p_panel_kodu })`: Davet koduna göre panelin adını, bağ tipini (`yildiz_panel` / `ortak_havuz`) ve `etiket_basligi` bilgisini önizler.
   - `koda_gore_panele_katil({ p_panel_kodu, p_sapka_etiketi })`: Davet kodu ve dinamik birim/şapka etiketi ile panele katılım sağlar.
@@ -45,6 +46,7 @@
   - `get_connected_user_names({ p_auth_user_ids })`: Bireysel bağlantılardaki kullanıcı adlarını `SECURITY DEFINER` üzerinden güvenli döndürür.
   - `create_personal_invite({ p_relation_type, p_expires_minutes, p_note })`, `list_my_personal_invites()`, `revoke_personal_invite({ p_invite_id })`, `preview_personal_invite({ p_invite_code })`, `redeem_personal_invite({ p_invite_code })`: Süreli kişisel davet oluşturma, listeleme, iptal etme, önizleme ve kullanma RPC'leri.
   - `kvkk_onay_isle`, `cekirdek_kayit_kilitle`, `cekirdek_revizyon_olustur`, `cekirdek_tahsilat_guncelle`, `veri_tuneli_konsolidasyon_getir`, `cekirdek_esik_guncelle`: Çekirdek modül tek adımlı KVKK, kilitleme/audit, kilitli kayda revizyon, tahsilat ayrımı, salt-okunur veri tüneli konsolidasyon ve sektörel eşik / mali takvim güncelleme RPC'leri.
+  - `aktif_baglamlarimi_getir`, `evrensel_kart_olustur`, `kart_aksiyon_isle`, `kart_kismi_ilerleme_ekle`, `toplu_kart_dagit`, `zamanli_tetikleyicileri_isle`: Aşama 2 & 3 idempotent evrensel kart, kapanış kuralı, kısmi ilerleme, toplu dağıtım ve zamanlı tetikleyici RPC'leri.
 
 ## 3. Tamamlanan Özellikler (Canlıda Çalışanlar)
 - Canlı Supabase Auth oturumu, otomatik `kullanicilar` profil eşlemesi ve ilk giriş başlangıç panelleri/kartları.
@@ -84,6 +86,7 @@
 - `mobil/src/utils/helpers.ts`: Saf yardımcı fonksiyonlar (`telefonToDevEmail`, etiket/rol/tutar/tarih/baş harf biçimleme, karşılıklı teyit kontrolü).
 - `mobil/src/utils/kvkkGorsel.ts`: `expo-image-picker`, `expo-image-manipulator`, `jpeg-js` ve `buffer` ile cihaz içi EXIF temizleme ve kalıcı piksel sansürleme yardımcıları.
 - `mobil/src/services/veriServisi.ts`: Supabase Auth, tablo sorguları, RPC çağrıları ve başlangıç verisi işlemleri.
+- `mobil/src/services/offlineKuyrukServisi.ts`: `@react-native-async-storage/async-storage` tabanlı çevrimdışı idempotent RPC kuyruğu ve saf TypeScript UUID v4 üreticisi.
 - `mobil/src/services/bildirimServisi.ts`: `expo-notifications` izin/token yönetimi, Android kanalları, sessiz saat kontrolü ve Expo Push API + yerel bildirim servisi.
 - `mobil/src/services/personalPrivacyService.ts`: Bireysel Mahremiyet ve İzole Kart servis katmanı (`getMyConnectionsWithPrivacy`, `sendConnectionInvite`, `respondToConnectionInvite`, `removeConnection`, `upsertPrivacyControl`, `createIsolatedCard`, `getMyPrivateCards`, `createPersonalInvite`, `listMyPersonalInvites`, `revokePersonalInvite`, `previewPersonalInvite`, `redeemPersonalInvite`).
 - `mobil/src/components/`:

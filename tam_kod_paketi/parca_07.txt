@@ -1,0 +1,2468 @@
+﻿============================================================
+DOSYA: mobil\src\services\personalPrivacyService.ts
+============================================================
+import { supabase } from '../supabase';
+import {
+  ConnectionPrivacyControlRow,
+  ConnectionsWithPrivacyResult,
+  PersonalConnectionRow,
+  PersonalConnectionWithPrivacy,
+  PersonalInvitePreview,
+  PersonalInviteRow,
+  PersonalRelationType,
+  PrivacyVisibilityMode,
+  PrivateCardMemberRow,
+  PrivateCardRow,
+  PrivateCardTemplate,
+  PrivateCardWithMembers,
+  RedeemPersonalInviteResult,
+} from '../types';
+
+async function requireAuthUserId(): Promise<string> {
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data.user?.id) {
+    throw new Error('Oturum bulunamadı. Lütfen tekrar giriş yapın.');
+  }
+  return data.user.id;
+}
+
+function hataMesajiniCevir(err: unknown, varsayilan: string): Error {
+  const ham =
+    typeof err === 'object' && err !== null && 'message' in err
+      ? String((err as { message?: unknown }).message ?? '')
+      : String(err ?? '');
+  const kucuk = ham.toLowerCase();
+
+  if (kucuk.includes('eş kaydı var') || kucuk.includes('es kaydi var')) {
+    return new Error(
+      'Zaten aktif bir eş kaydınız bulunuyor. İkinci bir eş bağlantısı eklenemez.'
+    );
+  }
+  if (kucuk.includes('duplicate key') || kucuk.includes('unique')) {
+    return new Error('Bu kişiyle zaten mevcut bir bağlantı veya davet kaydı var.');
+  }
+  if (kucuk.includes('row-level security') || kucuk.includes('permission denied')) {
+    return new Error('Bu işlemi gerçekleştirmek için yetkiniz bulunmuyor.');
+  }
+
+  return new Error(ham.trim() || varsayilan);
+}
+
+async function kullaniciAdlariniGetir(
+  authUserIds: string[]
+): Promise<Record<string, string>> {
+  const benzersiz = Array.from(new Set(authUserIds.filter(Boolean)));
+  if (benzersiz.length === 0) return {};
+
+  const { data, error } = await supabase.rpc('get_connected_user_names', {
+    p_auth_user_ids: benzersiz,
+  });
+
+  if (error || !data) {
+    if (error) {
+      console.warn('get_connected_user_names RPC hatası:', error);
+    }
+    return {};
+  }
+
+  const harita: Record<string, string> = {};
+  const satirlar = Array.isArray(data) ? data : [];
+  for (const satir of satirlar as Array<{
+    auth_user_id?: string | null;
+    ad_soyad?: string | null;
+  }>) {
+    if (satir.auth_user_id) {
+      harita[satir.auth_user_id] = satir.ad_soyad || 'Kullanıcı';
+    }
+  }
+  return harita;
+}
+
+/**
+ * Kullanıcının bireysel bağlantılarını (kabul edilenler, gelen bekleyenler, giden bekleyenler)
+ * karşı tarafın `ad_soyad` bilgisi (`kullanicilar.auth_user_id`) ve kendi tek taraflı
+ * gizlilik ayarlarıyla birleştirerek döndürür.
+ */
+export async function getMyConnectionsWithPrivacy(): Promise<ConnectionsWithPrivacyResult> {
+  const uid = await requireAuthUserId();
+
+  const [baglantiYaniti, gizlilikYaniti] = await Promise.all([
+    supabase
+      .from('personal_connections')
+      .select(
+        'id, requester_id, addressee_id, relation_type, status, created_at, updated_at'
+      )
+      .or(`requester_id.eq.${uid},addressee_id.eq.${uid}`)
+      .order('updated_at', { ascending: false }),
+    supabase
+      .from('connection_privacy_controls')
+      .select(
+        'owner_id, target_id, visibility_mode, allowed_start_time, allowed_end_time, timezone, mute_notifications, updated_at'
+      )
+      .eq('owner_id', uid),
+  ]);
+
+  if (baglantiYaniti.error) {
+    throw hataMesajiniCevir(baglantiYaniti.error, 'Bağlantılar yüklenemedi.');
+  }
+  if (gizlilikYaniti.error) {
+    throw hataMesajiniCevir(
+      gizlilikYaniti.error,
+      'Gizlilik ayarları yüklenemedi.'
+    );
+  }
+
+  const baglantilar = (baglantiYaniti.data ?? []) as PersonalConnectionRow[];
+  const gizlilikler = (gizlilikYaniti.data ??
+    []) as ConnectionPrivacyControlRow[];
+
+  const gizlilikHaritasi = new Map<string, ConnectionPrivacyControlRow>();
+  for (const g of gizlilikler) {
+    gizlilikHaritasi.set(g.target_id, g);
+  }
+
+  const karsiTarafIdleri = baglantilar.map((b) =>
+    b.requester_id === uid ? b.addressee_id : b.requester_id
+  );
+  const adHaritasi = await kullaniciAdlariniGetir(karsiTarafIdleri);
+
+  const accepted: PersonalConnectionWithPrivacy[] = [];
+  const incomingPending: PersonalConnectionWithPrivacy[] = [];
+  const outgoingPending: PersonalConnectionWithPrivacy[] = [];
+
+  for (const connection of baglantilar) {
+    if (connection.status === 'rejected') continue;
+
+    const isIncoming = connection.addressee_id === uid;
+    const otherAuthUserId = isIncoming
+      ? connection.requester_id
+      : connection.addressee_id;
+
+    const kayit: PersonalConnectionWithPrivacy = {
+      connection,
+      otherAuthUserId,
+      otherFullName: adHaritasi[otherAuthUserId] ?? 'Kullanıcı',
+      isIncoming,
+      privacyControl: gizlilikHaritasi.get(otherAuthUserId) ?? null,
+    };
+
+    if (connection.status === 'accepted') {
+      accepted.push(kayit);
+    } else if (connection.status === 'pending') {
+      if (isIncoming) {
+        incomingPending.push(kayit);
+      } else {
+        outgoingPending.push(kayit);
+      }
+    }
+  }
+
+  return { accepted, incomingPending, outgoingPending };
+}
+
+/** Yeni bir bireysel bağlantı daveti gönderir (`status: 'pending'`). */
+export async function sendConnectionInvite(
+  targetAuthUserId: string,
+  relationType: PersonalRelationType
+): Promise<PersonalConnectionRow> {
+  const uid = await requireAuthUserId();
+  const temizHedef = targetAuthUserId.trim();
+
+  if (!temizHedef) {
+    throw new Error('Geçerli bir hedef kullanıcı seçiniz.');
+  }
+  if (temizHedef === uid) {
+    throw new Error('Kendinize bağlantı daveti gönderemezsiniz.');
+  }
+
+  const { data, error } = await supabase
+    .from('personal_connections')
+    .insert({
+      requester_id: uid,
+      addressee_id: temizHedef,
+      relation_type: relationType,
+      status: 'pending',
+    })
+    .select(
+      'id, requester_id, addressee_id, relation_type, status, created_at, updated_at'
+    )
+    .single();
+
+  if (error || !data) {
+    throw hataMesajiniCevir(error, 'Bağlantı daveti gönderilemedi.');
+  }
+
+  return data as PersonalConnectionRow;
+}
+
+/** Gelen bağlantı davetini kabul veya reddeder (yalnızca `addressee_id` yapabilir). */
+export async function respondToConnectionInvite(
+  connectionId: string,
+  decision: 'accepted' | 'rejected'
+): Promise<PersonalConnectionRow> {
+  const uid = await requireAuthUserId();
+
+  const { data, error } = await supabase
+    .from('personal_connections')
+    .update({ status: decision })
+    .eq('id', connectionId)
+    .eq('addressee_id', uid)
+    .eq('status', 'pending')
+    .select(
+      'id, requester_id, addressee_id, relation_type, status, created_at, updated_at'
+    )
+    .single();
+
+  if (error || !data) {
+    throw hataMesajiniCevir(
+      error,
+      'Davet yanıtlanamadı. Yalnızca size gelen bekleyen davetleri yanıtlayabilirsiniz.'
+    );
+  }
+
+  return data as PersonalConnectionRow;
+}
+
+/** Mevcut bağlantıyı veya bekleyen daveti kaldırır. */
+export async function removeConnection(connectionId: string): Promise<void> {
+  await requireAuthUserId();
+
+  const { error } = await supabase
+    .from('personal_connections')
+    .delete()
+    .eq('id', connectionId);
+
+  if (error) {
+    throw hataMesajiniCevir(error, 'Bağlantı kaldırılamadı.');
+  }
+}
+
+export interface UpsertPrivacyControlParams {
+  targetAuthUserId: string;
+  visibilityMode: PrivacyVisibilityMode;
+  allowedStartTime?: string | null;
+  allowedEndTime?: string | null;
+  timezone?: string;
+  muteNotifications?: boolean;
+}
+
+/**
+ * Tek taraflı gizlilik kontrolünü kaydeder/günceller (`onConflict: 'owner_id,target_id'`).
+ * Yalnızca `time_window` modunda saat aralığı gönderilir; diğer modlarda `null` gider.
+ */
+export async function upsertPrivacyControl(
+  params: UpsertPrivacyControlParams
+): Promise<ConnectionPrivacyControlRow> {
+  const uid = await requireAuthUserId();
+  const saatPencereliMi = params.visibilityMode === 'time_window';
+
+  if (
+    saatPencereliMi &&
+    (!params.allowedStartTime?.trim() || !params.allowedEndTime?.trim())
+  ) {
+    throw new Error(
+      'Saat pencereli görünürlük için başlangıç ve bitiş saatini giriniz.'
+    );
+  }
+
+  const { data, error } = await supabase
+    .from('connection_privacy_controls')
+    .upsert(
+      {
+        owner_id: uid,
+        target_id: params.targetAuthUserId,
+        visibility_mode: params.visibilityMode,
+        allowed_start_time: saatPencereliMi
+          ? params.allowedStartTime?.trim() ?? null
+          : null,
+        allowed_end_time: saatPencereliMi
+          ? params.allowedEndTime?.trim() ?? null
+          : null,
+        timezone: params.timezone?.trim() || 'Europe/Istanbul',
+        mute_notifications: Boolean(params.muteNotifications),
+      },
+      { onConflict: 'owner_id,target_id' }
+    )
+    .select(
+      'owner_id, target_id, visibility_mode, allowed_start_time, allowed_end_time, timezone, mute_notifications, updated_at'
+    )
+    .single();
+
+  if (error || !data) {
+    throw hataMesajiniCevir(error, 'Gizlilik ayarı kaydedilemedi.');
+  }
+
+  return data as ConnectionPrivacyControlRow;
+}
+
+export interface CreateIsolatedCardParams {
+  template: PrivateCardTemplate;
+  title: string;
+  content?: Record<string, unknown>;
+  targetMemberIds?: string[];
+}
+
+/**
+ * İzole özel kartı `create_isolated_card` RPC'si üzerinden oluşturur.
+ * `spouse_only` şablonunda `p_target_member_ids` daima boş dizi `[]` gönderilir.
+ */
+export async function createIsolatedCard(
+  params: CreateIsolatedCardParams
+): Promise<string> {
+  await requireAuthUserId();
+
+  const temizBaslik = params.title.trim();
+  if (!temizBaslik) {
+    throw new Error('Kart başlığı boş bırakılamaz.');
+  }
+
+  const hedefUyeler =
+    params.template === 'spouse_only' ? [] : params.targetMemberIds ?? [];
+
+  const { data, error } = await supabase.rpc('create_isolated_card', {
+    p_template: params.template,
+    p_title: temizBaslik,
+    p_content: params.content ?? {},
+    p_target_member_ids: hedefUyeler,
+  });
+
+  if (error || !data) {
+    throw hataMesajiniCevir(error, 'İzole kart oluşturulamadı.');
+  }
+
+  return String(data);
+}
+
+/** Kullanıcının erişebildiği izole özel kartları ve üyelerini getirir. */
+export async function getMyPrivateCards(): Promise<PrivateCardWithMembers[]> {
+  await requireAuthUserId();
+
+  const { data: kartlarData, error: kartlarHata } = await supabase
+    .from('private_cards')
+    .select('id, creator_id, template, title, content, created_at')
+    .order('created_at', { ascending: false });
+
+  if (kartlarHata) {
+    throw hataMesajiniCevir(kartlarHata, 'Özel kartlar yüklenemedi.');
+  }
+
+  const kartlar = (kartlarData ?? []) as PrivateCardRow[];
+  if (kartlar.length === 0) return [];
+
+  const kartIdleri = kartlar.map((k) => k.id);
+  const olusturanIdleri = kartlar.map((k) => k.creator_id);
+
+  const [uyelerYaniti, adHaritasi] = await Promise.all([
+    supabase
+      .from('private_card_members')
+      .select('card_id, member_id, added_at')
+      .in('card_id', kartIdleri),
+    kullaniciAdlariniGetir(olusturanIdleri),
+  ]);
+
+  if (uyelerYaniti.error) {
+    console.warn('private_card_members sorgu hatası:', uyelerYaniti.error);
+  }
+
+  const uyeHaritasi = new Map<string, PrivateCardMemberRow[]>();
+  if (!uyelerYaniti.error && uyelerYaniti.data) {
+    for (const uye of uyelerYaniti.data as PrivateCardMemberRow[]) {
+      const mevcut = uyeHaritasi.get(uye.card_id) ?? [];
+      mevcut.push(uye);
+      uyeHaritasi.set(uye.card_id, mevcut);
+    }
+  }
+
+  return kartlar.map((kart) => ({
+    ...kart,
+    members: uyeHaritasi.get(kart.id) ?? [],
+    creatorFullName: adHaritasi[kart.creator_id] ?? 'Kullanıcı',
+  }));
+}
+
+/** Süreli bireysel davet bağlantısı / kodu oluşturur (`create_personal_invite`). */
+export async function createPersonalInvite(
+  relationType: PersonalRelationType,
+  expiresMinutes?: number,
+  note?: string | null
+): Promise<PersonalInviteRow> {
+  await requireAuthUserId();
+
+  const { data, error } = await supabase.rpc('create_personal_invite', {
+    p_relation_type: relationType,
+    ...(expiresMinutes !== undefined
+      ? { p_expires_minutes: expiresMinutes }
+      : {}),
+    p_note: note?.trim() || null,
+  });
+
+  const kayit = Array.isArray(data) ? data[0] : data;
+  if (error || !kayit) {
+    throw hataMesajiniCevir(error, 'Kişisel davet oluşturulamadı.');
+  }
+
+  return kayit as PersonalInviteRow;
+}
+
+/** Kullanıcının oluşturduğu kişisel davetleri listeler (`list_my_personal_invites`). */
+export async function listMyPersonalInvites(): Promise<PersonalInviteRow[]> {
+  await requireAuthUserId();
+
+  const { data, error } = await supabase.rpc('list_my_personal_invites');
+
+  if (error) {
+    throw hataMesajiniCevir(error, 'Kişisel davetler yüklenemedi.');
+  }
+
+  return (Array.isArray(data) ? data : []) as PersonalInviteRow[];
+}
+
+/** Aktif bir kişisel daveti iptal eder (`revoke_personal_invite`). */
+export async function revokePersonalInvite(
+  inviteId: string
+): Promise<PersonalInviteRow> {
+  await requireAuthUserId();
+
+  const { data, error } = await supabase.rpc('revoke_personal_invite', {
+    p_invite_id: inviteId,
+  });
+
+  const kayit = Array.isArray(data) ? data[0] : data;
+  if (error || !kayit) {
+    throw hataMesajiniCevir(error, 'Davet iptal edilemedi.');
+  }
+
+  return kayit as PersonalInviteRow;
+}
+
+/** Kişisel davet kodunu önizler (`preview_personal_invite`). */
+export async function previewPersonalInvite(
+  inviteCode: string
+): Promise<PersonalInvitePreview> {
+  await requireAuthUserId();
+
+  const temizKod = inviteCode.trim();
+  if (!temizKod) {
+    throw new Error('Davet kodu boş bırakılamaz.');
+  }
+
+  const { data, error } = await supabase.rpc('preview_personal_invite', {
+    p_invite_code: temizKod,
+  });
+
+  const kayit = Array.isArray(data) ? data[0] : data;
+  if (error || !kayit) {
+    throw hataMesajiniCevir(error, 'Davet önizlemesi alınamadı.');
+  }
+
+  return kayit as PersonalInvitePreview;
+}
+
+/** Kişisel davet kodunu kullanarak bağlantıyı kurar (`redeem_personal_invite`). */
+export async function redeemPersonalInvite(
+  inviteCode: string
+): Promise<RedeemPersonalInviteResult> {
+  await requireAuthUserId();
+
+  const temizKod = inviteCode.trim();
+  if (!temizKod) {
+    throw new Error('Davet kodu boş bırakılamaz.');
+  }
+
+  const { data, error } = await supabase.rpc('redeem_personal_invite', {
+    p_invite_code: temizKod,
+  });
+
+  const kayit = Array.isArray(data) ? data[0] : data;
+  if (error || !kayit) {
+    throw hataMesajiniCevir(error, 'Davet kodu kullanılamadı.');
+  }
+
+  return kayit as RedeemPersonalInviteResult;
+}
+
+export const personalPrivacyService = {
+  getMyConnectionsWithPrivacy,
+  sendConnectionInvite,
+  respondToConnectionInvite,
+  removeConnection,
+  upsertPrivacyControl,
+  createIsolatedCard,
+  getMyPrivateCards,
+  createPersonalInvite,
+  listMyPersonalInvites,
+  revokePersonalInvite,
+  previewPersonalInvite,
+  redeemPersonalInvite,
+};
+
+
+============================================================
+DOSYA: mobil\src\services\veriServisi.ts
+============================================================
+import { PaneleKatilGirdisi } from '../components/KodaGoreKatilModali';
+import { YeniKartGirdisi } from '../components/YeniKartModali';
+import { YeniPanelGirdisi } from '../components/YeniPanelModali';
+import { supabase } from '../supabase';
+import {
+  BagTipi,
+  DavetOnizleme,
+  GorulebilirPanelEtiketi,
+  HareketKaydi,
+  HazirKartEki,
+  KartDurumu,
+  KartEkiKaydi,
+  KartKaydi,
+  KullaniciKaydi,
+  OrtakPanelKisisi,
+  PanelDaveti,
+  PanelGorunumu,
+  PanelKodOnizleme,
+  PanelUyesi,
+  SapkaKodu,
+  TopluTahsilatOzeti,
+} from '../types';
+import {
+  birimEtiketiTemizle,
+  ibanTemizle,
+  kalipBilgisi,
+  rastgelePanelKodu,
+} from '../utils/helpers';
+
+async function baslangicPanelleriniHazirla(
+  aktifKullanici: KullaniciKaydi
+): Promise<PanelGorunumu[]> {
+  const ek = Date.now().toString().slice(-4);
+  const baslangicPaneller: {
+    ad: string;
+    kod: string;
+    sapka: SapkaKodu;
+    bag: BagTipi;
+  }[] = [
+    { ad: 'Aile & Ev Ortak', kod: `EV-${ek}`, sapka: 'ev_aile', bag: 'ortak_havuz' },
+    { ad: 'Saha & Operasyon', kod: `IS-${ek}`, sapka: 'is_mesai', bag: 'yildiz_panel' },
+    { ad: 'Hafta Sonu Buluşma', kod: `GN-${ek}`, sapka: 'gunluk_hayat', bag: 'ortak_havuz' },
+  ];
+
+  const olusanPaneller: PanelGorunumu[] = [];
+
+  for (const p of baslangicPaneller) {
+    const { data: yeniPanel, error: pHata } = await supabase
+      .from('paneller')
+      .insert({
+        panel_kodu: p.kod,
+        ad: p.ad,
+        bag_tipi: p.bag,
+        gorunurluk: 'kapali',
+        dogrulanmis_mi: false,
+        aktif_mi: true,
+        olusturan_kullanici_id: aktifKullanici.id,
+      })
+      .select('id, panel_kodu, ad, bag_tipi')
+      .single();
+
+    if (pHata || !yeniPanel) {
+      throw new Error('Başlangıç paneli oluşturulamadı: ' + (pHata?.message ?? ''));
+    }
+
+    const { error: uHata } = await supabase.from('panel_uyelikleri').insert({
+      panel_id: yeniPanel.id,
+      kullanici_id: aktifKullanici.id,
+      rol: 'sahip',
+      sapka_etiketi: p.sapka,
+      telefon_maskeli_mi: false,
+      talep_yetkisi_acik_mi: true,
+      sessize_alindi_mi: false,
+      engellendi_mi: false,
+    });
+
+    if (uHata) {
+      throw new Error('Panel üyeliği eklenemedi: ' + uHata.message);
+    }
+
+    olusanPaneller.push({
+      id: yeniPanel.id,
+      panel_kodu: yeniPanel.panel_kodu,
+      ad: yeniPanel.ad,
+      bag_tipi: yeniPanel.bag_tipi as BagTipi,
+      rol: 'sahip',
+      sapka_etiketi: p.sapka,
+    });
+  }
+
+  if (olusanPaneller[0] && olusanPaneller[1]) {
+    const { data: ilkKartlar } = await supabase
+      .from('kartlar')
+      .insert([
+        {
+          panel_id: olusanPaneller[0].id,
+          gonderen_kullanici_id: aktifKullanici.id,
+          hedef_kullanici_id: aktifKullanici.id,
+          kalip: 'bilgi_duyuru',
+          durum: 'iletilen',
+          bildirim_kademesi: 'standart',
+          baslik: 'Canlı Veritabanı Bağlandı!',
+          aciklama: 'Bu kart doğrudan Supabase PostgreSQL veritabanından geliyor.',
+          para_birimi: 'TRY',
+          suresi_dolunca_kilitle: false,
+          kismi_islem_acik_mi: false,
+          anonim_mi: false,
+          fiziksel_kod_zorunlu_mi: false,
+        },
+        {
+          panel_id: olusanPaneller[1].id,
+          gonderen_kullanici_id: aktifKullanici.id,
+          hedef_kullanici_id: aktifKullanici.id,
+          kalip: 'tahsilat_odeme',
+          durum: 'iletilen',
+          bildirim_kademesi: 'standart',
+          baslik: 'Ortak aidat / ödeme teyidi',
+          aciklama: 'Kritik kart: önce teyit adımına alınır, sonra onaylanır.',
+          tutar: 1250,
+          para_birimi: 'TRY',
+          suresi_dolunca_kilitle: false,
+          kismi_islem_acik_mi: false,
+          anonim_mi: false,
+          fiziksel_kod_zorunlu_mi: false,
+        },
+      ])
+      .select('id, baslik');
+
+    if (ilkKartlar && ilkKartlar.length > 0) {
+      await supabase.from('kayit_hareketleri').insert(
+        ilkKartlar.map((k) => ({
+          kart_id: k.id,
+          yapan_kullanici_id: aktifKullanici.id,
+          kanal: 'mobil',
+          aksiyon_etiketi: 'kart_olusturuldu',
+          aciklama_notu: `Başlangıç kartı oluşturuldu: ${k.baslik}`,
+          onay_gerektirir_mi: false,
+          karsi_onay_durumu: 'gerekmiyor',
+        }))
+      );
+    }
+  }
+
+  return olusanPaneller;
+}
+
+export async function telefonIleGirisVeyaKayit(devEmail: string, sifre: string) {
+  let { data: girisData, error: girisHata } = await supabase.auth.signInWithPassword({
+    email: devEmail,
+    password: sifre,
+  });
+
+  if (girisHata) {
+    const { data: kayitData, error: kayitHata } = await supabase.auth.signUp({
+      email: devEmail,
+      password: sifre,
+    });
+    if (kayitHata) throw new Error(kayitHata.message);
+    if (!kayitData.session || !kayitData.user) {
+      return { user: null, onayBekliyor: true };
+    }
+    girisData = { user: kayitData.user, session: kayitData.session };
+  }
+
+  if (!girisData.user) throw new Error('Kullanıcı oturumu alınamadı.');
+  return { user: girisData.user, onayBekliyor: false };
+}
+
+export async function kullaniciProfiliGetirVeyaOlustur(
+  authUserId: string,
+  tel: string,
+  ad: string
+): Promise<KullaniciKaydi> {
+  const { data: mevcut, error: okumaHata } = await supabase
+    .from('kullanicilar')
+    .select(
+      'id, auth_user_id, telefon_e164, ad_soyad, sessiz_saat_aktif, sessiz_baslangic, sessiz_bitis, hafta_sonu_sessiz'
+    )
+    .eq('auth_user_id', authUserId)
+    .maybeSingle();
+
+  if (okumaHata) {
+    throw new Error('Kullanıcı kaydı kontrol edilemedi: ' + okumaHata.message);
+  }
+  if (mevcut) return mevcut as KullaniciKaydi;
+
+  const { data: yeniKayit, error: kayitHata } = await supabase
+    .from('kullanicilar')
+    .insert({
+      auth_user_id: authUserId,
+      telefon_e164: tel.trim(),
+      ad_soyad: ad.trim() || 'Kullanıcı',
+      aktif_mi: true,
+    })
+    .select(
+      'id, auth_user_id, telefon_e164, ad_soyad, sessiz_saat_aktif, sessiz_baslangic, sessiz_bitis, hafta_sonu_sessiz'
+    )
+    .single();
+
+  if (kayitHata || !yeniKayit) {
+    throw new Error('Profil oluşturulamadı: ' + (kayitHata?.message ?? ''));
+  }
+  return yeniKayit as KullaniciKaydi;
+}
+
+export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
+  const { data: uyelikler, error: uyelikHata } = await supabase
+    .from('panel_uyelikleri')
+    .select('panel_id, rol, sapka_etiketi')
+    .eq('kullanici_id', aktifKullanici.id)
+    .is('ayrilma_tarihi', null);
+
+  if (uyelikHata) {
+    throw new Error('Panel üyelikleri okunamadı: ' + uyelikHata.message);
+  }
+
+  let panelListesi: PanelGorunumu[] = [];
+  if (!uyelikler || uyelikler.length === 0) {
+    panelListesi = await baslangicPanelleriniHazirla(aktifKullanici);
+  } else {
+    const panelIdleri = uyelikler.map((u) => u.panel_id);
+    const { data: panelSatirlari, error: pHata } = await supabase
+      .from('paneller')
+      .select(
+        'id, panel_kodu, ad, bag_tipi, etiket_basligi, varsayilan_iban, varsayilan_alici_adi, varsayilan_banka_adi, sessiz_saat_aktif, sessiz_baslangic, sessiz_bitis'
+      )
+      .in('id', panelIdleri)
+      .eq('aktif_mi', true)
+      .order('olusturulma_tarihi', { ascending: false });
+
+    if (pHata) throw new Error('Paneller okunamadı: ' + pHata.message);
+
+    panelListesi = (panelSatirlari ?? []).map((p) => {
+      const u = uyelikler.find((item) => item.panel_id === p.id);
+      return {
+        id: p.id,
+        panel_kodu: p.panel_kodu,
+        ad: p.ad,
+        bag_tipi: (p.bag_tipi as BagTipi) ?? 'ortak_havuz',
+        etiket_basligi: p.etiket_basligi ?? null,
+        varsayilan_iban: p.varsayilan_iban ?? null,
+        varsayilan_alici_adi: p.varsayilan_alici_adi ?? null,
+        varsayilan_banka_adi: p.varsayilan_banka_adi ?? null,
+        sessiz_saat_aktif: Boolean(p.sessiz_saat_aktif),
+        sessiz_baslangic: p.sessiz_baslangic ?? '22:00',
+        sessiz_bitis: p.sessiz_bitis ?? '08:00',
+        rol: u?.rol ?? 'katilimci',
+        sapka_etiketi: u?.sapka_etiketi ?? '',
+      };
+    });
+  }
+
+  const { data: kisilerVerisi, error: kisilerHata } = await supabase.rpc(
+    'ortak_panel_kisilerini_getir'
+  );
+  const adHaritasi: Record<string, string> = {
+    [aktifKullanici.id]: aktifKullanici.ad_soyad,
+  };
+  if (!kisilerHata && Array.isArray(kisilerVerisi)) {
+    for (const kisi of kisilerVerisi as OrtakPanelKisisi[]) {
+      if (kisi?.kullanici_id && kisi?.ad_soyad) {
+        adHaritasi[kisi.kullanici_id] = kisi.ad_soyad;
+      }
+    }
+  }
+
+  const panelEtiketHaritasi: Record<string, string> = {};
+  for (const p of panelListesi) {
+    const kendiEtiketim = birimEtiketiTemizle(p.sapka_etiketi);
+    if (kendiEtiketim) {
+      panelEtiketHaritasi[`${p.id}:${aktifKullanici.id}`] = kendiEtiketim;
+    }
+  }
+
+  const { data: etiketlerVerisi, error: etiketlerHata } = await supabase.rpc(
+    'gorulebilir_panel_etiketleri'
+  );
+  if (!etiketlerHata && Array.isArray(etiketlerVerisi)) {
+    for (const satir of etiketlerVerisi as GorulebilirPanelEtiketi[]) {
+      if (satir?.panel_id && satir?.kullanici_id) {
+        const hamEtiket = satir.sapka_etiketi ?? satir.etiket ?? null;
+        const temiz = birimEtiketiTemizle(hamEtiket);
+        if (temiz) {
+          panelEtiketHaritasi[`${satir.panel_id}:${satir.kullanici_id}`] = temiz;
+        }
+        if (satir.ad_soyad && !adHaritasi[satir.kullanici_id]) {
+          adHaritasi[satir.kullanici_id] = satir.ad_soyad;
+        }
+      }
+    }
+  }
+
+  const { data: kartVerisi, error: kartHata } = await supabase
+    .from('kartlar')
+    .select(
+      'id, panel_id, gonderen_kullanici_id, hedef_kullanici_id, kalip, durum, baslik, aciklama, tutar, para_birimi, iban, alici_adi, banka_adi, vade_tarihi, odeme_aciklamasi, toplu_dagitim_id, acil_mi, olusturulma_tarihi'
+    )
+    .order('olusturulma_tarihi', { ascending: false });
+
+  if (kartHata) throw new Error('Kartlar okunamadı: ' + kartHata.message);
+
+  const { data: hareketVerisi, error: hareketHata } = await supabase
+    .from('kayit_hareketleri')
+    .select(
+      'id, kart_id, yapan_kullanici_id, aksiyon_etiketi, aciklama_notu, karsi_onay_durumu, olusturulma_tarihi'
+    )
+    .order('olusturulma_tarihi', { ascending: false })
+    .limit(100);
+
+  if (hareketHata) {
+    throw new Error('Hareket geçmişi okunamadı: ' + hareketHata.message);
+  }
+
+  return {
+    panelListesi,
+    adHaritasi,
+    panelEtiketHaritasi,
+    kartListesi: (kartVerisi ?? []) as KartKaydi[],
+    hareketListesi: (hareketVerisi ?? []) as HareketKaydi[],
+  };
+}
+
+export async function kartDurumuIlerlet(kart: KartKaydi, kullaniciId: string) {
+  const bilgi = kalipBilgisi(kart.kalip);
+  const teyitAdiminaAl = bilgi.kritikMi && kart.durum !== 'teyit_bekliyor';
+  const yeniDurum: KartDurumu = teyitAdiminaAl ? 'teyit_bekliyor' : 'tamamlandi';
+  const simdi = new Date().toISOString();
+
+  const { error: guncelleHata } = await supabase
+    .from('kartlar')
+    .update({
+      durum: yeniDurum,
+      kapanis_tarihi: yeniDurum === 'tamamlandi' ? simdi : null,
+      guncellenme_tarihi: simdi,
+    })
+    .eq('id', kart.id);
+  if (guncelleHata) throw new Error(guncelleHata.message);
+
+  const { error: hareketHata } = await supabase.from('kayit_hareketleri').insert({
+    kart_id: kart.id,
+    yapan_kullanici_id: kullaniciId,
+    kanal: 'mobil',
+    aksiyon_etiketi: teyitAdiminaAl ? 'teyit_istendi' : 'tamamlandi',
+    aciklama_notu: teyitAdiminaAl
+      ? `${kart.baslik} için teyit adımı başlatıldı.`
+      : `${kart.baslik} tamamlandı.`,
+    onay_gerektirir_mi: bilgi.kritikMi,
+    karsi_onay_durumu: teyitAdiminaAl
+      ? 'bekliyor'
+      : bilgi.kritikMi
+      ? 'onaylandi'
+      : 'gerekmiyor',
+    onaylayan_kullanici_id: !teyitAdiminaAl && bilgi.kritikMi ? kullaniciId : null,
+    onay_tarihi: !teyitAdiminaAl && bilgi.kritikMi ? simdi : null,
+  });
+  if (hareketHata) throw new Error(hareketHata.message);
+  return teyitAdiminaAl ? ('teyit_istendi' as const) : ('tamamlandi' as const);
+}
+
+export async function kartDuzeltmeAc(kart: KartKaydi, kullaniciId: string) {
+  const { error: guncelleHata } = await supabase
+    .from('kartlar')
+    .update({
+      durum: 'islemde',
+      kapanis_tarihi: null,
+      guncellenme_tarihi: new Date().toISOString(),
+    })
+    .eq('id', kart.id);
+  if (guncelleHata) throw new Error(guncelleHata.message);
+
+  const { error: hareketHata } = await supabase.from('kayit_hareketleri').insert({
+    kart_id: kart.id,
+    yapan_kullanici_id: kullaniciId,
+    kanal: 'mobil',
+    aksiyon_etiketi: 'duzeltme_kaydi',
+    aciklama_notu: `Düzeltme kaydı açıldı: ${kart.baslik}`,
+    onay_gerektirir_mi: false,
+    karsi_onay_durumu: 'gerekmiyor',
+  });
+  if (hareketHata) throw new Error(hareketHata.message);
+}
+
+export async function yeniKartEkle(girdi: YeniKartGirdisi, kullaniciId: string) {
+  const temizIban = ibanTemizle(girdi.iban) || null;
+  const { data: olusanKart, error: ekleHata } = await supabase
+    .from('kartlar')
+    .insert({
+      panel_id: girdi.panelId,
+      gonderen_kullanici_id: kullaniciId,
+      hedef_kullanici_id: girdi.hedefKullaniciId,
+      kalip: girdi.kalip,
+      durum: 'iletilen',
+      bildirim_kademesi: 'standart',
+      acil_mi: Boolean(girdi.acilMi),
+      baslik: girdi.baslik,
+      aciklama: girdi.aciklama,
+      tutar: girdi.tutar,
+      para_birimi: 'TRY',
+      iban: girdi.kalip === 'tahsilat_odeme' ? temizIban : null,
+      alici_adi:
+        girdi.kalip === 'tahsilat_odeme' ? girdi.aliciAdi?.trim() || null : null,
+      banka_adi:
+        girdi.kalip === 'tahsilat_odeme' ? girdi.bankaAdi?.trim() || null : null,
+      vade_tarihi:
+        girdi.kalip === 'tahsilat_odeme' ? girdi.vadeTarihi || null : null,
+      odeme_aciklamasi:
+        girdi.kalip === 'tahsilat_odeme'
+          ? girdi.odemeAciklamasi?.trim() || girdi.baslik
+          : null,
+      suresi_dolunca_kilitle: false,
+      kismi_islem_acik_mi: false,
+      anonim_mi: false,
+      fiziksel_kod_zorunlu_mi: false,
+    })
+    .select('id, baslik')
+    .single();
+  if (ekleHata || !olusanKart) {
+    throw new Error(ekleHata?.message ?? 'Kart kaydedilemedi');
+  }
+
+  await supabase.from('kayit_hareketleri').insert({
+    kart_id: olusanKart.id,
+    yapan_kullanici_id: kullaniciId,
+    kanal: 'mobil',
+    aksiyon_etiketi: 'kart_olusturuldu',
+    aciklama_notu: `Yeni kart yayınlandı: ${olusanKart.baslik}`,
+    onay_gerektirir_mi: false,
+    karsi_onay_durumu: 'gerekmiyor',
+  });
+
+  return olusanKart.id as string;
+}
+
+export async function yeniPanelEkle(girdi: YeniPanelGirdisi, kullaniciId: string) {
+  const kod = rastgelePanelKodu(girdi.sapka);
+  const temizEtiketBasligi =
+    girdi.etiketBasligi &&
+    girdi.etiketBasligi.trim() &&
+    girdi.etiketBasligi.trim().toLowerCase() !== 'isteğe bağlı'
+      ? girdi.etiketBasligi.trim()
+      : null;
+
+  const { data: olusanPanel, error: pHata } = await supabase
+    .from('paneller')
+    .insert({
+      panel_kodu: kod,
+      ad: girdi.ad,
+      bag_tipi: girdi.bagTipi,
+      etiket_basligi: temizEtiketBasligi,
+      gorunurluk: 'kapali',
+      dogrulanmis_mi: false,
+      aktif_mi: true,
+      olusturan_kullanici_id: kullaniciId,
+    })
+    .select('id, panel_kodu, ad, bag_tipi, etiket_basligi')
+    .single();
+  if (pHata || !olusanPanel) {
+    throw new Error(pHata?.message ?? 'Panel oluşturulamadı');
+  }
+
+  const { error: uHata } = await supabase.from('panel_uyelikleri').insert({
+    panel_id: olusanPanel.id,
+    kullanici_id: kullaniciId,
+    rol: 'sahip',
+    sapka_etiketi: girdi.sapka,
+    telefon_maskeli_mi: false,
+    talep_yetkisi_acik_mi: true,
+    sessize_alindi_mi: false,
+    engellendi_mi: false,
+  });
+  if (uHata) throw new Error(uHata.message);
+
+  return olusanPanel;
+}
+
+export async function panelKodOnizleRpc(
+  panelKodu: string
+): Promise<PanelKodOnizleme | null> {
+  const temizKod = panelKodu.trim().toUpperCase();
+  if (!temizKod) return null;
+
+  const { data, error } = await supabase.rpc('panel_kod_onizle', {
+    p_panel_kodu: temizKod,
+  });
+  if (error) throw new Error(error.message);
+
+  const satir = Array.isArray(data) ? data[0] : data;
+  if (!satir) return null;
+
+  const ad = satir.ad ?? satir.panel_adi ?? '';
+  if (!ad && !satir.panel_kodu) return null;
+
+  return {
+    panel_kodu: satir.panel_kodu ?? temizKod,
+    ad: ad || temizKod,
+    bag_tipi: (satir.bag_tipi as BagTipi) ?? 'ortak_havuz',
+    etiket_basligi: satir.etiket_basligi ?? null,
+  };
+}
+
+export async function panelUyeleriniGetirRpc(panelId: string): Promise<PanelUyesi[]> {
+  const { data, error } = await supabase.rpc('panel_uyelerini_getir', {
+    p_panel_id: panelId,
+  });
+  if (error) throw new Error(error.message);
+  return (Array.isArray(data) ? data : []) as PanelUyesi[];
+}
+
+export async function kodaGoreKatilRpc(girdi: PaneleKatilGirdisi) {
+  const { data, error } = await supabase.rpc('koda_gore_panele_katil', {
+    p_panel_kodu: girdi.kod,
+    p_sapka_etiketi: girdi.sapkaEtiketi.trim() || null,
+  });
+  if (error) throw new Error(error.message);
+  const katilan = Array.isArray(data) ? data[0] : data;
+  return katilan?.panel_adi ?? katilan?.ad ?? girdi.kod;
+}
+
+export async function panelTahsilatBilgisiGuncelleRpc(
+  panelId: string,
+  iban: string,
+  aliciAdi: string,
+  bankaAdi: string
+) {
+  const { data, error } = await supabase.rpc('panel_tahsilat_bilgisi_guncelle', {
+    p_panel_id: panelId,
+    p_iban: ibanTemizle(iban) || null,
+    p_alici_adi: aliciAdi.trim() || null,
+    p_banka_adi: bankaAdi.trim() || null,
+  });
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export interface TopluTahsilatGirdisi {
+  panelId: string;
+  hedefKullaniciIdleri: string[];
+  baslik: string;
+  aciklama: string | null;
+  tutar: number;
+  paraBirimi?: string;
+  iban?: string | null;
+  aliciAdi?: string | null;
+  bankaAdi?: string | null;
+  vadeTarihi?: string | null;
+  acilMi?: boolean;
+}
+
+export async function topluTahsilatKartiOlusturRpc(
+  girdi: TopluTahsilatGirdisi
+): Promise<{ olusturulanAdet: number; topluDagitimId: string }> {
+  const { data, error } = await supabase.rpc('toplu_tahsilat_karti_olustur', {
+    p_panel_id: girdi.panelId,
+    p_hedef_kullanici_idleri: girdi.hedefKullaniciIdleri,
+    p_baslik: girdi.baslik,
+    p_aciklama: girdi.aciklama,
+    p_tutar: girdi.tutar,
+    p_para_birimi: girdi.paraBirimi ?? 'TRY',
+    p_iban: ibanTemizle(girdi.iban) || null,
+    p_alici_adi: girdi.aliciAdi?.trim() || null,
+    p_banka_adi: girdi.bankaAdi?.trim() || null,
+    p_vade_tarihi: girdi.vadeTarihi || null,
+    p_acil_mi: Boolean(girdi.acilMi),
+  });
+  if (error) throw new Error(error.message);
+  const satir = Array.isArray(data) ? data[0] : data;
+  return {
+    olusturulanAdet: Number(satir?.olusturulan_adet ?? 0),
+    topluDagitimId: String(satir?.toplu_dagitim_id ?? ''),
+  };
+}
+
+export async function panelTahsilatOzetiGetirRpc(
+  panelId: string
+): Promise<TopluTahsilatOzeti[]> {
+  const { data, error } = await supabase.rpc('panel_tahsilat_ozeti_getir', {
+    p_panel_id: panelId,
+  });
+  if (error) throw new Error(error.message);
+  return (Array.isArray(data) ? data : []).map((s: any) => ({
+    toplu_dagitim_id: String(s.toplu_dagitim_id),
+    baslik: String(s.baslik ?? ''),
+    vade_tarihi: s.vade_tarihi ?? null,
+    olusturma_tarihi: String(s.olusturma_tarihi ?? ''),
+    toplam_kisi: Number(s.toplam_kisi ?? 0),
+    tamamlanan_kisi: Number(s.tamamlanan_kisi ?? 0),
+    teyit_bekleyen_kisi: Number(s.teyit_bekleyen_kisi ?? 0),
+    bekleyen_kisi: Number(s.bekleyen_kisi ?? 0),
+    toplam_tutar: Number(s.toplam_tutar ?? 0),
+    tahsil_edilen_tutar: Number(s.tahsil_edilen_tutar ?? 0),
+    para_birimi: String(s.para_birimi ?? 'TRY'),
+  }));
+}
+
+export async function sureliDavetOlusturRpc(
+  panelId: string,
+  sureDakika: number,
+  maksKullanim: number | null,
+  etiket: string | null
+): Promise<PanelDaveti> {
+  const { data, error } = await supabase.rpc('sureli_davet_olustur', {
+    p_panel_id: panelId,
+    p_sure_dakika: sureDakika,
+    p_maks_kullanim: maksKullanim,
+    p_etiket: etiket?.trim() || null,
+  });
+  if (error) throw new Error(error.message);
+  const satir = Array.isArray(data) ? data[0] : data;
+  return satir as PanelDaveti;
+}
+
+export async function panelDavetleriniListeleRpc(
+  panelId: string
+): Promise<PanelDaveti[]> {
+  const { data, error } = await supabase.rpc('panel_davetlerini_listele', {
+    p_panel_id: panelId,
+  });
+  if (error) throw new Error(error.message);
+  return (Array.isArray(data) ? data : []) as PanelDaveti[];
+}
+
+export async function sureliDavetIptalEtRpc(
+  davetId: string
+): Promise<PanelDaveti> {
+  const { data, error } = await supabase.rpc('sureli_davet_iptal_et', {
+    p_davet_id: davetId,
+  });
+  if (error) throw new Error(error.message);
+  const satir = Array.isArray(data) ? data[0] : data;
+  return satir as PanelDaveti;
+}
+
+export async function davetOnizlemeGetirRpc(
+  davetKodu: string
+): Promise<DavetOnizleme> {
+  const { data, error } = await supabase.rpc('davet_onizleme_getir', {
+    p_davet_kodu: davetKodu.trim().toUpperCase(),
+  });
+  if (error) throw new Error(error.message);
+  const satir = Array.isArray(data) ? data[0] : data;
+  if (!satir) throw new Error('Davet önizlemesi alınamadı.');
+  return {
+    davet_kodu: String(satir.davet_kodu),
+    panel_id: String(satir.panel_id),
+    panel_adi: String(satir.panel_adi),
+    panel_tipi: (satir.panel_tipi as BagTipi) ?? 'ortak_havuz',
+    etiket: satir.etiket ?? null,
+    bitis_tarihi: String(satir.bitis_tarihi),
+    maks_kullanim:
+      satir.maks_kullanim !== null && satir.maks_kullanim !== undefined
+        ? Number(satir.maks_kullanim)
+        : null,
+    kullanim_sayisi: Number(satir.kullanim_sayisi ?? 0),
+    sapka_etiketi_zorunlu: Boolean(satir.sapka_etiketi_zorunlu),
+    sapka_etiketi_ornek: satir.sapka_etiketi_ornek ?? null,
+    zaten_uye: Boolean(satir.zaten_uye),
+  };
+}
+
+export async function sureliDavetIleKatilRpc(
+  davetKodu: string,
+  sapkaEtiketi: string | null
+): Promise<{ panelId: string; panelAdi: string; zatenUyeydi: boolean }> {
+  const { data, error } = await supabase.rpc('sureli_davet_ile_katil', {
+    p_davet_kodu: davetKodu.trim().toUpperCase(),
+    p_sapka_etiketi: sapkaEtiketi?.trim() || null,
+  });
+  if (error) throw new Error(error.message);
+  const satir = Array.isArray(data) ? data[0] : data;
+  return {
+    panelId: String(satir?.panel_id ?? ''),
+    panelAdi: String(satir?.panel_adi ?? davetKodu),
+    zatenUyeydi: Boolean(satir?.zaten_uyeydi),
+  };
+}
+
+export async function kullaniciSessizSaatGuncelleRpc(
+  aktif: boolean,
+  baslangic: string,
+  bitis: string,
+  haftaSonuSessiz: boolean
+) {
+  const { data, error } = await supabase.rpc('kullanici_sessiz_saat_guncelle', {
+    p_aktif: aktif,
+    p_baslangic: baslangic.trim(),
+    p_bitis: bitis.trim(),
+    p_hafta_sonu: haftaSonuSessiz,
+  });
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export async function panelSessizSaatGuncelleRpc(
+  panelId: string,
+  aktif: boolean,
+  baslangic: string,
+  bitis: string
+) {
+  const { data, error } = await supabase.rpc('panel_sessiz_saat_guncelle', {
+    p_panel_id: panelId,
+    p_aktif: aktif,
+    p_baslangic: baslangic.trim(),
+    p_bitis: bitis.trim(),
+  });
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+const KART_EKLERI_BUCKET = 'kart-ekleri';
+
+function rastgeleDosyaAdiUret(): string {
+  const zaman = Date.now().toString(36);
+  const rastgele = Math.random().toString(36).slice(2, 10);
+  return `${zaman}_${rastgele}.jpg`;
+}
+
+export async function kartEkiYukle(params: {
+  panelId: string;
+  kartId: string;
+  ek: HazirKartEki;
+}): Promise<KartEkiKaydi> {
+  const { panelId, kartId, ek } = params;
+  if (!ek.kvkkOnayli) {
+    throw new Error('KVKK onayı olmadan dosya yüklenemez.');
+  }
+
+  const dosyaYolu = `${panelId}/${kartId}/${rastgeleDosyaAdiUret()}`;
+  const { error: yuklemeHatasi } = await supabase.storage
+    .from(KART_EKLERI_BUCKET)
+    .upload(dosyaYolu, ek.bytes, {
+      contentType: ek.mimeTipi || 'image/jpeg',
+      upsert: false,
+    });
+
+  if (yuklemeHatasi) {
+    throw new Error('Görsel yüklenemedi: ' + yuklemeHatasi.message);
+  }
+
+  const { data, error: rpcHatasi } = await supabase.rpc('kart_eki_kaydet', {
+    p_kart_id: kartId,
+    p_ek_tipi: ek.ekTipi,
+    p_dosya_yolu: dosyaYolu,
+    p_dosya_boyutu: ek.dosyaBoyutu,
+    p_mime_tipi: ek.mimeTipi || 'image/jpeg',
+    p_kvkk_onayli: true,
+    p_sansur_uygulandi: ek.sansurUygulandi,
+    p_saklama_gun: ek.saklamaGun,
+  });
+
+  if (rpcHatasi) {
+    await supabase.storage.from(KART_EKLERI_BUCKET).remove([dosyaYolu]).catch(() => {});
+    throw new Error(rpcHatasi.message);
+  }
+
+  const satir = Array.isArray(data) ? data[0] : data;
+  return satir as KartEkiKaydi;
+}
+
+export async function kartEkleriniGetir(kartId: string): Promise<KartEkiKaydi[]> {
+  const { data, error } = await supabase.rpc('kart_eklerini_listele', {
+    p_kart_id: kartId,
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  const kayitlar = (data ?? []) as KartEkiKaydi[];
+  if (kayitlar.length === 0) return [];
+
+  const imzaliKayitlar = await Promise.all(
+    kayitlar.map(async (kayit) => {
+      const { data: urlVerisi } = await supabase.storage
+        .from(KART_EKLERI_BUCKET)
+        .createSignedUrl(kayit.dosya_yolu, 600);
+      return {
+        ...kayit,
+        imzaliUrl: urlVerisi?.signedUrl ?? null,
+      };
+    })
+  );
+
+  return imzaliKayitlar;
+}
+
+export async function kartEkiKaliciSil(ekId: string): Promise<void> {
+  const { data, error } = await supabase.rpc('kart_eki_sil', {
+    p_ek_id: ekId,
+  });
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  const satir = Array.isArray(data) ? data[0] : data;
+  const dosyaYolu = satir?.dosya_yolu as string | undefined;
+  if (dosyaYolu) {
+    await supabase.storage
+      .from(KART_EKLERI_BUCKET)
+      .remove([dosyaYolu])
+      .catch(() => {});
+  }
+}
+
+
+============================================================
+DOSYA: mobil\src\styles.ts
+============================================================
+import { Platform, StatusBar, StyleSheet } from 'react-native';
+import { Tema } from './theme';
+
+export const UST_BOSLUK =
+  Platform.OS === 'android' ? (StatusBar.currentHeight ?? 30) + 10 : 54;
+
+export const ALT_DOCK_BOSLUK = Platform.OS === 'ios' ? 24 : 14;
+
+export function createStyles(tema: Tema) {
+  return StyleSheet.create({
+    kapsayici: {
+      flex: 1,
+      backgroundColor: tema.zemin,
+      paddingTop: UST_BOSLUK,
+    },
+    blurHedefKapsayici: {
+      flex: 1,
+      backgroundColor: tema.zemin,
+    },
+    ustBar: {
+      paddingHorizontal: 20,
+      paddingBottom: 14,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      backgroundColor: tema.zemin,
+    },
+    ustSol: {
+      flex: 1,
+      paddingRight: 12,
+    },
+    ekranBaslik: {
+      color: tema.metin,
+      fontSize: 28,
+      fontWeight: '800',
+      letterSpacing: -0.6,
+    },
+    modAltSatir: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginTop: 2,
+    },
+    modNokta: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: tema.vurgu,
+    },
+    modAltYazi: {
+      color: tema.solukMetin,
+      fontSize: 12.5,
+      fontWeight: '600',
+    },
+    avatarButon: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      backgroundColor: tema.ikincilYuzey,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    avatarYazi: {
+      color: tema.metin,
+      fontSize: 13,
+      fontWeight: '800',
+      letterSpacing: 0.3,
+    },
+    icerikKutu: {
+      paddingHorizontal: 18,
+      paddingTop: 2,
+      paddingBottom: 138,
+      gap: 14,
+    },
+    bilgiSeridi: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+      paddingVertical: 11,
+      paddingHorizontal: 14,
+      borderRadius: 14,
+      backgroundColor: tema.ikincilYuzey,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+    },
+    bilgiSeridiYazi: {
+      flex: 1,
+      color: tema.ikincilMetin,
+      fontSize: 12.5,
+      lineHeight: 18,
+    },
+    girisKutu: {
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      paddingBottom: 44,
+    },
+    girisHeroKart: {
+      backgroundColor: tema.kart,
+      borderRadius: 24,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+      padding: 24,
+      shadowColor: tema.golgeRenk,
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: tema.golgeOpaklik,
+      shadowRadius: 16,
+      elevation: 2,
+    },
+    girisIkonKutu: {
+      width: 46,
+      height: 46,
+      borderRadius: 14,
+      backgroundColor: tema.ikincilYuzey,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 16,
+    },
+    girisBaslik: {
+      color: tema.metin,
+      fontSize: 25,
+      fontWeight: '800',
+      letterSpacing: -0.5,
+      marginBottom: 6,
+    },
+    girisAciklama: {
+      color: tema.solukMetin,
+      fontSize: 14,
+      lineHeight: 20,
+      marginBottom: 22,
+    },
+    alanEtiketi: {
+      color: tema.ikincilMetin,
+      fontSize: 13,
+      fontWeight: '600',
+      marginBottom: 6,
+    },
+    girdi: {
+      backgroundColor: tema.girdiZemin,
+      color: tema.metin,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+      borderRadius: 14,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      fontSize: 15,
+      marginBottom: 14,
+    },
+    anaButon: {
+      backgroundColor: tema.monokromButonZemin,
+      paddingVertical: 14,
+      paddingHorizontal: 18,
+      borderRadius: 14,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      marginTop: 4,
+    },
+    anaButonYazi: {
+      color: tema.monokromButonYazi,
+      fontSize: 14.5,
+      fontWeight: '700',
+    },
+    ikincilButon: {
+      backgroundColor: tema.kart,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+      paddingVertical: 12,
+      paddingHorizontal: 16,
+      borderRadius: 14,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+    },
+    ikincilButonYazi: {
+      color: tema.metin,
+      fontSize: 13.5,
+      fontWeight: '700',
+    },
+    notKutusu: {
+      marginTop: 16,
+      padding: 13,
+      borderRadius: 14,
+      backgroundColor: tema.ikincilYuzey,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    notYazi: {
+      flex: 1,
+      color: tema.solukMetin,
+      fontSize: 12.5,
+      lineHeight: 18,
+    },
+    bolumBaslik: {
+      color: tema.metin,
+      fontSize: 15,
+      fontWeight: '700',
+      marginBottom: 2,
+    },
+    yatayFiltreScroll: {
+      marginHorizontal: -18,
+    },
+    yatayFiltreIcerik: {
+      paddingHorizontal: 18,
+      gap: 8,
+      paddingVertical: 2,
+    },
+    filtreSatir: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+      marginBottom: 4,
+    },
+    filtreHap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingVertical: 7,
+      paddingHorizontal: 14,
+      borderRadius: 20,
+      backgroundColor: tema.ikincilYuzey,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+    },
+    aktifFiltreHap: {
+      backgroundColor: tema.monokromButonZemin,
+      borderColor: tema.monokromButonZemin,
+    },
+    filtreYazi: {
+      color: tema.solukMetin,
+      fontSize: 12.5,
+      fontWeight: '600',
+    },
+    aktifFiltreYazi: {
+      color: tema.monokromButonYazi,
+      fontWeight: '700',
+    },
+    panelFiltreEtiketHap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingVertical: 6,
+      paddingHorizontal: 12,
+      borderRadius: 20,
+      backgroundColor: tema.ikincilYuzey,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+    },
+    panelFiltreEtiketYazi: {
+      color: tema.metin,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    kart: {
+      backgroundColor: tema.kart,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+      borderRadius: 22,
+      padding: 20,
+      gap: 10,
+      shadowColor: tema.golgeRenk,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: tema.golgeOpaklik,
+      shadowRadius: 16,
+      elevation: 2,
+    },
+    kartUst: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    kategoriSatir: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    kalipRozet: {
+      color: tema.solukMetin,
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    durumRozet: {
+      paddingHorizontal: 9,
+      paddingVertical: 3,
+      borderRadius: 10,
+    },
+    durumRozetYazi: {
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    modernKartOrta: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      gap: 12,
+    },
+    kartBaslik: {
+      flex: 1,
+      color: tema.metin,
+      fontSize: 16.5,
+      fontWeight: '700',
+      lineHeight: 23,
+      letterSpacing: -0.25,
+    },
+    tutarVurgu: {
+      color: tema.metin,
+      fontSize: 16,
+      fontWeight: '800',
+      letterSpacing: -0.3,
+    },
+    kisiSatiri: {
+      color: tema.solukMetin,
+      fontSize: 12.5,
+      fontWeight: '500',
+    },
+    kartOzet: {
+      color: tema.ikincilMetin,
+      fontSize: 13.5,
+      lineHeight: 20,
+    },
+    panelEtiket: {
+      color: tema.solukMetin,
+      fontSize: 12,
+      fontWeight: '500',
+    },
+    aksiyonSatir: {
+      marginTop: 2,
+    },
+    monokromHapButon: {
+      backgroundColor: tema.monokromButonZemin,
+      paddingVertical: 8,
+      paddingHorizontal: 14,
+      borderRadius: 18,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      alignSelf: 'flex-start',
+    },
+    monokromHapButonYazi: {
+      color: tema.monokromButonYazi,
+      fontSize: 12.5,
+      fontWeight: '700',
+    },
+    teyitHapButon: {
+      backgroundColor: '#3E6AE1',
+    },
+    teyitHapButonYazi: {
+      color: '#FFFFFF',
+    },
+    karsiOnayBekliyorKutu: {
+      backgroundColor: tema.uyariYumusak,
+      paddingVertical: 8,
+      paddingHorizontal: 12,
+      borderRadius: 14,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      alignSelf: 'flex-start',
+    },
+    karsiOnayBekliyorYazi: {
+      color: tema.uyari,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    tamamSatir: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingTop: 2,
+      gap: 10,
+    },
+    detayIpucu: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    detayIpucuYazi: {
+      color: tema.solukMetin,
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    duzeltmeButon: {
+      backgroundColor: tema.ikincilYuzey,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+      paddingVertical: 6,
+      paddingHorizontal: 12,
+      borderRadius: 14,
+    },
+    duzeltmeYazi: {
+      color: tema.ikincilMetin,
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    panelAksiyonSatir: {
+      flexDirection: 'row',
+      gap: 10,
+      marginBottom: 2,
+    },
+    panelAksiyonBirincil: {
+      flex: 1,
+      backgroundColor: tema.monokromButonZemin,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      borderRadius: 14,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+    },
+    panelAksiyonBirincilYazi: {
+      color: tema.monokromButonYazi,
+      fontSize: 13.5,
+      fontWeight: '700',
+    },
+    panelAksiyonIkincil: {
+      flex: 1,
+      backgroundColor: tema.camZemin,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      borderRadius: 14,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+    },
+    panelAksiyonIkincilYazi: {
+      color: tema.metin,
+      fontSize: 13.5,
+      fontWeight: '700',
+    },
+    panelAltSatir: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: 8,
+      marginTop: 2,
+      paddingTop: 10,
+      borderTopWidth: 1,
+      borderTopColor: tema.sinir,
+    },
+    panelButonGrubu: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    kodVurgu: {
+      color: tema.metin,
+      fontWeight: '700',
+    },
+    uyelerButon: {
+      backgroundColor: tema.ikincilYuzey,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+      paddingHorizontal: 11,
+      paddingVertical: 6,
+      borderRadius: 12,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    uyelerButonYazi: {
+      color: tema.metin,
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    paylasButon: {
+      backgroundColor: tema.ikincilYuzey,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+      paddingHorizontal: 11,
+      paddingVertical: 6,
+      borderRadius: 12,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    paylasButonYazi: {
+      color: tema.ikincilMetin,
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    bagTipiRozet: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 9,
+      paddingVertical: 4,
+      borderRadius: 9,
+    },
+    yildizRozet: {
+      backgroundColor: tema.koyuMu
+        ? 'rgba(62, 106, 225, 0.20)'
+        : 'rgba(62, 106, 225, 0.10)',
+    },
+    ortakHavuzRozet: {
+      backgroundColor: tema.koyuMu
+        ? 'rgba(255, 56, 92, 0.18)'
+        : 'rgba(255, 56, 92, 0.10)',
+    },
+    bagTipiRozetYazi: {
+      fontSize: 11.5,
+      fontWeight: '700',
+    },
+    yildizRozetYazi: {
+      color: tema.koyuMu ? '#7CA1F5' : '#2447B2',
+    },
+    ortakHavuzRozetYazi: {
+      color: '#FF385C',
+    },
+    bosModKart: {
+      backgroundColor: tema.kart,
+      borderRadius: 22,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+      padding: 24,
+      alignItems: 'center',
+      gap: 10,
+      marginTop: 6,
+      shadowColor: tema.golgeRenk,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: tema.golgeOpaklik,
+      shadowRadius: 16,
+      elevation: 2,
+    },
+    bosModIkonDaire: {
+      width: 52,
+      height: 52,
+      borderRadius: 18,
+      backgroundColor: tema.ikincilYuzey,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 2,
+    },
+    bosModBaslik: {
+      color: tema.metin,
+      fontSize: 17,
+      fontWeight: '800',
+      textAlign: 'center',
+    },
+    bosModAciklama: {
+      color: tema.solukMetin,
+      fontSize: 13.5,
+      lineHeight: 20,
+      textAlign: 'center',
+      marginBottom: 4,
+    },
+    bosModButonSatir: {
+      width: '100%',
+      gap: 8,
+    },
+    dockPerde: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: 116 + ALT_DOCK_BOSLUK,
+      zIndex: 1,
+      elevation: 0,
+    },
+    dockDisKapsayici: {
+      position: 'absolute',
+      left: 16,
+      right: 16,
+      bottom: ALT_DOCK_BOSLUK,
+      height: 76,
+      zIndex: 2,
+      overflow: 'visible',
+    },
+    dockCamArkaKatman: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      borderRadius: 34,
+      overflow: 'hidden',
+      borderWidth: 1,
+      borderColor: tema.camKenarlik,
+      shadowColor: tema.golgeRenk,
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: tema.koyuMu ? 0.5 : 0.12,
+      shadowRadius: 22,
+      zIndex: 2,
+      elevation: 2,
+    },
+    dockCamYuzey: {
+      flex: 1,
+    },
+    dockCamPerde: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      backgroundColor: tema.camZemin,
+    },
+    dockOnKatman: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 8,
+      overflow: 'visible',
+      zIndex: 20,
+      elevation: 10,
+    },
+    dockEleman: {
+      flex: 1,
+      height: '100%',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 3,
+      zIndex: 21,
+    },
+    dockEtiket: {
+      color: tema.dockPasif,
+      fontSize: 10.5,
+      fontWeight: '600',
+    },
+    dockAktifEtiket: {
+      color: tema.metin,
+      fontWeight: '800',
+    },
+    dockOrtaYuva: {
+      flex: 1.15,
+      alignItems: 'center',
+      justifyContent: 'flex-end',
+      paddingBottom: 7,
+      overflow: 'visible',
+      zIndex: 30,
+      elevation: 14,
+    },
+    cekirdekCamHalka: {
+      marginTop: -22,
+      padding: 4,
+      backgroundColor: tema.camZemin,
+      borderWidth: 1,
+      borderColor: tema.camKenarlik,
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: tema.golgeRenk,
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: tema.koyuMu ? 0.48 : 0.16,
+      shadowRadius: 14,
+      zIndex: 30,
+      elevation: 14,
+    },
+    cekirdekButon: {
+      width: 56,
+      height: 56,
+      overflow: 'hidden',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    cekirdekUstParlama: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      height: 20,
+    },
+    kureAltEtiket: {
+      marginTop: 4,
+      fontSize: 10,
+      fontWeight: '800',
+      letterSpacing: 0.15,
+    },
+    modNoktaSatir: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      marginTop: 3,
+    },
+    modGostergeNokta: {
+      width: 4,
+      height: 3,
+      borderRadius: 2,
+      backgroundColor: tema.dockNoktaPasif,
+    },
+    modGostergeAktifNokta: {
+      width: 12,
+      height: 3,
+      borderRadius: 2,
+      opacity: 1,
+    },
+    kodKontrolSatir: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginBottom: 12,
+    },
+    kodKontrolGirdi: {
+      flex: 1,
+      marginBottom: 0,
+    },
+    kodKontrolButon: {
+      backgroundColor: tema.ikincilYuzey,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+      paddingHorizontal: 13,
+      paddingVertical: 13,
+      borderRadius: 14,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    kodKontrolButonYazi: {
+      color: tema.metin,
+      fontSize: 12.5,
+      fontWeight: '700',
+    },
+    onizlemeKutu: {
+      backgroundColor: tema.ikincilYuzey,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+      borderRadius: 16,
+      padding: 14,
+      marginBottom: 14,
+      gap: 5,
+    },
+    onizlemeBaslik: {
+      color: tema.metin,
+      fontSize: 15,
+      fontWeight: '700',
+    },
+    onizlemeMeta: {
+      color: tema.solukMetin,
+      fontSize: 12.5,
+      lineHeight: 18,
+    },
+    yildizBilgiSeridi: {
+      backgroundColor: tema.uyariYumusak,
+      borderRadius: 12,
+      padding: 11,
+      marginBottom: 10,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    yildizBilgiYazi: {
+      flex: 1,
+      color: tema.uyari,
+      fontSize: 12.5,
+      lineHeight: 18,
+      fontWeight: '600',
+    },
+    uyeYuklemeSatir: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingVertical: 8,
+      marginBottom: 6,
+    },
+    uyeSatir: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      backgroundColor: tema.ikincilYuzey,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+      borderRadius: 14,
+      paddingVertical: 11,
+      paddingHorizontal: 14,
+      marginBottom: 8,
+      gap: 8,
+    },
+    uyeSol: {
+      flex: 1,
+    },
+    uyeAdYazi: {
+      color: tema.metin,
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    uyeEtiketYazi: {
+      color: tema.vurgu,
+      fontWeight: '600',
+    },
+    rolRozet: {
+      paddingHorizontal: 9,
+      paddingVertical: 4,
+      borderRadius: 9,
+      backgroundColor: tema.kart,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+    },
+    yoneticiRolRozet: {
+      backgroundColor: tema.vurguYumusak,
+      borderColor: tema.vurgu,
+    },
+    rolRozetYazi: {
+      color: tema.solukMetin,
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    yoneticiRolRozetYazi: {
+      color: tema.vurgu,
+    },
+    modalArkaPlan: {
+      flex: 1,
+      justifyContent: 'flex-end',
+    },
+    modalKarartma: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      backgroundColor: tema.overlay,
+      zIndex: 1,
+      elevation: 0,
+    },
+    modalKutu: {
+      backgroundColor: tema.kart,
+      borderTopLeftRadius: 28,
+      borderTopRightRadius: 28,
+      borderBottomLeftRadius: 0,
+      borderBottomRightRadius: 0,
+      borderTopWidth: 1,
+      borderColor: tema.sinir,
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      paddingBottom: Platform.OS === 'ios' ? 36 : 24,
+      marginBottom: 0,
+      maxHeight: '88%',
+      zIndex: 10,
+      elevation: 12,
+    },
+    cekmeTutacagi: {
+      width: 42,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: tema.sinir,
+      alignSelf: 'center',
+      marginBottom: 14,
+    },
+    modalUst: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 16,
+    },
+    modalBaslik: {
+      color: tema.metin,
+      fontSize: 18,
+      fontWeight: '800',
+      letterSpacing: -0.3,
+    },
+    modalKapatButon: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: tema.ikincilYuzey,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    hataYazi: {
+      color: tema.hata,
+      fontSize: 13,
+      fontWeight: '600',
+      marginBottom: 10,
+    },
+    detayBilgiKutu: {
+      backgroundColor: tema.ikincilYuzey,
+      borderRadius: 16,
+      padding: 14,
+      gap: 10,
+      marginVertical: 10,
+    },
+    detayBilgiSatir: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      gap: 10,
+    },
+    detayEtiket: {
+      color: tema.solukMetin,
+      fontSize: 12.5,
+      fontWeight: '600',
+    },
+    detayDeger: {
+      flex: 1,
+      textAlign: 'right',
+      color: tema.metin,
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    hareketSatir: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 10,
+      paddingVertical: 10,
+      borderBottomWidth: 1,
+      borderBottomColor: tema.sinir,
+    },
+    hareketIkonDaire: {
+      width: 28,
+      height: 28,
+      borderRadius: 10,
+      backgroundColor: tema.ikincilYuzey,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 1,
+    },
+  });
+}
+
+export type UygulamaStilleri = ReturnType<typeof createStyles>;
+
+
+============================================================
+DOSYA: mobil\src\supabase.ts
+============================================================
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createClient } from '@supabase/supabase-js';
+
+const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
+const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
+
+export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  auth: {
+    storage: AsyncStorage,
+    autoRefreshToken: true,
+    persistSession: true,
+    detectSessionInUrl: false,
+  },
+});
+
+============================================================
+DOSYA: mobil\src\theme.ts
+============================================================
+import { useMemo } from 'react';
+import { useColorScheme } from 'react-native';
+import { GorunumModu, KartKalibi } from './types';
+
+export interface ModStilBilgisi {
+  anaKoyu: string;
+  anaAcik: string;
+  gradientKoyu: [string, string];
+  gradientAcik: [string, string];
+  ikonRenkKoyu: string;
+  ikonRenkAcik: string;
+  hedefRadius: number;
+  yumusakAcik: string;
+  yumusakKoyu: string;
+  kisaEtiket: string;
+  baslikEtiket: string;
+  ikon: 'aperture-outline' | 'person' | 'shield-checkmark';
+}
+
+export const MOD_BILGILERI: Record<GorunumModu, ModStilBilgisi> = {
+  tumu: {
+    anaKoyu: '#FFFFFF',
+    anaAcik: '#171A20',
+    gradientKoyu: ['#FFFFFF', '#D4D8E2'],
+    gradientAcik: ['#171A20', '#2C313A'],
+    ikonRenkKoyu: '#0B0D12',
+    ikonRenkAcik: '#FFFFFF',
+    hedefRadius: 20,
+    yumusakAcik: 'rgba(23, 26, 32, 0.08)',
+    yumusakKoyu: 'rgba(255, 255, 255, 0.14)',
+    kisaEtiket: 'Tümü',
+    baslikEtiket: 'Tüm Ağ',
+    ikon: 'aperture-outline',
+  },
+  bireysel: {
+    anaKoyu: '#FF385C',
+    anaAcik: '#FF385C',
+    gradientKoyu: ['#FF385C', '#E01948'],
+    gradientAcik: ['#FF385C', '#E01948'],
+    ikonRenkKoyu: '#FFFFFF',
+    ikonRenkAcik: '#FFFFFF',
+    hedefRadius: 28,
+    yumusakAcik: 'rgba(255, 56, 92, 0.10)',
+    yumusakKoyu: 'rgba(255, 56, 92, 0.18)',
+    kisaEtiket: 'Bireysel',
+    baslikEtiket: 'Bireysel',
+    ikon: 'person',
+  },
+  kurumsal: {
+    anaKoyu: '#3E6AE1',
+    anaAcik: '#3E6AE1',
+    gradientKoyu: ['#3E6AE1', '#2447B2'],
+    gradientAcik: ['#3E6AE1', '#2447B2'],
+    ikonRenkKoyu: '#FFFFFF',
+    ikonRenkAcik: '#FFFFFF',
+    hedefRadius: 15,
+    yumusakAcik: 'rgba(62, 106, 225, 0.10)',
+    yumusakKoyu: 'rgba(62, 106, 225, 0.20)',
+    kisaEtiket: 'Kurumsal',
+    baslikEtiket: 'Kurumsal',
+    ikon: 'shield-checkmark',
+  },
+};
+
+export const KALIP_GORSELLERI: Record<
+  KartKalibi,
+  {
+    renkAcik: string;
+    renkKoyu: string;
+    ikon:
+      | 'megaphone-outline'
+      | 'checkbox-outline'
+      | 'shield-checkmark-outline'
+      | 'wallet-outline'
+      | 'people-outline';
+  }
+> = {
+  bilgi_duyuru: {
+    renkAcik: '#3E6AE1',
+    renkKoyu: '#6B8FF0',
+    ikon: 'megaphone-outline',
+  },
+  gorev_havuz: {
+    renkAcik: '#5C5F6A',
+    renkKoyu: '#A5A9B5',
+    ikon: 'checkbox-outline',
+  },
+  onay_mutabakat: {
+    renkAcik: '#D97706',
+    renkKoyu: '#F59E0B',
+    ikon: 'shield-checkmark-outline',
+  },
+  tahsilat_odeme: {
+    renkAcik: '#059669',
+    renkKoyu: '#34D399',
+    ikon: 'wallet-outline',
+  },
+  karar_katilim: {
+    renkAcik: '#FF385C',
+    renkKoyu: '#FF5A78',
+    ikon: 'people-outline',
+  },
+};
+
+export interface Tema {
+  koyuMu: boolean;
+  mod: GorunumModu;
+  zemin: string;
+  kart: string;
+  ikincilYuzey: string;
+  girdiZemin: string;
+  sinir: string;
+  metin: string;
+  ikincilMetin: string;
+  solukMetin: string;
+  placeholder: string;
+  overlay: string;
+  camZemin: string;
+  camKenarlik: string;
+  dockPasif: string;
+  dockNoktaPasif: string;
+  monokromButonZemin: string;
+  monokromButonYazi: string;
+  golgeRenk: string;
+  golgeOpaklik: number;
+  vurgu: string;
+  vurguGradient: [string, string];
+  cekirdekIkonRenk: string;
+  vurguYumusak: string;
+  basari: string;
+  basariYumusak: string;
+  uyari: string;
+  uyariYumusak: string;
+  hata: string;
+  hataYumusak: string;
+}
+
+export function temaOlustur(koyuMu: boolean, mod: GorunumModu = 'tumu'): Tema {
+  const modBilgi = MOD_BILGILERI[mod];
+  if (koyuMu) {
+    return {
+      koyuMu: true,
+      mod,
+      zemin: '#060709',
+      kart: '#111318',
+      ikincilYuzey: '#181B22',
+      girdiZemin: '#0E1015',
+      sinir: 'rgba(255,255,255,0.09)',
+      metin: '#FFFFFF',
+      ikincilMetin: '#D1D5DB',
+      solukMetin: '#8E929B',
+      placeholder: '#5B606B',
+      overlay: 'rgba(4, 5, 8, 0.58)',
+      camZemin: 'rgba(10, 12, 16, 0.78)',
+      camKenarlik: 'rgba(255, 255, 255, 0.14)',
+      dockPasif: 'rgba(255, 255, 255, 0.68)',
+      dockNoktaPasif: 'rgba(255, 255, 255, 0.40)',
+      monokromButonZemin: '#FFFFFF',
+      monokromButonYazi: '#0B0D12',
+      golgeRenk: '#000000',
+      golgeOpaklik: 0.45,
+      vurgu: modBilgi.anaKoyu,
+      vurguGradient: modBilgi.gradientKoyu,
+      cekirdekIkonRenk: modBilgi.ikonRenkKoyu,
+      vurguYumusak: modBilgi.yumusakKoyu,
+      basari: '#34D399',
+      basariYumusak: 'rgba(52, 211, 153, 0.15)',
+      uyari: '#F59E0B',
+      uyariYumusak: 'rgba(245, 158, 11, 0.16)',
+      hata: '#FF385C',
+      hataYumusak: 'rgba(255, 56, 92, 0.16)',
+    };
+  }
+
+  return {
+    koyuMu: false,
+    mod,
+    zemin: '#FFFFFF',
+    kart: '#FFFFFF',
+    ikincilYuzey: '#F7F7F7',
+    girdiZemin: '#F7F7F7',
+    sinir: '#EBEBEB',
+    metin: '#171A20',
+    ikincilMetin: '#484C54',
+    solukMetin: '#717171',
+    placeholder: '#9CA3AF',
+    overlay: 'rgba(23, 26, 32, 0.34)',
+    camZemin: 'rgba(255, 255, 255, 0.86)',
+    camKenarlik: 'rgba(23, 26, 32, 0.10)',
+    dockPasif: 'rgba(23, 26, 32, 0.58)',
+    dockNoktaPasif: 'rgba(23, 26, 32, 0.32)',
+    monokromButonZemin: '#171A20',
+    monokromButonYazi: '#FFFFFF',
+    golgeRenk: '#000000',
+    golgeOpaklik: 0.06,
+    vurgu: modBilgi.anaAcik,
+    vurguGradient: modBilgi.gradientAcik,
+    cekirdekIkonRenk: modBilgi.ikonRenkAcik,
+    vurguYumusak: modBilgi.yumusakAcik,
+    basari: '#059669',
+    basariYumusak: 'rgba(5, 150, 105, 0.10)',
+    uyari: '#D97706',
+    uyariYumusak: 'rgba(217, 119, 6, 0.11)',
+    hata: '#FF385C',
+    hataYumusak: 'rgba(255, 56, 92, 0.10)',
+  };
+}
+
+export function useUygulamaTemasi(mod: GorunumModu = 'tumu'): Tema {
+  const sistemSemasi = useColorScheme();
+  const koyuMu = sistemSemasi === 'dark';
+  return useMemo(() => temaOlustur(koyuMu, mod), [koyuMu, mod]);
+}
+
+
+

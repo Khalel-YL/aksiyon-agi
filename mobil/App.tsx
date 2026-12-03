@@ -5,6 +5,7 @@ import * as Linking from 'expo-linking';
 import * as Notifications from 'expo-notifications';
 import React, { ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AppState,
   RefreshControl,
   ScrollView,
   Share,
@@ -57,6 +58,12 @@ import {
   getMyPrivateCards,
 } from './src/services/personalPrivacyService';
 import {
+  bekleyenKuyrukSayisiGetir,
+  kuyrukDinleyicisiEkle,
+  kuyruguBosalt,
+  kuyruguTemizle,
+} from './src/services/offlineKuyrukServisi';
+import {
   kartDurumuIlerlet,
   kartDuzeltmeAc,
   kartEkiYukle,
@@ -70,6 +77,7 @@ import {
   topluTahsilatKartiOlusturRpc,
   yeniKartEkle,
   yeniPanelEkle,
+  zamanliTetikleyicileriTetikle,
 } from './src/services/veriServisi';
 import { createStyles } from './src/styles';
 import { supabase } from './src/supabase';
@@ -162,6 +170,7 @@ export default function App() {
   const [kisiselHaftaSonuSessiz, setKisiselHaftaSonuSessiz] = useState(false);
   const [kisiselSessizKaydediliyor, setKisiselSessizKaydediliyor] = useState(false);
   const [kisiselSessizHata, setKisiselSessizHata] = useState('');
+  const [bekleyenKuyrukSayisi, setBekleyenKuyrukSayisi] = useState(0);
 
   const blurTargetRef = useRef<ComponentRef<typeof View> | null>(null);
   const aktifPushTokenRef = useRef<string | null>(null);
@@ -211,6 +220,10 @@ export default function App() {
     setPanelEtiketleri(panelEtiketHaritasi);
     setKartlar(kartListesi);
     setHareketler(hareketListesi);
+
+    if (panelListesi[0]?.id) {
+      void zamanliTetikleyicileriTetikle(panelListesi[0].id);
+    }
   }, []);
 
   const profiliHazirlaVeYukle = useCallback(
@@ -275,6 +288,38 @@ export default function App() {
       setKisiselSessizKaydediliyor(false);
     }
   };
+
+  useEffect(() => {
+    void bekleyenKuyrukSayisiGetir().then(setBekleyenKuyrukSayisi);
+    const abonelikTemizle = kuyrukDinleyicisiEkle(setBekleyenKuyrukSayisi);
+
+    const senkronizeEt = async () => {
+      const sonuc = await kuyruguBosalt();
+      setBekleyenKuyrukSayisi(sonuc.kalan);
+      if (sonuc.gonderilen > 0 && kullanici) {
+        await verileriYukle(kullanici);
+      }
+    };
+
+    void senkronizeEt();
+
+    const appStateAbonelik = AppState.addEventListener('change', (durum) => {
+      if (durum === 'active') {
+        void senkronizeEt();
+      }
+    });
+
+    return () => {
+      abonelikTemizle();
+      appStateAbonelik.remove();
+    };
+  }, [kullanici, verileriYukle]);
+
+  useEffect(() => {
+    if (seciliPanelFiltresi) {
+      void zamanliTetikleyicileriTetikle(seciliPanelFiltresi);
+    }
+  }, [seciliPanelFiltresi]);
 
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data }) => {
@@ -452,6 +497,8 @@ export default function App() {
     setBekleyenKisiselDavetKodu(null);
     setKisiselQrTarayiciAcik(false);
     setSeciliGizlilikBaglanti(null);
+    setBekleyenKuyrukSayisi(0);
+    void kuyruguTemizle();
     setDurumNotu('');
   };
 
@@ -459,6 +506,8 @@ export default function App() {
     if (!kullanici) return;
     setYenileniyor(true);
     try {
+      const kuyrukSonuc = await kuyruguBosalt();
+      setBekleyenKuyrukSayisi(kuyrukSonuc.kalan);
       await verileriYukle(kullanici);
     } catch (e: any) {
       setDurumNotu('Yenileme hatası: ' + (e?.message ?? String(e)));
@@ -749,6 +798,18 @@ export default function App() {
   const kartModaliPanelleri =
     modPanelleri.length > 0 ? modPanelleri : paneller;
 
+  const saltOkunurDenetimMi = useMemo(() => {
+    if (!kullanici) return false;
+    if (seciliPanelFiltresi) {
+      const p = paneller.find((x) => x.id === seciliPanelFiltresi);
+      return p?.rol === 'mali_musavir_denetci';
+    }
+    return (
+      paneller.length > 0 &&
+      paneller.every((p) => p.rol === 'mali_musavir_denetci')
+    );
+  }, [kullanici, seciliPanelFiltresi, paneller]);
+
   return (
     <View style={styles.kapsayici}>
       <StatusBar barStyle={tema.koyuMu ? 'light-content' : 'dark-content'} />
@@ -808,6 +869,46 @@ export default function App() {
               />
             }
           >
+            {saltOkunurDenetimMi ? (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  alignSelf: 'flex-start',
+                  paddingHorizontal: 11,
+                  paddingVertical: 6,
+                  borderRadius: 999,
+                  backgroundColor: tema.uyariYumusak,
+                  marginBottom: 10,
+                }}
+              >
+                <Ionicons name="eye-outline" size={14} color={tema.uyari} />
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: '700',
+                    color: tema.uyari,
+                  }}
+                >
+                  Salt-Okunur Denetim
+                </Text>
+              </View>
+            ) : null}
+
+            {bekleyenKuyrukSayisi > 0 ? (
+              <View style={styles.bilgiSeridi}>
+                <Ionicons
+                  name="cloud-upload-outline"
+                  size={17}
+                  color={tema.uyari}
+                />
+                <Text style={styles.bilgiSeridiYazi}>
+                  Çevrimdışı kuyruk: {bekleyenKuyrukSayisi} işlem senkron bekliyor
+                </Text>
+              </View>
+            ) : null}
+
             {durumNotu ? (
               <View style={styles.bilgiSeridi}>
                 <Ionicons
@@ -900,6 +1001,7 @@ export default function App() {
           tema={tema}
           styles={styles}
           blurTargetRef={blurTargetRef}
+          yazmaKapaliMi={saltOkunurDenetimMi}
           onSekmeSec={setAktifSekme}
           onGorunumModuDegistir={gorunumModuDegistir}
           onYeniKartAc={yeniKartModaliniAc}
@@ -920,6 +1022,12 @@ export default function App() {
         onKapat={() => setDetayKartId(null)}
         onKartIslemYap={kartIslemYap}
         onDuzeltmeKaydiAc={duzeltmeKaydiAc}
+        onKartYenile={async (bilgiMesaji) => {
+          if (bilgiMesaji) setDurumNotu(bilgiMesaji);
+          if (kullanici) {
+            await verileriYukle(kullanici);
+          }
+        }}
       />
 
       <YeniKartModali
@@ -936,6 +1044,20 @@ export default function App() {
         onKapat={() => setYeniKartAcikMi(false)}
         onKaydet={yeniKartKaydet}
         onTopluTahsilatOlustur={topluTahsilatKaydet}
+        onEvrenselKartOlusturuldu={async ({ kuyrugaAlindi, baslik }) => {
+          setYeniKartAcikMi(false);
+          setAktifSekme('gelenler');
+          if (kuyrugaAlindi) {
+            setDurumNotu(
+              `"${baslik}" çevrimdışı kuyruğa alındı; bağlantı gelince gönderilecek.`
+            );
+          } else {
+            setDurumNotu(`"${baslik}" yayınlandı.`);
+          }
+          if (kullanici) {
+            await verileriYukle(kullanici);
+          }
+        }}
       />
 
       <CreateIsolatedCardModal

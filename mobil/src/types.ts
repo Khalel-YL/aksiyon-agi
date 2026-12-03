@@ -34,11 +34,124 @@ export interface KullaniciKaydi {
   hafta_sonu_sessiz?: boolean;
 }
 
+export type PanelRolu =
+  | 'sahip'
+  | 'yedek_sahip'
+  | 'saha_gorevlisi'
+  | 'katilimci'
+  | 'mali_musavir_denetci';
+
+export type PanelTipi =
+  | 'kisisel'
+  | 'bagimsiz_birim'
+  | 'kurum'
+  | 'departman';
+
+export type IliskiHalkasi = 'ic_ekip' | 'izole_topluluk';
+
+export type ArketipTipi =
+  | 'surec_gorev'
+  | 'zaman_kaynak'
+  | 'varlik_dongu'
+  | 'transfer_deger';
+
+export type KapanisKurali =
+  | 'tekil'
+  | 'ikili_mutabakat'
+  | 'pasif_onay'
+  | 'havuz_secim'
+  | 'toplu_dagitim'
+  | 'cogunluk_onayi'
+  | 'kademeli_onay';
+
+export type KatilimTipi = 'onayci' | 'talip' | 'oy_veren' | 'muhatap';
+
+export type KatilimKarari =
+  | 'bekliyor'
+  | 'uygunum'
+  | 'onaylandi'
+  | 'reddedildi'
+  | 'secildi'
+  | 'elendi';
+
+export type KartAksiyonTipi =
+  | 'uygunum'
+  | 'sec'
+  | 'onayla'
+  | 'reddet'
+  | 'kapat';
+
+export type AlanSemasiTipi =
+  | 'metin'
+  | 'sayi'
+  | 'tarih'
+  | 'tarih_saat'
+  | 'secim';
+
+export interface AlanSemasiAlani {
+  anahtar: string;
+  etiket: string;
+  tip: AlanSemasiTipi;
+  secenekler?: string[];
+  varsayilan?: string | number;
+  zorunlu: boolean;
+}
+
+export interface KartSablonu {
+  id: string;
+  panel_id: string | null;
+  ad: string;
+  arketip: ArketipTipi;
+  varsayilan_kapanis: KapanisKurali;
+  mali_kritik: boolean;
+  alan_semasi: AlanSemasiAlani[];
+  aktif: boolean;
+}
+
+export interface KartKatilimcisi {
+  id: string;
+  kart_id: string;
+  kullanici_id: string | null;
+  dis_baglanti_id: string | null;
+  katilim_tipi: KatilimTipi;
+  sira_no: number | null;
+  karar: KatilimKarari;
+  karar_tarihi: string | null;
+}
+
+export interface DisBaglanti {
+  id: string;
+  panel_id: string;
+  hedef_kullanici_id: string | null;
+  ad_soyad: string;
+  telefon_e164: string;
+  etiket: string | null;
+}
+
+export interface AktifBaglam {
+  panel_id: string;
+  panel_adi: string;
+  panel_tipi: PanelTipi;
+  ust_panel_id: string | null;
+  rol: PanelRolu | string;
+  halka: IliskiHalkasi | null;
+  finans_katmani_aktif: boolean;
+  aktif_arketipler: ArketipTipi[];
+  pasif_onay_saat: number | null;
+  sapka_etiketi: string | null;
+}
+
 export interface PanelGorunumu {
   id: string;
   panel_kodu: string;
   ad: string;
   bag_tipi: BagTipi;
+  tip?: PanelTipi;
+  ust_panel_id?: string | null;
+  finans_katmani_aktif?: boolean;
+  aktif_arketipler?: ArketipTipi[];
+  pasif_onay_saat?: number | null;
+  halka?: IliskiHalkasi | null;
   etiket_basligi?: string | null;
   varsayilan_iban?: string | null;
   varsayilan_alici_adi?: string | null;
@@ -97,6 +210,21 @@ export interface KartKaydi {
   toplu_dagitim_id?: string | null;
   acil_mi?: boolean;
   olusturulma_tarihi: string;
+  sablon_id?: string | null;
+  ust_kart_id?: string | null;
+  bagimli_kart_id?: string | null;
+  dis_baglanti_id?: string | null;
+  arketip?: ArketipTipi | null;
+  kapanis?: KapanisKurali | null;
+  mali_kritik?: boolean | null;
+  ortak_vitrin?: boolean | null;
+  hedef_miktar?: number | null;
+  tamamlanan_miktar?: number | null;
+  birim?: string | null;
+  onay_esik_yuzde?: number | null;
+  pasif_onay_bitis?: string | null;
+  ozel_alanlar?: Record<string, any> | null;
+  versiyon?: number | null;
 }
 
 export interface TopluTahsilatOzeti {
@@ -191,12 +319,108 @@ export const ETIKET_BASLIGI_CIPLERI: string[] = [
 
 export const ROL_ETIKETLERI: Record<string, string> = {
   sahip: 'Sahip',
+  yedek_sahip: 'Yedek Sahip',
+  saha_gorevlisi: 'Saha Görevlisi',
   yonetici: 'Yönetici',
   ortak: 'Ortak',
   personel: 'Personel',
   katilimci: 'Katılımcı',
+  mali_musavir_denetci: 'Mali Müşavir / Denetçi',
   uye: 'Üye',
 };
+
+export const ARKETIP_ETIKETLERI: Record<ArketipTipi, string> = {
+  surec_gorev: 'Süreç & Görev',
+  zaman_kaynak: 'Zaman & Kaynak',
+  varlik_dongu: 'Varlık & Döngü',
+  transfer_deger: 'Transfer & Değer',
+};
+
+export const KAPANIS_ETIKETLERI: Record<KapanisKurali, string> = {
+  tekil: 'Tekil Kapanış',
+  ikili_mutabakat: 'İkili Mutabakat',
+  pasif_onay: 'Süreli Otomatik Onay',
+  havuz_secim: 'Havuzdan Seçim',
+  toplu_dagitim: 'Toplu Dağıtım',
+  cogunluk_onayi: 'Çoğunluk Onayı',
+  kademeli_onay: 'Kademeli Onay',
+};
+
+export const KATILIM_KARAR_ETIKETLERI: Record<KatilimKarari, string> = {
+  bekliyor: 'Bekliyor',
+  uygunum: 'Uygunum',
+  onaylandi: 'Onaylandı',
+  reddedildi: 'İtiraz Edildi',
+  secildi: 'Seçildi',
+  elendi: 'Elendi',
+};
+
+export const KATILIM_TIPI_ETIKETLERI: Record<KatilimTipi, string> = {
+  onayci: 'Onaycı',
+  talip: 'Talip',
+  oy_veren: 'Oy Veren',
+  muhatap: 'Muhatap',
+};
+
+export type PanelBaslangicPaketiKodu =
+  | 'ekip_nobet'
+  | 'teknik_esnaf'
+  | 'site_topluluk'
+  | 'bakim_hatirlatma';
+
+export interface PanelBaslangicPaketi {
+  kod: PanelBaslangicPaketiKodu;
+  ad: string;
+  altBaslik: string;
+  tip: PanelTipi;
+  bagTipi: BagTipi;
+  finansKatmaniAktif: boolean;
+  aktifArketipler: ArketipTipi[];
+  pasifOnaySaat: number;
+}
+
+export const PANEL_BASLANGIC_PAKETLERI: PanelBaslangicPaketi[] = [
+  {
+    kod: 'ekip_nobet',
+    ad: 'Ekip & Nöbet',
+    altBaslik: 'Finans Kapalı · Görev & Vardiya',
+    tip: 'departman',
+    bagTipi: 'ortak_havuz',
+    finansKatmaniAktif: false,
+    aktifArketipler: ['surec_gorev', 'zaman_kaynak'],
+    pasifOnaySaat: 24,
+  },
+  {
+    kod: 'teknik_esnaf',
+    ad: 'Teknik Servis & Esnaf',
+    altBaslik: 'Finans Açık · İş Emri & Tahsilat',
+    tip: 'bagimsiz_birim',
+    bagTipi: 'yildiz_panel',
+    finansKatmaniAktif: true,
+    aktifArketipler: ['surec_gorev', 'varlik_dongu', 'transfer_deger'],
+    pasifOnaySaat: 48,
+  },
+  {
+    kod: 'site_topluluk',
+    ad: 'Site & Topluluk',
+    altBaslik: 'Finans Açık · Aidat & Duyuru',
+    tip: 'kurum',
+    bagTipi: 'yildiz_panel',
+    finansKatmaniAktif: true,
+    aktifArketipler: ['surec_gorev', 'zaman_kaynak', 'transfer_deger'],
+    pasifOnaySaat: 72,
+  },
+  {
+    kod: 'bakim_hatirlatma',
+    ad: 'Bakım & Hatırlatma',
+    altBaslik: 'Finans Kapalı · Periyodik Takip',
+    tip: 'kisisel',
+    bagTipi: 'ortak_havuz',
+    finansKatmaniAktif: false,
+    aktifArketipler: ['varlik_dongu', 'zaman_kaynak'],
+    pasifOnaySaat: 24,
+  },
+];
 
 export const SAPKA_ETIKETLERI: Record<string, string> = {
   ev_aile: 'Ev / Aile',

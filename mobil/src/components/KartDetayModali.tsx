@@ -17,22 +17,31 @@ import {
   SafeAreaView,
   ScrollView,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import {
+  kartAksiyonIsleRpc,
   kartEkiKaliciSil,
   kartEkleriniGetir,
   kartEkiYukle,
+  kartKatilimcilariniGetir,
+  kartKismiIlerlemeEkleRpc,
 } from '../services/veriServisi';
 import { UygulamaStilleri } from '../styles';
 import { KALIP_GORSELLERI, Tema } from '../theme';
 import {
   AKSIYON_ETIKETLERI,
+  ARKETIP_ETIKETLERI,
   HareketKaydi,
   HazirKartEki,
+  KAPANIS_ETIKETLERI,
   KART_DURUM_ETIKETLERI,
+  KATILIM_KARAR_ETIKETLERI,
+  KartAksiyonTipi,
   KartEkiKaydi,
+  KartKatilimcisi,
   KartKaydi,
   KullaniciKaydi,
   PanelGorunumu,
@@ -72,6 +81,7 @@ interface KartDetayModaliProps {
   onKapat: () => void;
   onKartIslemYap: (kart: KartKaydi) => void;
   onDuzeltmeKaydiAc: (kart: KartKaydi) => void;
+  onKartYenile?: (bilgiMesaji?: string) => Promise<void>;
 }
 
 export function KartDetayModali({
@@ -88,6 +98,7 @@ export function KartDetayModali({
   onKapat,
   onKartIslemYap,
   onDuzeltmeKaydiAc,
+  onKartYenile,
 }: KartDetayModaliProps) {
   const [kopyalananAlan, setKopyalananAlan] = useState<
     'iban' | 'alici' | 'aciklama' | null
@@ -96,6 +107,11 @@ export function KartDetayModali({
   const [eklerYukleniyor, setEklerYukleniyor] = useState(false);
   const [ekYukleniyor, setEkYukleniyor] = useState(false);
   const [ekHatasi, setEkHatasi] = useState('');
+  const [katilimcilar, setKatilimcilar] = useState<KartKatilimcisi[]>([]);
+  const [aksiyonYukleniyor, setAksiyonYukleniyor] = useState(false);
+  const [aksiyonHatasi, setAksiyonHatasi] = useState('');
+  const [aksiyonNotu, setAksiyonNotu] = useState('');
+  const [eklenenMiktarMetni, setEklenenMiktarMetni] = useState('');
   const [duzenlenecekGorsel, setDuzenlenecekGorsel] =
     useState<HazirlananGorsel | null>(null);
   const [onizlemeEki, setOnizlemeEki] = useState<KartEkiKaydi | null>(null);
@@ -105,10 +121,14 @@ export function KartDetayModali({
   useEffect(() => {
     setKopyalananAlan(null);
     setEkHatasi('');
+    setAksiyonHatasi('');
+    setAksiyonNotu('');
+    setEklenenMiktarMetni('');
     setDuzenlenecekGorsel(null);
     setOnizlemeEki(null);
     if (!kart?.id) {
       setEkler([]);
+      setKatilimcilar([]);
       return;
     }
 
@@ -125,13 +145,21 @@ export function KartDetayModali({
         if (!iptal) setEklerYukleniyor(false);
       });
 
+    kartKatilimcilariniGetir(kart.id)
+      .then((liste) => {
+        if (!iptal) setKatilimcilar(liste);
+      })
+      .catch((err) => {
+        console.warn('[KartDetayModali] Katılımcılar alınamadı:', err);
+      });
+
     return () => {
       iptal = true;
       if (kopyaZamanlayiciRef.current) {
         clearTimeout(kopyaZamanlayiciRef.current);
       }
     };
-  }, [kart?.id]);
+  }, [kart?.id, kart?.versiyon]);
 
   const kartHareketleri = useMemo(() => {
     if (!kart) return [];
@@ -156,7 +184,17 @@ export function KartDetayModali({
     }, 2000);
   };
 
+  const bilgi = kalipBilgisi(kart.kalip);
+  const gorsel = KALIP_GORSELLERI[kart.kalip];
+  const seciliPanel = paneller.find((p) => p.id === kart.panel_id);
+  const yoneticiMi = panelYoneticiMi(seciliPanel?.rol);
+  const denetciMi = seciliPanel?.rol === 'mali_musavir_denetci';
+  const sahaVeyaYoneticiMi =
+    yoneticiMi || seciliPanel?.rol === 'saha_gorevlisi';
+  const finansAktifMi = seciliPanel?.finans_katmani_aktif !== false;
+
   const odemeBilgisiVarMi =
+    finansAktifMi &&
     kart.kalip === 'tahsilat_odeme' &&
     Boolean(
       kart.iban?.trim() ||
@@ -165,14 +203,97 @@ export function KartDetayModali({
         kart.odeme_aciklamasi?.trim()
     );
   const vadeBilgisi =
-    kart.kalip === 'tahsilat_odeme' && kart.vade_tarihi
+    finansAktifMi && kart.kalip === 'tahsilat_odeme' && kart.vade_tarihi
       ? vadeDurumuHesapla(kart.vade_tarihi)
       : null;
 
-  const bilgi = kalipBilgisi(kart.kalip);
-  const gorsel = KALIP_GORSELLERI[kart.kalip];
-  const seciliPanel = paneller.find((p) => p.id === kart.panel_id);
-  const yoneticiMi = panelYoneticiMi(seciliPanel?.rol);
+  const versiyonCakismasiMi = (err: any) => {
+    const code = String(err?.code ?? '');
+    const msg = String(err?.message ?? '').toLowerCase();
+    return code === '40001' || msg.includes('40001') || msg.includes('versiyon');
+  };
+
+  const yeniKapanisAksiyonuCalistir = async (
+    aksiyon: KartAksiyonTipi,
+    hedefKatilimciId?: string
+  ) => {
+    if (denetciMi) return;
+    setAksiyonYukleniyor(true);
+    setAksiyonHatasi('');
+    try {
+      const sonuc = await kartAksiyonIsleRpc({
+        kartId: kart.id,
+        aksiyon,
+        beklenenVersiyon: kart.versiyon ?? null,
+        hedefKatilimciId: hedefKatilimciId ?? null,
+        not: aksiyonNotu.trim() || null,
+      });
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setAksiyonNotu('');
+      if (onKartYenile) {
+        await onKartYenile(
+          sonuc.kuyrugaAlindi
+            ? 'Çevrimdışı kuyruk: İşlem bağlantı gelince gönderilecek.'
+            : undefined
+        );
+      }
+      const guncelKatilimcilar = await kartKatilimcilariniGetir(kart.id).catch(
+        () => []
+      );
+      setKatilimcilar(guncelKatilimcilar);
+    } catch (e: any) {
+      if (versiyonCakismasiMi(e)) {
+        setAksiyonHatasi('Kart başka biri tarafından güncellendi, yenileniyor...');
+        if (onKartYenile) {
+          await onKartYenile('Kart başka biri tarafından güncellendi, yenilendi.');
+        }
+        const guncel = await kartKatilimcilariniGetir(kart.id).catch(() => []);
+        setKatilimcilar(guncel);
+      } else {
+        setAksiyonHatasi(e?.message ?? 'İşlem gerçekleştirilemedi.');
+      }
+    } finally {
+      setAksiyonYukleniyor(false);
+    }
+  };
+
+  const kismiIlerlemeKaydet = async () => {
+    if (denetciMi) return;
+    const miktar = Number(eklenenMiktarMetni.replace(',', '.'));
+    if (!Number.isFinite(miktar) || miktar <= 0) {
+      setAksiyonHatasi('Geçerli bir ilerleme miktarı giriniz.');
+      return;
+    }
+    setAksiyonYukleniyor(true);
+    setAksiyonHatasi('');
+    try {
+      const sonuc = await kartKismiIlerlemeEkleRpc({
+        kartId: kart.id,
+        eklenenMiktar: miktar,
+        beklenenVersiyon: kart.versiyon ?? null,
+      });
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setEklenenMiktarMetni('');
+      if (onKartYenile) {
+        await onKartYenile(
+          sonuc.kuyrugaAlindi
+            ? 'Çevrimdışı kuyruk: İlerleme bağlantı gelince işlenecek.'
+            : undefined
+        );
+      }
+    } catch (e: any) {
+      if (versiyonCakismasiMi(e)) {
+        setAksiyonHatasi('Kart başka biri tarafından güncellendi, yenileniyor...');
+        if (onKartYenile) {
+          await onKartYenile('Kart başka biri tarafından güncellendi, yenilendi.');
+        }
+      } else {
+        setAksiyonHatasi(e?.message ?? 'İlerleme eklenemedi.');
+      }
+    } finally {
+      setAksiyonYukleniyor(false);
+    }
+  };
 
   const ekGorselSec = async (kaynak: 'kamera' | 'galeri') => {
     setEkHatasi('');
@@ -280,11 +401,50 @@ export function KartDetayModali({
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false}>
+        {denetciMi ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              alignSelf: 'flex-start',
+              paddingHorizontal: 10,
+              paddingVertical: 5,
+              borderRadius: 999,
+              backgroundColor: tema.uyariYumusak,
+              marginBottom: 8,
+            }}
+          >
+            <Ionicons name="eye-outline" size={14} color={tema.uyari} />
+            <Text style={{ fontSize: 11.5, fontWeight: '700', color: tema.uyari }}>
+              Salt-Okunur Denetim
+            </Text>
+          </View>
+        ) : null}
+
         <Text style={[styles.ekranBaslik, { fontSize: 21, marginBottom: 4 }]}>
           {kart.baslik}
         </Text>
 
-        {kart.tutar !== null && kart.tutar !== undefined ? (
+        {kart.arketip || kart.kapanis ? (
+          <Text
+            style={{
+              fontSize: 12,
+              fontWeight: '600',
+              color: tema.ikincilMetin,
+              marginBottom: 8,
+            }}
+          >
+            {[
+              kart.arketip ? ARKETIP_ETIKETLERI[kart.arketip] ?? kart.arketip : null,
+              kart.kapanis ? KAPANIS_ETIKETLERI[kart.kapanis] ?? kart.kapanis : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
+        ) : null}
+
+        {finansAktifMi && kart.tutar !== null && kart.tutar !== undefined ? (
           <Text
             style={[
               styles.tutarVurgu,
@@ -301,10 +461,253 @@ export function KartDetayModali({
           </Text>
         ) : null}
 
-        {/* Birincil Aksiyon — En Belirgin Konum */}
-        {!tamamlandi ? (
-          <View style={{ marginBottom: 14 }}>
-            {karsiOnayKilidi ? (
+        {kart.ozel_alanlar && Object.keys(kart.ozel_alanlar).length > 0 ? (
+          <View style={[styles.detayBilgiKutu, { marginBottom: 12 }]}>
+            {Object.entries(kart.ozel_alanlar).map(([anahtar, deger]) => (
+              <View key={anahtar} style={styles.detayBilgiSatir}>
+                <Text style={styles.detayEtiket}>{anahtar}</Text>
+                <Text style={styles.detayDeger}>{String(deger ?? '-')}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        {kart.hedef_miktar !== null &&
+        kart.hedef_miktar !== undefined &&
+        kart.hedef_miktar > 0 ? (
+          <View
+            style={{
+              backgroundColor: tema.ikincilYuzey,
+              borderWidth: 1,
+              borderColor: tema.sinir,
+              borderRadius: 16,
+              padding: 12,
+              marginBottom: 12,
+              gap: 8,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{ fontSize: 12.5, fontWeight: '700', color: tema.metin }}>
+                Kısmi İlerleme
+              </Text>
+              <Text style={{ fontSize: 12.5, fontWeight: '700', color: tema.vurgu }}>
+                {Number(kart.tamamlanan_miktar ?? 0)} / {kart.hedef_miktar}{' '}
+                {kart.birim ?? ''}
+              </Text>
+            </View>
+            <View
+              style={{
+                height: 8,
+                borderRadius: 999,
+                backgroundColor: tema.sinir,
+                overflow: 'hidden',
+              }}
+            >
+              <View
+                style={{
+                  height: '100%',
+                  width: `${Math.min(
+                    100,
+                    Math.round(
+                      (Number(kart.tamamlanan_miktar ?? 0) / kart.hedef_miktar) * 100
+                    )
+                  )}%`,
+                  backgroundColor: tema.basari,
+                }}
+              />
+            </View>
+            {!denetciMi && !tamamlandi && sahaVeyaYoneticiMi ? (
+              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                <TextInput
+                  style={[styles.girdi, { flex: 1, marginBottom: 0, paddingVertical: 8 }]}
+                  value={eklenenMiktarMetni}
+                  onChangeText={setEklenenMiktarMetni}
+                  placeholder={`Miktar (${kart.birim ?? 'birim'})`}
+                  placeholderTextColor={tema.placeholder}
+                  keyboardType="numeric"
+                />
+                <TouchableOpacity
+                  style={[
+                    styles.monokromHapButon,
+                    { paddingHorizontal: 14, paddingVertical: 10 },
+                    aksiyonYukleniyor && { opacity: 0.6 },
+                  ]}
+                  onPress={kismiIlerlemeKaydet}
+                  disabled={aksiyonYukleniyor}
+                >
+                  <Text style={styles.monokromHapButonYazi}>+ İlerleme Ekle</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
+        {katilimcilar.length > 0 ? (
+          <View
+            style={{
+              backgroundColor: tema.ikincilYuzey,
+              borderWidth: 1,
+              borderColor: tema.sinir,
+              borderRadius: 16,
+              padding: 12,
+              marginBottom: 12,
+              gap: 8,
+            }}
+          >
+            <Text style={{ fontSize: 12.5, fontWeight: '700', color: tema.metin }}>
+              Katılımcı Durumları ({katilimcilar.length})
+            </Text>
+            {katilimcilar.map((kat) => {
+              const ad = kat.kullanici_id
+                ? kisiAdiBul(kat.kullanici_id, kullaniciAdlari, kullanici)
+                : 'Dış Bağlantı';
+              const secilebilirTalip =
+                !denetciMi &&
+                !tamamlandi &&
+                kart.kapanis === 'havuz_secim' &&
+                (yoneticiMi || kart.gonderen_kullanici_id === kullanici.id) &&
+                kat.karar === 'uygunum';
+
+              return (
+                <View
+                  key={kat.id}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    paddingTop: 6,
+                    borderTopWidth: 1,
+                    borderTopColor: tema.sinir,
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 13, fontWeight: '600', color: tema.metin }}>
+                      {ad}
+                    </Text>
+                    <Text style={{ fontSize: 11.5, color: tema.ikincilMetin }}>
+                      {KATILIM_KARAR_ETIKETLERI[kat.karar] ?? kat.karar}
+                    </Text>
+                  </View>
+                  {secilebilirTalip ? (
+                    <TouchableOpacity
+                      style={[
+                        styles.monokromHapButon,
+                        { paddingHorizontal: 12, paddingVertical: 7 },
+                      ]}
+                      onPress={() => yeniKapanisAksiyonuCalistir('sec', kat.id)}
+                      disabled={aksiyonYukleniyor}
+                    >
+                      <Text style={[styles.monokromHapButonYazi, { fontSize: 11.5 }]}>
+                        Seç ve Onayla
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
+
+        {aksiyonHatasi ? (
+          <Text style={[styles.hataYazi, { marginTop: 0, marginBottom: 10 }]}>
+            {aksiyonHatasi}
+          </Text>
+        ) : null}
+
+        {/* Birincil Aksiyon — Salt-Okunur Denetimde gizli */}
+        {!tamamlandi && !denetciMi ? (
+          <View style={{ marginBottom: 14, gap: 8 }}>
+            {kart.kapanis === 'havuz_secim' ? (
+              <TouchableOpacity
+                style={[
+                  styles.monokromHapButon,
+                  { width: '100%', paddingVertical: 14 },
+                  aksiyonYukleniyor && { opacity: 0.6 },
+                ]}
+                onPress={() => yeniKapanisAksiyonuCalistir('uygunum')}
+                disabled={aksiyonYukleniyor}
+              >
+                <Ionicons
+                  name="hand-left-outline"
+                  size={18}
+                  color={tema.monokromButonYazi}
+                />
+                <Text style={styles.monokromHapButonYazi}>
+                  {aksiyonYukleniyor ? 'Gönderiliyor...' : 'Ben Uygunum'}
+                </Text>
+              </TouchableOpacity>
+            ) : kart.kapanis === 'ikili_mutabakat' ||
+              kart.kapanis === 'kademeli_onay' ||
+              kart.kapanis === 'cogunluk_onayi' ||
+              kart.kapanis === 'pasif_onay' ? (
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <TouchableOpacity
+                  style={[
+                    styles.monokromHapButon,
+                    { flex: 1, paddingVertical: 14 },
+                    aksiyonYukleniyor && { opacity: 0.6 },
+                  ]}
+                  onPress={() => yeniKapanisAksiyonuCalistir('onayla')}
+                  disabled={aksiyonYukleniyor}
+                >
+                  <Ionicons
+                    name="checkmark-circle-outline"
+                    size={18}
+                    color={tema.monokromButonYazi}
+                  />
+                  <Text style={styles.monokromHapButonYazi}>Onayla</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={{
+                    flex: 1,
+                    paddingVertical: 14,
+                    borderRadius: 999,
+                    borderWidth: 1,
+                    borderColor: tema.hata,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexDirection: 'row',
+                    gap: 6,
+                    opacity: aksiyonYukleniyor ? 0.6 : 1,
+                  }}
+                  onPress={() => yeniKapanisAksiyonuCalistir('reddet')}
+                  disabled={aksiyonYukleniyor}
+                >
+                  <Ionicons name="close-circle-outline" size={18} color={tema.hata} />
+                  <Text style={{ fontSize: 13.5, fontWeight: '700', color: tema.hata }}>
+                    İtiraz Et
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : kart.kapanis === 'tekil' ? (
+              yoneticiMi || kart.gonderen_kullanici_id === kullanici.id ? (
+                <TouchableOpacity
+                  style={[
+                    styles.monokromHapButon,
+                    { width: '100%', paddingVertical: 14 },
+                    aksiyonYukleniyor && { opacity: 0.6 },
+                  ]}
+                  onPress={() => yeniKapanisAksiyonuCalistir('kapat')}
+                  disabled={aksiyonYukleniyor}
+                >
+                  <Ionicons
+                    name="checkmark-circle-outline"
+                    size={18}
+                    color={tema.monokromButonYazi}
+                  />
+                  <Text style={styles.monokromHapButonYazi}>
+                    {aksiyonYukleniyor ? 'Kaydediliyor...' : 'Tamamla'}
+                  </Text>
+                </TouchableOpacity>
+              ) : null
+            ) : karsiOnayKilidi ? (
               <View style={styles.karsiOnayBekliyorKutu}>
                 <Ionicons name="time-outline" size={16} color={tema.uyari} />
                 <Text style={styles.karsiOnayBekliyorYazi}>
@@ -578,7 +981,8 @@ export function KartDetayModali({
             <Text style={[styles.bolumBaslik, { marginBottom: 0 }]}>
               Ekler & Dekontlar ({ekler.length})
             </Text>
-            <View style={{ flexDirection: 'row', gap: 6 }}>
+            {!denetciMi ? (
+              <View style={{ flexDirection: 'row', gap: 6 }}>
               <TouchableOpacity
                 onPress={() => ekGorselSec('kamera')}
                 disabled={ekYukleniyor}
@@ -615,11 +1019,12 @@ export function KartDetayModali({
                 }}
               >
                 <Ionicons name="images-outline" size={14} color={tema.metin} />
-                <Text style={{ fontSize: 11.5, fontWeight: '600', color: tema.metin }}>
-                  {kart.kalip === 'tahsilat_odeme' ? 'Dekont Ekle' : 'Galeri'}
-                </Text>
-              </TouchableOpacity>
-            </View>
+                  <Text style={{ fontSize: 11.5, fontWeight: '600', color: tema.metin }}>
+                    {kart.kalip === 'tahsilat_odeme' ? 'Dekont Ekle' : 'Galeri'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
           </View>
 
           {ekYukleniyor ? (
@@ -775,15 +1180,17 @@ export function KartDetayModali({
                 Tamamlandı (Kayıtlı)
               </Text>
             </View>
-            <TouchableOpacity
-              style={styles.duzeltmeButon}
-              onPress={() => onDuzeltmeKaydiAc(kart)}
-              disabled={mesgul}
-            >
-              <Text style={styles.duzeltmeYazi}>
-                {mesgul ? 'İşleniyor...' : 'Düzeltme Kaydı Aç'}
-              </Text>
-            </TouchableOpacity>
+            {!denetciMi ? (
+              <TouchableOpacity
+                style={styles.duzeltmeButon}
+                onPress={() => onDuzeltmeKaydiAc(kart)}
+                disabled={mesgul}
+              >
+                <Text style={styles.duzeltmeYazi}>
+                  {mesgul ? 'İşleniyor...' : 'Düzeltme Kaydı Aç'}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         ) : null}
 
@@ -910,6 +1317,7 @@ export function KartDetayModali({
           </View>
 
           {onizlemeEki &&
+          !denetciMi &&
           (onizlemeEki.yukleyen_id === kullanici.id || yoneticiMi) ? (
             <View style={{ padding: 16 }}>
               <TouchableOpacity

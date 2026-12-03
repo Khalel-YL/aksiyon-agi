@@ -10,10 +10,14 @@ import {
 import { UygulamaStilleri } from '../styles';
 import { Tema } from '../theme';
 import {
+  ArketipTipi,
   BAG_TIPI_ACIKLAMALARI,
   BagTipi,
   ETIKET_BASLIGI_CIPLERI,
   GorunumModu,
+  PANEL_BASLANGIC_PAKETLERI,
+  PanelBaslangicPaketiKodu,
+  PanelTipi,
   SAPKA_SECENEKLERI,
   SapkaKodu,
 } from '../types';
@@ -24,6 +28,10 @@ export interface YeniPanelGirdisi {
   sapka: SapkaKodu;
   bagTipi: BagTipi;
   etiketBasligi: string | null;
+  tip?: PanelTipi;
+  finansKatmaniAktif?: boolean;
+  aktifArketipler?: ArketipTipi[];
+  pasifOnaySaat?: number;
 }
 
 interface YeniPanelModaliProps {
@@ -53,14 +61,21 @@ export function YeniPanelModali({
     gorunumModu === 'bireysel' ? 'ortak_havuz' : 'yildiz_panel';
 
   const [yeniPanelAdi, setYeniPanelAdi] = useState('');
+  const [seciliPaketKodu, setSeciliPaketKodu] =
+    useState<PanelBaslangicPaketiKodu>('ekip_nobet');
   const [yeniPanelBagTipi, setYeniPanelBagTipi] =
     useState<BagTipi>(varsayilanBagTipi);
   const [etiketBasligi, setEtiketBasligi] = useState('');
   const [yeniPanelSapka, setYeniPanelSapka] = useState<SapkaKodu>('ev_aile');
   const [panelFormHatasi, setPanelFormHatasi] = useState('');
 
+  const seciliPaket =
+    PANEL_BASLANGIC_PAKETLERI.find((p) => p.kod === seciliPaketKodu) ??
+    PANEL_BASLANGIC_PAKETLERI[0];
+
   useEffect(() => {
     setYeniPanelAdi('');
+    setSeciliPaketKodu('ekip_nobet');
     setYeniPanelBagTipi(varsayilanBagTipi);
     setEtiketBasligi('');
     setYeniPanelSapka('ev_aile');
@@ -70,8 +85,15 @@ export function YeniPanelModali({
   useEffect(() => {
     if (acikMi) {
       setPanelFormHatasi('');
+      const varsayilanPaket =
+        gorunumModu === 'bireysel' ? 'bakim_hatirlatma' : 'site_topluluk';
+      setSeciliPaketKodu(varsayilanPaket);
+      const paketObj = PANEL_BASLANGIC_PAKETLERI.find(
+        (p) => p.kod === varsayilanPaket
+      );
       setYeniPanelBagTipi(
-        gorunumModu === 'bireysel' ? 'ortak_havuz' : 'yildiz_panel'
+        paketObj?.bagTipi ??
+          (gorunumModu === 'bireysel' ? 'ortak_havuz' : 'yildiz_panel')
       );
       if (gorunumModu === 'kurumsal') {
         setYeniPanelSapka('is_mesai');
@@ -80,6 +102,14 @@ export function YeniPanelModali({
       }
     }
   }, [acikMi, gorunumModu]);
+
+  const paketSec = (kod: PanelBaslangicPaketiKodu) => {
+    setSeciliPaketKodu(kod);
+    const paket = PANEL_BASLANGIC_PAKETLERI.find((p) => p.kod === kod);
+    if (paket) {
+      setYeniPanelBagTipi(paket.bagTipi);
+    }
+  };
 
   const formuGonder = async () => {
     if (!kullaniciId) return;
@@ -100,6 +130,10 @@ export function YeniPanelModali({
         sapka: yeniPanelSapka,
         bagTipi: yeniPanelBagTipi,
         etiketBasligi: temizBaslik,
+        tip: seciliPaket.tip,
+        finansKatmaniAktif: seciliPaket.finansKatmaniAktif,
+        aktifArketipler: seciliPaket.aktifArketipler,
+        pasifOnaySaat: seciliPaket.pasifOnaySaat,
       });
       setYeniPanelAdi('');
       setEtiketBasligi('');
@@ -138,7 +172,80 @@ export function YeniPanelModali({
           placeholderTextColor={tema.placeholder}
         />
 
-        <Text style={styles.alanEtiketi}>2. Panel Bağ Tipi</Text>
+        <Text style={styles.alanEtiketi}>2. Başlangıç Paketi</Text>
+        <View style={{ gap: 8, marginBottom: 12 }}>
+          {PANEL_BASLANGIC_PAKETLERI.map((paket) => {
+            const aktifMi = seciliPaketKodu === paket.kod;
+            return (
+              <TouchableOpacity
+                key={paket.kod}
+                onPress={() => paketSec(paket.kod)}
+                activeOpacity={0.85}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  paddingHorizontal: 13,
+                  paddingVertical: 11,
+                  borderRadius: 14,
+                  borderWidth: 1,
+                  borderColor: aktifMi ? tema.vurgu : tema.sinir,
+                  backgroundColor: aktifMi ? tema.kart : tema.ikincilYuzey,
+                  gap: 10,
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{
+                      fontSize: 13.5,
+                      fontWeight: '700',
+                      color: tema.metin,
+                    }}
+                  >
+                    {paket.ad}
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 11.5,
+                      color: tema.ikincilMetin,
+                      marginTop: 2,
+                    }}
+                  >
+                    {paket.altBaslik}
+                  </Text>
+                </View>
+                <View
+                  style={{
+                    paddingHorizontal: 9,
+                    paddingVertical: 4,
+                    borderRadius: 999,
+                    backgroundColor: paket.finansKatmaniAktif
+                      ? tema.basariYumusak
+                      : tema.ikincilYuzey,
+                    borderWidth: 1,
+                    borderColor: paket.finansKatmaniAktif
+                      ? tema.basari
+                      : tema.sinir,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: '700',
+                      color: paket.finansKatmaniAktif
+                        ? tema.basari
+                        : tema.solukMetin,
+                    }}
+                  >
+                    {paket.finansKatmaniAktif ? 'Finans Açık' : 'Finans Kapalı'}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        <Text style={styles.alanEtiketi}>3. Panel Bağ Tipi</Text>
         <View style={styles.filtreSatir}>
           {(['yildiz_panel', 'ortak_havuz'] as const).map((deger) => {
             const aktifMi = yeniPanelBagTipi === deger;

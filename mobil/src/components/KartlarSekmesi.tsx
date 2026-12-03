@@ -627,7 +627,10 @@ export function KartlarSekmesi({
                   {kart.baslik}
                 </Text>
               </View>
-              {kart.tutar !== null && kart.tutar !== undefined ? (
+              {kart.tutar !== null &&
+              kart.tutar !== undefined &&
+              paneller.find((p) => p.id === kart.panel_id)
+                ?.finans_katmani_aktif !== false ? (
                 <Text style={styles.tutarVurgu}>
                   {tutarBicimle(kart.tutar, kart.para_birimi)}
                 </Text>

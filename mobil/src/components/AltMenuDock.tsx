@@ -16,6 +16,7 @@ interface AltMenuDockProps {
   tema: Tema;
   styles: UygulamaStilleri;
   blurTargetRef: RefObject<ComponentRef<typeof View> | null>;
+  yazmaKapaliMi?: boolean;
   onSekmeSec: (sekme: SekmeAdi) => void;
   onGorunumModuDegistir: () => void;
   onYeniKartAc: () => void;
@@ -27,6 +28,7 @@ export function AltMenuDock({
   tema,
   styles,
   blurTargetRef,
+  yazmaKapaliMi = false,
   onSekmeSec,
   onGorunumModuDegistir,
   onYeniKartAc,
@@ -205,14 +207,21 @@ export function AltMenuDock({
             ? sekmeOgesi('gelenler', 'Akış', 'layers', 'layers-outline')
             : sekmeOgesi('paneller', 'Paneller', 'grid', 'grid-outline')}
 
-          <TouchableOpacity
-            style={styles.dockEleman}
-            activeOpacity={0.75}
-            onPress={onYeniKartAc}
-          >
-            <Ionicons name="add" size={24} color={tema.metin} />
-            <Text style={styles.dockEtiket}>Yeni</Text>
-          </TouchableOpacity>
+          {!yazmaKapaliMi ? (
+            <TouchableOpacity
+              style={styles.dockEleman}
+              activeOpacity={0.75}
+              onPress={onYeniKartAc}
+            >
+              <Ionicons name="add" size={24} color={tema.metin} />
+              <Text style={styles.dockEtiket}>Yeni</Text>
+            </TouchableOpacity>
+          ) : (
+            <View style={[styles.dockEleman, { opacity: 0.45 }]}>
+              <Ionicons name="eye-outline" size={21} color={tema.dockPasif} />
+              <Text style={styles.dockEtiket}>Denetim</Text>
+            </View>
+          )}
         </View>
       </View>
     </>

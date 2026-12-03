@@ -12,19 +12,27 @@ import {
   View,
 } from 'react-native';
 import {
-  TopluTahsilatGirdisi,
-  panelUyeleriniGetirRpc,
-} from '../services/veriServisi';
-import { UygulamaStilleri } from '../styles';
-import { KALIP_GORSELLERI, Tema } from '../theme';
-import {
+  DisBaglanti,
   HazirKartEki,
   KALIP_SECENEKLERI,
   KartKalibi,
+  KartSablonu,
   KullaniciKaydi,
   PanelGorunumu,
   PanelUyesi,
+  ARKETIP_ETIKETLERI,
+  KAPANIS_ETIKETLERI,
 } from '../types';
+import {
+  TopluTahsilatGirdisi,
+  disBaglantilariGetir,
+  evrenselKartOlusturRpc,
+  kartSablonlariniGetir,
+  panelUyeleriniGetirRpc,
+  topluKartDagitRpc,
+} from '../services/veriServisi';
+import { UygulamaStilleri } from '../styles';
+import { KALIP_GORSELLERI, Tema } from '../theme';
 import {
   HazirlananGorsel,
   kameraVeyaGaleridenGorselSec,
@@ -73,6 +81,10 @@ interface YeniKartModaliProps {
   onTopluTahsilatOlustur?: (
     girdi: TopluTahsilatGirdisi
   ) => Promise<{ olusturulanAdet: number; topluDagitimId: string }>;
+  onEvrenselKartOlusturuldu?: (bilgi: {
+    kuyrugaAlindi: boolean;
+    baslik: string;
+  }) => Promise<void>;
 }
 
 export function YeniKartModali({
@@ -89,8 +101,14 @@ export function YeniKartModali({
   onKapat,
   onKaydet,
   onTopluTahsilatOlustur,
+  onEvrenselKartOlusturuldu,
 }: YeniKartModaliProps) {
   const [yeniKalip, setYeniKalip] = useState<KartKalibi>('bilgi_duyuru');
+  const [sablonlar, setSablonlar] = useState<KartSablonu[]>([]);
+  const [seciliSablon, setSeciliSablon] = useState<KartSablonu | null>(null);
+  const [ozelAlanDegerleri, setOzelAlanDegerleri] = useState<Record<string, any>>({});
+  const [disBaglantilar, setDisBaglantilar] = useState<DisBaglanti[]>([]);
+  const [seciliDisBaglantiId, setSeciliDisBaglantiId] = useState<string>('');
   const [panelUyeleri, setPanelUyeleri] = useState<PanelUyesi[]>([]);
   const [hedefKullaniciId, setHedefKullaniciId] = useState<string>('');
   const [topluMod, setTopluMod] = useState(false);
@@ -114,6 +132,8 @@ export function YeniKartModali({
 
   const seciliPanel = paneller.find((p) => p.id === yeniPanelId) ?? paneller[0];
   const seciliYeniPanelId = seciliPanel?.id ?? '';
+  const finansAktifMi = seciliPanel?.finans_katmani_aktif !== false;
+  const denetciMi = seciliPanel?.rol === 'mali_musavir_denetci';
   const yoneticiMi = panelYoneticiMi(seciliPanel?.rol);
   const yildizKatilimciMi =
     seciliPanel?.bag_tipi === 'yildiz_panel' &&
@@ -121,6 +141,11 @@ export function YeniKartModali({
 
   useEffect(() => {
     setPanelUyeleri([]);
+    setSablonlar([]);
+    setSeciliSablon(null);
+    setOzelAlanDegerleri({});
+    setDisBaglantilar([]);
+    setSeciliDisBaglantiId('');
     setHedefKullaniciId('');
     setTopluMod(false);
     setSeciliTopluUyeler([]);
@@ -145,6 +170,13 @@ export function YeniKartModali({
       setFormHatasi('');
     }
   }, [acikMi]);
+
+  useEffect(() => {
+    if (!finansAktifMi && yeniKalip === 'tahsilat_odeme') {
+      setYeniKalip('bilgi_duyuru');
+      setTopluMod(false);
+    }
+  }, [finansAktifMi, yeniKalip]);
 
   useEffect(() => {
     if (!yoneticiMi || yeniKalip !== 'tahsilat_odeme') {
@@ -231,6 +263,29 @@ export function YeniKartModali({
 
     uyeleriGetir();
 
+    kartSablonlariniGetir(seciliYeniPanelId)
+      .then((liste) => {
+        if (!iptalEdildi) {
+          const panelArketipleri = seciliPanel?.aktif_arketipler;
+          const filtreli =
+            panelArketipleri && panelArketipleri.length > 0
+              ? liste.filter((s) => panelArketipleri.includes(s.arketip))
+              : liste;
+          setSablonlar(filtreli);
+        }
+      })
+      .catch((err) => {
+        console.warn('[YeniKartModali] Şablonlar alınamadı:', err);
+      });
+
+    disBaglantilariGetir(seciliYeniPanelId)
+      .then((liste) => {
+        if (!iptalEdildi) setDisBaglantilar(liste);
+      })
+      .catch((err) => {
+        console.warn('[YeniKartModali] Dış bağlantılar alınamadı:', err);
+      });
+
     return () => {
       iptalEdildi = true;
     };
@@ -252,7 +307,33 @@ export function YeniKartModali({
     }
   };
 
+  const sablonSec = (sablon: KartSablonu | null) => {
+    setSeciliSablon(sablon);
+    setFormHatasi('');
+    if (!sablon) {
+      setOzelAlanDegerleri({});
+      return;
+    }
+    if (!yeniBaslik.trim()) {
+      setYeniBaslik(sablon.ad);
+    }
+    const baslangicDegerler: Record<string, any> = {};
+    for (const alan of (sablon.alan_semasi ?? []).slice(0, 3)) {
+      if (alan.varsayilan !== undefined && alan.varsayilan !== null) {
+        baslangicDegerler[alan.anahtar] = String(alan.varsayilan);
+      } else if (alan.tip === 'secim' && alan.secenekler?.length) {
+        baslangicDegerler[alan.anahtar] = alan.secenekler[0];
+      } else {
+        baslangicDegerler[alan.anahtar] = '';
+      }
+    }
+    setOzelAlanDegerleri(baslangicDegerler);
+  };
+
   const formuSifirla = () => {
+    setSeciliSablon(null);
+    setOzelAlanDegerleri({});
+    setSeciliDisBaglantiId('');
     setYeniBaslik('');
     setYeniOzet('');
     setYeniTutar('');
@@ -282,6 +363,10 @@ export function YeniKartModali({
 
   const formuGonder = async () => {
     if (!kullanici) return;
+    if (denetciMi) {
+      setFormHatasi('Mali Müşavir / Denetçi rolünde kart oluşturulamaz.');
+      return;
+    }
     if (!yeniBaslik.trim()) {
       setFormHatasi('Kart başlığı boş bırakılamaz.');
       return;
@@ -291,7 +376,100 @@ export function YeniKartModali({
       return;
     }
 
-    const tahsilatMi = yeniKalip === 'tahsilat_odeme';
+    // Seçili şablon varsa yeni Evrensel Arketip / Toplu Dağıtım RPC akışı çalışır
+    if (seciliSablon) {
+      const gorunenAlanlar = (seciliSablon.alan_semasi ?? []).slice(0, 3);
+      for (const alan of gorunenAlanlar) {
+        const hamDeger = String(ozelAlanDegerleri[alan.anahtar] ?? '').trim();
+        if (alan.zorunlu && !hamDeger) {
+          setFormHatasi(`"${alan.etiket}" alanı zorunludur.`);
+          return;
+        }
+      }
+
+      const temizOzelAlanlar: Record<string, any> = {};
+      for (const alan of gorunenAlanlar) {
+        const ham = ozelAlanDegerleri[alan.anahtar];
+        if (ham !== undefined && ham !== null && String(ham).trim() !== '') {
+          temizOzelAlanlar[alan.anahtar] =
+            alan.tip === 'sayi' ? Number(String(ham).replace(',', '.')) : String(ham).trim();
+        }
+      }
+
+      const tutarDegeri =
+        finansAktifMi && seciliSablon.mali_kritik && yeniTutar.trim()
+          ? Number(yeniTutar.replace(',', '.'))
+          : null;
+
+      if (finansAktifMi && seciliSablon.mali_kritik && tutarDegeri !== null) {
+        if (!Number.isFinite(tutarDegeri) || tutarDegeri <= 0) {
+          setFormHatasi('Geçerli bir tutar giriniz.');
+          return;
+        }
+      }
+
+      try {
+        if (seciliSablon.varsayilan_kapanis === 'toplu_dagitim') {
+          const sonuc = await topluKartDagitRpc({
+            panelId: seciliYeniPanelId,
+            baslik: yeniBaslik.trim(),
+            arketip: seciliSablon.arketip,
+            maliKritik: finansAktifMi ? seciliSablon.mali_kritik : false,
+            toplamTutar: finansAktifMi ? tutarDegeri : null,
+            paylasimTipi: 'esit',
+            hedefKullaniciIdleri:
+              seciliTopluUyeler.length > 0 ? seciliTopluUyeler : null,
+            aciklama: yeniOzet.trim() || null,
+            ozelAlanlar: temizOzelAlanlar,
+            vadeTarihi: finansAktifMi ? vadeTarihi.trim() || null : null,
+          });
+          await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          const baslikKopya = yeniBaslik.trim();
+          formuSifirla();
+          if (onEvrenselKartOlusturuldu) {
+            await onEvrenselKartOlusturuldu({
+              kuyrugaAlindi: sonuc.kuyrugaAlindi,
+              baslik: baslikKopya,
+            });
+          }
+          return;
+        }
+
+        const seciliHedefId = seciliDisBaglantiId
+          ? null
+          : hedefKullaniciId || kullanici.id;
+        const sonuc = await evrenselKartOlusturRpc({
+          panelId: seciliYeniPanelId,
+          baslik: yeniBaslik.trim(),
+          sablonId: seciliSablon.id,
+          arketip: seciliSablon.arketip,
+          kapanis: seciliSablon.varsayilan_kapanis,
+          maliKritik: finansAktifMi ? seciliSablon.mali_kritik : false,
+          aciklama: yeniOzet.trim() || null,
+          ozelAlanlar: temizOzelAlanlar,
+          tutar: finansAktifMi ? tutarDegeri : null,
+          paraBirimi: 'TRY',
+          hedefKullaniciId: seciliHedefId,
+          disBaglantiId: seciliDisBaglantiId || null,
+          acilMi,
+        });
+        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        const baslikKopya = yeniBaslik.trim();
+        formuSifirla();
+        if (onEvrenselKartOlusturuldu) {
+          await onEvrenselKartOlusturuldu({
+            kuyrugaAlindi: sonuc.kuyrugaAlindi,
+            baslik: baslikKopya,
+          });
+        }
+        return;
+      } catch (e: any) {
+        setFormHatasi('İşlem hatası: ' + (e?.message ?? String(e)));
+        return;
+      }
+    }
+
+    const tahsilatMi = finansAktifMi && yeniKalip === 'tahsilat_odeme';
     const sayisalTutar =
       tahsilatMi && yeniTutar.trim()
         ? Number(yeniTutar.replace(',', '.'))
@@ -427,42 +605,107 @@ export function YeniKartModali({
           })}
         </ScrollView>
 
-        <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>
-          2. Kart Tipi
-        </Text>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          overScrollMode="never"
-          contentContainerStyle={{ gap: 8, paddingBottom: 6 }}
-        >
-          {KALIP_SECENEKLERI.map((secenek) => {
-            const aktifMi = yeniKalip === secenek.deger;
-            const gorsel = KALIP_GORSELLERI[secenek.deger];
-            const kalipRenk = tema.koyuMu ? gorsel.renkKoyu : gorsel.renkAcik;
-            return (
+        {sablonlar.length > 0 ? (
+          <>
+            <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>
+              Hızlı Şablon (İsteğe Bağlı)
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              overScrollMode="never"
+              contentContainerStyle={{ gap: 8, paddingBottom: 6 }}
+            >
               <TouchableOpacity
-                key={secenek.deger}
-                style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
-                onPress={() => setYeniKalip(secenek.deger)}
+                style={[styles.filtreHap, !seciliSablon && styles.aktifFiltreHap]}
+                onPress={() => sablonSec(null)}
               >
-                <Ionicons
-                  name={gorsel.ikon}
-                  size={14}
-                  color={aktifMi ? tema.monokromButonYazi : kalipRenk}
-                />
                 <Text
                   style={[
                     styles.filtreYazi,
-                    aktifMi && styles.aktifFiltreYazi,
+                    !seciliSablon && styles.aktifFiltreYazi,
                   ]}
                 >
-                  {secenek.etiket}
+                  Standart Kart
                 </Text>
               </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+              {sablonlar.map((sablon) => {
+                const aktifMi = seciliSablon?.id === sablon.id;
+                return (
+                  <TouchableOpacity
+                    key={sablon.id}
+                    style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
+                    onPress={() => sablonSec(sablon)}
+                  >
+                    <Text
+                      style={[
+                        styles.filtreYazi,
+                        aktifMi && styles.aktifFiltreYazi,
+                      ]}
+                    >
+                      {sablon.ad}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+            {seciliSablon ? (
+              <Text
+                style={{
+                  fontSize: 11.5,
+                  color: tema.ikincilMetin,
+                  marginBottom: 8,
+                }}
+              >
+                {ARKETIP_ETIKETLERI[seciliSablon.arketip]} ·{' '}
+                {KAPANIS_ETIKETLERI[seciliSablon.varsayilan_kapanis]}
+              </Text>
+            ) : null}
+          </>
+        ) : null}
+
+        {!seciliSablon ? (
+          <>
+            <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>
+              2. Kart Tipi
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              overScrollMode="never"
+              contentContainerStyle={{ gap: 8, paddingBottom: 6 }}
+            >
+              {KALIP_SECENEKLERI.filter(
+                (s) => finansAktifMi || s.deger !== 'tahsilat_odeme'
+              ).map((secenek) => {
+                const aktifMi = yeniKalip === secenek.deger;
+                const gorsel = KALIP_GORSELLERI[secenek.deger];
+                const kalipRenk = tema.koyuMu ? gorsel.renkKoyu : gorsel.renkAcik;
+                return (
+                  <TouchableOpacity
+                    key={secenek.deger}
+                    style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
+                    onPress={() => setYeniKalip(secenek.deger)}
+                  >
+                    <Ionicons
+                      name={gorsel.ikon}
+                      size={14}
+                      color={aktifMi ? tema.monokromButonYazi : kalipRenk}
+                    />
+                    <Text
+                      style={[
+                        styles.filtreYazi,
+                        aktifMi && styles.aktifFiltreYazi,
+                      ]}
+                    >
+                      {secenek.etiket}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </>
+        ) : null}
 
         <View
           style={{
@@ -493,7 +736,7 @@ export function YeniKartModali({
           ) : null}
         </View>
 
-        {yeniKalip === 'tahsilat_odeme' && yoneticiMi ? (
+        {finansAktifMi && !seciliSablon && yeniKalip === 'tahsilat_odeme' && yoneticiMi ? (
           <View style={[styles.filtreSatir, { marginBottom: 8 }]}>
             <TouchableOpacity
               style={[styles.filtreHap, !topluMod && styles.aktifFiltreHap]}
@@ -599,6 +842,55 @@ export function YeniKartModali({
           </View>
         )}
 
+        {disBaglantilar.length > 0 && !topluMod ? (
+          <View style={{ marginTop: 8 }}>
+            <Text style={styles.alanEtiketi}>Dış Bağlantı (İsteğe Bağlı)</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              overScrollMode="never"
+              contentContainerStyle={{ gap: 8, paddingBottom: 6 }}
+            >
+              <TouchableOpacity
+                style={[
+                  styles.filtreHap,
+                  !seciliDisBaglantiId && styles.aktifFiltreHap,
+                ]}
+                onPress={() => setSeciliDisBaglantiId('')}
+              >
+                <Text
+                  style={[
+                    styles.filtreYazi,
+                    !seciliDisBaglantiId && styles.aktifFiltreYazi,
+                  ]}
+                >
+                  Panel Üyesi
+                </Text>
+              </TouchableOpacity>
+              {disBaglantilar.map((db) => {
+                const aktifMi = seciliDisBaglantiId === db.id;
+                return (
+                  <TouchableOpacity
+                    key={db.id}
+                    style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
+                    onPress={() => setSeciliDisBaglantiId(db.id)}
+                  >
+                    <Text
+                      style={[
+                        styles.filtreYazi,
+                        aktifMi && styles.aktifFiltreYazi,
+                      ]}
+                    >
+                      {db.ad_soyad}
+                      {db.etiket ? ` · ${db.etiket}` : ''}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        ) : null}
+
         <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>
           3. Kart Başlığı
         </Text>
@@ -613,7 +905,79 @@ export function YeniKartModali({
           placeholderTextColor={tema.placeholder}
         />
 
-        {yeniKalip === 'tahsilat_odeme' && (
+        {seciliSablon && (seciliSablon.alan_semasi ?? []).length > 0 ? (
+          <View style={{ marginBottom: 6 }}>
+            {(seciliSablon.alan_semasi ?? []).slice(0, 3).map((alan) => {
+              const deger = String(ozelAlanDegerleri[alan.anahtar] ?? '');
+              return (
+                <View key={alan.anahtar}>
+                  <Text style={styles.alanEtiketi}>
+                    {alan.etiket}
+                    {alan.zorunlu ? ' *' : ''}
+                  </Text>
+                  {alan.tip === 'secim' && alan.secenekler?.length ? (
+                    <View style={[styles.filtreSatir, { marginBottom: 8 }]}>
+                      {alan.secenekler.map((secenek) => {
+                        const seciliMi = deger === secenek;
+                        return (
+                          <TouchableOpacity
+                            key={secenek}
+                            style={[
+                              styles.filtreHap,
+                              seciliMi && styles.aktifFiltreHap,
+                            ]}
+                            onPress={() =>
+                              setOzelAlanDegerleri((o) => ({
+                                ...o,
+                                [alan.anahtar]: secenek,
+                              }))
+                            }
+                          >
+                            <Text
+                              style={[
+                                styles.filtreYazi,
+                                seciliMi && styles.aktifFiltreYazi,
+                              ]}
+                            >
+                              {secenek}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  ) : (
+                    <TextInput
+                      style={styles.girdi}
+                      value={deger}
+                      onChangeText={(m) => {
+                        setOzelAlanDegerleri((o) => ({
+                          ...o,
+                          [alan.anahtar]: m,
+                        }));
+                        if (formHatasi) setFormHatasi('');
+                      }}
+                      placeholder={
+                        alan.tip === 'tarih'
+                          ? 'YYYY-AA-GG'
+                          : alan.tip === 'tarih_saat'
+                          ? 'YYYY-AA-GG SS:DD'
+                          : alan.tip === 'sayi'
+                          ? 'Örn: 10'
+                          : alan.etiket
+                      }
+                      placeholderTextColor={tema.placeholder}
+                      keyboardType={alan.tip === 'sayi' ? 'numeric' : 'default'}
+                    />
+                  )}
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
+
+        {finansAktifMi &&
+          ((seciliSablon && seciliSablon.mali_kritik) ||
+            (!seciliSablon && yeniKalip === 'tahsilat_odeme')) && (
           <>
             <Text style={styles.alanEtiketi}>Tutar (TRY - Zorunlu)</Text>
             <TextInput
@@ -988,24 +1352,35 @@ export function YeniKartModali({
           <Text style={styles.hataYazi}>{formHatasi}</Text>
         ) : null}
 
-        <TouchableOpacity
-          style={[styles.anaButon, yukleniyor && { opacity: 0.7 }]}
-          onPress={formuGonder}
-          disabled={yukleniyor}
-        >
-          <Ionicons
-            name="paper-plane-outline"
-            size={18}
-            color={tema.monokromButonYazi}
-          />
-          <Text style={styles.anaButonYazi}>
-            {yukleniyor
-              ? 'Gönderiliyor...'
-              : yeniKalip === 'tahsilat_odeme' && topluMod && yoneticiMi
-              ? `${seciliTopluUyeler.length} Kişiye Tahsilat Gönder`
-              : 'Kartı Yayınla'}
-          </Text>
-        </TouchableOpacity>
+        {denetciMi ? (
+          <View style={styles.yildizBilgiSeridi}>
+            <Ionicons name="eye-outline" size={16} color={tema.uyari} />
+            <Text style={styles.yildizBilgiYazi}>
+              Salt-Okunur Denetim rolünde yeni kart oluşturulamaz.
+            </Text>
+          </View>
+        ) : (
+          <TouchableOpacity
+            style={[styles.anaButon, yukleniyor && { opacity: 0.7 }]}
+            onPress={formuGonder}
+            disabled={yukleniyor}
+          >
+            <Ionicons
+              name="paper-plane-outline"
+              size={18}
+              color={tema.monokromButonYazi}
+            />
+            <Text style={styles.anaButonYazi}>
+              {yukleniyor
+                ? 'Gönderiliyor...'
+                : seciliSablon?.varsayilan_kapanis === 'toplu_dagitim'
+                ? 'Toplu Kart Dağıt'
+                : finansAktifMi && yeniKalip === 'tahsilat_odeme' && topluMod && yoneticiMi
+                ? `${seciliTopluUyeler.length} Kişiye Tahsilat Gönder`
+                : 'Kartı Yayınla'}
+            </Text>
+          </TouchableOpacity>
+        )}
       </ScrollView>
 
       <KvkkGorselModali

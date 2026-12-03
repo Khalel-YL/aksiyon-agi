@@ -1,0 +1,2389 @@
+﻿============================================================
+DOSYA: mobil\src\components\KvkkGorselModali.tsx
+============================================================
+import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  LayoutChangeEvent,
+  Modal,
+  PanResponder,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Tema } from '../theme';
+import { HazirKartEki, KartEkTipi, SansurKutusu, SansurStili } from '../types';
+import { HazirlananGorsel, kaliciSansurUygula } from '../utils/kvkkGorsel';
+
+interface KvkkGorselModaliProps {
+  acikMi: boolean;
+  gorsel: HazirlananGorsel | null;
+  ekTipi: KartEkTipi;
+  varsayilanSaklamaGun?: number;
+  tema: Tema;
+  onKapat: () => void;
+  onHazirlandi: (hazirEk: HazirKartEki) => void;
+}
+
+const SAKLAMA_SECENEKLERI = [
+  { etiket: '30 Gün', gun: 30 },
+  { etiket: '90 Gün', gun: 90 },
+  { etiket: '1 Yıl', gun: 365 },
+];
+
+export function KvkkGorselModali({
+  acikMi,
+  gorsel,
+  ekTipi,
+  varsayilanSaklamaGun = 90,
+  tema,
+  onKapat,
+  onHazirlandi,
+}: KvkkGorselModaliProps) {
+  const [kutular, setKutular] = useState<SansurKutusu[]>([]);
+  const [aktifKutu, setAktifKutu] = useState<SansurKutusu | null>(null);
+  const [stil, setStil] = useState<SansurStili>('mozaik');
+  const [saklamaGun, setSaklamaGun] = useState<number>(varsayilanSaklamaGun);
+  const [kvkkOnayli, setKvkkOnayli] = useState(false);
+  const [isleniyor, setIsleniyor] = useState(false);
+  const [hataMesaji, setHataMesaji] = useState('');
+  const [alanBoyutu, setAlanBoyutu] = useState({ width: 0, height: 0 });
+
+  const baslangicRef = useRef<{ x: number; y: number } | null>(null);
+  const aktifKutuRef = useRef<SansurKutusu | null>(null);
+  const tuvalBoyutuRef = useRef({ width: 1, height: 1 });
+
+  useEffect(() => {
+    if (acikMi) {
+      setKutular([]);
+      setAktifKutu(null);
+      setStil('mozaik');
+      setSaklamaGun(varsayilanSaklamaGun || 90);
+      setKvkkOnayli(false);
+      setIsleniyor(false);
+      setHataMesaji('');
+    }
+  }, [acikMi, gorsel?.uri, varsayilanSaklamaGun]);
+
+  const tuvalBoyutu = useMemo(() => {
+    if (!gorsel || alanBoyutu.width <= 0 || alanBoyutu.height <= 0) {
+      return { width: 280, height: 280 };
+    }
+    const oran = gorsel.width / Math.max(1, gorsel.height);
+    let genislik = alanBoyutu.width;
+    let yukseklik = genislik / oran;
+    if (yukseklik > alanBoyutu.height) {
+      yukseklik = alanBoyutu.height;
+      genislik = yukseklik * oran;
+    }
+    return {
+      width: Math.max(80, Math.round(genislik)),
+      height: Math.max(80, Math.round(yukseklik)),
+    };
+  }, [gorsel, alanBoyutu]);
+
+  useEffect(() => {
+    tuvalBoyutuRef.current = tuvalBoyutu;
+  }, [tuvalBoyutu]);
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: (evt) => {
+        const { locationX, locationY } = evt.nativeEvent;
+        const { width, height } = tuvalBoyutuRef.current;
+        const nx = Math.max(0, Math.min(1, locationX / Math.max(1, width)));
+        const ny = Math.max(0, Math.min(1, locationY / Math.max(1, height)));
+        baslangicRef.current = { x: nx, y: ny };
+        const yeni: SansurKutusu = { x: nx, y: ny, width: 0, height: 0 };
+        aktifKutuRef.current = yeni;
+        setAktifKutu(yeni);
+      },
+      onPanResponderMove: (evt) => {
+        if (!baslangicRef.current) return;
+        const { locationX, locationY } = evt.nativeEvent;
+        const { width, height } = tuvalBoyutuRef.current;
+        const nx = Math.max(0, Math.min(1, locationX / Math.max(1, width)));
+        const ny = Math.max(0, Math.min(1, locationY / Math.max(1, height)));
+        const b = baslangicRef.current;
+        const guncel: SansurKutusu = {
+          x: Math.min(b.x, nx),
+          y: Math.min(b.y, ny),
+          width: Math.abs(nx - b.x),
+          height: Math.abs(ny - b.y),
+        };
+        aktifKutuRef.current = guncel;
+        setAktifKutu(guncel);
+      },
+      onPanResponderRelease: () => {
+        const biten = aktifKutuRef.current;
+        baslangicRef.current = null;
+        aktifKutuRef.current = null;
+        setAktifKutu(null);
+        if (biten && biten.width > 0.015 && biten.height > 0.015) {
+          setKutular((onceki) => [...onceki, biten]);
+        }
+      },
+      onPanResponderTerminate: () => {
+        baslangicRef.current = null;
+        aktifKutuRef.current = null;
+        setAktifKutu(null);
+      },
+    })
+  ).current;
+
+  const alanOlculdu = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    if (width > 0 && height > 0) {
+      setAlanBoyutu({ width, height });
+    }
+  };
+
+  const tamamlaVeHazirla = async () => {
+    if (!gorsel || !kvkkOnayli || isleniyor) return;
+    setIsleniyor(true);
+    setHataMesaji('');
+    try {
+      await new Promise((r) => setTimeout(r, 20));
+      const sonuc = kaliciSansurUygula(gorsel.base64, kutular, stil);
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      onHazirlandi({
+        ekTipi,
+        bytes: sonuc.bytes,
+        onizlemeBase64: sonuc.base64,
+        mimeTipi: 'image/jpeg',
+        dosyaBoyutu: sonuc.dosyaBoyutu,
+        kvkkOnayli: true,
+        sansurUygulandi: kutular.length > 0,
+        saklamaGun,
+      });
+    } catch (hata: any) {
+      setHataMesaji(hata?.message ?? 'Görsel sansürlenirken hata oluştu.');
+    } finally {
+      setIsleniyor(false);
+    }
+  };
+
+  if (!acikMi || !gorsel) return null;
+
+  const cizilenKutular = aktifKutu ? [...kutular, aktifKutu] : kutular;
+
+  return (
+    <Modal visible={acikMi} animationType="slide" onRequestClose={onKapat}>
+      <SafeAreaView style={[stiller.kapsayici, { backgroundColor: tema.zemin }]}>
+        {/* Üst Başlık ve KVKK Bilgi Bandı */}
+        <View style={[stiller.ustBar, { borderBottomColor: tema.sinir }]}>
+          <TouchableOpacity onPress={onKapat} style={stiller.kapatBtn}>
+            <Ionicons name="close" size={22} color={tema.metin} />
+          </TouchableOpacity>
+          <View style={stiller.ustBaslikAlani}>
+            <Text style={[stiller.ustBaslik, { color: tema.metin }]}>
+              KVKK Görsel Editörü
+            </Text>
+            <Text style={[stiller.ustAltBaslik, { color: tema.ikincilMetin }]}>
+              {ekTipi === 'dekont' ? 'Dekont Eki' : 'Fotoğraf / Belge Eki'}
+            </Text>
+          </View>
+          <View style={[stiller.exifRozet, { backgroundColor: tema.ikincilYuzey, borderColor: tema.sinir }]}>
+            <Ionicons name="shield-checkmark-outline" size={13} color={tema.basari} />
+            <Text style={[stiller.exifRozetMetin, { color: tema.basari }]}>EXIF Temiz</Text>
+          </View>
+        </View>
+
+        <View style={[stiller.uyariBandi, { backgroundColor: tema.ikincilYuzey, borderColor: tema.sinir }]}>
+          <Ionicons name="finger-print-outline" size={16} color={tema.metin} />
+          <Text style={[stiller.uyariMetin, { color: tema.metin }]}>
+            KVKK Koruması · Şahıs yüzü, plaka ve hassas bilgileri parmağınızla kapatın
+          </Text>
+        </View>
+
+        {/* Çizim Tuvali */}
+        <View style={stiller.tuvalDisAlan} onLayout={alanOlculdu}>
+          <View
+            style={[
+              stiller.tuval,
+              {
+                width: tuvalBoyutu.width,
+                height: tuvalBoyutu.height,
+                borderColor: tema.sinir,
+              },
+            ]}
+            {...panResponder.panHandlers}
+          >
+            <Image
+              source={{ uri: gorsel.uri }}
+              style={{ width: tuvalBoyutu.width, height: tuvalBoyutu.height }}
+              resizeMode="contain"
+            />
+            {cizilenKutular.map((kutu, indeks) => (
+              <View
+                key={`sansur-${indeks}`}
+                pointerEvents="none"
+                style={[
+                  stiller.sansurKutusu,
+                  {
+                    left: `${kutu.x * 100}%`,
+                    top: `${kutu.y * 100}%`,
+                    width: `${kutu.width * 100}%`,
+                    height: `${kutu.height * 100}%`,
+                    backgroundColor:
+                      stil === 'siyah' ? '#111111' : 'rgba(28, 32, 40, 0.78)',
+                    borderColor:
+                      stil === 'siyah'
+                        ? 'rgba(255,255,255,0.28)'
+                        : 'rgba(255,255,255,0.55)',
+                  },
+                ]}
+              >
+                {stil === 'mozaik' && kutu.width > 0.06 && kutu.height > 0.04 ? (
+                  <Text style={stiller.mozaikEtiket}>MOZAİK</Text>
+                ) : null}
+              </View>
+            ))}
+          </View>
+        </View>
+
+        {/* Alt Araç Çubuğu ve KVKK Onayı */}
+        <ScrollView
+          style={[stiller.altPanel, { backgroundColor: tema.kart, borderTopColor: tema.sinir }]}
+          contentContainerStyle={stiller.altPanelIcerik}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Stil + Geri Al + Temizle */}
+          <View style={stiller.aracSatiri}>
+            <View style={stiller.stilGrubu}>
+              {(['mozaik', 'siyah'] as SansurStili[]).map((secenek) => {
+                const secili = stil === secenek;
+                return (
+                  <TouchableOpacity
+                    key={secenek}
+                    onPress={() => setStil(secenek)}
+                    style={[
+                      stiller.cipBtn,
+                      {
+                        backgroundColor: secili ? tema.monokromButonZemin : tema.ikincilYuzey,
+                        borderColor: secili ? tema.monokromButonZemin : tema.sinir,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        stiller.cipMetin,
+                        { color: secili ? tema.monokromButonYazi : tema.metin },
+                      ]}
+                    >
+                      {secenek === 'mozaik' ? 'Mozaik' : 'Siyah Bant'}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <View style={stiller.stilGrubu}>
+              <TouchableOpacity
+                onPress={() => setKutular((o) => o.slice(0, -1))}
+                disabled={kutular.length === 0}
+                style={[
+                  stiller.ikonBtn,
+                  {
+                    backgroundColor: tema.ikincilYuzey,
+                    borderColor: tema.sinir,
+                    opacity: kutular.length === 0 ? 0.4 : 1,
+                  },
+                ]}
+              >
+                <Ionicons name="arrow-undo-outline" size={16} color={tema.metin} />
+                <Text style={[stiller.ikonBtnMetin, { color: tema.metin }]}>Geri Al</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => setKutular([])}
+                disabled={kutular.length === 0}
+                style={[
+                  stiller.ikonBtn,
+                  {
+                    backgroundColor: tema.ikincilYuzey,
+                    borderColor: tema.sinir,
+                    opacity: kutular.length === 0 ? 0.4 : 1,
+                  },
+                ]}
+              >
+                <Ionicons name="trash-outline" size={16} color={tema.hata} />
+                <Text style={[stiller.ikonBtnMetin, { color: tema.hata }]}>Temizle</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Saklama Süresi */}
+          <View style={stiller.saklamaSatiri}>
+            <Text style={[stiller.saklamaEtiket, { color: tema.ikincilMetin }]}>
+              Saklama Süresi:
+            </Text>
+            <View style={stiller.stilGrubu}>
+              {SAKLAMA_SECENEKLERI.map((s) => {
+                const secili = saklamaGun === s.gun;
+                return (
+                  <TouchableOpacity
+                    key={s.gun}
+                    onPress={() => setSaklamaGun(s.gun)}
+                    style={[
+                      stiller.kucukCip,
+                      {
+                        backgroundColor: secili ? tema.monokromButonZemin : tema.ikincilYuzey,
+                        borderColor: secili ? tema.monokromButonZemin : tema.sinir,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        stiller.kucukCipMetin,
+                        { color: secili ? tema.monokromButonYazi : tema.metin },
+                      ]}
+                    >
+                      {s.etiket}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+
+          <Text style={[stiller.exifNot, { color: tema.ikincilMetin }]}>
+            GPS konum & EXIF bilgisi otomatik silinir · {kutular.length} sansür alanı
+          </Text>
+
+          {/* Zorunlu KVKK Onayı */}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => setKvkkOnayli((o) => !o)}
+            style={[
+              stiller.onayKutusu,
+              {
+                backgroundColor: tema.ikincilYuzey,
+                borderColor: kvkkOnayli ? tema.basari : tema.sinir,
+              },
+            ]}
+          >
+            <Switch
+              value={kvkkOnayli}
+              onValueChange={setKvkkOnayli}
+              trackColor={{ false: tema.sinir, true: tema.basari }}
+              thumbColor="#FFFFFF"
+            />
+            <Text style={[stiller.onayMetin, { color: tema.metin }]}>
+              Görselde açık şahıs/yüz veya izinsiz kişisel veri bulunmadığını onaylıyorum.
+            </Text>
+          </TouchableOpacity>
+
+          {hataMesaji ? (
+            <Text style={[stiller.hataMetin, { color: tema.hata }]}>
+              {hataMesaji}
+            </Text>
+          ) : null}
+
+          <TouchableOpacity
+            onPress={tamamlaVeHazirla}
+            disabled={!kvkkOnayli || isleniyor}
+            style={[
+              stiller.anaButon,
+              {
+                backgroundColor: kvkkOnayli ? tema.monokromButonZemin : tema.ikincilYuzey,
+                opacity: kvkkOnayli && !isleniyor ? 1 : 0.5,
+              },
+            ]}
+          >
+            {isleniyor ? (
+              <ActivityIndicator size="small" color={tema.monokromButonYazi} />
+            ) : (
+              <>
+                <Ionicons
+                  name="lock-closed-outline"
+                  size={18}
+                  color={kvkkOnayli ? tema.monokromButonYazi : tema.ikincilMetin}
+                />
+                <Text
+                  style={[
+                    stiller.anaButonMetin,
+                    { color: kvkkOnayli ? tema.monokromButonYazi : tema.ikincilMetin },
+                  ]}
+                >
+                  KVKK Güvenli Hazırla / Ekle
+                </Text>
+              </>
+            )}
+          </TouchableOpacity>
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+const stiller = StyleSheet.create({
+  kapsayici: {
+    flex: 1,
+  },
+  ustBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    gap: 10,
+  },
+  kapatBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ustBaslikAlani: {
+    flex: 1,
+  },
+  ustBaslik: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  ustAltBaslik: {
+    fontSize: 12,
+    marginTop: 1,
+  },
+  exifRozet: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  exifRozetMetin: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  uyariBandi: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 14,
+    marginTop: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  uyariMetin: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  tuvalDisAlan: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    margin: 14,
+  },
+  tuval: {
+    position: 'relative',
+    overflow: 'hidden',
+    borderRadius: 12,
+    borderWidth: 1,
+    backgroundColor: '#0A0C10',
+  },
+  sansurKutusu: {
+    position: 'absolute',
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mozaikEtiket: {
+    color: 'rgba(255,255,255,0.75)',
+    fontSize: 9,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+  },
+  altPanel: {
+    maxHeight: 295,
+    borderTopWidth: 1,
+  },
+  altPanelIcerik: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 10,
+  },
+  aracSatiri: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  stilGrubu: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  cipBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  cipMetin: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  ikonBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  ikonBtnMetin: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  saklamaSatiri: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  saklamaEtiket: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  kucukCip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  kucukCipMetin: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  exifNot: {
+    fontSize: 11,
+  },
+  onayKutusu: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  onayMetin: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '500',
+  },
+  hataMetin: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  anaButon: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 13,
+    borderRadius: 999,
+    marginTop: 2,
+  },
+  anaButonMetin: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+});
+
+
+============================================================
+DOSYA: mobil\src\components\PanelDavetModali.tsx
+============================================================
+import { Ionicons } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
+import * as Haptics from 'expo-haptics';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  ScrollView,
+  Share,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import QRCode from 'react-native-qrcode-svg';
+import {
+  panelDavetleriniListeleRpc,
+  sureliDavetIptalEtRpc,
+  sureliDavetOlusturRpc,
+} from '../services/veriServisi';
+import { UygulamaStilleri } from '../styles';
+import { Tema } from '../theme';
+import { PanelDaveti, PanelGorunumu } from '../types';
+import {
+  davetKalanSureBicimle,
+  davetLinkiUret,
+} from '../utils/helpers';
+import { BottomSheetKapsayici } from './BottomSheetKapsayici';
+
+interface PanelDavetModaliProps {
+  panel: PanelGorunumu | null;
+  tema: Tema;
+  styles: UygulamaStilleri;
+  blurTargetRef?: React.RefObject<any>;
+  onKapat: () => void;
+  onBilgiNotu?: (mesaj: string) => void;
+}
+
+const SURE_SECENEKLERI = [
+  { dk: 15, etiket: '15 Dk' },
+  { dk: 120, etiket: '2 Saat' },
+  { dk: 1440, etiket: '24 Saat' },
+  { dk: 10080, etiket: '7 Gün' },
+] as const;
+
+const LIMIT_SECENEKLERI: { deger: number | null; etiket: string }[] = [
+  { deger: null, etiket: 'Sınırsız' },
+  { deger: 1, etiket: '1 Kişi' },
+  { deger: 10, etiket: '10 Kişi' },
+  { deger: 30, etiket: '30 Kişi' },
+];
+
+function davetDurumBilgisi(davet: PanelDaveti): {
+  etiket: string;
+  aktifMi: boolean;
+  tip: 'aktif' | 'doldu' | 'limit' | 'iptal';
+} {
+  if (!davet.aktif) {
+    return { etiket: 'İptal', aktifMi: false, tip: 'iptal' };
+  }
+  const sure = davetKalanSureBicimle(davet.bitis_tarihi);
+  if (sure.dolduMu) {
+    return { etiket: 'Süresi Doldu', aktifMi: false, tip: 'doldu' };
+  }
+  if (
+    davet.maks_kullanim !== null &&
+    davet.kullanim_sayisi >= davet.maks_kullanim
+  ) {
+    return { etiket: 'Limit Doldu', aktifMi: false, tip: 'limit' };
+  }
+  return { etiket: 'Aktif', aktifMi: true, tip: 'aktif' };
+}
+
+export function PanelDavetModali({
+  panel,
+  tema,
+  styles,
+  blurTargetRef,
+  onKapat,
+  onBilgiNotu,
+}: PanelDavetModaliProps) {
+  const [sureDakika, setSureDakika] = useState<number>(1440);
+  const [maksKullanim, setMaksKullanim] = useState<number | null>(null);
+  const [davetEtiketi, setDavetEtiketi] = useState('');
+  const [davetler, setDavetler] = useState<PanelDaveti[]>([]);
+  const [seciliDavet, setSeciliDavet] = useState<PanelDaveti | null>(null);
+  const [yukleniyor, setYukleniyor] = useState(false);
+  const [islemYapiliyor, setIslemYapiliyor] = useState(false);
+  const [hata, setHata] = useState('');
+  const [kopyalandi, setKopyalandi] = useState(false);
+  const kopyaRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!panel) {
+      setDavetler([]);
+      setSeciliDavet(null);
+      setHata('');
+      setDavetEtiketi('');
+      setKopyalandi(false);
+      return;
+    }
+
+    let iptal = false;
+    setYukleniyor(true);
+    setHata('');
+
+    panelDavetleriniListeleRpc(panel.id)
+      .then((liste) => {
+        if (iptal) return;
+        setDavetler(liste);
+        const ilkAktif =
+          liste.find((d) => davetDurumBilgisi(d).aktifMi) ?? null;
+        setSeciliDavet(ilkAktif);
+      })
+      .catch((e: any) => {
+        if (!iptal) {
+          setDavetler([]);
+          setSeciliDavet(null);
+          setHata(e?.message ?? 'Davetler yüklenemedi.');
+        }
+      })
+      .finally(() => {
+        if (!iptal) setYukleniyor(false);
+      });
+
+    return () => {
+      iptal = true;
+    };
+  }, [panel]);
+
+  useEffect(() => {
+    return () => {
+      if (kopyaRef.current) clearTimeout(kopyaRef.current);
+    };
+  }, []);
+
+  const davetOlustur = async () => {
+    if (!panel || islemYapiliyor) return;
+    setHata('');
+    setIslemYapiliyor(true);
+    try {
+      const yeni = await sureliDavetOlusturRpc(
+        panel.id,
+        sureDakika,
+        maksKullanim,
+        davetEtiketi
+      );
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setDavetler((onceki) => [yeni, ...onceki]);
+      setSeciliDavet(yeni);
+      setDavetEtiketi('');
+      onBilgiNotu?.(`Süreli davet oluşturuldu: ${yeni.davet_kodu}`);
+    } catch (e: any) {
+      setHata(e?.message ?? 'Davet oluşturulamadı.');
+    } finally {
+      setIslemYapiliyor(false);
+    }
+  };
+
+  const davetIptalEt = async (davet: PanelDaveti) => {
+    if (islemYapiliyor) return;
+    setHata('');
+    setIslemYapiliyor(true);
+    try {
+      const guncel = await sureliDavetIptalEtRpc(davet.id);
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      const yeniListe = davetler.map((d) => (d.id === guncel.id ? guncel : d));
+      setDavetler(yeniListe);
+      const sonrakiAktif =
+        yeniListe.find((d) => davetDurumBilgisi(d).aktifMi) ?? null;
+      setSeciliDavet(sonrakiAktif);
+      onBilgiNotu?.(`${davet.davet_kodu} daveti iptal edildi.`);
+    } catch (e: any) {
+      setHata(e?.message ?? 'Davet iptal edilemedi.');
+    } finally {
+      setIslemYapiliyor(false);
+    }
+  };
+
+  const koduKopyala = async (kod: string) => {
+    await Clipboard.setStringAsync(kod);
+    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setKopyalandi(true);
+    if (kopyaRef.current) clearTimeout(kopyaRef.current);
+    kopyaRef.current = setTimeout(() => setKopyalandi(false), 2000);
+  };
+
+  const linkiPaylas = async (davet: PanelDaveti) => {
+    if (!panel) return;
+    const link = davetLinkiUret(davet.davet_kodu);
+    const kalan = davetKalanSureBicimle(davet.bitis_tarihi).etiket;
+    try {
+      await Share.share({
+        message: `Aksiyon Ağı "${panel.ad}" paneline katıl!\nDavet Kodu: ${davet.davet_kodu} (${kalan})\nBağlantı: ${link}`,
+      });
+    } catch {
+      onBilgiNotu?.(`Davet Kodu: ${davet.davet_kodu}`);
+    }
+  };
+
+  const seciliDurum = seciliDavet ? davetDurumBilgisi(seciliDavet) : null;
+
+  return (
+    <BottomSheetKapsayici
+      acikMi={Boolean(panel)}
+      onKapat={onKapat}
+      tema={tema}
+      styles={styles}
+      blurTargetRef={blurTargetRef}
+      klavyeKorumali
+    >
+      <View style={styles.modalUst}>
+        <View style={{ flex: 1, paddingRight: 8 }}>
+          <Text style={styles.modalBaslik} numberOfLines={1}>
+            {panel?.ad ?? 'Panel'} — QR & Davet
+          </Text>
+          {panel ? (
+            <Text style={styles.panelEtiket}>
+              Sabit Panel Kodu: {panel.panel_kodu}
+            </Text>
+          ) : null}
+        </View>
+        <TouchableOpacity style={styles.modalKapatButon} onPress={onKapat}>
+          <Ionicons name="close" size={18} color={tema.ikincilMetin} />
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        style={{ maxHeight: 540 }}
+      >
+        <Text style={styles.alanEtiketi}>Geçerlilik Süresi</Text>
+        <View style={styles.filtreSatir}>
+          {SURE_SECENEKLERI.map((s) => {
+            const aktif = sureDakika === s.dk;
+            return (
+              <TouchableOpacity
+                key={s.dk}
+                style={[styles.filtreHap, aktif && styles.aktifFiltreHap]}
+                onPress={() => setSureDakika(s.dk)}
+              >
+                <Text
+                  style={[styles.filtreYazi, aktif && styles.aktifFiltreYazi]}
+                >
+                  {s.etiket}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>
+          Kişi Limiti
+        </Text>
+        <View style={styles.filtreSatir}>
+          {LIMIT_SECENEKLERI.map((l) => {
+            const aktif = maksKullanim === l.deger;
+            return (
+              <TouchableOpacity
+                key={String(l.deger)}
+                style={[styles.filtreHap, aktif && styles.aktifFiltreHap]}
+                onPress={() => setMaksKullanim(l.deger)}
+              >
+                <Text
+                  style={[styles.filtreYazi, aktif && styles.aktifFiltreYazi]}
+                >
+                  {l.etiket}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>
+          Davet Notu (İsteğe Bağlı)
+        </Text>
+        <TextInput
+          style={styles.girdi}
+          value={davetEtiketi}
+          onChangeText={setDavetEtiketi}
+          placeholder="Örn: E Blok Sakinleri, Yeni Ekip"
+          placeholderTextColor={tema.placeholder}
+        />
+
+        {hata ? <Text style={styles.hataYazi}>{hata}</Text> : null}
+
+        <TouchableOpacity
+          style={[styles.anaButon, islemYapiliyor && { opacity: 0.7 }]}
+          onPress={davetOlustur}
+          disabled={islemYapiliyor}
+        >
+          {islemYapiliyor ? (
+            <ActivityIndicator size="small" color={tema.monokromButonYazi} />
+          ) : (
+            <>
+              <Ionicons
+                name="qr-code-outline"
+                size={18}
+                color={tema.monokromButonYazi}
+              />
+              <Text style={styles.anaButonYazi}>QR ve Davet Oluştur</Text>
+            </>
+          )}
+        </TouchableOpacity>
+
+        {seciliDavet && seciliDurum?.aktifMi ? (
+          <View
+            style={{
+              marginTop: 18,
+              backgroundColor: tema.ikincilYuzey,
+              borderWidth: 1,
+              borderColor: tema.sinir,
+              borderRadius: 20,
+              padding: 16,
+              alignItems: 'center',
+            }}
+          >
+            <View
+              style={{
+                backgroundColor: '#FFFFFF',
+                padding: 14,
+                borderRadius: 16,
+                marginBottom: 12,
+              }}
+            >
+              <QRCode
+                value={davetLinkiUret(seciliDavet.davet_kodu)}
+                size={168}
+                color="#111318"
+                backgroundColor="#FFFFFF"
+              />
+            </View>
+
+            <Text
+              style={{
+                fontSize: 18,
+                fontWeight: '800',
+                letterSpacing: 1.2,
+                color: tema.metin,
+              }}
+            >
+              {seciliDavet.davet_kodu}
+            </Text>
+
+            {seciliDavet.etiket ? (
+              <Text
+                style={{
+                  fontSize: 12.5,
+                  color: tema.ikincilMetin,
+                  marginTop: 3,
+                }}
+              >
+                {seciliDavet.etiket}
+              </Text>
+            ) : null}
+
+            <Text
+              style={{
+                fontSize: 12,
+                color: tema.solukMetin,
+                marginTop: 6,
+              }}
+            >
+              {davetKalanSureBicimle(seciliDavet.bitis_tarihi).etiket} •{' '}
+              {seciliDavet.maks_kullanim !== null
+                ? `${seciliDavet.kullanim_sayisi} / ${seciliDavet.maks_kullanim} kişi`
+                : `${seciliDavet.kullanim_sayisi} kişi • Sınırsız`}
+            </Text>
+
+            <View
+              style={{
+                flexDirection: 'row',
+                gap: 8,
+                marginTop: 14,
+                flexWrap: 'wrap',
+                justifyContent: 'center',
+              }}
+            >
+              <TouchableOpacity
+                style={styles.uyelerButon}
+                onPress={() => koduKopyala(seciliDavet.davet_kodu)}
+              >
+                <Ionicons
+                  name={kopyalandi ? 'checkmark' : 'copy-outline'}
+                  size={14}
+                  color={kopyalandi ? tema.basari : tema.metin}
+                />
+                <Text
+                  style={[
+                    styles.uyelerButonYazi,
+                    kopyalandi && { color: tema.basari },
+                  ]}
+                >
+                  {kopyalandi ? 'Kopyalandı ✓' : 'Kodu Kopyala'}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.uyelerButon}
+                onPress={() => linkiPaylas(seciliDavet)}
+              >
+                <Ionicons
+                  name="share-social-outline"
+                  size={14}
+                  color={tema.metin}
+                />
+                <Text style={styles.uyelerButonYazi}>Linki Paylaş</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.uyelerButon}
+                onPress={() => davetIptalEt(seciliDavet)}
+                disabled={islemYapiliyor}
+              >
+                <Ionicons
+                  name="close-circle-outline"
+                  size={14}
+                  color={tema.hata}
+                />
+                <Text style={[styles.uyelerButonYazi, { color: tema.hata }]}>
+                  İptal Et
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : null}
+
+        <View style={{ marginTop: 18, marginBottom: 8 }}>
+          <Text style={styles.alanEtiketi}>
+            Panel Davetleri ({davetler.length})
+          </Text>
+          {yukleniyor ? (
+            <View style={styles.uyeYuklemeSatir}>
+              <ActivityIndicator size="small" color={tema.vurgu} />
+              <Text style={styles.panelEtiket}>Davetler yükleniyor...</Text>
+            </View>
+          ) : davetler.length === 0 ? (
+            <Text style={styles.panelEtiket}>
+              Henüz süreli QR/link daveti oluşturulmadı.
+            </Text>
+          ) : (
+            davetler.map((d) => {
+              const durum = davetDurumBilgisi(d);
+              const seciliMi = seciliDavet?.id === d.id;
+              const rozetArka =
+                durum.tip === 'aktif'
+                  ? tema.basariYumusak
+                  : durum.tip === 'iptal'
+                  ? tema.hataYumusak
+                  : tema.ikincilYuzey;
+              const rozetYazi =
+                durum.tip === 'aktif'
+                  ? tema.basari
+                  : durum.tip === 'iptal'
+                  ? tema.hata
+                  : tema.solukMetin;
+
+              return (
+                <TouchableOpacity
+                  key={d.id}
+                  activeOpacity={durum.aktifMi ? 0.8 : 1}
+                  onPress={() => {
+                    if (durum.aktifMi) setSeciliDavet(d);
+                  }}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: 12,
+                    borderRadius: 14,
+                    backgroundColor: seciliMi
+                      ? tema.vurguYumusak
+                      : tema.ikincilYuzey,
+                    borderWidth: 1,
+                    borderColor: seciliMi ? tema.vurgu : tema.sinir,
+                    marginBottom: 8,
+                    gap: 10,
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={{
+                        fontSize: 13.5,
+                        fontWeight: '700',
+                        color: tema.metin,
+                      }}
+                    >
+                      {d.davet_kodu}
+                      {d.etiket ? ` • ${d.etiket}` : ''}
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 11.5,
+                        color: tema.solukMetin,
+                        marginTop: 2,
+                      }}
+                    >
+                      {davetKalanSureBicimle(d.bitis_tarihi).etiket} •{' '}
+                      {d.maks_kullanim !== null
+                        ? `${d.kullanim_sayisi}/${d.maks_kullanim} kullanım`
+                        : `${d.kullanim_sayisi} kullanım`}
+                    </Text>
+                  </View>
+
+                  <View
+                    style={{
+                      paddingHorizontal: 9,
+                      paddingVertical: 4,
+                      borderRadius: 999,
+                      backgroundColor: rozetArka,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontWeight: '700',
+                        color: rozetYazi,
+                      }}
+                    >
+                      {durum.etiket}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })
+          )}
+        </View>
+      </ScrollView>
+    </BottomSheetKapsayici>
+  );
+}
+
+
+============================================================
+DOSYA: mobil\src\components\PanelIbanModali.tsx
+============================================================
+import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import React, { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import {
+  panelTahsilatBilgisiGuncelleRpc,
+  panelTahsilatOzetiGetirRpc,
+} from '../services/veriServisi';
+import { UygulamaStilleri } from '../styles';
+import { Tema } from '../theme';
+import { PanelGorunumu, TopluTahsilatOzeti } from '../types';
+import {
+  ibanBicimle,
+  ibanTemizle,
+  tarihKisaBicimle,
+  trIbanGecerliMi,
+  tutarBicimle,
+  vadeDurumuHesapla,
+} from '../utils/helpers';
+import { BottomSheetKapsayici } from './BottomSheetKapsayici';
+
+interface PanelIbanModaliProps {
+  panel: PanelGorunumu | null;
+  tema: Tema;
+  styles: UygulamaStilleri;
+  blurTargetRef?: React.RefObject<any>;
+  onKapat: () => void;
+  onGuncellendi: (mesaj: string) => Promise<void>;
+}
+
+export function PanelIbanModali({
+  panel,
+  tema,
+  styles,
+  blurTargetRef,
+  onKapat,
+  onGuncellendi,
+}: PanelIbanModaliProps) {
+  const [bankaAdi, setBankaAdi] = useState('');
+  const [aliciAdi, setAliciAdi] = useState('');
+  const [iban, setIban] = useState('');
+  const [kaydediliyor, setKaydediliyor] = useState(false);
+  const [hata, setHata] = useState('');
+
+  const [ozetler, setOzetler] = useState<TopluTahsilatOzeti[]>([]);
+  const [ozetYukleniyor, setOzetYukleniyor] = useState(false);
+  const [ozetHata, setOzetHata] = useState('');
+
+  useEffect(() => {
+    if (!panel) {
+      setHata('');
+      setOzetler([]);
+      setOzetHata('');
+      return;
+    }
+    setBankaAdi(panel.varsayilan_banka_adi ?? '');
+    setAliciAdi(panel.varsayilan_alici_adi ?? '');
+    setIban(ibanBicimle(panel.varsayilan_iban ?? ''));
+    setHata('');
+
+    let iptal = false;
+    setOzetYukleniyor(true);
+    setOzetHata('');
+
+    panelTahsilatOzetiGetirRpc(panel.id)
+      .then((liste) => {
+        if (!iptal) setOzetler(liste);
+      })
+      .catch((e: any) => {
+        if (!iptal) {
+          setOzetler([]);
+          setOzetHata(e?.message ?? 'Tahsilat özeti alınamadı.');
+        }
+      })
+      .finally(() => {
+        if (!iptal) setOzetYukleniyor(false);
+      });
+
+    return () => {
+      iptal = true;
+    };
+  }, [panel]);
+
+  const ibanDegisti = (metin: string) => {
+    const temiz = ibanTemizle(metin).slice(0, 26);
+    setIban(ibanBicimle(temiz));
+  };
+
+  const kaydet = async () => {
+    if (!panel || kaydediliyor) return;
+    const temizIban = ibanTemizle(iban);
+
+    if (temizIban && !trIbanGecerliMi(temizIban)) {
+      setHata('TR IBAN 26 karakter olmalıdır (TR + 24 rakam).');
+      return;
+    }
+    if (temizIban && !aliciAdi.trim()) {
+      setHata('IBAN tanımlarken alıcı adını da giriniz.');
+      return;
+    }
+
+    setHata('');
+    setKaydediliyor(true);
+    try {
+      await panelTahsilatBilgisiGuncelleRpc(
+        panel.id,
+        temizIban,
+        aliciAdi,
+        bankaAdi
+      );
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      await onGuncellendi(
+        temizIban
+          ? `"${panel.ad}" için tahsilat IBAN bilgisi kaydedildi.`
+          : `"${panel.ad}" için IBAN bilgisi temizlendi.`
+      );
+      onKapat();
+    } catch (e: any) {
+      setHata(e?.message ?? 'IBAN bilgisi kaydedilemedi.');
+    } finally {
+      setKaydediliyor(false);
+    }
+  };
+
+  return (
+    <BottomSheetKapsayici
+      acikMi={Boolean(panel)}
+      onKapat={onKapat}
+      tema={tema}
+      styles={styles}
+      blurTargetRef={blurTargetRef}
+    >
+      <View style={styles.modalUst}>
+        <View style={{ flex: 1, paddingRight: 8 }}>
+          <Text style={styles.modalBaslik} numberOfLines={1}>
+            {panel?.ad ?? 'Panel'} — Tahsilat & IBAN
+          </Text>
+          <Text style={styles.panelEtiket}>
+            Varsayılan ödeme hesabı ve toplu tahsilat takibi
+          </Text>
+        </View>
+        <TouchableOpacity style={styles.modalKapatButon} onPress={onKapat}>
+          <Ionicons name="close" size={18} color={tema.ikincilMetin} />
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        style={{ maxHeight: 480 }}
+      >
+        {ozetYukleniyor ? (
+          <View style={styles.uyeYuklemeSatir}>
+            <ActivityIndicator size="small" color={tema.vurgu} />
+            <Text style={styles.panelEtiket}>Tahsilat özeti yükleniyor...</Text>
+          </View>
+        ) : ozetHata ? null : ozetler.length > 0 ? (
+          <View style={{ marginBottom: 18 }}>
+            <Text style={styles.alanEtiketi}>Tahsilat Takip Özeti</Text>
+            {ozetler.map((ozet) => {
+              const oran =
+                ozet.toplam_kisi > 0
+                  ? Math.min(100, Math.round((ozet.tamamlanan_kisi / ozet.toplam_kisi) * 100))
+                  : 0;
+              const vadeBilgi = vadeDurumuHesapla(ozet.vade_tarihi);
+
+              return (
+                <View
+                  key={ozet.toplu_dagitim_id}
+                  style={{
+                    backgroundColor: tema.ikincilYuzey,
+                    borderWidth: 1,
+                    borderColor: tema.sinir,
+                    borderRadius: 16,
+                    padding: 13,
+                    marginBottom: 10,
+                  }}
+                >
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        flex: 1,
+                        fontSize: 14,
+                        fontWeight: '700',
+                        color: tema.metin,
+                      }}
+                      numberOfLines={1}
+                    >
+                      {ozet.baslik}
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        fontWeight: '700',
+                        color: tema.basari,
+                      }}
+                    >
+                      {tutarBicimle(ozet.tahsil_edilen_tutar, ozet.para_birimi)} /{' '}
+                      {tutarBicimle(ozet.toplam_tutar, ozet.para_birimi)}
+                    </Text>
+                  </View>
+
+                  <View
+                    style={{
+                      height: 6,
+                      borderRadius: 999,
+                      backgroundColor: tema.sinir,
+                      overflow: 'hidden',
+                      marginTop: 10,
+                      marginBottom: 8,
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: `${oran}%`,
+                        height: '100%',
+                        borderRadius: 999,
+                        backgroundColor: tema.basari,
+                      }}
+                    />
+                  </View>
+
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: 6,
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, color: tema.ikincilMetin }}>
+                      {ozet.tamamlanan_kisi}/{ozet.toplam_kisi} kişi ödedi
+                      {ozet.teyit_bekleyen_kisi > 0
+                        ? ` • ${ozet.teyit_bekleyen_kisi} teyit bekliyor`
+                        : ''}
+                    </Text>
+                    {ozet.vade_tarihi ? (
+                      <Text
+                        style={{
+                          fontSize: 11.5,
+                          fontWeight: '600',
+                          color: vadeBilgi?.geciktiMi
+                            ? tema.hata
+                            : tema.solukMetin,
+                        }}
+                      >
+                        Vade: {tarihKisaBicimle(ozet.vade_tarihi)}
+                        {vadeBilgi ? ` (${vadeBilgi.etiket})` : ''}
+                      </Text>
+                    ) : null}
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
+
+        <Text style={styles.alanEtiketi}>Banka Adı</Text>
+        <TextInput
+          style={styles.girdi}
+          placeholder="Örn: Ziraat Bankası, Garanti BBVA"
+          placeholderTextColor={tema.placeholder}
+          value={bankaAdi}
+          onChangeText={setBankaAdi}
+        />
+
+        <Text style={styles.alanEtiketi}>Alıcı Adı / Ünvanı</Text>
+        <TextInput
+          style={styles.girdi}
+          placeholder="Örn: Güneş Sitesi Yönetimi"
+          placeholderTextColor={tema.placeholder}
+          value={aliciAdi}
+          onChangeText={setAliciAdi}
+        />
+
+        <Text style={styles.alanEtiketi}>Varsayılan TR IBAN</Text>
+        <TextInput
+          style={styles.girdi}
+          placeholder="TR00 0000 0000 0000 0000 0000 00"
+          placeholderTextColor={tema.placeholder}
+          autoCapitalize="characters"
+          value={iban}
+          onChangeText={ibanDegisti}
+        />
+
+        {hata ? <Text style={styles.hataYazi}>{hata}</Text> : null}
+
+        <TouchableOpacity
+          style={styles.anaButon}
+          onPress={kaydet}
+          disabled={kaydediliyor}
+        >
+          {kaydediliyor ? (
+            <ActivityIndicator size="small" color={tema.monokromButonYazi} />
+          ) : (
+            <Text style={styles.anaButonYazi}>IBAN Bilgilerini Kaydet</Text>
+          )}
+        </TouchableOpacity>
+      </ScrollView>
+    </BottomSheetKapsayici>
+  );
+}
+
+
+============================================================
+DOSYA: mobil\src\components\PanellerSekmesi.tsx
+============================================================
+import { Ionicons } from '@expo/vector-icons';
+import React, { useMemo, useState } from 'react';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { UygulamaStilleri } from '../styles';
+import { Tema } from '../theme';
+import {
+  BAG_TIPI_ETIKETLERI,
+  GorunumModu,
+  KartKaydi,
+  PanelGorunumu,
+  SAPKA_ETIKETLERI,
+  SAPKA_SECENEKLERI,
+  SapkaFiltresi,
+} from '../types';
+import {
+  panelYoneticiMi,
+  rolEtiketiBul,
+  saatMetniFormatla,
+  sapkaVeyaBirimEtiketiGoster,
+} from '../utils/helpers';
+import { BottomSheetKapsayici } from './BottomSheetKapsayici';
+
+interface PanellerSekmesiProps {
+  paneller: PanelGorunumu[];
+  kartlar: KartKaydi[];
+  gorunumModu: GorunumModu;
+  sapkaFiltresi: SapkaFiltresi;
+  setSapkaFiltresi: (filtre: SapkaFiltresi) => void;
+  tema: Tema;
+  styles: UygulamaStilleri;
+  onYeniPanelAc: () => void;
+  onKodIleKatilAc: () => void;
+  onPanelSec: (panelId: string) => void;
+  onPanelUyeleriAc: (panel: PanelGorunumu) => void;
+  onPanelIbanAc: (panel: PanelGorunumu) => void;
+  onPanelSessizSaatAc: (panel: PanelGorunumu) => void;
+  onPanelDavetAc: (panel: PanelGorunumu) => void;
+  onPanelKoduPaylas: (panel: PanelGorunumu) => void;
+  onModSifirla: () => void;
+}
+
+export function PanellerSekmesi({
+  paneller,
+  kartlar,
+  gorunumModu,
+  sapkaFiltresi,
+  setSapkaFiltresi,
+  tema,
+  styles,
+  onYeniPanelAc,
+  onKodIleKatilAc,
+  onPanelSec,
+  onPanelUyeleriAc,
+  onPanelIbanAc,
+  onPanelSessizSaatAc,
+  onPanelDavetAc,
+  onPanelKoduPaylas,
+  onModSifirla,
+}: PanellerSekmesiProps) {
+  const [yonetilenPanel, setYonetilenPanel] = useState<PanelGorunumu | null>(
+    null
+  );
+
+  const filtrelenmisPaneller = useMemo(() => {
+    if (sapkaFiltresi === 'hepsi') return paneller;
+    const seciliOnEk = SAPKA_SECENEKLERI.find(
+      (s) => s.deger === sapkaFiltresi
+    )?.onEk;
+    return paneller.filter((p) => {
+      if (p.sapka_etiketi === sapkaFiltresi) return true;
+      if (
+        seciliOnEk &&
+        !SAPKA_ETIKETLERI[p.sapka_etiketi] &&
+        p.panel_kodu.toUpperCase().startsWith(`${seciliOnEk}-`)
+      ) {
+        return true;
+      }
+      return false;
+    });
+  }, [paneller, sapkaFiltresi]);
+
+  const panelAcikKartSayisi = (panelId: string) =>
+    kartlar.filter(
+      (k) =>
+        k.panel_id === panelId &&
+        k.durum !== 'tamamlandi' &&
+        k.durum !== 'gecersiz_kilindi' &&
+        k.durum !== 'arsivlendi'
+    ).length;
+
+  const yonetMenuAksiyonlari = useMemo(() => {
+    if (!yonetilenPanel) return [];
+    const yoneticiMi = panelYoneticiMi(yonetilenPanel.rol);
+    const ibanKayitliMi = Boolean(yonetilenPanel.varsayilan_iban?.trim());
+    const sessizAcikMi = Boolean(yonetilenPanel.sessiz_saat_aktif);
+
+    const liste: {
+      anahtar: string;
+      etiket: string;
+      altEtiket: string;
+      ikon: keyof typeof Ionicons.glyphMap;
+      ikonRenk?: string;
+      onPress: () => void;
+    }[] = [
+      {
+        anahtar: 'akis',
+        etiket: 'Panel Kartlarını Gör',
+        altEtiket: 'Ana akışı bu panele göre filtrele',
+        ikon: 'layers-outline',
+        onPress: () => onPanelSec(yonetilenPanel.id),
+      },
+    ];
+
+    if (yoneticiMi) {
+      liste.push(
+        {
+          anahtar: 'davet',
+          etiket: 'QR / Süreli Davet Oluştur',
+          altEtiket: 'Katılım bağlantısı ve QR kod yönet',
+          ikon: 'qr-code-outline',
+          onPress: () => onPanelDavetAc(yonetilenPanel),
+        },
+        {
+          anahtar: 'iban',
+          etiket: 'Tahsilat & IBAN Ayarları',
+          altEtiket: ibanKayitliMi
+            ? 'Varsayılan IBAN kayıtlı · Toplu özet'
+            : 'Varsayılan IBAN ve alıcı tanımla',
+          ikon: 'wallet-outline',
+          ikonRenk: ibanKayitliMi ? tema.basari : undefined,
+          onPress: () => onPanelIbanAc(yonetilenPanel),
+        },
+        {
+          anahtar: 'sessiz',
+          etiket: 'Panel Sessiz Saatleri',
+          altEtiket: sessizAcikMi
+            ? `Aktif (${saatMetniFormatla(
+                yonetilenPanel.sessiz_baslangic
+              )}–${saatMetniFormatla(yonetilenPanel.sessiz_bitis)})`
+            : 'Panel geneli sessiz saat kuralı belirle',
+          ikon: sessizAcikMi ? 'moon' : 'moon-outline',
+          ikonRenk: sessizAcikMi ? tema.uyari : undefined,
+          onPress: () => onPanelSessizSaatAc(yonetilenPanel),
+        }
+      );
+    }
+
+    liste.push({
+      anahtar: 'uyeler',
+      etiket: 'Panel Üyeleri',
+      altEtiket:
+        yonetilenPanel.bag_tipi === 'yildiz_panel'
+          ? 'Yıldız Panel mahremiyeti korumalı'
+          : 'Ortak havuz üyelerini görüntüle',
+      ikon: 'people-outline',
+      onPress: () => onPanelUyeleriAc(yonetilenPanel),
+    });
+
+    if (!yoneticiMi) {
+      liste.push({
+        anahtar: 'paylas',
+        etiket: 'Panel Kodunu Paylaş',
+        altEtiket: `Kod: ${yonetilenPanel.panel_kodu}`,
+        ikon: 'share-social-outline',
+        onPress: () => onPanelKoduPaylas(yonetilenPanel),
+      });
+    }
+
+    return liste;
+  }, [
+    yonetilenPanel,
+    tema.basari,
+    tema.uyari,
+    onPanelSec,
+    onPanelDavetAc,
+    onPanelIbanAc,
+    onPanelSessizSaatAc,
+    onPanelUyeleriAc,
+    onPanelKoduPaylas,
+  ]);
+
+  if (paneller.length === 0) {
+    return (
+      <View style={styles.bosModKart}>
+        <View style={styles.bosModIkonDaire}>
+          <Ionicons
+            name={
+              gorunumModu === 'kurumsal'
+                ? 'shield-checkmark-outline'
+                : 'people-outline'
+            }
+            size={26}
+            color={tema.vurgu}
+          />
+        </View>
+        <Text style={styles.bosModBaslik}>
+          {gorunumModu === 'kurumsal'
+            ? 'Kurumsal Yıldız Panelin Henüz Yok'
+            : gorunumModu === 'bireysel'
+            ? 'Bireysel Ortak Havuzun Henüz Yok'
+            : 'Henüz Bir Panelin Yok'}
+        </Text>
+        <Text style={styles.bosModAciklama}>
+          {gorunumModu === 'kurumsal'
+            ? 'Üyelerin birbirini görmediği, daire/müşteri etiketli Yıldız Paneli hemen kurabilir veya davet koduyla katılabilirsin.'
+            : 'İlk panelini kurarak aksiyon kartları paylaşmaya başla ya da davet QR/koduyla mevcut bir panele katıl.'}
+        </Text>
+        <View style={styles.bosModButonSatir}>
+          <TouchableOpacity style={styles.anaButon} onPress={onYeniPanelAc}>
+            <Ionicons
+              name="add-circle-outline"
+              size={18}
+              color={tema.monokromButonYazi}
+            />
+            <Text style={styles.anaButonYazi}>İlk Panelini Kur</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.ikincilButon} onPress={onKodIleKatilAc}>
+            <Ionicons name="qr-code-outline" size={16} color={tema.metin} />
+            <Text style={styles.ikincilButonYazi}>QR / Kod ile Katıl</Text>
+          </TouchableOpacity>
+          {gorunumModu !== 'tumu' ? (
+            <TouchableOpacity style={styles.ikincilButon} onPress={onModSifirla}>
+              <Text style={styles.ikincilButonYazi}>Tümünü Göster</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <>
+      <View style={styles.panelAksiyonSatir}>
+        <TouchableOpacity
+          style={styles.panelAksiyonBirincil}
+          onPress={onYeniPanelAc}
+        >
+          <Ionicons
+            name="add-circle-outline"
+            size={18}
+            color={tema.monokromButonYazi}
+          />
+          <Text style={styles.panelAksiyonBirincilYazi}>Yeni Panel</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.panelAksiyonIkincil}
+          onPress={onKodIleKatilAc}
+        >
+          <Ionicons name="qr-code-outline" size={17} color={tema.metin} />
+          <Text style={styles.panelAksiyonIkincilYazi}>QR / Kod ile Katıl</Text>
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        overScrollMode="never"
+        style={styles.yatayFiltreScroll}
+        contentContainerStyle={styles.yatayFiltreIcerik}
+      >
+        {(
+          [
+            ['hepsi', 'Tümü'],
+            ['ev_aile', 'Ev / Aile'],
+            ['is_mesai', 'İş / Mesai'],
+            ['gunluk_hayat', 'Günlük'],
+          ] as const
+        ).map(([deger, etiket]) => {
+          const aktifMi = sapkaFiltresi === deger;
+          return (
+            <TouchableOpacity
+              key={deger}
+              style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
+              onPress={() => setSapkaFiltresi(deger)}
+            >
+              <Text
+                style={[styles.filtreYazi, aktifMi && styles.aktifFiltreYazi]}
+              >
+                {etiket}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      {filtrelenmisPaneller.map((panel) => {
+        const yildizMi = panel.bag_tipi === 'yildiz_panel';
+        const sapkaVeyaBirim = sapkaVeyaBirimEtiketiGoster(panel.sapka_etiketi);
+        const acikSayi = panelAcikKartSayisi(panel.id);
+
+        return (
+          <TouchableOpacity
+            key={panel.id}
+            style={[styles.kart, { gap: 8 }]}
+            activeOpacity={0.86}
+            onPress={() => onPanelSec(panel.id)}
+          >
+            <View style={styles.kartUst}>
+              <Text style={[styles.kartBaslik, { flex: 1 }]} numberOfLines={1}>
+                {panel.ad}
+              </Text>
+              <TouchableOpacity
+                onPress={(e) => {
+                  e.stopPropagation?.();
+                  setYonetilenPanel(panel);
+                }}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 5,
+                  paddingHorizontal: 11,
+                  paddingVertical: 6,
+                  borderRadius: 999,
+                  borderWidth: 1,
+                  borderColor: tema.sinir,
+                  backgroundColor: tema.ikincilYuzey,
+                }}
+              >
+                <Ionicons
+                  name="ellipsis-horizontal"
+                  size={15}
+                  color={tema.metin}
+                />
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: '700',
+                    color: tema.metin,
+                  }}
+                >
+                  Yönet
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+              }}
+            >
+              <Text
+                style={[styles.kisiSatiri, { flex: 1, marginTop: 0 }]}
+                numberOfLines={1}
+              >
+                {BAG_TIPI_ETIKETLERI[panel.bag_tipi] ?? panel.bag_tipi} •{' '}
+                {rolEtiketiBul(panel.rol)}
+                {sapkaVeyaBirim ? ` • ${sapkaVeyaBirim}` : ''}
+              </Text>
+              <Text style={styles.panelEtiket}>
+                {acikSayi > 0 ? `${acikSayi} açık` : 'Güncel'}
+              </Text>
+            </View>
+          </TouchableOpacity>
+        );
+      })}
+
+      {/* Tek Düzenli Panel Yönetim Bottom Sheet Menüsü */}
+      <BottomSheetKapsayici
+        acikMi={Boolean(yonetilenPanel)}
+        onKapat={() => setYonetilenPanel(null)}
+        tema={tema}
+        styles={styles}
+      >
+        <View style={styles.modalUst}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.modalBaslik} numberOfLines={1}>
+              {yonetilenPanel?.ad ?? 'Panel Yönetimi'}
+            </Text>
+            {yonetilenPanel ? (
+              <Text style={[styles.panelEtiket, { marginTop: 2 }]}>
+                Kod: {yonetilenPanel.panel_kodu} •{' '}
+                {rolEtiketiBul(yonetilenPanel.rol)}
+              </Text>
+            ) : null}
+          </View>
+          <TouchableOpacity
+            style={styles.modalKapatButon}
+            onPress={() => setYonetilenPanel(null)}
+          >
+            <Ionicons name="close" size={18} color={tema.ikincilMetin} />
+          </TouchableOpacity>
+        </View>
+
+        <View style={{ gap: 8 }}>
+          {yonetMenuAksiyonlari.map((aksiyon) => (
+            <TouchableOpacity
+              key={aksiyon.anahtar}
+              activeOpacity={0.85}
+              onPress={() => {
+                setYonetilenPanel(null);
+                aksiyon.onPress();
+              }}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+                paddingHorizontal: 14,
+                paddingVertical: 12,
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: tema.sinir,
+                backgroundColor: tema.ikincilYuzey,
+              }}
+            >
+              <View
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: tema.kart,
+                }}
+              >
+                <Ionicons
+                  name={aksiyon.ikon}
+                  size={18}
+                  color={aksiyon.ikonRenk ?? tema.metin}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={{
+                    fontSize: 13.5,
+                    fontWeight: '700',
+                    color: tema.metin,
+                  }}
+                >
+                  {aksiyon.etiket}
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 11.5,
+                    color: tema.ikincilMetin,
+                    marginTop: 1,
+                  }}
+                  numberOfLines={1}
+                >
+                  {aksiyon.altEtiket}
+                </Text>
+              </View>
+              <Ionicons
+                name="chevron-forward"
+                size={16}
+                color={tema.ikincilMetin}
+              />
+            </TouchableOpacity>
+          ))}
+        </View>
+      </BottomSheetKapsayici>
+    </>
+  );
+}
+
+
+============================================================
+DOSYA: mobil\src\components\PanelSessizSaatModali.tsx
+============================================================
+import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import React, { useEffect, useState } from 'react';
+import {
+  ScrollView,
+  Switch,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { panelSessizSaatGuncelleRpc } from '../services/veriServisi';
+import { UygulamaStilleri } from '../styles';
+import { Tema } from '../theme';
+import { PanelGorunumu } from '../types';
+import {
+  SESSIZ_SAAT_SABLONLARI,
+  saatFormatGecerliMi,
+  saatMetniFormatla,
+  sessizSaatteMi,
+} from '../utils/helpers';
+import { BottomSheetKapsayici } from './BottomSheetKapsayici';
+
+interface PanelSessizSaatModaliProps {
+  panel: PanelGorunumu | null;
+  tema: Tema;
+  styles: UygulamaStilleri;
+  blurTargetRef?: React.RefObject<any>;
+  onKapat: () => void;
+  onGuncellendi: (mesaj: string) => Promise<void>;
+}
+
+export function PanelSessizSaatModali({
+  panel,
+  tema,
+  styles,
+  blurTargetRef,
+  onKapat,
+  onGuncellendi,
+}: PanelSessizSaatModaliProps) {
+  const [aktif, setAktif] = useState(false);
+  const [baslangic, setBaslangic] = useState('22:00');
+  const [bitis, setBitis] = useState('08:00');
+  const [kaydediliyor, setKaydediliyor] = useState(false);
+  const [hata, setHata] = useState('');
+
+  useEffect(() => {
+    if (!panel) {
+      setHata('');
+      return;
+    }
+    setAktif(Boolean(panel.sessiz_saat_aktif));
+    setBaslangic(saatMetniFormatla(panel.sessiz_baslangic ?? '22:00'));
+    setBitis(saatMetniFormatla(panel.sessiz_bitis ?? '08:00'));
+    setHata('');
+  }, [panel]);
+
+  const suAnSessizMi = sessizSaatteMi(aktif, baslangic, bitis);
+
+  const kaydet = async () => {
+    if (!panel) return;
+    if (!saatFormatGecerliMi(baslangic) || !saatFormatGecerliMi(bitis)) {
+      setHata('Saat formatı HH:MM olmalıdır (ör. 22:00 ve 08:00).');
+      return;
+    }
+
+    setKaydediliyor(true);
+    setHata('');
+    try {
+      await panelSessizSaatGuncelleRpc(panel.id, aktif, baslangic, bitis);
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      onKapat();
+      await onGuncellendi(
+        aktif
+          ? `"${panel.ad}" için sessiz saat (${baslangic}–${bitis}) kaydedildi.`
+          : `"${panel.ad}" için sessiz saat kapatıldı.`
+      );
+    } catch (e: any) {
+      setHata(e?.message ?? 'Panel sessiz saat ayarı güncellenemedi.');
+    } finally {
+      setKaydediliyor(false);
+    }
+  };
+
+  return (
+    <BottomSheetKapsayici
+      acikMi={Boolean(panel)}
+      onKapat={onKapat}
+      tema={tema}
+      styles={styles}
+      blurTargetRef={blurTargetRef}
+    >
+      <View style={styles.modalUst}>
+        <View style={{ flex: 1, paddingRight: 8 }}>
+          <Text style={styles.modalBaslik} numberOfLines={1}>
+            Panel Sessiz Saatleri
+          </Text>
+          {panel ? (
+            <Text style={styles.kisiSatiri} numberOfLines={1}>
+              {panel.ad} • {panel.panel_kodu}
+            </Text>
+          ) : null}
+        </View>
+        <TouchableOpacity style={styles.modalKapatButon} onPress={onKapat}>
+          <Ionicons name="close" size={18} color={tema.ikincilMetin} />
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        style={{ maxHeight: 500 }}
+      >
+        <View
+          style={[
+            styles.detayBilgiKutu,
+            {
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              marginBottom: 12,
+            },
+          ]}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={styles.kartBaslik}>Panel Sessiz Saati</Text>
+            <Text style={styles.kisiSatiri}>
+              Aktifken acil olmayan yeni kayıtlar üyelerin akışında bekletilir.
+            </Text>
+          </View>
+          <Switch
+            value={aktif}
+            onValueChange={(deger) => {
+              setAktif(deger);
+              Haptics.selectionAsync().catch(() => {});
+            }}
+            trackColor={{ false: tema.sinir, true: tema.vurgu }}
+            thumbColor="#FFFFFF"
+          />
+        </View>
+
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+            paddingHorizontal: 12,
+            paddingVertical: 9,
+            borderRadius: 12,
+            backgroundColor: suAnSessizMi
+              ? tema.uyariYumusak
+              : tema.ikincilYuzey,
+            marginBottom: 14,
+          }}
+        >
+          <Ionicons
+            name={suAnSessizMi ? 'moon' : 'sunny-outline'}
+            size={15}
+            color={suAnSessizMi ? tema.uyari : tema.solukMetin}
+          />
+          <Text
+            style={{
+              fontSize: 12.5,
+              fontWeight: '600',
+              color: suAnSessizMi ? tema.uyari : tema.ikincilMetin,
+            }}
+          >
+            {!aktif
+              ? 'Durum: Devre dışı (Normal akış)'
+              : suAnSessizMi
+              ? 'Durum: Şu an sessiz saat aktif'
+              : 'Durum: Planlı (Şu an normal akış)'}
+          </Text>
+        </View>
+
+        <Text style={styles.alanEtiketi}>Hazır Saat Aralıkları</Text>
+        <View style={[styles.filtreSatir, { marginBottom: 12 }]}>
+          {SESSIZ_SAAT_SABLONLARI.map((sablon) => {
+            const seciliMi =
+              baslangic === sablon.baslangic && bitis === sablon.bitis;
+            return (
+              <TouchableOpacity
+                key={sablon.etiket}
+                style={[styles.filtreHap, seciliMi && styles.aktifFiltreHap]}
+                onPress={() => {
+                  setBaslangic(sablon.baslangic);
+                  setBitis(sablon.bitis);
+                  if (hata) setHata('');
+                }}
+              >
+                <Text
+                  style={[
+                    styles.filtreYazi,
+                    seciliMi && styles.aktifFiltreYazi,
+                  ]}
+                >
+                  {sablon.baslangic} – {sablon.bitis} ({sablon.etiket})
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.alanEtiketi}>Başlangıç (SS:DD)</Text>
+            <TextInput
+              style={styles.girdi}
+              value={baslangic}
+              onChangeText={(metin) => {
+                setBaslangic(metin);
+                if (hata) setHata('');
+              }}
+              placeholder="22:00"
+              placeholderTextColor={tema.placeholder}
+              maxLength={5}
+              keyboardType="numbers-and-punctuation"
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.alanEtiketi}>Bitiş (SS:DD)</Text>
+            <TextInput
+              style={styles.girdi}
+              value={bitis}
+              onChangeText={(metin) => {
+                setBitis(metin);
+                if (hata) setHata('');
+              }}
+              placeholder="08:00"
+              placeholderTextColor={tema.placeholder}
+              maxLength={5}
+              keyboardType="numbers-and-punctuation"
+            />
+          </View>
+        </View>
+
+        {hata ? <Text style={styles.hataYazi}>{hata}</Text> : null}
+
+        <TouchableOpacity
+          style={[styles.anaButon, kaydediliyor && { opacity: 0.7 }]}
+          onPress={kaydet}
+          disabled={kaydediliyor}
+        >
+          <Ionicons
+            name="moon-outline"
+            size={18}
+            color={tema.monokromButonYazi}
+          />
+          <Text style={styles.anaButonYazi}>
+            {kaydediliyor ? 'Kaydediliyor...' : 'Panel Sessiz Saatini Kaydet'}
+          </Text>
+        </TouchableOpacity>
+      </ScrollView>
+    </BottomSheetKapsayici>
+  );
+}
+
+
+============================================================
+DOSYA: mobil\src\components\PanelUyeleriModali.tsx
+============================================================
+import { Ionicons } from '@expo/vector-icons';
+import React, { ComponentRef, RefObject, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { panelUyeleriniGetirRpc } from '../services/veriServisi';
+import { UygulamaStilleri } from '../styles';
+import { Tema } from '../theme';
+import { BAG_TIPI_ETIKETLERI, PanelGorunumu, PanelUyesi } from '../types';
+import {
+  birimEtiketiTemizle,
+  panelKisiEtiketiBul,
+  rolEtiketiBul,
+} from '../utils/helpers';
+import { BottomSheetKapsayici } from './BottomSheetKapsayici';
+
+interface PanelUyeleriModaliProps {
+  panel: PanelGorunumu | null;
+  panelEtiketleri: Record<string, string>;
+  tema: Tema;
+  styles: UygulamaStilleri;
+  blurTargetRef?: RefObject<ComponentRef<typeof View> | null>;
+  onKapat: () => void;
+}
+
+export function PanelUyeleriModali({
+  panel,
+  panelEtiketleri,
+  tema,
+  styles,
+  blurTargetRef,
+  onKapat,
+}: PanelUyeleriModaliProps) {
+  const [uyeler, setUyeler] = useState<PanelUyesi[]>([]);
+  const [yukleniyor, setYukleniyor] = useState(false);
+  const [hata, setHata] = useState('');
+
+  useEffect(() => {
+    if (!panel) {
+      setUyeler([]);
+      setHata('');
+      return;
+    }
+
+    let iptalEdildi = false;
+    setYukleniyor(true);
+    setHata('');
+
+    panelUyeleriniGetirRpc(panel.id)
+      .then((liste) => {
+        if (!iptalEdildi) {
+          setUyeler(liste);
+        }
+      })
+      .catch((e: any) => {
+        if (!iptalEdildi) {
+          setUyeler([]);
+          setHata('Üyeler alınamadı: ' + (e?.message ?? String(e)));
+        }
+      })
+      .finally(() => {
+        if (!iptalEdildi) {
+          setYukleniyor(false);
+        }
+      });
+
+    return () => {
+      iptalEdildi = true;
+    };
+  }, [panel]);
+
+  const yildizKatilimciKorumasi =
+    panel?.bag_tipi === 'yildiz_panel' &&
+    (panel.rol === 'katilimci' || panel.rol === 'uye');
+
+  return (
+    <BottomSheetKapsayici
+      acikMi={Boolean(panel)}
+      onKapat={onKapat}
+      tema={tema}
+      styles={styles}
+      blurTargetRef={blurTargetRef}
+    >
+      <View style={styles.modalUst}>
+        <View style={{ flex: 1, paddingRight: 8 }}>
+          <Text style={styles.modalBaslik} numberOfLines={1}>
+            {panel?.ad ?? 'Panel'} — Üyeler
+          </Text>
+          {panel ? (
+            <Text style={styles.panelEtiket}>
+              {BAG_TIPI_ETIKETLERI[panel.bag_tipi] ?? panel.bag_tipi} • Kod:{' '}
+              {panel.panel_kodu}
+            </Text>
+          ) : null}
+        </View>
+        <TouchableOpacity style={styles.modalKapatButon} onPress={onKapat}>
+          <Ionicons name="close" size={18} color={tema.ikincilMetin} />
+        </TouchableOpacity>
+      </View>
+
+      {yildizKatilimciKorumasi ? (
+        <View style={styles.yildizBilgiSeridi}>
+          <Ionicons
+            name="shield-checkmark-outline"
+            size={18}
+            color={tema.uyari}
+          />
+          <Text style={styles.yildizBilgiYazi}>
+            Yıldız Panel koruması aktif: diğer üyeler gizlidir, yalnızca
+            yönetimle iletişim kurabilirsin.
+          </Text>
+        </View>
+      ) : null}
+
+      {yukleniyor ? (
+        <View style={styles.uyeYuklemeSatir}>
+          <ActivityIndicator size="small" color={tema.vurgu} />
+          <Text style={styles.panelEtiket}>Üye listesi yükleniyor...</Text>
+        </View>
+      ) : hata ? (
+        <Text style={styles.hataYazi}>{hata}</Text>
+      ) : (
+        <ScrollView showsVerticalScrollIndicator={false}>
+          {uyeler.length === 0 ? (
+            <View style={styles.bilgiSeridi}>
+              <Text style={styles.bilgiSeridiYazi}>
+                Görüntülenecek üye kaydı bulunamadı.
+              </Text>
+            </View>
+          ) : (
+            uyeler.map((uye) => {
+              const etiket =
+                birimEtiketiTemizle(uye.sapka_etiketi) ||
+                (panel
+                  ? panelKisiEtiketiBul(
+                      panel.id,
+                      uye.kullanici_id,
+                      panelEtiketleri
+                    )
+                  : '');
+              const yoneticiMi =
+                uye.rol === 'sahip' ||
+                uye.rol === 'yonetici' ||
+                uye.rol === 'ortak';
+
+              return (
+                <View key={uye.kullanici_id} style={styles.uyeSatir}>
+                  <View style={styles.uyeSol}>
+                    <Text style={styles.uyeAdYazi}>
+                      {uye.ad_soyad || 'Üye'}
+                      {uye.ben_mi ? ' (Ben)' : ''}
+                      {etiket ? (
+                        <Text style={styles.uyeEtiketYazi}>
+                          {` • ${etiket}`}
+                        </Text>
+                      ) : null}
+                    </Text>
+                  </View>
+                  <View
+                    style={[
+                      styles.rolRozet,
+                      yoneticiMi && styles.yoneticiRolRozet,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.rolRozetYazi,
+                        yoneticiMi && styles.yoneticiRolRozetYazi,
+                      ]}
+                    >
+                      {rolEtiketiBul(uye.rol)}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })
+          )}
+        </ScrollView>
+      )}
+    </BottomSheetKapsayici>
+  );
+}
+
+
+
