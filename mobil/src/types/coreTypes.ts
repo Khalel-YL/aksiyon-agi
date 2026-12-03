@@ -10,7 +10,37 @@ export type AuditAction =
   | 'record_locked'
   | 'revision_created'
   | 'collection_updated'
-  | 'tunnel_read';
+  | 'tunnel_read'
+  | 'threshold_updated';
+
+export type RuleCategory = 'sector_threshold' | 'official_fiscal_calendar';
+export type ScheduleRuleType =
+  | 'odometer_km'
+  | 'interval_days'
+  | 'date'
+  | 'tax_official_date';
+export type ScheduleRuleStatus = 'active' | 'due' | 'completed';
+
+export interface CoreScheduleRule {
+  id: string;
+  context_id: string;
+  record_id: string | null;
+  created_by: string;
+  rule_category: RuleCategory;
+  rule_type: ScheduleRuleType;
+  title: string;
+  sector_label: string | null;
+  base_value_numeric: number | null;
+  interval_numeric: number | null;
+  next_threshold_numeric: number | null;
+  base_date: string | null;
+  interval_days: number | null;
+  next_due_date: string | null;
+  verified_by: string | null;
+  status: ScheduleRuleStatus;
+  created_at: string;
+  updated_at: string;
+}
 
 export interface CoreContext {
   id: string;

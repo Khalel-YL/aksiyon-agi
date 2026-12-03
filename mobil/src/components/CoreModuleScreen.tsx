@@ -13,13 +13,16 @@ import {
   createCoreContext,
   createDraftRecord,
   createRevisionRecord,
+  createScheduleRule,
   fetchContextAuditLogs,
   fetchContextRecords,
+  fetchContextScheduleRules,
   fetchKvkkConsent,
   fetchTunnelConsolidation,
   fetchUserContexts,
   recordKvkkConsent,
   updateCollectionStatus,
+  updateScheduleThreshold,
 } from '../services/coreModuleService';
 import { Tema } from '../theme';
 import {
@@ -33,7 +36,10 @@ import {
   ContextType,
   CoreContext,
   CoreRecord,
+  CoreScheduleRule,
   KvkkConsent,
+  RuleCategory,
+  ScheduleRuleType,
   TunnelConsolidationRow,
   VoiceDraftItem,
 } from '../types/coreTypes';
@@ -71,6 +77,16 @@ export function CoreModuleScreen({
   const [records, setRecords] = useState<CoreRecord[]>([]);
   const [tunnelRows, setTunnelRows] = useState<TunnelConsolidationRow[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [scheduleRules, setScheduleRules] = useState<CoreScheduleRule[]>([]);
+
+  // Eşik ve Mali Takvim sade giriş durumu
+  const [kuralKategori, setKuralKategori] = useState<RuleCategory>('sector_threshold');
+  const [kuralTipi, setKuralTipi] = useState<ScheduleRuleType>('odometer_km');
+  const [kuralBaslik, setKuralBaslik] = useState('');
+  const [kuralDeger, setKuralDeger] = useState('');
+  const [kuralPeriyot, setKuralPeriyot] = useState('');
+  const [kuralDogrulayan, setKuralDogrulayan] = useState('');
+  const [gozlenenGirdiler, setGozlenenGirdiler] = useState<Record<string, string>>({});
 
   // Sesli taslak tek ekran durumu
   const [sesliMetin, setSesliMetin] = useState('');
@@ -111,12 +127,14 @@ export function CoreModuleScreen({
 
       if (aktifId) {
         const aktifBaglam = baglamlar.find((b) => b.id === aktifId);
-        const [kayitlar, loglar] = await Promise.all([
+        const [kayitlar, loglar, kurallar] = await Promise.all([
           fetchContextRecords(aktifId),
           fetchContextAuditLogs(aktifId),
+          fetchContextScheduleRules(aktifId),
         ]);
         setRecords(kayitlar);
         setAuditLogs(loglar);
+        setScheduleRules(kurallar);
 
         if (aktifBaglam && shouldShowHierarchy(aktifBaglam) && !aktifBaglam.parent_context_id) {
           try {
@@ -132,6 +150,7 @@ export function CoreModuleScreen({
       } else {
         setRecords([]);
         setAuditLogs([]);
+        setScheduleRules([]);
         setTunnelRows([]);
       }
     } catch (err) {
@@ -291,6 +310,85 @@ export function CoreModuleScreen({
       await verileriYukle();
     } catch (err) {
       setHataMesaji(err instanceof Error ? err.message : 'Revizyon açılamadı.');
+    } finally {
+      setIslemde(false);
+    }
+  };
+
+  const esikVeyaTakvimEkle = async () => {
+    if (!seciliContext) {
+      setHataMesaji('Önce bir bağlam seçin.');
+      return;
+    }
+    setIslemde(true);
+    setHataMesaji('');
+    try {
+      const etkinTip: ScheduleRuleType =
+        kuralKategori === 'official_fiscal_calendar' ? 'tax_official_date' : kuralTipi;
+
+      await createScheduleRule({
+        contextId: seciliContext.id,
+        createdBy: kullanici.id,
+        ruleCategory: kuralKategori,
+        ruleType: etkinTip,
+        title: kuralBaslik,
+        baseValueNumeric:
+          etkinTip === 'odometer_km' ? Number(kuralDeger.replace(',', '.')) || 0 : null,
+        intervalNumeric:
+          etkinTip === 'odometer_km' ? Number(kuralPeriyot.replace(',', '.')) || 0 : null,
+        intervalDays:
+          etkinTip === 'interval_days' ? Math.round(Number(kuralPeriyot) || 0) : null,
+        nextDueDate:
+          etkinTip === 'date' || etkinTip === 'tax_official_date'
+            ? kuralDeger.trim()
+            : null,
+        verifiedBy:
+          kuralKategori === 'official_fiscal_calendar' ? kuralDogrulayan : null,
+      });
+
+      setKuralBaslik('');
+      setKuralDeger('');
+      setKuralPeriyot('');
+      setKuralDogrulayan('');
+      setBilgiMesaji(
+        kuralKategori === 'official_fiscal_calendar'
+          ? 'Doğrulanmış mali/resmî takvim tarihi eklendi.'
+          : 'Sektörel dinamik eşik kuralı eklendi.'
+      );
+      await verileriYukle();
+    } catch (err) {
+      setHataMesaji(err instanceof Error ? err.message : 'Kural eklenemedi.');
+    } finally {
+      setIslemde(false);
+    }
+  };
+
+  const tekDokunusEsikGuncelle = async (rule: CoreScheduleRule) => {
+    const ham = (gozlenenGirdiler[rule.id] ?? '').trim();
+    setIslemde(true);
+    setHataMesaji('');
+    try {
+      if (rule.rule_type === 'odometer_km') {
+        const km = Number(ham.replace(',', '.'));
+        if (!ham || Number.isNaN(km) || km < 0) {
+          throw new Error('Gözlenen km değerini girin.');
+        }
+        await updateScheduleThreshold({ ruleId: rule.id, observedNumeric: km });
+      } else if (rule.rule_type === 'interval_days') {
+        const tarih = ham || new Date().toISOString().slice(0, 10);
+        await updateScheduleThreshold({ ruleId: rule.id, observedDate: tarih });
+      } else {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(ham)) {
+          throw new Error('Yeni doğrulanmış tarihi YYYY-AA-GG olarak girin.');
+        }
+        await updateScheduleThreshold({ ruleId: rule.id, observedDate: ham });
+      }
+
+      setGozlenenGirdiler((onceki) => ({ ...onceki, [rule.id]: '' }));
+      setBilgiMesaji('Eşik güncellendi ve denetim izine (audit_logs) işlendi.');
+      await verileriYukle();
+    } catch (err) {
+      setHataMesaji(err instanceof Error ? err.message : 'Eşik güncellenemedi.');
     } finally {
       setIslemde(false);
     }
@@ -562,6 +660,195 @@ export function CoreModuleScreen({
           </View>
         );
       })}
+
+      {/* Eşik ve Mali Takvim Bloğu (%20 sade arayüz) */}
+      {seciliContext ? (
+        <View style={s.kart}>
+          <View style={s.baslikSatir}>
+            <Ionicons name="calendar-outline" size={18} color={tema.vurgu} />
+            <Text style={s.kartBaslik}>Eşik ve Mali Takvim</Text>
+          </View>
+
+          <View style={s.satirButonlar}>
+            <TouchableOpacity
+              style={[
+                s.cip,
+                kuralKategori === 'sector_threshold' && { backgroundColor: tema.vurgu },
+              ]}
+              onPress={() => setKuralKategori('sector_threshold')}
+            >
+              <Text
+                style={[
+                  s.cipYazi,
+                  kuralKategori === 'sector_threshold' && { color: tema.cekirdekIkonRenk },
+                ]}
+              >
+                Sektörel Eşik
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                s.cip,
+                kuralKategori === 'official_fiscal_calendar' && { backgroundColor: tema.vurgu },
+              ]}
+              onPress={() => setKuralKategori('official_fiscal_calendar')}
+            >
+              <Text
+                style={[
+                  s.cipYazi,
+                  kuralKategori === 'official_fiscal_calendar' && {
+                    color: tema.cekirdekIkonRenk,
+                  },
+                ]}
+              >
+                Mali / Resmî Takvim
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {kuralKategori === 'sector_threshold' ? (
+            <View style={s.satirButonlar}>
+              {(
+                [
+                  ['odometer_km', 'KM Eşiği'],
+                  ['interval_days', 'Gün Periyodu'],
+                  ['date', 'Tarih'],
+                ] as [ScheduleRuleType, string][]
+              ).map(([tip, etiket]) => (
+                <TouchableOpacity
+                  key={tip}
+                  style={[
+                    s.ikincilButon,
+                    kuralTipi === tip && { borderColor: tema.vurgu },
+                  ]}
+                  onPress={() => setKuralTipi(tip)}
+                >
+                  <Text style={s.ikincilButonYazi}>{etiket}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : (
+            <Text style={s.solukMetin}>
+              Yalnızca kullanıcı veya mali müşavir tarafından doğrulanmış resmî tarihleri girin.
+            </Text>
+          )}
+
+          <TextInput
+            style={s.girdi}
+            placeholder={
+              kuralKategori === 'official_fiscal_calendar'
+                ? 'Örn: KDV Beyanı / Muhtasar'
+                : kuralTipi === 'odometer_km'
+                ? 'Örn: 10.000 km Yağ & Filtre Bakımı'
+                : 'Örn: Vernik Kuruma / PVC Montaj Kontrolü'
+            }
+            placeholderTextColor={tema.solukMetin}
+            value={kuralBaslik}
+            onChangeText={setKuralBaslik}
+          />
+
+          <View style={s.satirButonlar}>
+            {kuralKategori === 'sector_threshold' && kuralTipi === 'odometer_km' ? (
+              <>
+                <TextInput
+                  style={[s.girdi, { flex: 1 }]}
+                  placeholder="Gözlenen KM"
+                  placeholderTextColor={tema.solukMetin}
+                  keyboardType="numeric"
+                  value={kuralDeger}
+                  onChangeText={setKuralDeger}
+                />
+                <TextInput
+                  style={[s.girdi, { flex: 1 }]}
+                  placeholder="Periyot (KM)"
+                  placeholderTextColor={tema.solukMetin}
+                  keyboardType="numeric"
+                  value={kuralPeriyot}
+                  onChangeText={setKuralPeriyot}
+                />
+              </>
+            ) : kuralKategori === 'sector_threshold' && kuralTipi === 'interval_days' ? (
+              <TextInput
+                style={[s.girdi, { flex: 1 }]}
+                placeholder="Periyot (Gün, örn: 7)"
+                placeholderTextColor={tema.solukMetin}
+                keyboardType="numeric"
+                value={kuralPeriyot}
+                onChangeText={setKuralPeriyot}
+              />
+            ) : (
+              <TextInput
+                style={[s.girdi, { flex: 1 }]}
+                placeholder="Tarih (YYYY-AA-GG)"
+                placeholderTextColor={tema.solukMetin}
+                value={kuralDeger}
+                onChangeText={setKuralDeger}
+              />
+            )}
+
+            {kuralKategori === 'official_fiscal_calendar' ? (
+              <TextInput
+                style={[s.girdi, { flex: 1 }]}
+                placeholder="Doğrulayan (Müşavir)"
+                placeholderTextColor={tema.solukMetin}
+                value={kuralDogrulayan}
+                onChangeText={setKuralDogrulayan}
+              />
+            ) : null}
+          </View>
+
+          <TouchableOpacity
+            style={s.anaButon}
+            disabled={islemde}
+            onPress={esikVeyaTakvimEkle}
+          >
+            <Text style={s.anaButonYazi}>Kuralı Ekle</Text>
+          </TouchableOpacity>
+
+          {scheduleRules.map((rule) => (
+            <View key={rule.id} style={s.tunelSatir}>
+              <Text style={s.metinBold}>
+                {rule.title} •{' '}
+                {rule.rule_category === 'official_fiscal_calendar'
+                  ? 'Mali Takvim'
+                  : 'Sektörel Eşik'}
+              </Text>
+              <Text style={s.solukMetin}>
+                {rule.rule_type === 'odometer_km'
+                  ? `Sonraki Eşik: ${rule.next_threshold_numeric ?? '-'} km (Gözlenen: ${rule.base_value_numeric ?? 0} km)`
+                  : `Sonraki Tarih: ${rule.next_due_date ?? '-'}${
+                      rule.verified_by ? ` • Doğrulayan: ${rule.verified_by}` : ''
+                    }`}
+              </Text>
+              <View style={s.satirButonlar}>
+                <TextInput
+                  style={[s.girdi, { flex: 1 }]}
+                  placeholder={
+                    rule.rule_type === 'odometer_km'
+                      ? 'Yeni gözlenen km'
+                      : rule.rule_type === 'interval_days'
+                      ? 'Tarih (boş = bugün)'
+                      : 'Yeni tarih (YYYY-AA-GG)'
+                  }
+                  placeholderTextColor={tema.solukMetin}
+                  keyboardType={rule.rule_type === 'odometer_km' ? 'numeric' : 'default'}
+                  value={gozlenenGirdiler[rule.id] ?? ''}
+                  onChangeText={(txt) =>
+                    setGozlenenGirdiler((prev) => ({ ...prev, [rule.id]: txt }))
+                  }
+                />
+                <TouchableOpacity
+                  style={s.ikincilButon}
+                  disabled={islemde}
+                  onPress={() => tekDokunusEsikGuncelle(rule)}
+                >
+                  <Text style={s.ikincilButonYazi}>Güncelle</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ))}
+        </View>
+      ) : null}
 
       {/* Son Denetim İzleri */}
       {auditLogs.length > 0 ? (

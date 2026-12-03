@@ -7,8 +7,11 @@ import {
   CoreContext,
   CoreRecord,
   CoreRecordKind,
+  CoreScheduleRule,
   KvkkConsent,
   KvkkTriggerAction,
+  RuleCategory,
+  ScheduleRuleType,
   TunnelConsolidationRow,
   VoiceDraftItem,
 } from '../types/coreTypes';
@@ -27,6 +30,9 @@ const RECORD_COLUMNS =
 
 const AUDIT_COLUMNS =
   'id, context_id, record_id, actor_user_id, action, previous_state, new_state, created_at';
+
+const SCHEDULE_RULE_COLUMNS =
+  'id, context_id, record_id, created_by, rule_category, rule_type, title, sector_label, base_value_numeric, interval_numeric, next_threshold_numeric, base_date, interval_days, next_due_date, verified_by, status, created_at, updated_at';
 
 /**
  * Kullanıcının tek adımlı KVKK onay kaydını kontrol eder.
@@ -334,4 +340,126 @@ export async function fetchContextAuditLogs(contextId: string): Promise<AuditLog
   }
 
   return (data ?? []) as AuditLogEntry[];
+}
+
+/**
+ * Bağlamın sektörel dinamik eşik ve doğrulanmış mali/resmî takvim kurallarını listeler.
+ */
+export async function fetchContextScheduleRules(
+  contextId: string
+): Promise<CoreScheduleRule[]> {
+  const { data, error } = await supabase
+    .from('core_schedule_rules')
+    .select(SCHEDULE_RULE_COLUMNS)
+    .eq('context_id', contextId)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    console.warn('[coreModuleService] Eşik/takvim okuma hatası:', error.message);
+    throw new Error('Eşik ve mali takvim kuralları yüklenemedi: ' + error.message);
+  }
+
+  return (data ?? []) as CoreScheduleRule[];
+}
+
+/**
+ * Sektörel dinamik eşik veya doğrulanmış mali/resmî takvim kuralı oluşturur.
+ * Sistem tarih uydurmaz; resmi/mali tarih kullanıcı veya müşavir tarafından girilir.
+ */
+export async function createScheduleRule(params: {
+  contextId: string;
+  createdBy: string;
+  ruleCategory: RuleCategory;
+  ruleType: ScheduleRuleType;
+  title: string;
+  sectorLabel?: string | null;
+  baseValueNumeric?: number | null;
+  intervalNumeric?: number | null;
+  baseDate?: string | null;
+  intervalDays?: number | null;
+  nextDueDate?: string | null;
+  verifiedBy?: string | null;
+}): Promise<CoreScheduleRule> {
+  if (!params.title.trim()) {
+    throw new Error('Kural başlığı boş bırakılamaz.');
+  }
+
+  let nextThresholdNumeric: number | null = null;
+  let computedDueDate: string | null = params.nextDueDate?.trim() || null;
+
+  if (params.ruleType === 'odometer_km') {
+    const baseKm = Math.max(0, Number(params.baseValueNumeric) || 0);
+    const intervalKm = Math.max(0, Number(params.intervalNumeric) || 0);
+    if (intervalKm <= 0) {
+      throw new Error('KM periyodu sıfırdan büyük olmalıdır.');
+    }
+    nextThresholdNumeric = baseKm + intervalKm;
+  } else if (params.ruleType === 'interval_days') {
+    const days = Math.max(0, Math.round(Number(params.intervalDays) || 0));
+    if (days <= 0) {
+      throw new Error('Gün periyodu sıfırdan büyük olmalıdır.');
+    }
+    const base = params.baseDate ? new Date(params.baseDate) : new Date();
+    if (Number.isNaN(base.getTime())) {
+      throw new Error('Başlangıç tarihi geçersiz (YYYY-AA-GG).');
+    }
+    base.setDate(base.getDate() + days);
+    computedDueDate = base.toISOString().slice(0, 10);
+  } else {
+    if (!computedDueDate || !/^\d{4}-\d{2}-\d{2}$/.test(computedDueDate)) {
+      throw new Error('Doğrulanmış tarih YYYY-AA-GG formatında girilmelidir.');
+    }
+  }
+
+  const { data, error } = await supabase
+    .from('core_schedule_rules')
+    .insert({
+      context_id: params.contextId,
+      created_by: params.createdBy,
+      rule_category: params.ruleCategory,
+      rule_type: params.ruleType,
+      title: params.title.trim(),
+      sector_label: params.sectorLabel?.trim() || null,
+      base_value_numeric: params.baseValueNumeric ?? null,
+      interval_numeric: params.intervalNumeric ?? null,
+      next_threshold_numeric: nextThresholdNumeric,
+      base_date: params.baseDate ?? null,
+      interval_days: params.intervalDays ?? null,
+      next_due_date: computedDueDate,
+      verified_by: params.verifiedBy?.trim() || null,
+      status: 'active',
+    })
+    .select(SCHEDULE_RULE_COLUMNS)
+    .single();
+
+  if (error || !data) {
+    console.warn('[coreModuleService] Eşik/takvim ekleme hatası:', error?.message);
+    throw new Error(error?.message || 'Eşik veya mali takvim kuralı eklenemedi.');
+  }
+
+  return data as CoreScheduleRule;
+}
+
+/**
+ * Gözlenen km, tarih veya doğrulanmış yeni değer ile cekirdek_esik_guncelle RPC'sini çağırır.
+ */
+export async function updateScheduleThreshold(params: {
+  ruleId: string;
+  observedNumeric?: number | null;
+  observedDate?: string | null;
+  verifiedBy?: string | null;
+}): Promise<CoreScheduleRule> {
+  const { data, error } = await supabase.rpc('cekirdek_esik_guncelle', {
+    p_rule_id: params.ruleId,
+    p_observed_numeric: params.observedNumeric ?? null,
+    p_observed_date: params.observedDate ?? null,
+    p_verified_by: params.verifiedBy ?? null,
+  });
+
+  if (error || !data) {
+    console.warn('[coreModuleService] cekirdek_esik_guncelle RPC hatası:', error?.message);
+    throw new Error(error?.message || 'Eşik güncellenemedi.');
+  }
+
+  return data as CoreScheduleRule;
 }

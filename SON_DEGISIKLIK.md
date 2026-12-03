@@ -2,22 +2,18 @@
 
 ## Tarih ve Özet
 - **Tarih:** 2026-12-03
-- Küçük/orta/büyük işletmeler ve site yönetimleri için `contexts`, `kvkk_consents`, `core_records` ve `audit_logs` tablolarını, değişmezlik/append-only trigger'larını ve `SECURITY DEFINER` RPC'lerini içeren çekirdek SQL şeması oluşturuldu.
-- Kilitli kayıtların (`lock_status = 'locked'`) değiştirilemez/silinemez olmasını, yalnızca `parent_record_id` ile `revision` açılmasını, tahsilat durumunun (`pending`/`partial`/`paid`) iş kilidinden ayrı güncellenmesini ve `micro` ölçekte hiyerarşinin gizlenmesini sağlayan durum geçiş motoru yazıldı.
-- Tek adımlı KVKK onayı, sesli taslak (`draft`/`pending_approval`) tek ekran onay akışı, 4 rakamlı özet (kilitli tutar, bekleyen tahsilat, tahsil edilen, tahmini kâr farkı) ve salt-okunur veri tüneli konsolidasyonu servis + sade arayüz iskeleti ile eklendi.
-- `AltMenuDock` içindeki orta ana aksiyon/mod butonu sabit tutularak alt menü öğeleri `bireysel` ve `kurumsal` bağlamlara göre sadeleştirildi.
+- `public.core_schedule_rules` tablosu, RLS politikaları ve `cekirdek_esik_guncelle` `SECURITY DEFINER` RPC'si (`supabase/13_sektorel_esik_ve_mali_takvim.sql`) oluşturuldu.
+- Sektörel dinamik eşikler (`odometer_km`, `interval_days`, `date`) ve kullanıcı/müşavir tarafından doğrulanmış mali/resmî takvim (`official_fiscal_calendar` / `tax_official_date`) servis fonksiyonları (`coreModuleService.ts`) ve tipleri (`coreTypes.ts`) eklendi.
+- `CoreModuleScreen.tsx` içine yeni sekme eklemeden sade "Eşik ve Mali Takvim" bloğu ve tek dokunuşla `cekirdek_esik_guncelle` güncelleme akışı eklendi.
+- Çekirdek kilitli kayıt (`locked`) koruma kuralları ve `parent_record_id` revizyon / tahsilat ayrımı korundu.
 
 ## Doğrulama
 - `cd mobil; npx tsc --noEmit` komutu **0 hata** ile geçti.
 
 ## Değişen Dosyalar
-- `supabase/12_cekirdek_modul_ve_hiyerarsi.sql` (yeni)
-- `mobil/src/types/coreTypes.ts` (yeni)
-- `mobil/src/utils/coreStateMachine.ts` (yeni)
-- `mobil/src/services/coreModuleService.ts` (yeni)
-- `mobil/src/components/CoreModuleScreen.tsx` (yeni)
-- `mobil/src/types.ts` (güncellendi)
-- `mobil/src/components/AltMenuDock.tsx` (güncellendi)
-- `mobil/App.tsx` (güncellendi)
+- `supabase/13_sektorel_esik_ve_mali_takvim.sql` (yeni)
+- `mobil/src/types/coreTypes.ts` (güncellendi)
+- `mobil/src/services/coreModuleService.ts` (güncellendi)
+- `mobil/src/components/CoreModuleScreen.tsx` (güncellendi)
 - `ortak/PROJE_DURUMU.md` (güncellendi)
 - `SON_DEGISIKLIK.md` (güncellendi)
