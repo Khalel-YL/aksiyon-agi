@@ -122,8 +122,12 @@ export function AltMenuDock({
         </View>
 
         <View style={styles.dockOnKatman} collapsable={false}>
-          {sekmeOgesi('gelenler', 'Akış', 'layers', 'layers-outline')}
-          {sekmeOgesi('paneller', 'Paneller', 'grid', 'grid-outline')}
+          {gorunumModu === 'kurumsal'
+            ? sekmeOgesi('ozet', 'Özet', 'pie-chart', 'pie-chart-outline')
+            : sekmeOgesi('gelenler', 'Akış', 'layers', 'layers-outline')}
+          {gorunumModu === 'kurumsal'
+            ? sekmeOgesi('paneller', 'Paneller', 'grid', 'grid-outline')
+            : sekmeOgesi('ozet', 'Özet', 'pie-chart', 'pie-chart-outline')}
 
           <View style={styles.dockOrtaYuva} collapsable={false}>
             <Animated.View style={{ transform: [{ scale: olcekAnim }] }}>
@@ -195,7 +199,11 @@ export function AltMenuDock({
             </View>
           </View>
 
-          {sekmeOgesi('gecmis', 'Geçmiş', 'time', 'time-outline')}
+          {gorunumModu === 'bireysel'
+            ? sekmeOgesi('gecmis', 'Geçmiş', 'time', 'time-outline')
+            : gorunumModu === 'kurumsal'
+            ? sekmeOgesi('gelenler', 'Akış', 'layers', 'layers-outline')
+            : sekmeOgesi('paneller', 'Paneller', 'grid', 'grid-outline')}
 
           <TouchableOpacity
             style={styles.dockEleman}

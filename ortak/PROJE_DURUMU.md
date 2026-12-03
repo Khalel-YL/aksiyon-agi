@@ -18,6 +18,7 @@
   - `kullanici_push_tokenlari`: `id`, `kullanici_id`, `expo_push_token`, `platform`, `cihaz_etiketi`, `aktif`, `guncellenme_tarihi`
   - `kart_ekleri`: `id`, `kart_id`, `panel_id`, `yukleyen_id`, `ek_tipi` (`dekont` | `foto` | `belge`), `dosya_yolu`, `dosya_boyutu`, `mime_tipi`, `kvkk_onayli`, `sansur_uygulandi`, `exif_temizlendi`, `saklama_bitis_tarihi`, `olusturma_tarihi` (gizli `kart-ekleri` Storage bucket'ı)
   - `personal_connections`, `connection_privacy_controls`, `private_cards`, `private_card_members`, `personal_invites` (Bireysel Mahremiyet ve İzole Kartlar — `auth.users(id)` / `kullanicilar.auth_user_id` bağlı)
+  - `contexts`, `kvkk_consents`, `core_records`, `audit_logs` (Çekirdek Modül: tek adımlı KVKK onayı, kilitli kayıt + `parent_record_id` revizyonu, tahsilat ayrımı, sesli taslak eşiği ve `micro` gizlemeli "Adalar + Tek Çatı Başlık / Veri Tüneli" hiyerarşisi)
 - **Supabase RPC Fonksiyonları:**
   - `panel_kod_onizle({ p_panel_kodu })`: Davet koduna göre panelin adını, bağ tipini (`yildiz_panel` / `ortak_havuz`) ve `etiket_basligi` bilgisini önizler.
   - `koda_gore_panele_katil({ p_panel_kodu, p_sapka_etiketi })`: Davet kodu ve dinamik birim/şapka etiketi ile panele katılım sağlar.
@@ -43,6 +44,7 @@
   - `create_isolated_card({ p_template, p_title, p_content, p_target_member_ids })`: Bireysel mahremiyet için izole kart (`spouse_only` / `family_plan` / `custom_group`) oluşturur.
   - `get_connected_user_names({ p_auth_user_ids })`: Bireysel bağlantılardaki kullanıcı adlarını `SECURITY DEFINER` üzerinden güvenli döndürür.
   - `create_personal_invite({ p_relation_type, p_expires_minutes, p_note })`, `list_my_personal_invites()`, `revoke_personal_invite({ p_invite_id })`, `preview_personal_invite({ p_invite_code })`, `redeem_personal_invite({ p_invite_code })`: Süreli kişisel davet oluşturma, listeleme, iptal etme, önizleme ve kullanma RPC'leri.
+  - `kvkk_onay_isle`, `cekirdek_kayit_kilitle`, `cekirdek_revizyon_olustur`, `cekirdek_tahsilat_guncelle`, `veri_tuneli_konsolidasyon_getir`: Çekirdek modül tek adımlı KVKK, kilitleme/audit, kilitli kayda revizyon, tahsilat ayrımı ve salt-okunur veri tüneli konsolidasyon RPC'leri.
 
 ## 3. Tamamlanan Özellikler (Canlıda Çalışanlar)
 - Canlı Supabase Auth oturumu, otomatik `kullanicilar` profil eşlemesi ve ilk giriş başlangıç panelleri/kartları.
@@ -68,6 +70,11 @@
 - `supabase/08_canli_push_bildirimleri.sql`: `kullanici_push_tokenlari` tablosu, RLS politikaları ve 3 `SECURITY DEFINER` push bildirim RPC fonksiyonu.
 - `supabase/09_ekler_ve_kvkk_gizlilik.sql`: `kart_ekleri` tablosu, `paneller` KVKK saklama sütunları, gizli `kart-ekleri` Storage bucket'ı, RLS politikaları ve 3 `SECURITY DEFINER` ek RPC fonksiyonu.
 - `supabase/11_kisisel_davetler_ve_isim_rpc.sql`: `set_updated_at_timestamp` trigger'ları, `get_connected_user_names`, `personal_invites` tablosu + RLS ve 5 kişisel davet RPC'si.
+- `supabase/12_cekirdek_modul_ve_hiyerarsi.sql`: `contexts`, `kvkk_consents`, `core_records`, `audit_logs` tabloları, immutability/append-only trigger'ları, RLS ve 5 `SECURITY DEFINER` RPC.
+- `mobil/src/types/coreTypes.ts`: Çekirdek modül tipleri (`CoreContext`, `CoreRecord`, `CoreSummary`, `AuditLogEntry`, `KvkkConsent`, `TunnelConsolidationRow`).
+- `mobil/src/utils/coreStateMachine.ts`: Kilit/revizyon/tahsilat/sesli taslak ve `micro` hiyerarşi gizleme durum geçiş kontrolleri.
+- `mobil/src/services/coreModuleService.ts`: Çekirdek modül Supabase servis ve RPC katmanı.
+- `mobil/src/components/CoreModuleScreen.tsx`: Tek adımlı KVKK, 4 rakamlı özet, sesli taslak tek ekran onayı, revizyon/tahsilat aksiyonları ve salt-okunur veri tüneli arayüzü.
 - `mobil/App.tsx`: Oturum, görünüm modu (`tumu`/`bireysel`/`kurumsal`), minimalist üst bar ve veri koordinasyonu.
 - `mobil/src/supabase.ts`: AsyncStorage destekli Supabase istemcisi.
 - `mobil/src/theme.ts`: `useColorScheme()` tabanlı açık/koyu tema tokenları, mod ve kart kalıbı renk/ikon tanımları.

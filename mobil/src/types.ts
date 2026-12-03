@@ -1,4 +1,4 @@
-export type SekmeAdi = 'gelenler' | 'paneller' | 'gecmis';
+export type SekmeAdi = 'gelenler' | 'paneller' | 'ozet' | 'gecmis';
 export type GorunumModu = 'tumu' | 'bireysel' | 'kurumsal';
 export type SapkaKodu = 'ev_aile' | 'is_mesai' | 'gunluk_hayat';
 export type SapkaFiltresi = 'hepsi' | SapkaKodu;

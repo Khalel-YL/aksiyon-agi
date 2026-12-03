@@ -2,21 +2,22 @@
 
 ## Tarih ve Özet
 - **Tarih:** 2026-12-03
-- `mobil/src/types.ts` içinde `VISIBILITY_META` açıklamaları iki katmanlı mahremiyet modeline (kart hedefi + bağlantı gizlilik vanası) göre güncellendi; `PRIVATE_CARD_TEMPLATE_META` ile Çekirdek Hane / Sadece Eş ve Geniş Aile & Çevre ayrımı netleştirildi.
-- `mobil/src/components/CreateIsolatedCardModal.tsx` içinde `family_plan` şablonunda otomatik alıcı seçimi olmadığı ve eşe özel (`spouse_only`) kartların bağımsız açılabildiği bilgisi eklendi; gönderim öncesi alıcı özeti ve alıcı yoksa gönderim engeli/uyarısı eklendi.
-- `mobil/src/components/PersonalConnectionsPanel.tsx` bağlantı kartındaki buton metni `"Gizlilik Ayarları"` olarak güncellendi.
-- Koyu temada modal blur beyazlamasını gidermek için `mobil/App.tsx` ana `ScrollView` zemin rengi (`tema.zemin`) ve `mobil/src/components/BottomSheetKapsayici.tsx` içinde `tema.overlay` karartma katmanı eklendi.
-- `supabase/11_kisisel_davetler_ve_isim_rpc.sql` ve `ortak/PROJE_DURUMU.md` dosyaları senkronize edildi.
+- Küçük/orta/büyük işletmeler ve site yönetimleri için `contexts`, `kvkk_consents`, `core_records` ve `audit_logs` tablolarını, değişmezlik/append-only trigger'larını ve `SECURITY DEFINER` RPC'lerini içeren çekirdek SQL şeması oluşturuldu.
+- Kilitli kayıtların (`lock_status = 'locked'`) değiştirilemez/silinemez olmasını, yalnızca `parent_record_id` ile `revision` açılmasını, tahsilat durumunun (`pending`/`partial`/`paid`) iş kilidinden ayrı güncellenmesini ve `micro` ölçekte hiyerarşinin gizlenmesini sağlayan durum geçiş motoru yazıldı.
+- Tek adımlı KVKK onayı, sesli taslak (`draft`/`pending_approval`) tek ekran onay akışı, 4 rakamlı özet (kilitli tutar, bekleyen tahsilat, tahsil edilen, tahmini kâr farkı) ve salt-okunur veri tüneli konsolidasyonu servis + sade arayüz iskeleti ile eklendi.
+- `AltMenuDock` içindeki orta ana aksiyon/mod butonu sabit tutularak alt menü öğeleri `bireysel` ve `kurumsal` bağlamlara göre sadeleştirildi.
 
 ## Doğrulama
-- `mobil/` dizininde `npx tsc --noEmit` çalıştırıldı ve **0 hata** ile geçti.
+- `cd mobil; npx tsc --noEmit` komutu **0 hata** ile geçti.
 
 ## Değişen Dosyalar
-- `mobil/src/types.ts`
-- `mobil/src/components/CreateIsolatedCardModal.tsx`
-- `mobil/src/components/PersonalConnectionsPanel.tsx`
-- `mobil/src/components/BottomSheetKapsayici.tsx`
-- `mobil/App.tsx`
-- `supabase/11_kisisel_davetler_ve_isim_rpc.sql`
-- `ortak/PROJE_DURUMU.md`
-- `SON_DEGISIKLIK.md`
+- `supabase/12_cekirdek_modul_ve_hiyerarsi.sql` (yeni)
+- `mobil/src/types/coreTypes.ts` (yeni)
+- `mobil/src/utils/coreStateMachine.ts` (yeni)
+- `mobil/src/services/coreModuleService.ts` (yeni)
+- `mobil/src/components/CoreModuleScreen.tsx` (yeni)
+- `mobil/src/types.ts` (güncellendi)
+- `mobil/src/components/AltMenuDock.tsx` (güncellendi)
+- `mobil/App.tsx` (güncellendi)
+- `ortak/PROJE_DURUMU.md` (güncellendi)
+- `SON_DEGISIKLIK.md` (güncellendi)

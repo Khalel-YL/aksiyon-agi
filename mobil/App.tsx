@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { AltMenuDock } from './src/components/AltMenuDock';
 import { BottomSheetKapsayici } from './src/components/BottomSheetKapsayici';
+import { CoreModuleScreen } from './src/components/CoreModuleScreen';
 import { CreateIsolatedCardModal } from './src/components/CreateIsolatedCardModal';
 import { GecmisSekmesi } from './src/components/GecmisSekmesi';
 import { GirisEkrani } from './src/components/GirisEkrani';
@@ -728,6 +729,8 @@ export default function App() {
     ? 'Akış'
     : aktifSekme === 'paneller'
     ? 'Panellerim'
+    : aktifSekme === 'ozet'
+    ? 'Çekirdek Özet'
     : 'Geçmiş';
 
   const modEtiketi = MOD_BILGILERI[gorunumModu].baslikEtiket;
@@ -738,6 +741,8 @@ export default function App() {
           ? 'Akışı'
           : aktifSekme === 'paneller'
           ? 'Görünümü'
+          : aktifSekme === 'ozet'
+          ? 'Özeti'
           : 'Kayıtları'
       }`;
 
@@ -866,6 +871,14 @@ export default function App() {
                 onPanelDavetAc={(panel) => setDavetModaliPaneli(panel)}
                 onPanelKoduPaylas={panelKoduPaylas}
                 onModSifirla={() => setGorunumModu('tumu')}
+              />
+            )}
+
+            {aktifSekme === 'ozet' && (
+              <CoreModuleScreen
+                kullanici={kullanici}
+                gorunumModu={gorunumModu}
+                tema={tema}
               />
             )}
 
