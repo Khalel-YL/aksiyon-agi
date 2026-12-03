@@ -35,59 +35,146 @@ const SCHEDULE_RULE_COLUMNS =
   'id, context_id, record_id, created_by, rule_category, rule_type, title, sector_label, base_value_numeric, interval_numeric, next_threshold_numeric, target_value, step_delta, last_observed_value, base_date, interval_days, next_due_date, verified_by, status, created_at, updated_at';
 
 /**
- * Kullanıcının tek adımlı KVKK onay kaydını kontrol eder.
+ * Hem kullanicilar.id hem de auth.getUser().id adaylarını benzersiz liste olarak döndürür.
+ */
+async function resolveCandidateUserIds(
+  primaryUserId?: string | null
+): Promise<{ primaryId: string | null; authUserId: string | null; candidates: string[] }> {
+  let authUserId: string | null = null;
+  try {
+    const { data, error } = await supabase.auth.getUser();
+    if (error) {
+      console.warn('[coreModuleService] auth.getUser hatası:', error.message);
+    } else {
+      authUserId = data?.user?.id ?? null;
+    }
+  } catch (err) {
+    console.warn('[coreModuleService] auth.getUser istisnası:', err);
+  }
+
+  const candidates = Array.from(
+    new Set([primaryUserId, authUserId].filter((v): v is string => Boolean(v)))
+  );
+
+  return {
+    primaryId: primaryUserId ?? authUserId ?? null,
+    authUserId,
+    candidates,
+  };
+}
+
+/**
+ * Veritabanı / şema / RLS hatalarını anlaşılır Türkçe mesaja çevirir.
+ */
+function formatSchemaError(message: string | undefined, fallback: string): string {
+  if (!message) return fallback;
+  const lower = message.toLowerCase();
+  if (
+    lower.includes('does not exist') ||
+    lower.includes('schema cache') ||
+    lower.includes('could not find') ||
+    lower.includes('pgrst')
+  ) {
+    return 'Veritabanı şeması eksik veya güncel değil. Lütfen ilgili SQL dosyalarını Supabase üzerinde çalıştırın.';
+  }
+  if (lower.includes('row-level security') || lower.includes('permission denied')) {
+    return 'Yetki doğrulaması başarısız (RLS). Lütfen tekrar giriş yapıp deneyin.';
+  }
+  if (lower.includes('foreign key')) {
+    return 'Kullanıcı veya bağlam kimliği veritabanında eşleşmedi.';
+  }
+  return message;
+}
+
+/**
+ * Kullanıcının tek adımlı KVKK onay kaydını hem kullanici.id hem auth.user.id üzerinden kontrol eder.
  */
 export async function fetchKvkkConsent(userId: string): Promise<KvkkConsent | null> {
+  const { candidates } = await resolveCandidateUserIds(userId);
+  if (candidates.length === 0) return null;
+
   const { data, error } = await supabase
     .from('kvkk_consents')
     .select('id, user_id, context_id, consent_version, trigger_action, accepted_at')
-    .eq('user_id', userId)
+    .in('user_id', candidates)
     .order('accepted_at', { ascending: false })
     .limit(1)
     .maybeSingle();
 
   if (error) {
     console.warn('[coreModuleService] KVKK onay sorgusu hatası:', error.message);
-    throw new Error('KVKK onay durumu okunamadı: ' + error.message);
+    throw new Error(formatSchemaError(error.message, 'KVKK onay durumu okunamadı.'));
   }
 
   return data as KvkkConsent | null;
 }
 
 /**
- * İlk temas, işlem veya ödeme anında tek adımlı KVKK onayını kayda işler.
+ * İlk temas, işlem veya ödeme anında tek adımlı KVKK onayını kalıcı olarak kayda işler.
  */
 export async function recordKvkkConsent(
   triggerAction: KvkkTriggerAction = 'first_contact',
-  contextId: string | null = null
+  contextId: string | null = null,
+  userId?: string | null
 ): Promise<KvkkConsent> {
-  const { data, error } = await supabase.rpc('kvkk_onay_isle', {
+  const { data: rpcData, error: rpcError } = await supabase.rpc('kvkk_onay_isle', {
     p_trigger_action: triggerAction,
     p_context_id: contextId,
     p_consent_version: 'v1.0',
   });
 
-  if (error || !data) {
-    console.warn('[coreModuleService] KVKK onay kayıt hatası:', error?.message);
-    throw new Error(error?.message || 'KVKK onayı kaydedilemedi.');
+  if (!rpcError && rpcData) {
+    return rpcData as KvkkConsent;
   }
 
-  return data as KvkkConsent;
+  console.warn('[coreModuleService] kvkk_onay_isle RPC fallback:', rpcError?.message);
+
+  const { candidates } = await resolveCandidateUserIds(userId);
+  let lastErrorMessage = rpcError?.message;
+
+  for (const candidateId of candidates) {
+    const { data, error } = await supabase
+      .from('kvkk_consents')
+      .upsert(
+        {
+          user_id: candidateId,
+          context_id: contextId,
+          consent_version: 'v1.0',
+          trigger_action: triggerAction,
+        },
+        { onConflict: 'user_id,consent_version' }
+      )
+      .select('id, user_id, context_id, consent_version, trigger_action, accepted_at')
+      .single();
+
+    if (!error && data) {
+      return data as KvkkConsent;
+    }
+    if (error) {
+      lastErrorMessage = error.message;
+      console.warn('[coreModuleService] KVKK direct upsert denemesi başarısız:', error.message);
+    }
+  }
+
+  throw new Error(formatSchemaError(lastErrorMessage, 'KVKK onayı kaydedilemedi.'));
 }
 
 /**
- * Kullanıcının sahip olduğu bağlamları (bireysel / işletme / site + alt adalar) getirir.
+ * Kullanıcının sahip olduğu bağlamları (kullanici.id ve auth.user.id ile uyumlu) getirir.
  */
 export async function fetchUserContexts(userId: string): Promise<CoreContext[]> {
+  const { candidates } = await resolveCandidateUserIds(userId);
+  if (candidates.length === 0) return [];
+
   const { data, error } = await supabase
     .from('contexts')
     .select(CONTEXT_COLUMNS)
-    .eq('owner_user_id', userId)
+    .in('owner_user_id', candidates)
     .order('created_at', { ascending: true });
 
   if (error) {
     console.warn('[coreModuleService] Bağlam listesi hatası:', error.message);
-    throw new Error('Bağlamlar yüklenemedi: ' + error.message);
+    throw new Error(formatSchemaError(error.message, 'Bağlamlar yüklenemedi.'));
   }
 
   return (data ?? []) as CoreContext[];
@@ -106,25 +193,34 @@ export async function createCoreContext(params: {
   const safeParentId =
     params.scaleTier === 'micro' ? null : (params.parentContextId ?? null);
 
-  const { data, error } = await supabase
-    .from('contexts')
-    .insert({
-      owner_user_id: params.ownerUserId,
-      parent_context_id: safeParentId,
-      name: params.name.trim(),
-      context_type: params.contextType,
-      scale_tier: params.scaleTier,
-      is_isolated_island: true,
-    })
-    .select(CONTEXT_COLUMNS)
-    .single();
+  const { candidates } = await resolveCandidateUserIds(params.ownerUserId);
+  let lastErrorMessage: string | undefined;
 
-  if (error || !data) {
-    console.warn('[coreModuleService] Bağlam oluşturma hatası:', error?.message);
-    throw new Error(error?.message || 'Bağlam oluşturulamadı.');
+  for (const ownerId of candidates) {
+    const { data, error } = await supabase
+      .from('contexts')
+      .insert({
+        owner_user_id: ownerId,
+        parent_context_id: safeParentId,
+        name: params.name.trim(),
+        context_type: params.contextType,
+        scale_tier: params.scaleTier,
+        is_isolated_island: true,
+      })
+      .select(CONTEXT_COLUMNS)
+      .single();
+
+    if (!error && data) {
+      return data as CoreContext;
+    }
+
+    if (error) {
+      lastErrorMessage = error.message;
+      console.warn('[coreModuleService] Bağlam oluşturma denemesi hatası:', error.message);
+    }
   }
 
-  return data as CoreContext;
+  throw new Error(formatSchemaError(lastErrorMessage, 'Bağlam oluşturulamadı.'));
 }
 
 /**

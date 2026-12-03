@@ -177,9 +177,13 @@ export function CoreModuleScreen({
     setIslemde(true);
     setHataMesaji('');
     try {
-      const onay = await recordKvkkConsent('first_contact', seciliContextId);
+      const onay = await recordKvkkConsent(
+        'first_contact',
+        seciliContextId,
+        kullanici.id
+      );
       setKvkkOnay(onay);
-      setBilgiMesaji('KVKK onayı tek adımda kaydedildi.');
+      setBilgiMesaji('KVKK onayı kalıcı olarak kaydedildi.');
     } catch (err) {
       setHataMesaji(err instanceof Error ? err.message : 'KVKK onayı başarısız.');
     } finally {

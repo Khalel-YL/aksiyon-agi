@@ -1,0 +1,2754 @@
+﻿============================================================
+DOSYA: mobil\src\styles.ts
+============================================================
+import { Platform, StatusBar, StyleSheet } from 'react-native';
+import { Tema } from './theme';
+
+export const UST_BOSLUK =
+  Platform.OS === 'android' ? (StatusBar.currentHeight ?? 30) + 10 : 54;
+
+export const ALT_DOCK_BOSLUK = Platform.OS === 'ios' ? 24 : 14;
+
+export function createStyles(tema: Tema) {
+  return StyleSheet.create({
+    kapsayici: {
+      flex: 1,
+      backgroundColor: tema.zemin,
+      paddingTop: UST_BOSLUK,
+    },
+    blurHedefKapsayici: {
+      flex: 1,
+      backgroundColor: tema.zemin,
+    },
+    ustBar: {
+      paddingHorizontal: 20,
+      paddingBottom: 14,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      backgroundColor: tema.zemin,
+    },
+    ustSol: {
+      flex: 1,
+      paddingRight: 12,
+    },
+    ekranBaslik: {
+      color: tema.metin,
+      fontSize: 28,
+      fontWeight: '800',
+      letterSpacing: -0.6,
+    },
+    modAltSatir: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginTop: 2,
+    },
+    modNokta: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: tema.vurgu,
+    },
+    modAltYazi: {
+      color: tema.solukMetin,
+      fontSize: 12.5,
+      fontWeight: '600',
+    },
+    avatarButon: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      backgroundColor: tema.ikincilYuzey,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    avatarYazi: {
+      color: tema.metin,
+      fontSize: 13,
+      fontWeight: '800',
+      letterSpacing: 0.3,
+    },
+    icerikKutu: {
+      paddingHorizontal: 18,
+      paddingTop: 2,
+      paddingBottom: 138,
+      gap: 14,
+    },
+    bilgiSeridi: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+      paddingVertical: 11,
+      paddingHorizontal: 14,
+      borderRadius: 14,
+      backgroundColor: tema.ikincilYuzey,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+    },
+    bilgiSeridiYazi: {
+      flex: 1,
+      color: tema.ikincilMetin,
+      fontSize: 12.5,
+      lineHeight: 18,
+    },
+    girisKutu: {
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      paddingBottom: 44,
+    },
+    girisHeroKart: {
+      backgroundColor: tema.kart,
+      borderRadius: 24,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+      padding: 24,
+      shadowColor: tema.golgeRenk,
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: tema.golgeOpaklik,
+      shadowRadius: 16,
+      elevation: 2,
+    },
+    girisIkonKutu: {
+      width: 46,
+      height: 46,
+      borderRadius: 14,
+      backgroundColor: tema.ikincilYuzey,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 16,
+    },
+    girisBaslik: {
+      color: tema.metin,
+      fontSize: 25,
+      fontWeight: '800',
+      letterSpacing: -0.5,
+      marginBottom: 6,
+    },
+    girisAciklama: {
+      color: tema.solukMetin,
+      fontSize: 14,
+      lineHeight: 20,
+      marginBottom: 22,
+    },
+    alanEtiketi: {
+      color: tema.ikincilMetin,
+      fontSize: 13,
+      fontWeight: '600',
+      marginBottom: 6,
+    },
+    girdi: {
+      backgroundColor: tema.girdiZemin,
+      color: tema.metin,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+      borderRadius: 14,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      fontSize: 15,
+      marginBottom: 14,
+    },
+    anaButon: {
+      backgroundColor: tema.monokromButonZemin,
+      paddingVertical: 14,
+      paddingHorizontal: 18,
+      borderRadius: 14,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      marginTop: 4,
+    },
+    anaButonYazi: {
+      color: tema.monokromButonYazi,
+      fontSize: 14.5,
+      fontWeight: '700',
+    },
+    ikincilButon: {
+      backgroundColor: tema.kart,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+      paddingVertical: 12,
+      paddingHorizontal: 16,
+      borderRadius: 14,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+    },
+    ikincilButonYazi: {
+      color: tema.metin,
+      fontSize: 13.5,
+      fontWeight: '700',
+    },
+    notKutusu: {
+      marginTop: 16,
+      padding: 13,
+      borderRadius: 14,
+      backgroundColor: tema.ikincilYuzey,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    notYazi: {
+      flex: 1,
+      color: tema.solukMetin,
+      fontSize: 12.5,
+      lineHeight: 18,
+    },
+    bolumBaslik: {
+      color: tema.metin,
+      fontSize: 15,
+      fontWeight: '700',
+      marginBottom: 2,
+    },
+    yatayFiltreScroll: {
+      marginHorizontal: -18,
+    },
+    yatayFiltreIcerik: {
+      paddingHorizontal: 18,
+      gap: 8,
+      paddingVertical: 2,
+    },
+    filtreSatir: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+      marginBottom: 4,
+    },
+    filtreHap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingVertical: 7,
+      paddingHorizontal: 14,
+      borderRadius: 20,
+      backgroundColor: tema.ikincilYuzey,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+    },
+    aktifFiltreHap: {
+      backgroundColor: tema.monokromButonZemin,
+      borderColor: tema.monokromButonZemin,
+    },
+    filtreYazi: {
+      color: tema.solukMetin,
+      fontSize: 12.5,
+      fontWeight: '600',
+    },
+    aktifFiltreYazi: {
+      color: tema.monokromButonYazi,
+      fontWeight: '700',
+    },
+    panelFiltreEtiketHap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingVertical: 6,
+      paddingHorizontal: 12,
+      borderRadius: 20,
+      backgroundColor: tema.ikincilYuzey,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+    },
+    panelFiltreEtiketYazi: {
+      color: tema.metin,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    kart: {
+      backgroundColor: tema.kart,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+      borderRadius: 22,
+      padding: 20,
+      gap: 10,
+      shadowColor: tema.golgeRenk,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: tema.golgeOpaklik,
+      shadowRadius: 16,
+      elevation: 2,
+    },
+    kartUst: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    kategoriSatir: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    kalipRozet: {
+      color: tema.solukMetin,
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    durumRozet: {
+      paddingHorizontal: 9,
+      paddingVertical: 3,
+      borderRadius: 10,
+    },
+    durumRozetYazi: {
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    modernKartOrta: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      gap: 12,
+    },
+    kartBaslik: {
+      flex: 1,
+      color: tema.metin,
+      fontSize: 16.5,
+      fontWeight: '700',
+      lineHeight: 23,
+      letterSpacing: -0.25,
+    },
+    tutarVurgu: {
+      color: tema.metin,
+      fontSize: 16,
+      fontWeight: '800',
+      letterSpacing: -0.3,
+    },
+    kisiSatiri: {
+      color: tema.solukMetin,
+      fontSize: 12.5,
+      fontWeight: '500',
+    },
+    kartOzet: {
+      color: tema.ikincilMetin,
+      fontSize: 13.5,
+      lineHeight: 20,
+    },
+    panelEtiket: {
+      color: tema.solukMetin,
+      fontSize: 12,
+      fontWeight: '500',
+    },
+    aksiyonSatir: {
+      marginTop: 2,
+    },
+    monokromHapButon: {
+      backgroundColor: tema.monokromButonZemin,
+      paddingVertical: 8,
+      paddingHorizontal: 14,
+      borderRadius: 18,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      alignSelf: 'flex-start',
+    },
+    monokromHapButonYazi: {
+      color: tema.monokromButonYazi,
+      fontSize: 12.5,
+      fontWeight: '700',
+    },
+    teyitHapButon: {
+      backgroundColor: '#3E6AE1',
+    },
+    teyitHapButonYazi: {
+      color: '#FFFFFF',
+    },
+    karsiOnayBekliyorKutu: {
+      backgroundColor: tema.uyariYumusak,
+      paddingVertical: 8,
+      paddingHorizontal: 12,
+      borderRadius: 14,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      alignSelf: 'flex-start',
+    },
+    karsiOnayBekliyorYazi: {
+      color: tema.uyari,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    tamamSatir: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingTop: 2,
+      gap: 10,
+    },
+    detayIpucu: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    detayIpucuYazi: {
+      color: tema.solukMetin,
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    duzeltmeButon: {
+      backgroundColor: tema.ikincilYuzey,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+      paddingVertical: 6,
+      paddingHorizontal: 12,
+      borderRadius: 14,
+    },
+    duzeltmeYazi: {
+      color: tema.ikincilMetin,
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    panelAksiyonSatir: {
+      flexDirection: 'row',
+      gap: 10,
+      marginBottom: 2,
+    },
+    panelAksiyonBirincil: {
+      flex: 1,
+      backgroundColor: tema.monokromButonZemin,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      borderRadius: 14,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+    },
+    panelAksiyonBirincilYazi: {
+      color: tema.monokromButonYazi,
+      fontSize: 13.5,
+      fontWeight: '700',
+    },
+    panelAksiyonIkincil: {
+      flex: 1,
+      backgroundColor: tema.camZemin,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      borderRadius: 14,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+    },
+    panelAksiyonIkincilYazi: {
+      color: tema.metin,
+      fontSize: 13.5,
+      fontWeight: '700',
+    },
+    panelAltSatir: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: 8,
+      marginTop: 2,
+      paddingTop: 10,
+      borderTopWidth: 1,
+      borderTopColor: tema.sinir,
+    },
+    panelButonGrubu: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    kodVurgu: {
+      color: tema.metin,
+      fontWeight: '700',
+    },
+    uyelerButon: {
+      backgroundColor: tema.ikincilYuzey,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+      paddingHorizontal: 11,
+      paddingVertical: 6,
+      borderRadius: 12,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    uyelerButonYazi: {
+      color: tema.metin,
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    paylasButon: {
+      backgroundColor: tema.ikincilYuzey,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+      paddingHorizontal: 11,
+      paddingVertical: 6,
+      borderRadius: 12,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    paylasButonYazi: {
+      color: tema.ikincilMetin,
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    bagTipiRozet: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 9,
+      paddingVertical: 4,
+      borderRadius: 9,
+    },
+    yildizRozet: {
+      backgroundColor: tema.koyuMu
+        ? 'rgba(62, 106, 225, 0.20)'
+        : 'rgba(62, 106, 225, 0.10)',
+    },
+    ortakHavuzRozet: {
+      backgroundColor: tema.koyuMu
+        ? 'rgba(255, 56, 92, 0.18)'
+        : 'rgba(255, 56, 92, 0.10)',
+    },
+    bagTipiRozetYazi: {
+      fontSize: 11.5,
+      fontWeight: '700',
+    },
+    yildizRozetYazi: {
+      color: tema.koyuMu ? '#7CA1F5' : '#2447B2',
+    },
+    ortakHavuzRozetYazi: {
+      color: '#FF385C',
+    },
+    bosModKart: {
+      backgroundColor: tema.kart,
+      borderRadius: 22,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+      padding: 24,
+      alignItems: 'center',
+      gap: 10,
+      marginTop: 6,
+      shadowColor: tema.golgeRenk,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: tema.golgeOpaklik,
+      shadowRadius: 16,
+      elevation: 2,
+    },
+    bosModIkonDaire: {
+      width: 52,
+      height: 52,
+      borderRadius: 18,
+      backgroundColor: tema.ikincilYuzey,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 2,
+    },
+    bosModBaslik: {
+      color: tema.metin,
+      fontSize: 17,
+      fontWeight: '800',
+      textAlign: 'center',
+    },
+    bosModAciklama: {
+      color: tema.solukMetin,
+      fontSize: 13.5,
+      lineHeight: 20,
+      textAlign: 'center',
+      marginBottom: 4,
+    },
+    bosModButonSatir: {
+      width: '100%',
+      gap: 8,
+    },
+    dockPerde: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: 116 + ALT_DOCK_BOSLUK,
+      zIndex: 1,
+      elevation: 0,
+    },
+    dockDisKapsayici: {
+      position: 'absolute',
+      left: 16,
+      right: 16,
+      bottom: ALT_DOCK_BOSLUK,
+      height: 76,
+      zIndex: 2,
+      overflow: 'visible',
+    },
+    dockCamArkaKatman: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      borderRadius: 34,
+      overflow: 'hidden',
+      borderWidth: 1,
+      borderColor: tema.camKenarlik,
+      shadowColor: tema.golgeRenk,
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: tema.koyuMu ? 0.5 : 0.12,
+      shadowRadius: 22,
+      zIndex: 2,
+      elevation: 2,
+    },
+    dockCamYuzey: {
+      flex: 1,
+    },
+    dockCamPerde: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      backgroundColor: tema.camZemin,
+    },
+    dockOnKatman: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 8,
+      overflow: 'visible',
+      zIndex: 20,
+      elevation: 10,
+    },
+    dockEleman: {
+      flex: 1,
+      height: '100%',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 3,
+      zIndex: 21,
+    },
+    dockEtiket: {
+      color: tema.dockPasif,
+      fontSize: 10.5,
+      fontWeight: '600',
+    },
+    dockAktifEtiket: {
+      color: tema.metin,
+      fontWeight: '800',
+    },
+    dockOrtaYuva: {
+      flex: 1.15,
+      alignItems: 'center',
+      justifyContent: 'flex-end',
+      paddingBottom: 7,
+      overflow: 'visible',
+      zIndex: 30,
+      elevation: 14,
+    },
+    cekirdekCamHalka: {
+      marginTop: -22,
+      padding: 4,
+      backgroundColor: tema.camZemin,
+      borderWidth: 1,
+      borderColor: tema.camKenarlik,
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: tema.golgeRenk,
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: tema.koyuMu ? 0.48 : 0.16,
+      shadowRadius: 14,
+      zIndex: 30,
+      elevation: 14,
+    },
+    cekirdekButon: {
+      width: 56,
+      height: 56,
+      overflow: 'hidden',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    cekirdekUstParlama: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      height: 20,
+    },
+    kureAltEtiket: {
+      marginTop: 4,
+      fontSize: 10,
+      fontWeight: '800',
+      letterSpacing: 0.15,
+    },
+    modNoktaSatir: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      marginTop: 3,
+    },
+    modGostergeNokta: {
+      width: 4,
+      height: 3,
+      borderRadius: 2,
+      backgroundColor: tema.dockNoktaPasif,
+    },
+    modGostergeAktifNokta: {
+      width: 12,
+      height: 3,
+      borderRadius: 2,
+      opacity: 1,
+    },
+    kodKontrolSatir: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginBottom: 12,
+    },
+    kodKontrolGirdi: {
+      flex: 1,
+      marginBottom: 0,
+    },
+    kodKontrolButon: {
+      backgroundColor: tema.ikincilYuzey,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+      paddingHorizontal: 13,
+      paddingVertical: 13,
+      borderRadius: 14,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    kodKontrolButonYazi: {
+      color: tema.metin,
+      fontSize: 12.5,
+      fontWeight: '700',
+    },
+    onizlemeKutu: {
+      backgroundColor: tema.ikincilYuzey,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+      borderRadius: 16,
+      padding: 14,
+      marginBottom: 14,
+      gap: 5,
+    },
+    onizlemeBaslik: {
+      color: tema.metin,
+      fontSize: 15,
+      fontWeight: '700',
+    },
+    onizlemeMeta: {
+      color: tema.solukMetin,
+      fontSize: 12.5,
+      lineHeight: 18,
+    },
+    yildizBilgiSeridi: {
+      backgroundColor: tema.uyariYumusak,
+      borderRadius: 12,
+      padding: 11,
+      marginBottom: 10,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    yildizBilgiYazi: {
+      flex: 1,
+      color: tema.uyari,
+      fontSize: 12.5,
+      lineHeight: 18,
+      fontWeight: '600',
+    },
+    uyeYuklemeSatir: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingVertical: 8,
+      marginBottom: 6,
+    },
+    uyeSatir: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      backgroundColor: tema.ikincilYuzey,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+      borderRadius: 14,
+      paddingVertical: 11,
+      paddingHorizontal: 14,
+      marginBottom: 8,
+      gap: 8,
+    },
+    uyeSol: {
+      flex: 1,
+    },
+    uyeAdYazi: {
+      color: tema.metin,
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    uyeEtiketYazi: {
+      color: tema.vurgu,
+      fontWeight: '600',
+    },
+    rolRozet: {
+      paddingHorizontal: 9,
+      paddingVertical: 4,
+      borderRadius: 9,
+      backgroundColor: tema.kart,
+      borderWidth: 1,
+      borderColor: tema.sinir,
+    },
+    yoneticiRolRozet: {
+      backgroundColor: tema.vurguYumusak,
+      borderColor: tema.vurgu,
+    },
+    rolRozetYazi: {
+      color: tema.solukMetin,
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    yoneticiRolRozetYazi: {
+      color: tema.vurgu,
+    },
+    modalArkaPlan: {
+      flex: 1,
+      justifyContent: 'flex-end',
+    },
+    modalKarartma: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      backgroundColor: tema.overlay,
+      zIndex: 1,
+      elevation: 0,
+    },
+    modalKutu: {
+      backgroundColor: tema.kart,
+      borderTopLeftRadius: 28,
+      borderTopRightRadius: 28,
+      borderBottomLeftRadius: 0,
+      borderBottomRightRadius: 0,
+      borderTopWidth: 1,
+      borderColor: tema.sinir,
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      paddingBottom: Platform.OS === 'ios' ? 36 : 24,
+      marginBottom: 0,
+      maxHeight: '88%',
+      zIndex: 10,
+      elevation: 12,
+    },
+    cekmeTutacagi: {
+      width: 42,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: tema.sinir,
+      alignSelf: 'center',
+      marginBottom: 14,
+    },
+    modalUst: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 16,
+    },
+    modalBaslik: {
+      color: tema.metin,
+      fontSize: 18,
+      fontWeight: '800',
+      letterSpacing: -0.3,
+    },
+    modalKapatButon: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: tema.ikincilYuzey,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    hataYazi: {
+      color: tema.hata,
+      fontSize: 13,
+      fontWeight: '600',
+      marginBottom: 10,
+    },
+    detayBilgiKutu: {
+      backgroundColor: tema.ikincilYuzey,
+      borderRadius: 16,
+      padding: 14,
+      gap: 10,
+      marginVertical: 10,
+    },
+    detayBilgiSatir: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      gap: 10,
+    },
+    detayEtiket: {
+      color: tema.solukMetin,
+      fontSize: 12.5,
+      fontWeight: '600',
+    },
+    detayDeger: {
+      flex: 1,
+      textAlign: 'right',
+      color: tema.metin,
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    hareketSatir: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 10,
+      paddingVertical: 10,
+      borderBottomWidth: 1,
+      borderBottomColor: tema.sinir,
+    },
+    hareketIkonDaire: {
+      width: 28,
+      height: 28,
+      borderRadius: 10,
+      backgroundColor: tema.ikincilYuzey,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 1,
+    },
+  });
+}
+
+export type UygulamaStilleri = ReturnType<typeof createStyles>;
+
+
+============================================================
+DOSYA: mobil\src\supabase.ts
+============================================================
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createClient } from '@supabase/supabase-js';
+
+const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
+const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
+
+export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  auth: {
+    storage: AsyncStorage,
+    autoRefreshToken: true,
+    persistSession: true,
+    detectSessionInUrl: false,
+  },
+});
+
+============================================================
+DOSYA: mobil\src\theme.ts
+============================================================
+import { useMemo } from 'react';
+import { useColorScheme } from 'react-native';
+import { GorunumModu, KartKalibi } from './types';
+
+export interface ModStilBilgisi {
+  anaKoyu: string;
+  anaAcik: string;
+  gradientKoyu: [string, string];
+  gradientAcik: [string, string];
+  ikonRenkKoyu: string;
+  ikonRenkAcik: string;
+  hedefRadius: number;
+  yumusakAcik: string;
+  yumusakKoyu: string;
+  kisaEtiket: string;
+  baslikEtiket: string;
+  ikon: 'aperture-outline' | 'person' | 'shield-checkmark';
+}
+
+export const MOD_BILGILERI: Record<GorunumModu, ModStilBilgisi> = {
+  tumu: {
+    anaKoyu: '#FFFFFF',
+    anaAcik: '#171A20',
+    gradientKoyu: ['#FFFFFF', '#D4D8E2'],
+    gradientAcik: ['#171A20', '#2C313A'],
+    ikonRenkKoyu: '#0B0D12',
+    ikonRenkAcik: '#FFFFFF',
+    hedefRadius: 20,
+    yumusakAcik: 'rgba(23, 26, 32, 0.08)',
+    yumusakKoyu: 'rgba(255, 255, 255, 0.14)',
+    kisaEtiket: 'Tümü',
+    baslikEtiket: 'Tüm Ağ',
+    ikon: 'aperture-outline',
+  },
+  bireysel: {
+    anaKoyu: '#FF385C',
+    anaAcik: '#FF385C',
+    gradientKoyu: ['#FF385C', '#E01948'],
+    gradientAcik: ['#FF385C', '#E01948'],
+    ikonRenkKoyu: '#FFFFFF',
+    ikonRenkAcik: '#FFFFFF',
+    hedefRadius: 28,
+    yumusakAcik: 'rgba(255, 56, 92, 0.10)',
+    yumusakKoyu: 'rgba(255, 56, 92, 0.18)',
+    kisaEtiket: 'Bireysel',
+    baslikEtiket: 'Bireysel',
+    ikon: 'person',
+  },
+  kurumsal: {
+    anaKoyu: '#3E6AE1',
+    anaAcik: '#3E6AE1',
+    gradientKoyu: ['#3E6AE1', '#2447B2'],
+    gradientAcik: ['#3E6AE1', '#2447B2'],
+    ikonRenkKoyu: '#FFFFFF',
+    ikonRenkAcik: '#FFFFFF',
+    hedefRadius: 15,
+    yumusakAcik: 'rgba(62, 106, 225, 0.10)',
+    yumusakKoyu: 'rgba(62, 106, 225, 0.20)',
+    kisaEtiket: 'Kurumsal',
+    baslikEtiket: 'Kurumsal',
+    ikon: 'shield-checkmark',
+  },
+};
+
+export const KALIP_GORSELLERI: Record<
+  KartKalibi,
+  {
+    renkAcik: string;
+    renkKoyu: string;
+    ikon:
+      | 'megaphone-outline'
+      | 'checkbox-outline'
+      | 'shield-checkmark-outline'
+      | 'wallet-outline'
+      | 'people-outline';
+  }
+> = {
+  bilgi_duyuru: {
+    renkAcik: '#3E6AE1',
+    renkKoyu: '#6B8FF0',
+    ikon: 'megaphone-outline',
+  },
+  gorev_havuz: {
+    renkAcik: '#5C5F6A',
+    renkKoyu: '#A5A9B5',
+    ikon: 'checkbox-outline',
+  },
+  onay_mutabakat: {
+    renkAcik: '#D97706',
+    renkKoyu: '#F59E0B',
+    ikon: 'shield-checkmark-outline',
+  },
+  tahsilat_odeme: {
+    renkAcik: '#059669',
+    renkKoyu: '#34D399',
+    ikon: 'wallet-outline',
+  },
+  karar_katilim: {
+    renkAcik: '#FF385C',
+    renkKoyu: '#FF5A78',
+    ikon: 'people-outline',
+  },
+};
+
+export interface Tema {
+  koyuMu: boolean;
+  mod: GorunumModu;
+  zemin: string;
+  kart: string;
+  ikincilYuzey: string;
+  girdiZemin: string;
+  sinir: string;
+  metin: string;
+  ikincilMetin: string;
+  solukMetin: string;
+  placeholder: string;
+  overlay: string;
+  camZemin: string;
+  camKenarlik: string;
+  dockPasif: string;
+  dockNoktaPasif: string;
+  monokromButonZemin: string;
+  monokromButonYazi: string;
+  golgeRenk: string;
+  golgeOpaklik: number;
+  vurgu: string;
+  vurguGradient: [string, string];
+  cekirdekIkonRenk: string;
+  vurguYumusak: string;
+  basari: string;
+  basariYumusak: string;
+  uyari: string;
+  uyariYumusak: string;
+  hata: string;
+  hataYumusak: string;
+}
+
+export function temaOlustur(koyuMu: boolean, mod: GorunumModu = 'tumu'): Tema {
+  const modBilgi = MOD_BILGILERI[mod];
+  if (koyuMu) {
+    return {
+      koyuMu: true,
+      mod,
+      zemin: '#060709',
+      kart: '#111318',
+      ikincilYuzey: '#181B22',
+      girdiZemin: '#0E1015',
+      sinir: 'rgba(255,255,255,0.09)',
+      metin: '#FFFFFF',
+      ikincilMetin: '#D1D5DB',
+      solukMetin: '#8E929B',
+      placeholder: '#5B606B',
+      overlay: 'rgba(4, 5, 8, 0.58)',
+      camZemin: 'rgba(10, 12, 16, 0.78)',
+      camKenarlik: 'rgba(255, 255, 255, 0.14)',
+      dockPasif: 'rgba(255, 255, 255, 0.68)',
+      dockNoktaPasif: 'rgba(255, 255, 255, 0.40)',
+      monokromButonZemin: '#FFFFFF',
+      monokromButonYazi: '#0B0D12',
+      golgeRenk: '#000000',
+      golgeOpaklik: 0.45,
+      vurgu: modBilgi.anaKoyu,
+      vurguGradient: modBilgi.gradientKoyu,
+      cekirdekIkonRenk: modBilgi.ikonRenkKoyu,
+      vurguYumusak: modBilgi.yumusakKoyu,
+      basari: '#34D399',
+      basariYumusak: 'rgba(52, 211, 153, 0.15)',
+      uyari: '#F59E0B',
+      uyariYumusak: 'rgba(245, 158, 11, 0.16)',
+      hata: '#FF385C',
+      hataYumusak: 'rgba(255, 56, 92, 0.16)',
+    };
+  }
+
+  return {
+    koyuMu: false,
+    mod,
+    zemin: '#FFFFFF',
+    kart: '#FFFFFF',
+    ikincilYuzey: '#F7F7F7',
+    girdiZemin: '#F7F7F7',
+    sinir: '#EBEBEB',
+    metin: '#171A20',
+    ikincilMetin: '#484C54',
+    solukMetin: '#717171',
+    placeholder: '#9CA3AF',
+    overlay: 'rgba(23, 26, 32, 0.34)',
+    camZemin: 'rgba(255, 255, 255, 0.86)',
+    camKenarlik: 'rgba(23, 26, 32, 0.10)',
+    dockPasif: 'rgba(23, 26, 32, 0.58)',
+    dockNoktaPasif: 'rgba(23, 26, 32, 0.32)',
+    monokromButonZemin: '#171A20',
+    monokromButonYazi: '#FFFFFF',
+    golgeRenk: '#000000',
+    golgeOpaklik: 0.06,
+    vurgu: modBilgi.anaAcik,
+    vurguGradient: modBilgi.gradientAcik,
+    cekirdekIkonRenk: modBilgi.ikonRenkAcik,
+    vurguYumusak: modBilgi.yumusakAcik,
+    basari: '#059669',
+    basariYumusak: 'rgba(5, 150, 105, 0.10)',
+    uyari: '#D97706',
+    uyariYumusak: 'rgba(217, 119, 6, 0.11)',
+    hata: '#FF385C',
+    hataYumusak: 'rgba(255, 56, 92, 0.10)',
+  };
+}
+
+export function useUygulamaTemasi(mod: GorunumModu = 'tumu'): Tema {
+  const sistemSemasi = useColorScheme();
+  const koyuMu = sistemSemasi === 'dark';
+  return useMemo(() => temaOlustur(koyuMu, mod), [koyuMu, mod]);
+}
+
+
+============================================================
+DOSYA: mobil\src\types.ts
+============================================================
+export type SekmeAdi = 'gelenler' | 'paneller' | 'ozet' | 'gecmis';
+export type GorunumModu = 'tumu' | 'bireysel' | 'kurumsal';
+export type SapkaKodu = 'ev_aile' | 'is_mesai' | 'gunluk_hayat';
+export type SapkaFiltresi = 'hepsi' | SapkaKodu;
+export type KartYonFiltresi = 'tumu' | 'bekleyen' | 'bana_gelenler' | 'gonderdiklerim';
+export type BagTipi = 'ortak_havuz' | 'yildiz_panel';
+
+export type KartKalibi =
+  | 'bilgi_duyuru'
+  | 'gorev_havuz'
+  | 'onay_mutabakat'
+  | 'tahsilat_odeme'
+  | 'karar_katilim';
+
+export type KartDurumu =
+  | 'taslak'
+  | 'iletilen'
+  | 'goruldu'
+  | 'islemde'
+  | 'teyit_bekliyor'
+  | 'ihtilafli'
+  | 'gecersiz_kilindi'
+  | 'tamamlandi'
+  | 'arsivlendi';
+
+export interface KullaniciKaydi {
+  id: string;
+  auth_user_id: string;
+  telefon_e164: string;
+  ad_soyad: string;
+  sessiz_saat_aktif?: boolean;
+  sessiz_baslangic?: string;
+  sessiz_bitis?: string;
+  hafta_sonu_sessiz?: boolean;
+}
+
+export interface PanelGorunumu {
+  id: string;
+  panel_kodu: string;
+  ad: string;
+  bag_tipi: BagTipi;
+  etiket_basligi?: string | null;
+  varsayilan_iban?: string | null;
+  varsayilan_alici_adi?: string | null;
+  varsayilan_banka_adi?: string | null;
+  sessiz_saat_aktif?: boolean;
+  sessiz_baslangic?: string;
+  sessiz_bitis?: string;
+  rol: string;
+  sapka_etiketi: string;
+}
+
+export interface PanelUyesi {
+  kullanici_id: string;
+  ad_soyad: string;
+  rol: string;
+  sapka_etiketi?: string | null;
+  ben_mi: boolean;
+}
+
+export interface PanelKodOnizleme {
+  panel_kodu: string;
+  ad: string;
+  bag_tipi: BagTipi;
+  etiket_basligi: string | null;
+}
+
+export interface GorulebilirPanelEtiketi {
+  panel_id: string;
+  kullanici_id: string;
+  sapka_etiketi?: string | null;
+  etiket?: string | null;
+  ad_soyad?: string | null;
+}
+
+export interface OrtakPanelKisisi {
+  kullanici_id: string;
+  ad_soyad: string;
+}
+
+export interface KartKaydi {
+  id: string;
+  panel_id: string;
+  gonderen_kullanici_id: string | null;
+  hedef_kullanici_id: string | null;
+  kalip: KartKalibi;
+  durum: KartDurumu;
+  baslik: string;
+  aciklama: string | null;
+  tutar: number | null;
+  para_birimi: string;
+  iban?: string | null;
+  alici_adi?: string | null;
+  banka_adi?: string | null;
+  vade_tarihi?: string | null;
+  odeme_aciklamasi?: string | null;
+  toplu_dagitim_id?: string | null;
+  acil_mi?: boolean;
+  olusturulma_tarihi: string;
+}
+
+export interface TopluTahsilatOzeti {
+  toplu_dagitim_id: string;
+  baslik: string;
+  vade_tarihi: string | null;
+  olusturma_tarihi: string;
+  toplam_kisi: number;
+  tamamlanan_kisi: number;
+  teyit_bekleyen_kisi: number;
+  bekleyen_kisi: number;
+  toplam_tutar: number;
+  tahsil_edilen_tutar: number;
+  para_birimi: string;
+}
+
+export interface PanelDaveti {
+  id: string;
+  panel_id: string;
+  olusturan_id: string;
+  davet_kodu: string;
+  etiket: string | null;
+  bitis_tarihi: string;
+  maks_kullanim: number | null;
+  kullanim_sayisi: number;
+  aktif: boolean;
+  olusturma_tarihi: string;
+}
+
+export interface DavetOnizleme {
+  davet_kodu: string;
+  panel_id: string;
+  panel_adi: string;
+  panel_tipi: BagTipi;
+  etiket: string | null;
+  bitis_tarihi: string;
+  maks_kullanim: number | null;
+  kullanim_sayisi: number;
+  sapka_etiketi_zorunlu: boolean;
+  sapka_etiketi_ornek: string | null;
+  zaten_uye: boolean;
+}
+
+export interface HareketKaydi {
+  id: string;
+  kart_id: string;
+  yapan_kullanici_id: string | null;
+  aksiyon_etiketi: string;
+  aciklama_notu: string | null;
+  karsi_onay_durumu: string;
+  olusturulma_tarihi: string;
+}
+
+export const KALIP_SECENEKLERI: {
+  deger: KartKalibi;
+  etiket: string;
+  kritikMi: boolean;
+}[] = [
+  { deger: 'bilgi_duyuru', etiket: 'Bilgi / Duyuru', kritikMi: false },
+  { deger: 'gorev_havuz', etiket: 'Görev / Havuz', kritikMi: false },
+  { deger: 'onay_mutabakat', etiket: 'Onay / Mutabakat', kritikMi: true },
+  { deger: 'tahsilat_odeme', etiket: 'Tahsilat / Ödeme', kritikMi: true },
+  { deger: 'karar_katilim', etiket: 'Karar / Katılım', kritikMi: false },
+];
+
+export const SAPKA_SECENEKLERI: {
+  deger: SapkaKodu;
+  etiket: string;
+  onEk: string;
+}[] = [
+  { deger: 'ev_aile', etiket: 'Ev / Aile', onEk: 'EV' },
+  { deger: 'is_mesai', etiket: 'İş / Mesai', onEk: 'IS' },
+  { deger: 'gunluk_hayat', etiket: 'Günlük Hayat', onEk: 'GN' },
+];
+
+export const BAG_TIPI_ETIKETLERI: Record<BagTipi, string> = {
+  ortak_havuz: 'Ortak Havuz',
+  yildiz_panel: 'Yıldız Panel',
+};
+
+export const BAG_TIPI_ACIKLAMALARI: Record<BagTipi, string> = {
+  yildiz_panel: 'Yıldız Panel (Üyeler birbirini görmez)',
+  ortak_havuz: 'Ortak Havuz (Herkes birbirini görür)',
+};
+
+export const ETIKET_BASLIGI_CIPLERI: string[] = [
+  'Daire No',
+  'Firma / Müşteri',
+  'Öğrenci Adı',
+  'İsteğe Bağlı',
+];
+
+export const ROL_ETIKETLERI: Record<string, string> = {
+  sahip: 'Sahip',
+  yonetici: 'Yönetici',
+  ortak: 'Ortak',
+  personel: 'Personel',
+  katilimci: 'Katılımcı',
+  uye: 'Üye',
+};
+
+export const SAPKA_ETIKETLERI: Record<string, string> = {
+  ev_aile: 'Ev / Aile',
+  is_mesai: 'İş / Mesai',
+  gunluk_hayat: 'Günlük Hayat',
+};
+
+export const KART_DURUM_ETIKETLERI: Record<KartDurumu, string> = {
+  taslak: 'Taslak',
+  iletilen: 'Bekliyor',
+  goruldu: 'Görüldü',
+  islemde: 'İşlemde',
+  teyit_bekliyor: 'Teyit Bekliyor',
+  ihtilafli: 'İhtilaflı',
+  gecersiz_kilindi: 'Geçersiz',
+  tamamlandi: 'Tamamlandı',
+  arsivlendi: 'Arşivlendi',
+};
+
+export const AKSIYON_ETIKETLERI: Record<string, string> = {
+  kart_olusturuldu: 'Kart Oluşturuldu',
+  teyit_istendi: 'Teyit İstendi',
+  tamamlandi: 'Tamamlandı',
+  duzeltme_kaydi: 'Düzeltme Kaydı',
+};
+
+export type BildirimOlayTipi =
+  | 'yeni_kart'
+  | 'toplu_tahsilat'
+  | 'teyit_istendi'
+  | 'kart_onaylandi';
+
+export interface HedefPushTokenKaydi {
+  kullanici_id: string;
+  expo_push_token: string;
+  platform: string | null;
+  sessiz_saat_engelli: boolean;
+  sessiz_saat_aktif: boolean;
+  sessiz_baslangic: string | null;
+  sessiz_bitis: string | null;
+  hafta_sonu_sessiz: boolean;
+}
+
+export interface BildirimVerisi {
+  kartId?: string | null;
+  panelId?: string | null;
+  acilMi?: boolean;
+  tip?: BildirimOlayTipi;
+}
+
+export type KartEkTipi = 'dekont' | 'foto' | 'belge';
+export type SansurStili = 'mozaik' | 'siyah';
+
+export interface SansurKutusu {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface HazirKartEki {
+  ekTipi: KartEkTipi;
+  bytes: Uint8Array;
+  onizlemeBase64: string;
+  mimeTipi: string;
+  dosyaBoyutu: number;
+  kvkkOnayli: boolean;
+  sansurUygulandi: boolean;
+  saklamaGun: number;
+}
+
+export interface KartEkiKaydi {
+  id: string;
+  kart_id: string;
+  panel_id: string;
+  yukleyen_id: string;
+  yukleyen_ad_soyad?: string | null;
+  ek_tipi: KartEkTipi;
+  dosya_yolu: string;
+  dosya_boyutu: number | null;
+  mime_tipi: string;
+  kvkk_onayli: boolean;
+  sansur_uygulandi: boolean;
+  exif_temizlendi: boolean;
+  saklama_bitis_tarihi: string | null;
+  olusturma_tarihi: string;
+  imzaliUrl?: string | null;
+}
+
+export type PersonalRelationType =
+  | 'spouse'
+  | 'sibling'
+  | 'parent'
+  | 'child'
+  | 'in_law'
+  | 'relative'
+  | 'close_friend';
+
+export type PersonalConnectionStatus = 'pending' | 'accepted' | 'rejected';
+
+export type PrivacyVisibilityMode =
+  | 'full'
+  | 'time_window'
+  | 'restricted'
+  | 'invisible';
+
+export type PrivateCardTemplate =
+  | 'spouse_only'
+  | 'family_plan'
+  | 'custom_group';
+
+export interface PersonalConnectionRow {
+  id: string;
+  requester_id: string;
+  addressee_id: string;
+  relation_type: PersonalRelationType;
+  status: PersonalConnectionStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ConnectionPrivacyControlRow {
+  owner_id: string;
+  target_id: string;
+  visibility_mode: PrivacyVisibilityMode;
+  allowed_start_time: string | null;
+  allowed_end_time: string | null;
+  timezone: string;
+  mute_notifications: boolean;
+  updated_at: string;
+}
+
+export interface PersonalConnectionWithPrivacy {
+  connection: PersonalConnectionRow;
+  otherAuthUserId: string;
+  otherFullName: string;
+  isIncoming: boolean;
+  privacyControl: ConnectionPrivacyControlRow | null;
+}
+
+export interface ConnectionsWithPrivacyResult {
+  accepted: PersonalConnectionWithPrivacy[];
+  incomingPending: PersonalConnectionWithPrivacy[];
+  outgoingPending: PersonalConnectionWithPrivacy[];
+}
+
+export interface PrivateCardRow {
+  id: string;
+  creator_id: string;
+  template: PrivateCardTemplate;
+  title: string;
+  content: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface PrivateCardMemberRow {
+  card_id: string;
+  member_id: string;
+  added_at?: string;
+}
+
+export interface PersonalInviteRow {
+  id: string;
+  creator_id: string;
+  invite_code: string;
+  relation_type: PersonalRelationType;
+  note: string | null;
+  expires_at: string;
+  used_by: string | null;
+  used_at: string | null;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface PersonalInvitePreview {
+  invite_code: string;
+  creator_full_name: string;
+  relation_type: PersonalRelationType;
+  note: string | null;
+  expires_at: string;
+  is_own_invite: boolean;
+}
+
+export interface RedeemPersonalInviteResult {
+  connection_id: string;
+  target_full_name: string;
+  relation_type: PersonalRelationType;
+  status: string;
+}
+
+export interface PrivateCardWithMembers extends PrivateCardRow {
+  members: PrivateCardMemberRow[];
+  creatorFullName?: string;
+}
+
+export type EnrichedConnection = PersonalConnectionWithPrivacy;
+export type VisibilityMode = PrivacyVisibilityMode;
+export type CardTemplate = PrivateCardTemplate;
+
+export const RELATION_LABELS: Record<PersonalRelationType, string> = {
+  spouse: 'Eş',
+  sibling: 'Kardeş',
+  parent: 'Anne / Baba',
+  child: 'Çocuk',
+  in_law: 'Kayın Ailesi',
+  relative: 'Akraba',
+  close_friend: 'Yakın Arkadaş',
+};
+
+export const VISIBILITY_META: Record<
+  PrivacyVisibilityMode,
+  {
+    label: string;
+    description: string;
+    color: string;
+    softColor: string;
+  }
+> = {
+  full: {
+    label: 'Tam Güven',
+    description: 'Dahil olduğun izole kartları kısıtlamasız görür.',
+    color: '#059669',
+    softColor: 'rgba(5, 150, 105, 0.14)',
+  },
+  time_window: {
+    label: 'Saat Pencereli',
+    description: 'Dahil olduğu kartları yalnızca belirlediğin saat aralığında görür.',
+    color: '#3E6AE1',
+    softColor: 'rgba(62, 106, 225, 0.14)',
+  },
+  restricted: {
+    label: 'Kısıtlı Mod',
+    description: 'Bağlantı normal görünür ama dahil olduğu kartları bile göremez.',
+    color: '#D97706',
+    softColor: 'rgba(217, 119, 6, 0.14)',
+  },
+  invisible: {
+    label: 'Görünmez',
+    description: 'Karşı tarafa tamamen kapalı olursun; kartlarını görmez, bildirim iletilmez.',
+    color: '#6B7280',
+    softColor: 'rgba(107, 114, 128, 0.16)',
+  },
+};
+
+export const PRIVATE_CARD_TEMPLATE_META: Record<
+  PrivateCardTemplate,
+  {
+    label: string;
+    description: string;
+  }
+> = {
+  spouse_only: {
+    label: 'Sadece Eş',
+    description:
+      'Çekirdek hane içinde yalnızca onaylı eşine özeldir; diğer aile bireyleri dahil edilmez.',
+  },
+  family_plan: {
+    label: 'Çekirdek Aile',
+    description:
+      'Geniş aile, akraba, kayın ailesi veya yakın arkadaşlar otomatik eklenmez; yalnızca seçtiğin kişiler görür. Eşe özel kartlar ayrıca bağımsız açılabilir.',
+  },
+  custom_group: {
+    label: 'Geniş Aile & Çevre',
+    description:
+      'Akraba, kayın ailesi veya yakın arkadaşlardan yalnızca işaretlediğin kişilere özel izole kart oluşturur.',
+  },
+};
+
+
+============================================================
+DOSYA: mobil\src\types\coreTypes.ts
+============================================================
+export type ContextType = 'individual' | 'business' | 'site';
+export type ContextScaleTier = 'micro' | 'medium' | 'enterprise';
+export type LockStatus = 'draft' | 'pending_approval' | 'locked';
+export type CollectionStatus = 'pending' | 'partial' | 'paid';
+export type CoreRecordKind = 'action' | 'collection' | 'expense' | 'revision';
+export type KvkkTriggerAction = 'first_contact' | 'transaction' | 'payment';
+export type AuditAction =
+  | 'kvkk_accepted'
+  | 'draft_created'
+  | 'record_locked'
+  | 'revision_created'
+  | 'collection_updated'
+  | 'tunnel_read'
+  | 'threshold_updated';
+
+export type RuleCategory = 'sector_threshold' | 'official_fiscal_calendar';
+export type ScheduleRuleType =
+  | 'odometer_km'
+  | 'interval_days'
+  | 'date'
+  | 'tax_official_date';
+export type ScheduleRuleStatus = 'active' | 'due' | 'completed';
+
+export interface CoreScheduleRule {
+  id: string;
+  context_id: string;
+  record_id: string | null;
+  created_by: string;
+  rule_category: RuleCategory;
+  rule_type: ScheduleRuleType;
+  title: string;
+  sector_label: string | null;
+  base_value_numeric: number | null;
+  interval_numeric: number | null;
+  next_threshold_numeric: number | null;
+  target_value: number | null;
+  step_delta: number | null;
+  last_observed_value: number | null;
+  base_date: string | null;
+  interval_days: number | null;
+  next_due_date: string | null;
+  verified_by: string | null;
+  status: ScheduleRuleStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CoreContext {
+  id: string;
+  owner_user_id: string;
+  parent_context_id: string | null;
+  name: string;
+  context_type: ContextType;
+  scale_tier: ContextScaleTier;
+  is_isolated_island: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface KvkkConsent {
+  id: string;
+  user_id: string;
+  context_id: string | null;
+  consent_version: string;
+  trigger_action: KvkkTriggerAction;
+  accepted_at: string;
+}
+
+export interface VoiceDraftItem {
+  label: string;
+  quantity: number;
+  unit_price: number;
+  total: number;
+}
+
+export interface CoreRecord {
+  id: string;
+  context_id: string;
+  created_by: string;
+  record_kind: CoreRecordKind;
+  title: string;
+  description: string | null;
+  amount: number;
+  estimated_cost: number;
+  currency: string;
+  lock_status: LockStatus;
+  collection_status: CollectionStatus;
+  collected_amount: number;
+  parent_record_id: string | null;
+  voice_transcript: string | null;
+  voice_items: VoiceDraftItem[];
+  voice_threshold_amount: number | null;
+  voice_threshold_exceeded: boolean;
+  locked_at: string | null;
+  locked_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  context_id: string;
+  record_id: string | null;
+  actor_user_id: string;
+  action: AuditAction;
+  previous_state: Record<string, unknown> | null;
+  new_state: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface CoreSummary {
+  lockedTotal: number;
+  pendingCollectionTotal: number;
+  collectedTotal: number;
+  estimatedCostTotal: number;
+  estimatedProfitTotal: number;
+  lockedCount: number;
+  draftCount: number;
+}
+
+export interface TunnelConsolidationRow {
+  child_context_id: string;
+  child_name: string;
+  child_type: ContextType;
+  locked_total: number;
+  pending_collection_total: number;
+  collected_total: number;
+  estimated_cost_total: number;
+  estimated_profit_total: number;
+  locked_record_count: number;
+}
+
+export interface StateValidationResult {
+  allowed: boolean;
+  reason?: string;
+}
+
+
+============================================================
+DOSYA: mobil\src\utils\coreStateMachine.ts
+============================================================
+import {
+  CollectionStatus,
+  CoreContext,
+  CoreRecord,
+  CoreSummary,
+  LockStatus,
+  StateValidationResult,
+  VoiceDraftItem,
+} from '../types/coreTypes';
+
+/**
+ * Kilitli kaydın temel iş alanları (tutar, tür, üst kayıt, bağlam) değiştirilemez.
+ */
+export function canMutateRecordCoreFields(record: CoreRecord): StateValidationResult {
+  if (record.lock_status === 'locked') {
+    return {
+      allowed: false,
+      reason:
+        'Kilitli kaydın tutarı, türü veya üst kaydı değiştirilemez. Değişiklik için revizyon kaydı açın.',
+    };
+  }
+  return { allowed: true };
+}
+
+/**
+ * Kilitli kayıt silinemez.
+ */
+export function canDeleteRecord(record: CoreRecord): StateValidationResult {
+  if (record.lock_status === 'locked') {
+    return {
+      allowed: false,
+      reason: 'Kilitli kayıt silinemez; itiraz veya düzeltme için revizyon açın.',
+    };
+  }
+  return { allowed: true };
+}
+
+/**
+ * Taslak veya onay bekleyen kaydın kilitlenebilirliğini doğrular.
+ * Sesli taslaklar doğrudan kilitli başlamaz; kullanıcı onayı + KVKK onayı şarttır.
+ */
+export function validateLockTransition(
+  record: CoreRecord,
+  kvkkAccepted: boolean,
+  targetStatus: LockStatus = 'locked'
+): StateValidationResult {
+  if (!kvkkAccepted) {
+    return {
+      allowed: false,
+      reason: 'İlk işlem veya kilitleme öncesinde tek adımlı KVKK onayı gereklidir.',
+    };
+  }
+
+  if (record.lock_status === 'locked') {
+    return {
+      allowed: false,
+      reason: 'Kayıt zaten kilitli.',
+    };
+  }
+
+  if (targetStatus !== 'locked' && targetStatus !== 'pending_approval') {
+    return {
+      allowed: false,
+      reason: 'Geçersiz hedef kilit durumu.',
+    };
+  }
+
+  if (!record.title || !record.title.trim()) {
+    return {
+      allowed: false,
+      reason: 'Başlığı boş olan bir kayıt kilitlenemez.',
+    };
+  }
+
+  if (record.amount <= 0 || Number.isNaN(record.amount)) {
+    return {
+      allowed: false,
+      reason: 'Tutarı 0 veya altında olan bir kayıt kilitlenemez.',
+    };
+  }
+
+  return { allowed: true };
+}
+
+/**
+ * Kilitli kayıt için revizyon açma kuralını doğrular.
+ */
+export function validateRevisionCreation(
+  parentRecord: CoreRecord,
+  revisionTitle: string,
+  revisionAmount: number
+): StateValidationResult {
+  if (parentRecord.lock_status !== 'locked') {
+    return {
+      allowed: false,
+      reason: 'Yalnızca kilitli (locked) kayıtlar için revizyon kaydı açılabilir.',
+    };
+  }
+
+  if (!revisionTitle.trim()) {
+    return {
+      allowed: false,
+      reason: 'Revizyon başlığı boş bırakılamaz.',
+    };
+  }
+
+  if (revisionAmount <= 0 || Number.isNaN(revisionAmount)) {
+    return {
+      allowed: false,
+      reason: "Revizyon tutarı 0'dan büyük olmalıdır.",
+    };
+  }
+
+  return { allowed: true };
+}
+
+/**
+ * Bir ana kayda bağlı onaylı (locked) revizyon tutarlarının toplamını hesaplar.
+ */
+export function computeApprovedRevisionTotal(
+  parentRecordId: string,
+  records: CoreRecord[]
+): number {
+  return records
+    .filter(
+      (r) =>
+        r.parent_record_id === parentRecordId &&
+        r.record_kind === 'revision' &&
+        r.lock_status === 'locked'
+    )
+    .reduce((sum, r) => sum + Math.max(0, Number(r.amount) || 0), 0);
+}
+
+/**
+ * Tahsilat durumunu iş kilidinden bağımsız olarak doğrular.
+ * Tahsil edilen tutar, kayıt + onaylı revizyon toplamını aşamaz.
+ */
+export function validateCollectionTransition(
+  record: CoreRecord,
+  nextStatus: CollectionStatus,
+  collectedAmount: number,
+  approvedRevisionTotal = 0
+): StateValidationResult {
+  const effectiveTotal =
+    Math.max(0, Number(record.amount) || 0) +
+    Math.max(0, Number(approvedRevisionTotal) || 0);
+
+  if (collectedAmount < 0 || Number.isNaN(collectedAmount)) {
+    return {
+      allowed: false,
+      reason: 'Tahsil edilen tutar sıfırdan küçük olamaz.',
+    };
+  }
+
+  if (collectedAmount > effectiveTotal) {
+    return {
+      allowed: false,
+      reason: 'Tahsil edilen tutar kayıt ve onaylı revizyon toplamını aşamaz.',
+    };
+  }
+
+  if (nextStatus === 'pending' && collectedAmount !== 0) {
+    return {
+      allowed: false,
+      reason: 'Bekleyen (pending) tahsilatta tahsil edilen tutar 0 olmalıdır.',
+    };
+  }
+
+  if (nextStatus === 'partial' && (collectedAmount <= 0 || collectedAmount >= effectiveTotal)) {
+    return {
+      allowed: false,
+      reason: 'Kısmi (partial) tahsilatta tutar 0 ile kayıt + onaylı revizyon toplamı arasında olmalıdır.',
+    };
+  }
+
+  if (nextStatus === 'paid' && collectedAmount !== effectiveTotal) {
+    return {
+      allowed: false,
+      reason: 'Tamamlanan (paid) tahsilatta tutar kayıt + onaylı revizyon toplamına eşit olmalıdır.',
+    };
+  }
+
+  return { allowed: true };
+}
+
+/**
+ * Küçük işletmede (micro) hiyerarşi gizlidir; orta/büyük ve site yapısında görünür.
+ */
+export function shouldShowHierarchy(context: CoreContext | null | undefined): boolean {
+  if (!context) return false;
+  return context.scale_tier !== 'micro';
+}
+
+/**
+ * Üst bağlamın alt adaya yalnızca veri tüneliyle (salt-okunur) erişebildiğini doğrular.
+ */
+export function canReadViaDataTunnel(
+  parentContext: CoreContext,
+  childContext: CoreContext
+): StateValidationResult {
+  if (parentContext.scale_tier === 'micro') {
+    return {
+      allowed: false,
+      reason: 'Küçük (micro) bağlamlarda veri tüneli hiyerarşisi kapalıdır.',
+    };
+  }
+
+  if (childContext.parent_context_id !== parentContext.id) {
+    return {
+      allowed: false,
+      reason: 'Seçilen alt bağlam bu çatı başlığa bağlı değil.',
+    };
+  }
+
+  return { allowed: true };
+}
+
+/**
+ * Sesli giriş kalemlerinden toplam tutarı ve eşik aşımını hesaplar.
+ * Sesli giriş her zaman 'draft' veya 'pending_approval' olarak başlar, asla 'locked' başlamaz.
+ */
+export function evaluateVoiceDraft(
+  items: VoiceDraftItem[],
+  thresholdAmount: number | null
+): {
+  totalAmount: number;
+  thresholdExceeded: boolean;
+  initialLockStatus: Exclude<LockStatus, 'locked'>;
+} {
+  const totalAmount = items.reduce((sum, item) => sum + Math.max(0, Number(item.total) || 0), 0);
+  const thresholdExceeded =
+    thresholdAmount !== null && thresholdAmount >= 0 && totalAmount > thresholdAmount;
+
+  return {
+    totalAmount,
+    thresholdExceeded,
+    initialLockStatus: thresholdExceeded ? 'pending_approval' : 'draft',
+  };
+}
+
+/**
+ * Ana sayfa sade özet metriklerini hesaplar:
+ * Kilitli tutar, bekleyen tahsilat, tahsil edilen ve tahmini maliyet/kâr farkı.
+ */
+export function computeCoreSummary(records: CoreRecord[]): CoreSummary {
+  let lockedTotal = 0;
+  let pendingCollectionTotal = 0;
+  let collectedTotal = 0;
+  let estimatedCostTotal = 0;
+  let lockedCount = 0;
+  let draftCount = 0;
+
+  for (const record of records) {
+    if (record.lock_status === 'locked') {
+      lockedCount += 1;
+      const amount = Number(record.amount) || 0;
+      const collected = Number(record.collected_amount) || 0;
+      const estCost = Number(record.estimated_cost) || 0;
+
+      lockedTotal += amount;
+      collectedTotal += collected;
+      estimatedCostTotal += estCost;
+
+      if (record.collection_status !== 'paid') {
+        pendingCollectionTotal += Math.max(0, amount - collected);
+      }
+    } else {
+      draftCount += 1;
+    }
+  }
+
+  return {
+    lockedTotal,
+    pendingCollectionTotal,
+    collectedTotal,
+    estimatedCostTotal,
+    estimatedProfitTotal: lockedTotal - estimatedCostTotal,
+    lockedCount,
+    draftCount,
+  };
+}
+
+
+============================================================
+DOSYA: mobil\src\utils\helpers.ts
+============================================================
+import * as Linking from 'expo-linking';
+import {
+  HareketKaydi,
+  KALIP_SECENEKLERI,
+  KartKalibi,
+  KartKaydi,
+  KullaniciKaydi,
+  PanelGorunumu,
+  ROL_ETIKETLERI,
+  SAPKA_ETIKETLERI,
+  SAPKA_SECENEKLERI,
+  SapkaKodu,
+} from '../types';
+
+export const telefonToDevEmail = (tel: string) => {
+  const rakamlar = tel.replace(/\D/g, '');
+  return `aksiyon.${rakamlar || '905000000000'}@gmail.com`;
+};
+
+export const rastgelePanelKodu = (sapka: SapkaKodu) => {
+  const onEk = SAPKA_SECENEKLERI.find((s) => s.deger === sapka)?.onEk ?? 'PN';
+  const sayi = Math.floor(1000 + Math.random() * 9000);
+  return `${onEk}-${sayi}`;
+};
+
+export const saatBicimle = (iso?: string) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+};
+
+export const tarihSaatBicimle = (iso?: string) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const tarih = d.toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' });
+  const saat = d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+  return `${tarih} • ${saat}`;
+};
+
+export const tutarBicimle = (tutar: number | null, paraBirimi = 'TRY') => {
+  if (tutar === null || tutar === undefined) return '';
+  const bicimli = Number(tutar).toLocaleString('tr-TR', {
+    minimumFractionDigits: Number.isInteger(tutar) ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
+  return `${bicimli} ${paraBirimi}`;
+};
+
+export const basHarfleriBul = (adSoyad?: string | null) => {
+  if (!adSoyad || !adSoyad.trim()) return 'AK';
+  const parcalar = adSoyad.trim().split(/\s+/).filter(Boolean);
+  if (parcalar.length === 1) {
+    return parcalar[0].slice(0, 2).toLocaleUpperCase('tr-TR');
+  }
+  return (
+    parcalar[0].charAt(0) + parcalar[parcalar.length - 1].charAt(0)
+  ).toLocaleUpperCase('tr-TR');
+};
+
+export const kalipBilgisi = (kalip: KartKalibi) =>
+  KALIP_SECENEKLERI.find((k) => k.deger === kalip) ?? KALIP_SECENEKLERI[0];
+
+export const panelAdiBul = (panelId: string, paneller: PanelGorunumu[]) =>
+  paneller.find((p) => p.id === panelId)?.ad ?? 'Panel';
+
+export const kisiAdiBul = (
+  kisiId: string | null,
+  kullaniciAdlari: Record<string, string>,
+  kullanici: KullaniciKaydi | null
+) => {
+  if (!kisiId) return 'Kullanıcı';
+  if (kullaniciAdlari[kisiId]) return kullaniciAdlari[kisiId];
+  if (kullanici && kisiId === kullanici.id) {
+    return kullanici.ad_soyad || 'Kullanıcı';
+  }
+  return 'Kullanıcı';
+};
+
+export const rolEtiketiBul = (rol?: string | null) => {
+  if (!rol) return 'Katılımcı';
+  return ROL_ETIKETLERI[rol] ?? rol;
+};
+
+export const birimEtiketiTemizle = (etiket?: string | null): string => {
+  if (!etiket) return '';
+  const temiz = etiket.trim();
+  if (!temiz || SAPKA_ETIKETLERI[temiz]) return '';
+  return temiz;
+};
+
+export const sapkaVeyaBirimEtiketiGoster = (etiket?: string | null): string => {
+  if (!etiket) return '';
+  const temiz = etiket.trim();
+  if (!temiz) return '';
+  return SAPKA_ETIKETLERI[temiz] ?? temiz;
+};
+
+export const panelKisiEtiketiBul = (
+  panelId: string,
+  kisiId: string | null | undefined,
+  panelEtiketleri: Record<string, string>
+): string => {
+  if (!panelId || !kisiId) return '';
+  return panelEtiketleri[`${panelId}:${kisiId}`] ?? '';
+};
+
+export const kisiAdiVeEtiketiBul = (
+  panelId: string,
+  kisiId: string | null,
+  kullaniciAdlari: Record<string, string>,
+  panelEtiketleri: Record<string, string>,
+  kullanici: KullaniciKaydi | null
+) => {
+  const ad = kisiAdiBul(kisiId, kullaniciAdlari, kullanici);
+  const etiket = panelKisiEtiketiBul(panelId, kisiId, panelEtiketleri);
+  return etiket ? `${ad} (${etiket})` : ad;
+};
+
+export const karsiTarafOnayiBekleniyorMu = (
+  kart: KartKaydi,
+  kullaniciId: string | undefined,
+  hareketler: HareketKaydi[]
+): boolean => {
+  if (!kullaniciId) return false;
+  if (kart.durum !== 'teyit_bekliyor') return false;
+  if (
+    !kart.gonderen_kullanici_id ||
+    !kart.hedef_kullanici_id ||
+    kart.gonderen_kullanici_id === kart.hedef_kullanici_id
+  ) {
+    return false;
+  }
+  const sonTeyitHareketi = hareketler.find(
+    (h) => h.kart_id === kart.id && h.aksiyon_etiketi === 'teyit_istendi'
+  );
+  return sonTeyitHareketi?.yapan_kullanici_id === kullaniciId;
+};
+
+export const panelYoneticiMi = (rol?: string | null): boolean =>
+  rol === 'sahip' || rol === 'yonetici';
+
+export const ibanTemizle = (iban?: string | null): string =>
+  (iban ?? '').replace(/\s+/g, '').toUpperCase();
+
+export const ibanBicimle = (iban?: string | null): string => {
+  const temiz = ibanTemizle(iban);
+  if (!temiz) return '';
+  return temiz.replace(/(.{4})/g, '$1 ').trim();
+};
+
+export const trIbanGecerliMi = (iban?: string | null): boolean => {
+  const temiz = ibanTemizle(iban);
+  return /^TR\d{24}$/.test(temiz);
+};
+
+export const vadeHizliTarihUret = (
+  secenek: '3_gun' | '7_gun' | 'ay_sonu'
+): string => {
+  const bugun = new Date();
+  let hedef: Date;
+  if (secenek === '3_gun') {
+    hedef = new Date(bugun.getFullYear(), bugun.getMonth(), bugun.getDate() + 3);
+  } else if (secenek === '7_gun') {
+    hedef = new Date(bugun.getFullYear(), bugun.getMonth(), bugun.getDate() + 7);
+  } else {
+    hedef = new Date(bugun.getFullYear(), bugun.getMonth() + 1, 0);
+  }
+  const yil = hedef.getFullYear();
+  const ay = String(hedef.getMonth() + 1).padStart(2, '0');
+  const gun = String(hedef.getDate()).padStart(2, '0');
+  return `${yil}-${ay}-${gun}`;
+};
+
+export const vadeDurumuHesapla = (
+  vadeTarihi?: string | null
+): { etiket: string; geciktiMi: boolean; bugunMu: boolean } | null => {
+  if (!vadeTarihi || !vadeTarihi.trim()) return null;
+  const parca = vadeTarihi.trim().slice(0, 10).split('-');
+  if (parca.length !== 3) return null;
+  const [yil, ay, gun] = parca.map(Number);
+  if (!yil || !ay || !gun) return null;
+
+  const bugun = new Date();
+  const bugunBaslangic = new Date(
+    bugun.getFullYear(),
+    bugun.getMonth(),
+    bugun.getDate()
+  );
+  const vadeBaslangic = new Date(yil, ay - 1, gun);
+  const farkGun = Math.round(
+    (vadeBaslangic.getTime() - bugunBaslangic.getTime()) / (1000 * 60 * 60 * 24)
+  );
+
+  if (farkGun < 0) {
+    return {
+      etiket: `${Math.abs(farkGun)} gün gecikti`,
+      geciktiMi: true,
+      bugunMu: false,
+    };
+  }
+  if (farkGun === 0) {
+    return {
+      etiket: 'Bugün son gün',
+      geciktiMi: false,
+      bugunMu: true,
+    };
+  }
+  return {
+    etiket: `${farkGun} gün kaldı`,
+    geciktiMi: false,
+    bugunMu: false,
+  };
+};
+
+export const tarihKisaBicimle = (tarih?: string | null): string => {
+  if (!tarih || !tarih.trim()) return '';
+  const parca = tarih.trim().slice(0, 10).split('-');
+  if (parca.length === 3) {
+    const [yil, ay, gun] = parca.map(Number);
+    if (yil && ay && gun) {
+      const d = new Date(yil, ay - 1, gun);
+      return d.toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' });
+    }
+  }
+  const d = new Date(tarih);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' });
+};
+
+export const davetLinkiUret = (davetKodu: string): string => {
+  const temiz = davetKodu.trim().toUpperCase();
+  return Linking.createURL(`davet/${temiz}`);
+};
+
+export const kisiselDavetLinkiUret = (davetKodu: string): string => {
+  const temiz = davetKodu.trim().toUpperCase();
+  return Linking.createURL(`kisi-davet/${temiz}`);
+};
+
+export const davetKoduAyristir = (hamGirdi?: string | null): string => {
+  if (!hamGirdi) return '';
+  const temiz = hamGirdi.trim();
+  if (!temiz) return '';
+
+  const yolEslesme = temiz.match(/\/(?:kisi-)?davet\/([^/?#\s]+)/i);
+  if (yolEslesme?.[1]) {
+    try {
+      return decodeURIComponent(yolEslesme[1]).trim().toUpperCase();
+    } catch {
+      return yolEslesme[1].trim().toUpperCase();
+    }
+  }
+
+  try {
+    const parsed = Linking.parse(temiz);
+    const paramKod = parsed.queryParams?.kod ?? parsed.queryParams?.code;
+    if (typeof paramKod === 'string' && paramKod.trim()) {
+      return paramKod.trim().toUpperCase();
+    }
+    if (parsed.path) {
+      const parcalar = parsed.path.split('/').filter(Boolean);
+      const davetIdx = parcalar.findIndex((p) => {
+        const alt = p.toLowerCase();
+        return alt === 'davet' || alt === 'kisi-davet';
+      });
+      if (davetIdx >= 0 && parcalar[davetIdx + 1]) {
+        return parcalar[davetIdx + 1].trim().toUpperCase();
+      }
+    }
+  } catch {
+    // Düz metin olarak devam et
+  }
+
+  return temiz.toUpperCase();
+};
+
+export const sureliDavetKoduMu = (kod?: string | null): boolean =>
+  /^DVT-[A-Z0-9]{4,12}$/.test((kod ?? '').trim().toUpperCase());
+
+export const kisiselDavetKoduMu = (kod?: string | null): boolean =>
+  /^KIS-[A-Z0-9]{6,12}$/.test((kod ?? '').trim().toUpperCase());
+
+export const davetKalanSureBicimle = (
+  bitisTarihi?: string | null
+): { etiket: string; dolduMu: boolean } => {
+  if (!bitisTarihi) return { etiket: 'Süresi doldu', dolduMu: true };
+  const bitisMs = new Date(bitisTarihi).getTime();
+  if (Number.isNaN(bitisMs)) return { etiket: 'Süresi doldu', dolduMu: true };
+
+  const farkMs = bitisMs - Date.now();
+  if (farkMs <= 0) {
+    return { etiket: 'Süresi doldu', dolduMu: true };
+  }
+
+  const toplamDk = Math.ceil(farkMs / 60000);
+  if (toplamDk < 60) {
+    return { etiket: `${Math.max(1, toplamDk)} dk kaldı`, dolduMu: false };
+  }
+
+  const toplamSaat = Math.floor(farkMs / 3600000);
+  if (toplamSaat < 24) {
+    return { etiket: `${toplamSaat} sa kaldı`, dolduMu: false };
+  }
+
+  const toplamGun = Math.ceil(farkMs / 86400000);
+  return { etiket: `${toplamGun} gün kaldı`, dolduMu: false };
+};
+
+export interface SessizSaatSablonu {
+  etiket: string;
+  baslangic: string;
+  bitis: string;
+}
+
+export const SESSIZ_SAAT_SABLONLARI: SessizSaatSablonu[] = [
+  { etiket: 'Gece', baslangic: '22:00', bitis: '08:00' },
+  { etiket: 'Geniş', baslangic: '21:00', bitis: '09:00' },
+  { etiket: 'Mesai Dışı', baslangic: '19:00', bitis: '08:30' },
+];
+
+export const saatMetniFormatla = (saat?: string | null): string => {
+  if (!saat) return '22:00';
+  const eslesme = saat.trim().match(/^(\d{1,2}):(\d{2})/);
+  if (!eslesme) return saat.trim().slice(0, 5) || '22:00';
+  const s = eslesme[1].padStart(2, '0');
+  const d = eslesme[2].padStart(2, '0');
+  return `${s}:${d}`;
+};
+
+export const saatFormatGecerliMi = (saat: string): boolean =>
+  /^([01]\d|2[0-3]):[0-5]\d$/.test(saat.trim());
+
+const saatDakikayaCevir = (saat?: string | null): number | null => {
+  if (!saat) return null;
+  const eslesme = saat.trim().match(/^(\d{1,2}):(\d{2})/);
+  if (!eslesme) return null;
+  const s = Number(eslesme[1]);
+  const d = Number(eslesme[2]);
+  if (Number.isNaN(s) || Number.isNaN(d) || s < 0 || s > 23 || d < 0 || d > 59) {
+    return null;
+  }
+  return s * 60 + d;
+};
+
+export const sessizSaatteMi = (
+  aktif?: boolean,
+  baslangic?: string | null,
+  bitis?: string | null,
+  haftaSonuSessiz?: boolean,
+  tarih: Date = new Date()
+): boolean => {
+  if (!aktif) return false;
+
+  if (haftaSonuSessiz) {
+    const gun = tarih.getDay();
+    if (gun === 0 || gun === 6) return true;
+  }
+
+  const baslangicDk = saatDakikayaCevir(baslangic ?? '22:00');
+  const bitisDk = saatDakikayaCevir(bitis ?? '08:00');
+  if (baslangicDk === null || bitisDk === null || baslangicDk === bitisDk) {
+    return false;
+  }
+
+  const simdiDk = tarih.getHours() * 60 + tarih.getMinutes();
+
+  if (baslangicDk < bitisDk) {
+    return simdiDk >= baslangicDk && simdiDk < bitisDk;
+  }
+  return simdiDk >= baslangicDk || simdiDk < bitisDk;
+};
+
+
+============================================================
+DOSYA: mobil\src\utils\kvkkGorsel.ts
+============================================================
+import { Buffer } from 'buffer';
+import * as ImageManipulator from 'expo-image-manipulator';
+import * as ImagePicker from 'expo-image-picker';
+import * as jpeg from 'jpeg-js';
+import { Image } from 'react-native';
+import { SansurKutusu, SansurStili } from '../types';
+
+export interface HazirlananGorsel {
+  uri: string;
+  base64: string;
+  width: number;
+  height: number;
+}
+
+export interface SansurluGorselSonucu {
+  bytes: Uint8Array;
+  base64: string;
+  dosyaBoyutu: number;
+}
+
+function gorselBoyutunuAl(uri: string): Promise<{ width: number; height: number } | null> {
+  return new Promise((resolve) => {
+    Image.getSize(
+      uri,
+      (width, height) => resolve({ width, height }),
+      () => resolve(null)
+    );
+  });
+}
+
+/**
+ * Görseli en fazla 1080px genişliğe indirir ve JPEG olarak yeniden üretir.
+ * Bu işlem cihaz içi EXIF / GPS konum ve kamera meta verilerini otomatik olarak temizler.
+ */
+export async function gorselHazirlaVeExifTemizle(uri: string): Promise<HazirlananGorsel> {
+  const boyut = await gorselBoyutunuAl(uri);
+  const islemler: ImageManipulator.Action[] =
+    !boyut || boyut.width > 1080 ? [{ resize: { width: 1080 } }] : [];
+
+  const sonuc = await ImageManipulator.manipulateAsync(uri, islemler, {
+    compress: 0.82,
+    format: ImageManipulator.SaveFormat.JPEG,
+    base64: true,
+  });
+
+  if (!sonuc.base64) {
+    throw new Error('Görsel base64 verisi üretilemedi.');
+  }
+
+  return {
+    uri: sonuc.uri,
+    base64: sonuc.base64,
+    width: sonuc.width,
+    height: sonuc.height,
+  };
+}
+
+function sinirla(deger: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, deger));
+}
+
+/**
+ * Normalize (0..1) kutu koordinatlarına göre JPEG piksellerini cihaz içinde kalıcı olarak sansürler.
+ * 'mozaik': ~18x18 piksel blok ortalamasıyla geri döndürülemez mozaik uygular.
+ * 'siyah': Mat koyu (#111111) bant ile kapatır.
+ */
+export function kaliciSansurUygula(
+  base64Jpeg: string,
+  kutular: SansurKutusu[],
+  stil: SansurStili
+): SansurluGorselSonucu {
+  const hamBuffer = Buffer.from(base64Jpeg, 'base64');
+
+  if (!kutular || kutular.length === 0) {
+    const bytes = new Uint8Array(hamBuffer);
+    return {
+      bytes,
+      base64: base64Jpeg,
+      dosyaBoyutu: bytes.byteLength,
+    };
+  }
+
+  const cozulmus = jpeg.decode(hamBuffer, { useTArray: true });
+  const { width, height, data } = cozulmus;
+  const blokBoyutu = 18;
+
+  for (const kutu of kutular) {
+    const x0 = sinirla(Math.floor(kutu.x * width), 0, width - 1);
+    const y0 = sinirla(Math.floor(kutu.y * height), 0, height - 1);
+    const x1 = sinirla(Math.ceil((kutu.x + kutu.width) * width), x0 + 1, width);
+    const y1 = sinirla(Math.ceil((kutu.y + kutu.height) * height), y0 + 1, height);
+
+    if (stil === 'siyah') {
+      for (let y = y0; y < y1; y += 1) {
+        for (let x = x0; x < x1; x += 1) {
+          const idx = (y * width + x) * 4;
+          data[idx] = 17;
+          data[idx + 1] = 17;
+          data[idx + 2] = 17;
+          data[idx + 3] = 255;
+        }
+      }
+    } else {
+      for (let by = y0; by < y1; by += blokBoyutu) {
+        const bySon = Math.min(by + blokBoyutu, y1);
+        for (let bx = x0; bx < x1; bx += blokBoyutu) {
+          const bxSon = Math.min(bx + blokBoyutu, x1);
+          let toplamR = 0;
+          let toplamG = 0;
+          let toplamB = 0;
+          let adet = 0;
+
+          for (let y = by; y < bySon; y += 1) {
+            for (let x = bx; x < bxSon; x += 1) {
+              const idx = (y * width + x) * 4;
+              toplamR += data[idx];
+              toplamG += data[idx + 1];
+              toplamB += data[idx + 2];
+              adet += 1;
+            }
+          }
+
+          if (adet === 0) continue;
+          const ortR = Math.round(toplamR / adet);
+          const ortG = Math.round(toplamG / adet);
+          const ortB = Math.round(toplamB / adet);
+
+          for (let y = by; y < bySon; y += 1) {
+            for (let x = bx; x < bxSon; x += 1) {
+              const idx = (y * width + x) * 4;
+              data[idx] = ortR;
+              data[idx + 1] = ortG;
+              data[idx + 2] = ortB;
+              data[idx + 3] = 255;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const kodlanmis = jpeg.encode({ data, width, height }, 84);
+  const sonucBuffer = Buffer.from(kodlanmis.data);
+  const bytes = new Uint8Array(sonucBuffer);
+
+  return {
+    bytes,
+    base64: sonucBuffer.toString('base64'),
+    dosyaBoyutu: bytes.byteLength,
+  };
+}
+
+/** Kamera veya galeriden görsel seçer, 1080px'e indirip EXIF bilgisini otomatik temizler. */
+export async function kameraVeyaGaleridenGorselSec(
+  kaynak: 'kamera' | 'galeri'
+): Promise<HazirlananGorsel | null> {
+  if (kaynak === 'kamera') {
+    const izin = await ImagePicker.requestCameraPermissionsAsync();
+    if (izin.status !== 'granted') {
+      throw new Error('Fotoğraf çekmek için kamera izni gereklidir.');
+    }
+    const sonuc = await ImagePicker.launchCameraAsync({
+      mediaTypes: ['images'],
+      quality: 0.9,
+      exif: false,
+    });
+    if (sonuc.canceled || !sonuc.assets?.[0]?.uri) return null;
+    return gorselHazirlaVeExifTemizle(sonuc.assets[0].uri);
+  }
+
+  const izin = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if (izin.status !== 'granted') {
+    throw new Error('Görsel seçmek için galeri izni gereklidir.');
+  }
+  const sonuc = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images'],
+    quality: 0.9,
+    exif: false,
+  });
+  if (sonuc.canceled || !sonuc.assets?.[0]?.uri) return null;
+  return gorselHazirlaVeExifTemizle(sonuc.assets[0].uri);
+}
+
+
+============================================================
+DOSYA: mobil\tsconfig.json
+============================================================
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true
+  }
+}
+
+
+============================================================
+DOSYA: ortak\PROJE_DURUMU.md
+============================================================
+# Aksiyon Ağı — Proje Durumu ve Hafıza Özeti
+
+## 1. Proje Özeti ve Değişmez Kurallar
+- **Tek Telefon = Tek Kimlik:** Bireysel ve kurumsal hesap ayrımı yoktur; tek telefon numarasıyla tüm panellerde yer alınır (SMS bağlanana kadar geliştirme akışında `telefonToDevEmail` + 6 haneli kod kullanılır, bu akış bozulmaz).
+- **Sıfır Sohbet & Aksiyon Kartı Mimarisi:** Serbest sohbet yoktur; tüm iletişim 5 evrensel kalıptaki (`bilgi_duyuru`, `gorev_havuz`, `onay_mutabakat`, `tahsilat_odeme`, `karar_katilim`) yapılandırılmış **Aksiyon Kartları** ile yürür.
+- **Kayıt Disiplini:** Geri al/silme yerine **Düzeltme Kaydı** açılır; kritik kartlarda (`onay_mutabakat`, `tahsilat_odeme`) iki adımlı **Karşılıklı Teyit Kilidi** çalışır.
+- **Arayüz, Tema ve Görünüm Modu:** Tamamen sade Türkçe etiketler, `useColorScheme()` ile sistem temasına duyarlı Airbnb × Tesla monokrom açık-koyu paleti (`#FFFFFF` / `#060709` zemin, `#FFFFFF` / `#111318` kart), monokrom hap aksiyon butonları ve `expo-blur` (`BlurTargetView` + `blurMethod="dimezisBlurView"`) + `expo-linear-gradient` + `expo-haptics` destekli cam yüzeyler kullanılır. `gorunumModu` (`tumu`: Titanyum `#FFFFFF`/`#171A20`, `bireysel`: Mercan `#FF385C`, `kurumsal`: Safir `#3E6AE1`) çekirdek geometri ve göstergeleri yönetir.
+- **Mimari ve Güvenlik Sınırı:** Giriş noktası `mobil/index.ts` -> `mobil/App.tsx` + `mobil/src/` modülleridir (**Expo Router / `src/app/` kullanılmaz**). `.env` ve `mobil/.env` dosyaları asla okunmaz, değiştirilmez ve Git'e eklenmez.
+
+## 2. Aktif Veritabanı Tabloları ve Supabase RPC'leri
+- **Tablolar (`public`):**
+  - `kullanicilar`: `id`, `auth_user_id`, `telefon_e164`, `ad_soyad`, `aktif_mi`, `sessiz_saat_aktif`, `sessiz_baslangic`, `sessiz_bitis`, `hafta_sonu_sessiz`
+  - `paneller`: `id`, `panel_kodu`, `ad`, `bag_tipi` (`yildiz_panel` | `ortak_havuz`), `etiket_basligi`, `varsayilan_iban`, `varsayilan_alici_adi`, `varsayilan_banka_adi`, `sessiz_saat_aktif`, `sessiz_baslangic`, `sessiz_bitis`, `gorunurluk`, `dogrulanmis_mi`, `aktif_mi`, `olusturan_kullanici_id`, `olusturulma_tarihi`
+  - `panel_uyelikleri`: `panel_id`, `kullanici_id`, `rol`, `sapka_etiketi` (birim/şapka etiketi: örn. `Daire 14`, `Firma Adı` veya şapka kodu), `ayrilma_tarihi` ve yetki bayrakları
+  - `kartlar`: `id`, `panel_id`, `gonderen_kullanici_id`, `hedef_kullanici_id`, `kalip`, `durum`, `bildirim_kademesi`, `acil_mi`, `baslik`, `aciklama`, `tutar`, `para_birimi`, `iban`, `alici_adi`, `banka_adi`, `vade_tarihi`, `odeme_aciklamasi`, `toplu_dagitim_id`, `kapanis_tarihi`, `guncellenme_tarihi`, `olusturulma_tarihi`
+  - `kayit_hareketleri`: `id`, `kart_id`, `yapan_kullanici_id`, `kanal`, `aksiyon_etiketi` (`kart_olusturuldu` | `teyit_istendi` | `tamamlandi` | `duzeltme_kaydi`), `aciklama_notu`, `onay_gerektirir_mi`, `karsi_onay_durumu`, `onaylayan_kullanici_id`, `onay_tarihi`, `olusturulma_tarihi`
+  - `panel_davetleri`: `id`, `panel_id`, `olusturan_id`, `davet_kodu`, `etiket`, `bitis_tarihi`, `maks_kullanim`, `kullanim_sayisi`, `aktif`, `olusturma_tarihi`
+  - `kullanici_push_tokenlari`: `id`, `kullanici_id`, `expo_push_token`, `platform`, `cihaz_etiketi`, `aktif`, `guncellenme_tarihi`
+  - `kart_ekleri`: `id`, `kart_id`, `panel_id`, `yukleyen_id`, `ek_tipi` (`dekont` | `foto` | `belge`), `dosya_yolu`, `dosya_boyutu`, `mime_tipi`, `kvkk_onayli`, `sansur_uygulandi`, `exif_temizlendi`, `saklama_bitis_tarihi`, `olusturma_tarihi` (gizli `kart-ekleri` Storage bucket'ı)
+  - `personal_connections`, `connection_privacy_controls`, `private_cards`, `private_card_members`, `personal_invites` (Bireysel Mahremiyet ve İzole Kartlar — `auth.users(id)` / `kullanicilar.auth_user_id` bağlı)
+  - `contexts`, `kvkk_consents`, `core_records`, `audit_logs`, `core_schedule_rules` (Çekirdek Modül: tek adımlı KVKK onayı, kilitli kayıt + `parent_record_id` revizyonu, tahsilat ayrımı, sesli taslak eşiği, `micro` gizlemeli "Adalar + Tek Çatı Başlık / Veri Tüneli" hiyerarşisi ve sektörel dinamik eşik / doğrulanmış mali takvim)
+- **Supabase RPC Fonksiyonları:**
+  - `panel_kod_onizle({ p_panel_kodu })`: Davet koduna göre panelin adını, bağ tipini (`yildiz_panel` / `ortak_havuz`) ve `etiket_basligi` bilgisini önizler.
+  - `koda_gore_panele_katil({ p_panel_kodu, p_sapka_etiketi })`: Davet kodu ve dinamik birim/şapka etiketi ile panele katılım sağlar.
+  - `panel_uyelerini_getir({ p_panel_id })`: Seçili panelin görünür aktif üyelerini `{ kullanici_id, ad_soyad, rol, sapka_etiketi, ben_mi }` olarak döndürür (Yıldız Panelde katılımcı diğer üyeleri görmez).
+  - `gorulebilir_panel_etiketleri()`: Kullanıcının görmeye yetkili olduğu `{ panel_id, kullanici_id, sapka_etiketi }` etiket haritasını döndürür.
+  - `ortak_panel_kisilerini_getir()`: Kullanıcının görünür panellerdeki kişi adlarını `{ kullanici_id, ad_soyad }` olarak döndürür.
+  - `panel_tahsilat_bilgisi_guncelle({ p_panel_id, p_iban, p_alici_adi, p_banka_adi })`: Panel sahibi/yöneticisinin varsayılan IBAN, alıcı ve banka bilgisini günceller.
+  - `toplu_tahsilat_karti_olustur(...)`: Seçili aktif panel üyelerine ortak `toplu_dagitim_id` ve otomatik `<etiket> - <başlık>` ödeme açıklamasıyla toplu `tahsilat_odeme` kartı yayınlar.
+  - `panel_tahsilat_ozeti_getir({ p_panel_id })`: Yönetici/sahip için paneldeki toplu tahsilat gruplarının kişi ve tutar özetini döndürür.
+  - `sureli_davet_olustur({ p_panel_id, p_sure_dakika, p_maks_kullanim, p_etiket })`: Yönetici/sahip için benzersiz `DVT-` kodlu süreli davet oluşturur.
+  - `panel_davetlerini_listele({ p_panel_id })`: Panelin geçmiş ve aktif davetlerini listeler.
+  - `sureli_davet_iptal_et({ p_davet_id })`: Süreli daveti iptal eder (`aktif = false`).
+  - `davet_onizleme_getir({ p_davet_kodu })`: Davet koduna göre güvenli panel özeti ve kalan süre bilgisini döndürür.
+  - `sureli_davet_ile_katil({ p_davet_kodu, p_sapka_etiketi })`: `FOR UPDATE` kilidiyle süreli davet üzerinden idempotent panel katılımı sağlar.
+  - `kullanici_sessiz_saat_guncelle({ p_aktif, p_baslangic, p_bitis, p_hafta_sonu })`: Giriş yapan kullanıcının kişisel sessiz saat ve hafta sonu kuralını günceller.
+  - `panel_sessiz_saat_guncelle({ p_panel_id, p_aktif, p_baslangic, p_bitis })`: Panel sahibi/yöneticisi için panel bazlı sessiz saat kuralını günceller.
+  - `push_token_kaydet({ p_expo_push_token, p_platform, p_cihaz_etiketi })`: Giriş yapan kullanıcının Expo push token'ını kaydeder/günceller ve aktif eder.
+  - `push_token_sil({ p_expo_push_token })`: Çıkışta veya devre dışı bırakmada kullanıcının push token'ını pasife çeker.
+  - `hedef_push_tokenlarini_getir({ p_hedef_kullanici_idleri, p_panel_id, p_acil_mi })`: Hedef alıcıların aktif tokenlarını ve sessiz saat engel durumunu (`sessiz_saat_engelli`) döndürür.
+  - `kart_eki_kaydet(...)`: KVKK onayını doğrulayarak kart ekini saklama bitiş tarihiyle kaydeder.
+  - `kart_eklerini_listele({ p_kart_id })`: Yıldız Panel mahremiyetiyle yalnızca karta yetkili kullanıcılara ekleri listeler.
+  - `kart_eki_sil({ p_ek_id })`: Yükleyen veya panel sahibi/yöneticisi için eki kalıcı siler ve `dosya_yolu` döndürür.
+  - `create_isolated_card({ p_template, p_title, p_content, p_target_member_ids })`: Bireysel mahremiyet için izole kart (`spouse_only` / `family_plan` / `custom_group`) oluşturur.
+  - `get_connected_user_names({ p_auth_user_ids })`: Bireysel bağlantılardaki kullanıcı adlarını `SECURITY DEFINER` üzerinden güvenli döndürür.
+  - `create_personal_invite({ p_relation_type, p_expires_minutes, p_note })`, `list_my_personal_invites()`, `revoke_personal_invite({ p_invite_id })`, `preview_personal_invite({ p_invite_code })`, `redeem_personal_invite({ p_invite_code })`: Süreli kişisel davet oluşturma, listeleme, iptal etme, önizleme ve kullanma RPC'leri.
+  - `kvkk_onay_isle`, `cekirdek_kayit_kilitle`, `cekirdek_revizyon_olustur`, `cekirdek_tahsilat_guncelle`, `veri_tuneli_konsolidasyon_getir`, `cekirdek_esik_guncelle`: Çekirdek modül tek adımlı KVKK, kilitleme/audit, kilitli kayda revizyon, tahsilat ayrımı, salt-okunur veri tüneli konsolidasyon ve sektörel eşik / mali takvim güncelleme RPC'leri.
+
+## 3. Tamamlanan Özellikler (Canlıda Çalışanlar)
+- Canlı Supabase Auth oturumu, otomatik `kullanicilar` profil eşlemesi ve ilk giriş başlangıç panelleri/kartları.
+- **Yıldız Panel ve Birim/Şapka Etiketi Mahremiyeti:** Varsayılan `yildiz_panel` veya `ortak_havuz` modunda `etiket_basligi` tanımlayarak panel oluşturma; `panel_kod_onizle` ile davet kodu önizleme ve dinamik etiketle katılma; panel bazlı üye listesi modalı ve mahremiyet şeritleri.
+- Panel üyesi seçerek (`panel_uyelerini_getir`, `Ad Soyad • Etiket`) kişiye hedefli canlı aksiyon kartı oluşturma.
+- **Modern Ürün Arayüzü ve Bireysel/Kurumsal Çekirdek (`AltMenuDock`):** Ekran altında `BlurView` + `LinearGradient` perdeli yüzen oval kapsül menü ve yay (`Animated.spring`) + dokunsal titreşim (`Haptics`) efektli squircle mod çekirdeği (`Tümü`, `Bireysel`, `Kurumsal`, 3 noktalı mod göstergesi).
+- **Sade Akış ve Bottom Sheet Modallar (`KartlarSekmesi` + `KartDetayModali` + `BottomSheetKapsayici`):** Baş harfli avatar/hesap penceresi, yatay kaydırılabilir filtre çipleri, yumuşak ikon kapsüllü kartlar ve alt kenara sıfır oturan `BlurView` karartmalı bottom sheet modallar.
+- Kritik kartlarda iki kişilik **Karşılıklı Teyit Kilidi** (`teyit_istendi` başlatan kişinin kendi onayını tamamlayamaması, karşı taraf onayı beklemesi) ve tamamlanan kartlarda **Düzeltme Kaydı** açma.
+- **Toplu / Bireysel Tahsilat ve IBAN Kartları:** Panel sahibi/yöneticisi için varsayılan IBAN/alıcı/banka tanımlama ve toplu tahsilat takip özeti (`PanelIbanModali`), tekli veya çoklu üye seçimi + vade çipleriyle toplu tahsilat dağıtımı (`YeniKartModali`), kart akışında vade uyarı rozeti (`KartlarSekmesi`) ve `expo-clipboard` + `expo-haptics` ile tek dokunuşla IBAN/Alıcı/Açıklama kopyalama (`KartDetayModali`).
+- **Süreli QR Kod ve Link Davetleri:** `expo-camera` (`CameraView`), `react-native-qrcode-svg`, `react-native-svg` ve `expo-linking` (`aksiyonagi://davet/<KOD>`) ile yönetici QR/davet üretimi (`PanelDavetModali`), tam ekran kamera QR tarayıcısı (`QrTarayiciModali`), süreli davet önizlemeli katılım (`KodaGoreKatilModali`) ve deep link yakalama (`App.tsx`).
+- **Sessiz Saatler (Quiet Hours) ve Acil Durum Önceliği:** Hesap Modalı içinde kişisel sessiz saat/hafta sonu yönetimi (`App.tsx`), sahip/yönetici için panel bazlı sessiz saat yönetimi (`PanelSessizSaatModali` + `PanellerSekmesi`), `YeniKartModali` içinde `Acil Durum (Sessiz Saati Del)` seçeneği ve `KartlarSekmesi` üzerinde acil kart önceliklendirmesi + sessiz saat cam bandı koruması.
+- **Canlı Push Bildirimleri (`expo-notifications`):** `kullanici_push_tokenlari` tablosu ve `SECURITY DEFINER` token/hedef RPC'leri, Android `acil-kanal-v3` / `genel-kanal-v3` kanalları, sessiz saat filtreli Expo Push API gönderimi + yerel bildirim fallback'i (`bildirimServisi.ts`), oturum açılış/çıkış token yönetimi ve bildirime dokununca ilgili kart detayını açma (`App.tsx`).
+- **KVKK Korumalı Dekont & Fotoğraf Ekleri:** `expo-image-picker`, `expo-image-manipulator`, `jpeg-js` ve `buffer` ile cihaz içi EXIF/GPS temizliği ve kalıcı piksel mozaik/siyah bant sansürleme (`kvkkGorsel.ts`, `KvkkGorselModali.tsx`); gizli `kart-ekleri` Storage bucket'ı ve imzalı URL önizleme + kalıcı silme (`YeniKartModali.tsx`, `KartDetayModali.tsx`).
+- **Bireysel Mahremiyet ve İzole Kartlar:** `gorunumModu === 'bireysel'` altında `+ İzole Kart` ve `Çember & Gizlilik` aksiyonları (`KartlarSekmesi.tsx`, `App.tsx`); tek taraflı görünürlük modları (`PrivacyControlModal.tsx`), bağlantılar/davetler (`PersonalConnectionsPanel.tsx`), süreli tek kullanımlık kişisel davet QR/link/kod oluşturma ve kullanma (`PersonalInviteModal.tsx`, `kisi-davet/<KOD>` deep link) ve `spouse_only` kilitli / çoklu seçimli akıllı şablonlu kart oluşturma (`CreateIsolatedCardModal.tsx`).
+- Hesap değişiminde / çıkışta tüm panel, üye, etiket haritası, görünüm modu, filtre ve modal durumlarının temizlenmesi.
+
+## 4. Klasör ve Modül Yapısı
+- `ortak/sistem_anayasasi.md`: Sistemin tam ürün ve güvenlik anayasası.
+- `ortak/PROJE_DURUMU.md`: Güncel teknik özet ve hızlı bağlam hafızası.
+- `supabase/05_tahsilat_iban_ve_toplu_dagitim.sql`: Paneller ve kartlar için IBAN/vade/toplu dağıtım sütunları ve 3 `SECURITY DEFINER` RPC fonksiyonu.
+- `supabase/06_sureli_qr_ve_link_davetleri.sql`: `panel_davetleri` tablosu, RLS ve 5 `SECURITY DEFINER` davet RPC fonksiyonu.
+- `supabase/07_sessiz_saatler_ve_acil_oncelik.sql`: `kullanicilar`, `paneller`, `kartlar` sessiz saat / `acil_mi` sütunları ve 2 `SECURITY DEFINER` sessiz saat RPC fonksiyonu.
+- `supabase/08_canli_push_bildirimleri.sql`: `kullanici_push_tokenlari` tablosu, RLS politikaları ve 3 `SECURITY DEFINER` push bildirim RPC fonksiyonu.
+- `supabase/09_ekler_ve_kvkk_gizlilik.sql`: `kart_ekleri` tablosu, `paneller` KVKK saklama sütunları, gizli `kart-ekleri` Storage bucket'ı, RLS politikaları ve 3 `SECURITY DEFINER` ek RPC fonksiyonu.
+- `supabase/11_kisisel_davetler_ve_isim_rpc.sql`: `set_updated_at_timestamp` trigger'ları, `get_connected_user_names`, `personal_invites` tablosu + RLS ve 5 kişisel davet RPC'si.
+- `supabase/12_cekirdek_modul_ve_hiyerarsi.sql`: `contexts`, `kvkk_consents`, `core_records`, `audit_logs` tabloları, immutability/append-only trigger'ları, RLS ve 5 `SECURITY DEFINER` RPC.
+- `supabase/13_sektorel_esik_ve_mali_takvim.sql`: `core_schedule_rules` tablosu, RLS politikaları ve `cekirdek_esik_guncelle` `SECURITY DEFINER` RPC'si.
+- `mobil/src/types/coreTypes.ts`: Çekirdek modül tipleri (`CoreContext`, `CoreRecord`, `CoreSummary`, `AuditLogEntry`, `KvkkConsent`, `TunnelConsolidationRow`).
+- `mobil/src/utils/coreStateMachine.ts`: Kilit/revizyon/tahsilat/sesli taslak ve `micro` hiyerarşi gizleme durum geçiş kontrolleri.
+- `mobil/src/services/coreModuleService.ts`: Çekirdek modül Supabase servis ve RPC katmanı.
+- `mobil/src/components/CoreModuleScreen.tsx`: Tek adımlı KVKK, 4 rakamlı özet, sesli taslak tek ekran onayı, revizyon/tahsilat aksiyonları ve salt-okunur veri tüneli arayüzü.
+- `mobil/App.tsx`: Oturum, görünüm modu (`tumu`/`bireysel`/`kurumsal`), minimalist üst bar ve veri koordinasyonu.
+- `mobil/src/supabase.ts`: AsyncStorage destekli Supabase istemcisi.
+- `mobil/src/theme.ts`: `useColorScheme()` tabanlı açık/koyu tema tokenları, mod ve kart kalıbı renk/ikon tanımları.
+- `mobil/src/types.ts`: Ortak TypeScript tipleri, arayüzler ve kalıp/şapka/bağ tipi/durum sabitleri.
+- `mobil/src/styles.ts`: `createStyles(tema)` ile çalışan dinamik açık/koyu `StyleSheet` fabrikası.
+- `mobil/src/utils/helpers.ts`: Saf yardımcı fonksiyonlar (`telefonToDevEmail`, etiket/rol/tutar/tarih/baş harf biçimleme, karşılıklı teyit kontrolü).
+- `mobil/src/utils/kvkkGorsel.ts`: `expo-image-picker`, `expo-image-manipulator`, `jpeg-js` ve `buffer` ile cihaz içi EXIF temizleme ve kalıcı piksel sansürleme yardımcıları.
+- `mobil/src/services/veriServisi.ts`: Supabase Auth, tablo sorguları, RPC çağrıları ve başlangıç verisi işlemleri.
+- `mobil/src/services/bildirimServisi.ts`: `expo-notifications` izin/token yönetimi, Android kanalları, sessiz saat kontrolü ve Expo Push API + yerel bildirim servisi.
+- `mobil/src/services/personalPrivacyService.ts`: Bireysel Mahremiyet ve İzole Kart servis katmanı (`getMyConnectionsWithPrivacy`, `sendConnectionInvite`, `respondToConnectionInvite`, `removeConnection`, `upsertPrivacyControl`, `createIsolatedCard`, `getMyPrivateCards`, `createPersonalInvite`, `listMyPersonalInvites`, `revokePersonalInvite`, `previewPersonalInvite`, `redeemPersonalInvite`).
+- `mobil/src/components/`:
+  - `AltMenuDock.tsx`: `BlurView`, alt `LinearGradient` perde ve squircle çekirdek butonlu yüzen oval alt menü.
+  - `BottomSheetKapsayici.tsx`: Tüm bottom sheet modallar için ortak `BlurView` karartmalı ve sıfır alt boşluklu kapsayıcı.
+  - `GirisEkrani.tsx`: Tek kimlik giriş/kayıt ekranı.
+  - `KartlarSekmesi.tsx`: Sadeleştirilmiş aksiyon akışı, filtre çipleri ve boş mod karşılama kartları.
+  - `KartDetayModali.tsx`: Karta dokununca açılan detay ve hareket geçmişi bottom sheet penceresi.
+  - `PanellerSekmesi.tsx`: "Panellerim" sekmesi, bağ tipi/rol/etiket rozetleri, yönetici IBAN butonu ve tıklanabilir panel kartları.
+  - `PanelIbanModali.tsx`: Yönetici/sahip için varsayılan panel IBAN ayarları ve toplu tahsilat takip özeti modalı.
+  - `PanelSessizSaatModali.tsx`: Yönetici/sahip için panel bazlı sessiz saat aralığı ayarlama modalı.
+  - `PanelDavetModali.tsx`: Yönetici/sahip için süreli QR kod ve link daveti oluşturma/yönetme modalı.
+  - `PanelUyeleriModali.tsx`: Panel üyeleri listesi ve Yıldız Panel koruma şeridi modalı.
+  - `QrTarayiciModali.tsx`: `expo-camera` (`CameraView`) tabanlı tam ekran QR kod tarama modalı.
+  - `GecmisSekmesi.tsx`: Hareket ve düzeltme kayıtları sekmesi.
+  - `YeniKartModali.tsx`: Etiketli üye seçicili yeni aksiyon kartı oluşturma modalı.
+  - `YeniPanelModali.tsx`: Görünüm moduna duyarlı bağ tipi ve `etiket_basligi` destekli panel oluşturma modalı.
+  - `KodaGoreKatilModali.tsx`: `panel_kod_onizle` önizlemeli ve dinamik etiketli panele katılma modalı.
+  - `KvkkGorselModali.tsx`: Parmakla çizilebilir mozaik/siyah bant sansür editörü, saklama süresi seçimi ve zorunlu KVKK onay modalı.
+  - `PrivacyControlModal.tsx`: Tek taraflı gizlilik kontrol modalı (Tam Güven / Saat Pencereli / Kısıtlı Mod / Görünmez, bildirim sessize alma).
+  - `PersonalConnectionsPanel.tsx`: Bireysel bağlantılarım, gelen/giden davetler, tek taraflı gizlilik yönetimi ve kişisel davet kısayolları paneli.
+  - `PersonalInviteModal.tsx`: Tek kullanımlık kişisel davet (QR + link + `KIS-` kodu) oluşturma, önizleme ve bağlantı talebi gönderme modalı.
+  - `CreateIsolatedCardModal.tsx`: `Sadece Eş` kilitli, `Aile Planı` ve `Özel Çember` şablonlu izole kart oluşturma modalı.
+
+## 5. Sıradaki Fazlar
+1. **Faz 2 — Toplu/Bireysel Tahsilat ve Sessiz Saatler:** Tutarsız toplu / kişiye özel değişkenli tahsilat kartları, bildirim kademeleri ve şapka bazlı sessiz saat kalkanı.
+2. **Faz 3 — Süreli QR / Davet Linkleri:** Tek tıkla yenilenebilen süreli davet bağlantıları, QR kodlar ve web köprüsü akışı.
+
+
+
