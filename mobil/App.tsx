@@ -18,13 +18,13 @@ import {
 } from 'react-native';
 import { AltMenuDock } from './src/components/AltMenuDock';
 import { BottomSheetKapsayici } from './src/components/BottomSheetKapsayici';
-import { CoreModuleScreen } from './src/components/CoreModuleScreen';
 import { CreateIsolatedCardModal } from './src/components/CreateIsolatedCardModal';
 import { GecmisSekmesi } from './src/components/GecmisSekmesi';
 import { GirisEkrani } from './src/components/GirisEkrani';
 import { KartDetayModali } from './src/components/KartDetayModali';
 import { KartlarSekmesi } from './src/components/KartlarSekmesi';
 import { KisiselOzetSekmesi } from './src/components/KisiselOzetSekmesi';
+import { KurumsalOzetSekmesi } from './src/components/KurumsalOzetSekmesi';
 import {
   KodaGoreKatilModali,
   PaneleKatilGirdisi,
@@ -788,7 +788,7 @@ export default function App() {
     : aktifSekme === 'ozet'
     ? gorunumModu === 'bireysel'
       ? 'Kişisel Özet'
-      : 'Çekirdek Özet'
+      : 'Kurumsal Özet'
     : 'Geçmiş';
 
   const modEtiketi = MOD_BILGILERI[gorunumModu].baslikEtiket;
@@ -1011,10 +1011,17 @@ export default function App() {
 
             {aktifSekme === 'ozet' &&
               (gorunumModu === 'kurumsal' ? (
-                <CoreModuleScreen
-                  kullanici={kullanici}
-                  gorunumModu={gorunumModu}
+                <KurumsalOzetSekmesi
+                  paneller={modPanelleri}
+                  kartlar={modKartlari}
                   tema={tema}
+                  styles={styles}
+                  blurTargetRef={blurTargetRef}
+                  onVeriYenile={async () => {
+                    if (kullanici) {
+                      await verileriYukle(kullanici);
+                    }
+                  }}
                 />
               ) : (
                 <KisiselOzetSekmesi

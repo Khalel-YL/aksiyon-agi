@@ -47,6 +47,7 @@
   - `create_personal_invite({ p_relation_type, p_expires_minutes, p_note })`, `list_my_personal_invites()`, `revoke_personal_invite({ p_invite_id })`, `preview_personal_invite({ p_invite_code })`, `redeem_personal_invite({ p_invite_code })`: Süreli kişisel davet oluşturma, listeleme, iptal etme, önizleme ve kullanma RPC'leri.
   - `kvkk_onay_isle`, `cekirdek_kayit_kilitle`, `cekirdek_revizyon_olustur`, `cekirdek_tahsilat_guncelle`, `veri_tuneli_konsolidasyon_getir`, `cekirdek_esik_guncelle`: Çekirdek modül tek adımlı KVKK, kilitleme/audit, kilitli kayda revizyon, tahsilat ayrımı, salt-okunur veri tüneli konsolidasyon ve sektörel eşik / mali takvim güncelleme RPC'leri.
   - `aktif_baglamlarimi_getir`, `evrensel_kart_olustur`, `kart_aksiyon_isle`, `kart_kismi_ilerleme_ekle`, `toplu_kart_dagit`, `zamanli_tetikleyicileri_isle`: Aşama 2 & 3 idempotent evrensel kart, kapanış kuralı, kısmi ilerleme, toplu dağıtım ve zamanlı tetikleyici RPC'leri.
+  - `kurumsal_finans_ozeti_getir`, `finans_hareketi_ekle`, `finans_hareketi_ters_kayit`: Aşama 4 kurumsal finans özeti, 30/60/90 günlük nakit akışı öngörüsü, kısmi tahsilat/ödeme hareketi ve ters kayıt RPC'leri.
 
 ## 3. Tamamlanan Özellikler (Canlıda Çalışanlar)
 - Canlı Supabase Auth oturumu, otomatik `kullanicilar` profil eşlemesi ve ilk giriş başlangıç panelleri/kartları.

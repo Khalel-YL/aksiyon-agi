@@ -3,6 +3,15 @@ import { supabase } from '../supabase';
 
 const KUYRUK_ANAHTARI = 'aksiyon_agi_offline_kuyruk_v1';
 
+export const IZINLI_KUYRUK_RPCLERI = new Set([
+  'evrensel_kart_olustur',
+  'kart_aksiyon_isle',
+  'kart_kismi_ilerleme_ekle',
+  'toplu_kart_dagit',
+  'finans_hareketi_ekle',
+  'finans_hareketi_ters_kayit',
+]);
+
 export interface KuyrukIslemKaydi {
   istemciIslemId: string;
   rpcAdi: string;

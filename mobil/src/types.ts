@@ -227,6 +227,8 @@ export interface KartKaydi {
   pasif_onay_bitis?: string | null;
   ozel_alanlar?: Record<string, any> | null;
   versiyon?: number | null;
+  finans_yonu?: FinansYonu | null;
+  odenen_tutar?: number | null;
 }
 
 export interface TopluTahsilatOzeti {
@@ -399,6 +401,75 @@ export const CATI_ARKETIP_SECENEKLERI: {
     ikon: 'wallet-outline',
   },
 ];
+
+export type FinansYonu = 'gelir' | 'gider';
+
+export type OdemeKanali =
+  | 'nakit'
+  | 'havale_eft'
+  | 'kart'
+  | 'cek_senet'
+  | 'diger';
+
+export type FinansVeriGuveni = 'dusuk' | 'orta' | 'yuksek';
+
+export interface FinansOngoruDonem {
+  planli_alacak: number;
+  planli_odeme: number;
+  tahmini_net: number;
+}
+
+export interface FinansPanelKirilimi {
+  panel_id: string;
+  panel_adi: string;
+  net_nakit: number;
+  bekleyen_tahsilat: number;
+}
+
+export interface FinansHareketi {
+  id: string;
+  panel_id: string;
+  panel_adi: string;
+  kart_id: string | null;
+  yon: FinansYonu;
+  kategori: string;
+  tutar: number;
+  para_birimi: string;
+  odeme_kanali: OdemeKanali;
+  islem_tarihi: string;
+  aciklama: string | null;
+  iptal_edildi: boolean;
+}
+
+export interface KurumsalFinansOzeti {
+  aktif_finans_panel_sayisi: number;
+  donem_gun: number;
+  donem_gelir: number;
+  donem_gider: number;
+  net_nakit: number;
+  bekleyen_tahsilat: number;
+  bekleyen_odeme: number;
+  vadesi_gecen_tutar: number;
+  vadesi_gecen_adet: number;
+  vadesiz_acik_alacak: number;
+  ongoru: {
+    veri_guveni: FinansVeriGuveni;
+    gunluk_trend_hizi: number;
+    gun_30: FinansOngoruDonem;
+    gun_60: FinansOngoruDonem;
+    gun_90: FinansOngoruDonem;
+  };
+  panel_kirilimi: FinansPanelKirilimi[];
+  son_hareketler: FinansHareketi[];
+}
+
+export const ODEME_KANALI_ETIKETLERI: Record<OdemeKanali, string> = {
+  havale_eft: 'Havale/EFT',
+  nakit: 'Nakit',
+  kart: 'Kart',
+  cek_senet: 'Çek/Senet',
+  diger: 'Diğer',
+};
 
 export const UYE_KIMLIK_BASLIGI_SECENEKLERI: string[] = [
   'Ad Soyad',

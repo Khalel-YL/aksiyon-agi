@@ -285,14 +285,11 @@ export function YeniKartModali({
       setFormHatasi('');
       setSeciliSablon(null);
       setOzelAlanDegerleri({});
-      if (
-        modPanelleri.length > 0 &&
-        !modPanelleri.some((p) => p.id === yeniPanelId)
-      ) {
+      if (modPanelleri.length > 0) {
         setYeniPanelId(modPanelleri[0].id);
       }
     }
-  }, [acikMi, gorunumModu, modPanelleri.length]);
+  }, [acikMi, gorunumModu]);
 
   useEffect(() => {
     if (!gorunenStandartArketipler.includes(standartArketip)) {
@@ -726,7 +723,7 @@ export function YeniKartModali({
 
       <ScrollView
         style={{ flexShrink: 1 }}
-        contentContainerStyle={{ paddingBottom: 12 }}
+        contentContainerStyle={{ paddingBottom: 24 }}
         showsVerticalScrollIndicator={false}
       >
         <Text style={styles.alanEtiketi}>

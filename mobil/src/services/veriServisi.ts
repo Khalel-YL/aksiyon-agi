@@ -8,6 +8,7 @@ import {
   BagTipi,
   DavetOnizleme,
   DisBaglanti,
+  FinansYonu,
   GorulebilirPanelEtiketi,
   HareketKaydi,
   HazirKartEki,
@@ -20,6 +21,8 @@ import {
   KartKaydi,
   KartSablonu,
   KullaniciKaydi,
+  KurumsalFinansOzeti,
+  OdemeKanali,
   OrtakPanelKisisi,
   PanelDaveti,
   PanelGorunumu,
@@ -327,7 +330,7 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
     supabase
       .from('kartlar')
       .select(
-        'id, panel_id, gonderen_kullanici_id, hedef_kullanici_id, kalip, durum, baslik, aciklama, tutar, para_birimi, iban, alici_adi, banka_adi, vade_tarihi, odeme_aciklamasi, toplu_dagitim_id, acil_mi, olusturulma_tarihi, sablon_id, ust_kart_id, bagimli_kart_id, dis_baglanti_id, arketip, kapanis, mali_kritik, ortak_vitrin, hedef_miktar, tamamlanan_miktar, birim, onay_esik_yuzde, pasif_onay_bitis, ozel_alanlar, versiyon'
+        'id, panel_id, gonderen_kullanici_id, hedef_kullanici_id, kalip, durum, baslik, aciklama, tutar, para_birimi, iban, alici_adi, banka_adi, vade_tarihi, odeme_aciklamasi, toplu_dagitim_id, acil_mi, olusturulma_tarihi, sablon_id, ust_kart_id, bagimli_kart_id, dis_baglanti_id, arketip, kapanis, mali_kritik, ortak_vitrin, hedef_miktar, tamamlanan_miktar, birim, onay_esik_yuzde, pasif_onay_bitis, ozel_alanlar, versiyon, finans_yonu, odenen_tutar'
       )
       .order('olusturulma_tarihi', { ascending: false }),
     supabase
@@ -1135,5 +1138,95 @@ export async function topluKartDagitRpc(girdi: TopluKartDagitGirdisi) {
     p_aciklama: girdi.aciklama ?? null,
     p_ozel_alanlar: girdi.ozelAlanlar ?? {},
     p_vade_tarihi: girdi.vadeTarihi ?? null,
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Aşama 4: Kurumsal Finans Özeti, Nakit Akışı Öngörüsü ve Hareket Defteri   */
+/* -------------------------------------------------------------------------- */
+
+export async function kurumsalFinansOzetiGetir(
+  panelId: string | null = null,
+  donemGun = 30
+): Promise<KurumsalFinansOzeti> {
+  const { data, error } = await supabase.rpc('kurumsal_finans_ozeti_getir', {
+    p_panel_id: panelId,
+    p_donem_gun: donemGun,
+  });
+  if (error) {
+    console.warn('[veriServisi] kurumsal_finans_ozeti_getir hatası:', error.message);
+    throw new Error(error.message);
+  }
+  const ham = (Array.isArray(data) ? data[0] : data) ?? {};
+  return {
+    aktif_finans_panel_sayisi: Number(ham.aktif_finans_panel_sayisi ?? 0),
+    donem_gun: Number(ham.donem_gun ?? donemGun),
+    donem_gelir: Number(ham.donem_gelir ?? 0),
+    donem_gider: Number(ham.donem_gider ?? 0),
+    net_nakit: Number(ham.net_nakit ?? 0),
+    bekleyen_tahsilat: Number(ham.bekleyen_tahsilat ?? 0),
+    bekleyen_odeme: Number(ham.bekleyen_odeme ?? 0),
+    vadesi_gecen_tutar: Number(ham.vadesi_gecen_tutar ?? 0),
+    vadesi_gecen_adet: Number(ham.vadesi_gecen_adet ?? 0),
+    vadesiz_acik_alacak: Number(ham.vadesiz_acik_alacak ?? 0),
+    ongoru: {
+      veri_guveni: ham.ongoru?.veri_guveni ?? 'dusuk',
+      gunluk_trend_hizi: Number(ham.ongoru?.gunluk_trend_hizi ?? 0),
+      gun_30: {
+        planli_alacak: Number(ham.ongoru?.gun_30?.planli_alacak ?? 0),
+        planli_odeme: Number(ham.ongoru?.gun_30?.planli_odeme ?? 0),
+        tahmini_net: Number(ham.ongoru?.gun_30?.tahmini_net ?? 0),
+      },
+      gun_60: {
+        planli_alacak: Number(ham.ongoru?.gun_60?.planli_alacak ?? 0),
+        planli_odeme: Number(ham.ongoru?.gun_60?.planli_odeme ?? 0),
+        tahmini_net: Number(ham.ongoru?.gun_60?.tahmini_net ?? 0),
+      },
+      gun_90: {
+        planli_alacak: Number(ham.ongoru?.gun_90?.planli_alacak ?? 0),
+        planli_odeme: Number(ham.ongoru?.gun_90?.planli_odeme ?? 0),
+        tahmini_net: Number(ham.ongoru?.gun_90?.tahmini_net ?? 0),
+      },
+    },
+    panel_kirilimi: Array.isArray(ham.panel_kirilimi) ? ham.panel_kirilimi : [],
+    son_hareketler: Array.isArray(ham.son_hareketler) ? ham.son_hareketler : [],
+  };
+}
+
+export interface FinansHareketiEkleGirdisi {
+  panelId: string;
+  yon: FinansYonu;
+  tutar: number;
+  kategori?: string | null;
+  odemeKanali?: OdemeKanali;
+  islemTarihi?: string | null;
+  kartId?: string | null;
+  disBaglantiId?: string | null;
+  aciklama?: string | null;
+  paraBirimi?: string;
+}
+
+export async function finansHareketiEkle(girdi: FinansHareketiEkleGirdisi) {
+  return idempotentRpcCalistir<any>('finans_hareketi_ekle', {
+    p_panel_id: girdi.panelId,
+    p_yon: girdi.yon,
+    p_tutar: girdi.tutar,
+    p_kategori: girdi.kategori?.trim() || null,
+    p_odeme_kanali: girdi.odemeKanali ?? 'havale_eft',
+    p_islem_tarihi: girdi.islemTarihi ?? null,
+    p_kart_id: girdi.kartId ?? null,
+    p_dis_baglanti_id: girdi.disBaglantiId ?? null,
+    p_aciklama: girdi.aciklama?.trim() || null,
+    p_para_birimi: girdi.paraBirimi ?? 'TRY',
+  });
+}
+
+export async function finansHareketiTersKayit(params: {
+  hareketId: string;
+  gerekce: string;
+}) {
+  return idempotentRpcCalistir<any>('finans_hareketi_ters_kayit', {
+    p_hareket_id: params.hareketId,
+    p_gerekce: params.gerekce.trim(),
   });
 }

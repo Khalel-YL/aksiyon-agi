@@ -22,6 +22,7 @@ import {
   View,
 } from 'react-native';
 import {
+  finansHareketiEkle,
   kartAksiyonIsleRpc,
   kartEkiKaliciSil,
   kartEkleriniGetir,
@@ -44,6 +45,8 @@ import {
   KartKatilimcisi,
   KartKaydi,
   KullaniciKaydi,
+  ODEME_KANALI_ETIKETLERI,
+  OdemeKanali,
   PanelGorunumu,
 } from '../types';
 import {
@@ -112,6 +115,11 @@ export function KartDetayModali({
   const [aksiyonHatasi, setAksiyonHatasi] = useState('');
   const [aksiyonNotu, setAksiyonNotu] = useState('');
   const [eklenenMiktarMetni, setEklenenMiktarMetni] = useState('');
+  const [tahsilatFormAcik, setTahsilatFormAcik] = useState(false);
+  const [tahsilatTutarMetni, setTahsilatTutarMetni] = useState('');
+  const [tahsilatKanali, setTahsilatKanali] = useState<OdemeKanali>('havale_eft');
+  const [tahsilatNotu, setTahsilatNotu] = useState('');
+  const [tahsilatKaydediliyor, setTahsilatKaydediliyor] = useState(false);
   const [duzenlenecekGorsel, setDuzenlenecekGorsel] =
     useState<HazirlananGorsel | null>(null);
   const [onizlemeEki, setOnizlemeEki] = useState<KartEkiKaydi | null>(null);
@@ -124,6 +132,10 @@ export function KartDetayModali({
     setAksiyonHatasi('');
     setAksiyonNotu('');
     setEklenenMiktarMetni('');
+    setTahsilatFormAcik(false);
+    setTahsilatTutarMetni('');
+    setTahsilatKanali('havale_eft');
+    setTahsilatNotu('');
     setDuzenlenecekGorsel(null);
     setOnizlemeEki(null);
     if (!kart?.id) {
@@ -295,6 +307,55 @@ export function KartDetayModali({
     }
   };
 
+  const toplamKartTutari = Number(kart.tutar ?? 0);
+  const odenenKartTutari = Number(kart.odenen_tutar ?? 0);
+  const kalanKartTutari = Math.max(0, toplamKartTutari - odenenKartTutari);
+  const tahsilatYetkiliMi =
+    !denetciMi &&
+    (seciliPanel?.rol === 'sahip' ||
+      seciliPanel?.rol === 'yedek_sahip' ||
+      seciliPanel?.rol === 'saha_gorevlisi');
+  const kismiTahsilatGoster =
+    finansAktifMi &&
+    toplamKartTutari > 0 &&
+    kart.kapanis !== 'toplu_dagitim';
+
+  const kismiTahsilatKaydet = async () => {
+    if (!tahsilatYetkiliMi) return;
+    const tutar = Number(tahsilatTutarMetni.replace(',', '.'));
+    if (!Number.isFinite(tutar) || tutar <= 0) {
+      setAksiyonHatasi('Geçerli bir tahsilat/ödeme tutarı giriniz.');
+      return;
+    }
+    setTahsilatKaydediliyor(true);
+    setAksiyonHatasi('');
+    try {
+      const sonuc = await finansHareketiEkle({
+        panelId: kart.panel_id,
+        yon: kart.finans_yonu ?? 'gelir',
+        tutar,
+        odemeKanali: tahsilatKanali,
+        kartId: kart.id,
+        aciklama: tahsilatNotu.trim() || null,
+        paraBirimi: kart.para_birimi || 'TRY',
+      });
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setTahsilatFormAcik(false);
+      setTahsilatNotu('');
+      if (onKartYenile) {
+        await onKartYenile(
+          sonuc.kuyrugaAlindi
+            ? 'Çevrimdışı kuyruk: Tahsilat bağlantı gelince işlenecek.'
+            : 'Tahsilat / ödeme kaydedildi.'
+        );
+      }
+    } catch (e: any) {
+      setAksiyonHatasi(e?.message ?? 'Tahsilat kaydedilemedi.');
+    } finally {
+      setTahsilatKaydediliyor(false);
+    }
+  };
+
   const ekGorselSec = async (kaynak: 'kamera' | 'galeri') => {
     setEkHatasi('');
     try {
@@ -453,6 +514,167 @@ export function KartDetayModali({
           >
             {tutarBicimle(kart.tutar, kart.para_birimi)}
           </Text>
+        ) : null}
+
+        {kismiTahsilatGoster ? (
+          <View
+            style={{
+              backgroundColor: tema.ikincilYuzey,
+              borderWidth: 1,
+              borderColor: tema.sinir,
+              borderRadius: 16,
+              padding: 12,
+              marginBottom: 12,
+              gap: 8,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{ fontSize: 12.5, fontWeight: '700', color: tema.metin }}>
+                Ödenen: {tutarBicimle(odenenKartTutari, kart.para_birimi)} / Toplam:{' '}
+                {tutarBicimle(toplamKartTutari, kart.para_birimi)}
+              </Text>
+              <Text
+                style={{
+                  fontSize: 12,
+                  fontWeight: '700',
+                  color: kalanKartTutari > 0 ? tema.uyari : tema.basari,
+                }}
+              >
+                Kalan: {tutarBicimle(kalanKartTutari, kart.para_birimi)}
+              </Text>
+            </View>
+            <View
+              style={{
+                height: 8,
+                borderRadius: 999,
+                backgroundColor: tema.sinir,
+                overflow: 'hidden',
+              }}
+            >
+              <View
+                style={{
+                  height: '100%',
+                  width: `${Math.min(
+                    100,
+                    Math.round((odenenKartTutari / toplamKartTutari) * 100)
+                  )}%`,
+                  backgroundColor: tema.basari,
+                }}
+              />
+            </View>
+
+            {tahsilatYetkiliMi &&
+            kalanKartTutari > 0 &&
+            kart.durum !== 'gecersiz_kilindi' &&
+            kart.durum !== 'arsivlendi' ? (
+              !tahsilatFormAcik ? (
+                <TouchableOpacity
+                  onPress={() => {
+                    setTahsilatTutarMetni(String(kalanKartTutari));
+                    setTahsilatKanali('havale_eft');
+                    setTahsilatNotu('');
+                    setTahsilatFormAcik(true);
+                  }}
+                  style={[
+                    styles.monokromHapButon,
+                    { paddingVertical: 10, marginTop: 2 },
+                  ]}
+                >
+                  <Ionicons
+                    name="cash-outline"
+                    size={16}
+                    color={tema.monokromButonYazi}
+                  />
+                  <Text style={styles.monokromHapButonYazi}>
+                    Tahsilat / Ödeme İşle
+                  </Text>
+                </TouchableOpacity>
+              ) : (
+                <View
+                  style={{
+                    gap: 8,
+                    paddingTop: 8,
+                    borderTopWidth: 1,
+                    borderTopColor: tema.sinir,
+                  }}
+                >
+                  <Text style={styles.alanEtiketi}>Tutar ({kart.para_birimi})</Text>
+                  <TextInput
+                    style={[styles.girdi, { marginBottom: 0 }]}
+                    value={tahsilatTutarMetni}
+                    onChangeText={setTahsilatTutarMetni}
+                    keyboardType="numeric"
+                    placeholder="Tutar"
+                    placeholderTextColor={tema.placeholder}
+                  />
+
+                  <Text style={styles.alanEtiketi}>Ödeme Kanalı</Text>
+                  <View style={[styles.filtreSatir, { marginBottom: 0 }]}>
+                    {(
+                      ['havale_eft', 'nakit', 'kart', 'cek_senet'] as OdemeKanali[]
+                    ).map((k) => {
+                      const aktifMi = tahsilatKanali === k;
+                      return (
+                        <TouchableOpacity
+                          key={k}
+                          style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
+                          onPress={() => setTahsilatKanali(k)}
+                        >
+                          <Text
+                            style={[
+                              styles.filtreYazi,
+                              aktifMi && styles.aktifFiltreYazi,
+                            ]}
+                          >
+                            {ODEME_KANALI_ETIKETLERI[k]}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+
+                  <TextInput
+                    style={[styles.girdi, { marginBottom: 0 }]}
+                    value={tahsilatNotu}
+                    onChangeText={setTahsilatNotu}
+                    placeholder="Kısa not (isteğe bağlı)"
+                    placeholderTextColor={tema.placeholder}
+                  />
+
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <TouchableOpacity
+                      onPress={() => setTahsilatFormAcik(false)}
+                      style={[
+                        styles.ikincilButon,
+                        { flex: 1, alignItems: 'center', paddingVertical: 10 },
+                      ]}
+                    >
+                      <Text style={styles.ikincilButonYazi}>Vazgeç</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={kismiTahsilatKaydet}
+                      disabled={tahsilatKaydediliyor}
+                      style={[
+                        styles.monokromHapButon,
+                        { flex: 1, paddingVertical: 10 },
+                        tahsilatKaydediliyor && { opacity: 0.6 },
+                      ]}
+                    >
+                      <Text style={styles.monokromHapButonYazi}>
+                        {tahsilatKaydediliyor ? 'Kaydediliyor...' : 'Kaydet'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )
+            ) : null}
+          </View>
         ) : null}
 
         {kart.aciklama ? (
