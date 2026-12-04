@@ -37,6 +37,7 @@ interface PanellerSekmesiProps {
   onPanelDavetAc: (panel: PanelGorunumu) => void;
   onPanelKoduPaylas: (panel: PanelGorunumu) => void;
   onPanelKopruleriAc?: (panel: PanelGorunumu) => void;
+  bekleyenKopruSayilari?: Record<string, number>;
   onPanelKaldirVeyaArsivle?: (panel: PanelGorunumu) => void;
   onModSifirla: () => void;
 }
@@ -60,6 +61,7 @@ export function PanellerSekmesi({
   onPanelDavetAc,
   onPanelKoduPaylas,
   onPanelKopruleriAc,
+  bekleyenKopruSayilari,
   onPanelKaldirVeyaArsivle,
   onModSifirla,
 }: PanellerSekmesiProps) {
@@ -319,38 +321,67 @@ export function PanellerSekmesi({
                 {onPanelKopruleriAc &&
                 panel.tip !== 'kisisel' &&
                 panelYoneticiMi(panel.rol) ? (
-                  <TouchableOpacity
-                    onPress={(e) => {
-                      e.stopPropagation?.();
-                      onPanelKopruleriAc(panel);
-                    }}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 4,
-                      paddingHorizontal: 10,
-                      paddingVertical: 6,
-                      borderRadius: 999,
-                      borderWidth: 1,
-                      borderColor: tema.sinir,
-                      backgroundColor: tema.ikincilYuzey,
-                    }}
-                  >
-                    <Ionicons
-                      name="git-network-outline"
-                      size={14}
-                      color={tema.vurgu}
-                    />
-                    <Text
-                      style={{
-                        fontSize: 11.5,
-                        fontWeight: '700',
-                        color: tema.metin,
-                      }}
-                    >
-                      Bağlı Paneller
-                    </Text>
-                  </TouchableOpacity>
+                  (() => {
+                    const bekleyenSayi = bekleyenKopruSayilari?.[panel.id] ?? 0;
+                    return (
+                      <TouchableOpacity
+                        onPress={(e) => {
+                          e.stopPropagation?.();
+                          onPanelKopruleriAc(panel);
+                        }}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 4,
+                          paddingHorizontal: 10,
+                          paddingVertical: 6,
+                          borderRadius: 999,
+                          borderWidth: 1,
+                          borderColor: tema.sinir,
+                          backgroundColor: tema.ikincilYuzey,
+                        }}
+                      >
+                        <Ionicons
+                          name="git-network-outline"
+                          size={14}
+                          color={tema.vurgu}
+                        />
+                        <Text
+                          style={{
+                            fontSize: 11.5,
+                            fontWeight: '700',
+                            color: tema.metin,
+                          }}
+                        >
+                          Bağlı Paneller
+                        </Text>
+                        {bekleyenSayi > 0 ? (
+                          <View
+                            style={{
+                              minWidth: 18,
+                              height: 18,
+                              paddingHorizontal: 5,
+                              borderRadius: 9,
+                              backgroundColor: tema.uyari,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              marginLeft: 2,
+                            }}
+                          >
+                            <Text
+                              style={{
+                                fontSize: 10.5,
+                                fontWeight: '800',
+                                color: '#FFFFFF',
+                              }}
+                            >
+                              {bekleyenSayi}
+                            </Text>
+                          </View>
+                        ) : null}
+                      </TouchableOpacity>
+                    );
+                  })()
                 ) : null}
                 <TouchableOpacity
                   onPress={(e) => {

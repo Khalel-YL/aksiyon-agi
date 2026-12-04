@@ -70,6 +70,7 @@ import {
 } from './src/services/offlineKuyrukServisi';
 import {
   arsivPanellerimiGetir,
+  bekleyenKopruSayilariniGetir,
   kartDurumuIlerlet,
   kartDuzeltmeAc,
   kartEkiYukle,
@@ -112,6 +113,7 @@ import {
   gercekAdSoyadDogrula,
   karsiTarafOnayiBekleniyorMu,
   kisiselDavetKoduMu,
+  panelYoneticiMi,
   saatFormatGecerliMi,
   saatMetniFormatla,
   sessizSaatteMi,
@@ -184,6 +186,10 @@ export default function App() {
   const [kisiselSessizKaydediliyor, setKisiselSessizKaydediliyor] = useState(false);
   const [kisiselSessizHata, setKisiselSessizHata] = useState('');
   const [bekleyenKuyrukSayisi, setBekleyenKuyrukSayisi] = useState(0);
+  const [cevrimdisiMi, setCevrimdisiMi] = useState(false);
+  const [bekleyenKopruSayilari, setBekleyenKopruSayilari] = useState<
+    Record<string, number>
+  >({});
   const [akisSegmenti, setAkisSegmenti] = useState<'aktif' | 'tamamlanan'>('aktif');
   const [panelYasamModalPaneli, setPanelYasamModalPaneli] =
     useState<PanelGorunumu | null>(null);
@@ -200,6 +206,11 @@ export default function App() {
   const blurTargetRef = useRef<ComponentRef<typeof View> | null>(null);
   const aktifPushTokenRef = useRef<string | null>(null);
   const cikisOnayZamaniRef = useRef<number>(0);
+  const panellerRef = useRef<PanelGorunumu[]>([]);
+
+  useEffect(() => {
+    panellerRef.current = paneller;
+  }, [paneller]);
 
   const tema = useUygulamaTemasi(gorunumModu);
   const styles = useMemo(() => createStyles(tema), [tema]);
@@ -249,6 +260,18 @@ export default function App() {
     setKartlar(kartListesi);
     setHareketler(hareketListesi);
     setVeriYuklemeHatasi(kartHatasi ?? null);
+    setCevrimdisiMi(false);
+
+    const yoneticiPanelIdleri = panelListesi
+      .filter((p) => p.tip !== 'kisisel' && panelYoneticiMi(p.rol))
+      .map((p) => p.id);
+    if (yoneticiPanelIdleri.length > 0) {
+      void bekleyenKopruSayilariniGetir(yoneticiPanelIdleri).then(
+        setBekleyenKopruSayilari
+      );
+    } else {
+      setBekleyenKopruSayilari({});
+    }
 
     if (panelListesi[0]?.id) {
       void zamanliTetikleyicileriTetikle(panelListesi[0].id);
@@ -445,10 +468,24 @@ export default function App() {
     const abonelikTemizle = kuyrukDinleyicisiEkle(setBekleyenKuyrukSayisi);
 
     const senkronizeEt = async () => {
-      const sonuc = await kuyruguBosalt();
-      setBekleyenKuyrukSayisi(sonuc.kalan);
-      if (sonuc.gonderilen > 0 && kullanici) {
-        await verileriYukle(kullanici);
+      try {
+        const sonuc = await kuyruguBosalt();
+        setBekleyenKuyrukSayisi(sonuc.kalan);
+        if (sonuc.kalan > 0) {
+          setCevrimdisiMi(true);
+        }
+        if (sonuc.gonderilen > 0 && kullanici) {
+          await verileriYukle(kullanici);
+          setCevrimdisiMi(false);
+          setDurumNotu('Senkronize edildi');
+        } else if (sonuc.kalan === 0 && kullanici && cevrimdisiMi) {
+          await verileriYukle(kullanici);
+          setCevrimdisiMi(false);
+          setDurumNotu('Senkronize edildi');
+        }
+      } catch (err) {
+        console.warn('[App] Senkronizasyon denemesi hatası:', err);
+        setCevrimdisiMi(true);
       }
     };
 
@@ -460,9 +497,94 @@ export default function App() {
       }
     });
 
+    const tekrarTimer =
+      cevrimdisiMi || bekleyenKuyrukSayisi > 0
+        ? setInterval(() => {
+            void senkronizeEt();
+          }, 8000)
+        : null;
+
     return () => {
       abonelikTemizle();
       appStateAbonelik.remove();
+      if (tekrarTimer) clearInterval(tekrarTimer);
+    };
+  }, [kullanici, verileriYukle, cevrimdisiMi, bekleyenKuyrukSayisi]);
+
+  useEffect(() => {
+    if (!kullanici) return;
+
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+    let yeniKopruTalebiGeldi = false;
+
+    const tetikleYenile = () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        const toastGoster = yeniKopruTalebiGeldi;
+        yeniKopruTalebiGeldi = false;
+        void verileriYukle(kullanici)
+          .then(() => {
+            if (toastGoster) {
+              setDurumNotu('Yeni panel köprü talebi geldi');
+            }
+          })
+          .catch((err) => {
+            console.warn('[Realtime] Veri yenileme hatası:', err);
+          });
+      }, 600);
+    };
+
+    const kanal = supabase
+      .channel('aksiyon-agi-canli')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'panel_kopruleri' },
+        (payload: any) => {
+          if (
+            payload?.eventType === 'INSERT' &&
+            payload?.new?.durum === 'beklemede'
+          ) {
+            const hedefId = String(payload.new.hedef_panel_id ?? '');
+            const yoneticiHedefMi = panellerRef.current.some(
+              (p) => p.id === hedefId && panelYoneticiMi(p.rol)
+            );
+            if (yoneticiHedefMi) {
+              yeniKopruTalebiGeldi = true;
+            }
+          }
+          tetikleYenile();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'panel_uyelikleri' },
+        () => {
+          tetikleYenile();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'kartlar' },
+        () => {
+          tetikleYenile();
+        }
+      )
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          setCevrimdisiMi((onceki) => {
+            if (onceki) {
+              setDurumNotu('Senkronize edildi');
+            }
+            return false;
+          });
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          setCevrimdisiMi(true);
+        }
+      });
+
+    return () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      void supabase.removeChannel(kanal);
     };
   }, [kullanici, verileriYukle]);
 
@@ -679,6 +801,8 @@ export default function App() {
     setKisiselQrTarayiciAcik(false);
     setSeciliGizlilikBaglanti(null);
     setBekleyenKuyrukSayisi(0);
+    setCevrimdisiMi(false);
+    setBekleyenKopruSayilari({});
     setVeriYuklemeHatasi(null);
     setAkisSegmenti('aktif');
     setPanelYasamModalPaneli(null);
@@ -695,8 +819,14 @@ export default function App() {
       const kuyrukSonuc = await kuyruguBosalt();
       setBekleyenKuyrukSayisi(kuyrukSonuc.kalan);
       await verileriYukle(kullanici);
+      if (kuyrukSonuc.gonderilen > 0) {
+        setDurumNotu('Senkronize edildi');
+      }
     } catch (e: any) {
       const mesaj = e?.message ?? String(e);
+      if (/network|fetch|timeout|failed/i.test(mesaj)) {
+        setCevrimdisiMi(true);
+      }
       setVeriYuklemeHatasi('Veriler yüklenemedi: ' + mesaj);
       setDurumNotu('Yenileme hatası: ' + mesaj);
     } finally {
@@ -1159,15 +1289,43 @@ export default function App() {
               </View>
             ) : null}
 
-            {bekleyenKuyrukSayisi > 0 ? (
-              <View style={styles.bilgiSeridi}>
+            {cevrimdisiMi || bekleyenKuyrukSayisi > 0 ? (
+              <View
+                style={{
+                  alignSelf: 'center',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                  borderRadius: 999,
+                  borderWidth: 1,
+                  borderColor: tema.uyari,
+                  backgroundColor: tema.uyariYumusak,
+                  marginBottom: 10,
+                }}
+              >
                 <Ionicons
-                  name="cloud-upload-outline"
-                  size={17}
+                  name={
+                    cevrimdisiMi
+                      ? 'cloud-offline-outline'
+                      : 'cloud-upload-outline'
+                  }
+                  size={14}
                   color={tema.uyari}
                 />
-                <Text style={styles.bilgiSeridiYazi}>
-                  Çevrimdışı kuyruk: {bekleyenKuyrukSayisi} işlem senkron bekliyor
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: '700',
+                    color: tema.uyari,
+                  }}
+                >
+                  {cevrimdisiMi && bekleyenKuyrukSayisi > 0
+                    ? `Çevrimdışı · ${bekleyenKuyrukSayisi} işlem kuyrukta`
+                    : cevrimdisiMi
+                    ? 'Çevrimdışı · Bağlantı bekleniyor'
+                    : `Senkronize ediliyor · ${bekleyenKuyrukSayisi} işlem kuyrukta`}
                 </Text>
               </View>
             ) : null}
@@ -1227,6 +1385,7 @@ export default function App() {
                 }}
                 onPanelUyeleriAc={(panel) => setUyelerModaliPaneli(panel)}
                 onPanelKopruleriAc={(panel) => setKopruModaliPaneli(panel)}
+                bekleyenKopruSayilari={bekleyenKopruSayilari}
                 onPanelIbanAc={(panel) => setIbanModaliPaneli(panel)}
                 onPanelSessizSaatAc={(panel) => setSessizModaliPaneli(panel)}
                 onPanelDavetAc={(panel) => setDavetModaliPaneli(panel)}
@@ -1524,7 +1683,17 @@ export default function App() {
         styles={styles}
         blurTargetRef={blurTargetRef}
         onKapat={() => setKopruModaliPaneli(null)}
-        onBilgiNotu={(mesaj) => setDurumNotu(mesaj)}
+        onBilgiNotu={(mesaj) => {
+          setDurumNotu(mesaj);
+          const yoneticiIdleri = paneller
+            .filter((p) => p.tip !== 'kisisel' && panelYoneticiMi(p.rol))
+            .map((p) => p.id);
+          if (yoneticiIdleri.length > 0) {
+            void bekleyenKopruSayilariniGetir(yoneticiIdleri).then(
+              setBekleyenKopruSayilari
+            );
+          }
+        }}
       />
 
       <PanelIbanModali

@@ -1353,6 +1353,36 @@ export async function panelKoprusuYanitla(
   }
 }
 
+export async function bekleyenKopruSayilariniGetir(
+  panelIdleri: string[]
+): Promise<Record<string, number>> {
+  const temizIdler = Array.from(new Set(panelIdleri.filter(Boolean)));
+  if (temizIdler.length === 0) return {};
+
+  const { data, error } = await supabase
+    .from('panel_kopruleri')
+    .select('hedef_panel_id')
+    .in('hedef_panel_id', temizIdler)
+    .eq('durum', 'beklemede');
+
+  if (error) {
+    console.warn(
+      '[veriServisi] bekleyenKopruSayilariniGetir hatası:',
+      error.message
+    );
+    return {};
+  }
+
+  const sayilar: Record<string, number> = {};
+  for (const satir of Array.isArray(data) ? data : []) {
+    const hedefId = String((satir as any).hedef_panel_id ?? '');
+    if (hedefId) {
+      sayilar[hedefId] = (sayilar[hedefId] ?? 0) + 1;
+    }
+  }
+  return sayilar;
+}
+
 export async function kullaniciAdSoyadGuncelle(
   kullaniciId: string,
   adSoyad: string

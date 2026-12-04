@@ -81,7 +81,7 @@
 - `mobil/src/utils/coreStateMachine.ts`: Kilit/revizyon/tahsilat/sesli taslak ve `micro` hiyerarşi gizleme durum geçiş kontrolleri.
 - `mobil/src/services/coreModuleService.ts`: Çekirdek modül Supabase servis ve RPC katmanı.
 - `mobil/src/components/CoreModuleScreen.tsx`: Tek adımlı KVKK, 4 rakamlı özet, sesli taslak tek ekran onayı, revizyon/tahsilat aksiyonları ve salt-okunur veri tüneli arayüzü.
-- `mobil/App.tsx`: Oturum, görünüm modu (`tumu`/`bireysel`/`kurumsal`), minimalist üst bar ve veri koordinasyonu.
+- `mobil/App.tsx`: Oturum, görünüm modu (`tumu`/`bireysel`/`kurumsal`), minimalist üst bar, `aksiyon-agi-canli` Supabase Realtime dinleyicisi (600ms debounce), sıfır-karmaşa çevrimdışı/senkronizasyon pill'i ve veri koordinasyonu.
 - `mobil/src/supabase.ts`: AsyncStorage destekli Supabase istemcisi.
 - `mobil/src/theme.ts`: `useColorScheme()` tabanlı açık/koyu tema tokenları, mod ve kart kalıbı renk/ikon tanımları.
 - `mobil/src/types.ts`: Ortak TypeScript tipleri, arayüzler ve kalıp/şapka/bağ tipi/durum sabitleri.
