@@ -1,27 +1,18 @@
 # Son Değişiklik Kaydı
 
 ## Tarih ve Özet
-- **Tarih:** 2026-12-04 (Paket 6F — Çevrimdışı Üye Önbelleği, Senkron Sırası ve Toast Okunabilirliği)
-- `mobil/src/components/YeniKartModali.tsx` içinde panel üyeleri `AsyncStorage` (`aksiyon_agi_panel_uyeleri_<panelId>`) ile önbelleklendi; ağ hatasında ham hata yerine kayıtlı üyeler + `"Çevrimdışı mod: kayıtlı üyeler gösteriliyor."` notu gösterildi, `formuGonder` hatası `kullaniciDostuHataMesaji` ile sarıldı ve modal açılışında geçerli `yeniPanelId` korundu.
-- `KartDetayModali`, `PanelUyeleriModali`, `PanelKopruleriModali`, `KodaGoreKatilModali`, `PanelIbanModali`, `PanelDavetModali`, `PanelSessizSaatModali`, `PersonalInviteModal` ve `PersonalConnectionsPanel` modallarındaki tüm `catch` blokları `kullaniciDostuHataMesaji` kullanacak şekilde güncellendi.
-- `mobil/App.tsx` içinde `yeniKartModaliniAc()` aktif `seciliPanelFiltresi` seçimini koruyacak şekilde güncellendi, `onEvrenselKartOlusturuldu` akışında önce `verileriYukle` ardından bildirim (`setDurumNotu`) sırası uygulandı ve `cikisYap()` içinde `aksiyon_agi_panel_uyeleri_*` anahtarları temizlendi.
-- `mobil/src/components/ToastBildirim.tsx` içinde koyu/açık tema arka plan opaklığı `0.97` ve kenarlık kontrastı artırılarak okunabilirlik iyileştirildi.
+- **Tarih:** 2026-12-04 (Paket 7A)
+- **Çift Yarımküreli Tek Orb (Dual-Aura Orb):** `AltMenuDock` içindeki tek yuvarlak küre, `96×50` boyutunda yatay cam kapsül tasarımına dönüştürüldü; Bireysel (`#FF4D8D` -> `#A855F7`) ve Kurumsal (`#2563EB` -> `#06B6D4`) gradyanları tek gövdede birleştirildi, kayan `Animated.spring` ışık vurgusu, pasif yarı koyu cam perdesi ve nefes alan kapsül parlama halkası eklendi.
+- **Akıllı Yarı Dokunuş ve Canlı Rozetler:** Sol (`person-outline`) ve sağ (`briefcase-outline`) yarılar için akıllı mod geçişi (`onGorunumModuSec`), dokunsal titreşim (`Haptics`) ve acil durum duyarlı (`#FF385C` / mod rengi, `9+` sınırlı) canlı bildirim rozetleri eklendi.
+- **Canlı Mod Sayaçları ve Geçmiş Sekmesi Erişimi:** `App.tsx` içinde açık kartlar, bekleyen kişisel davetler ve bekleyen köprü sayıları `useMemo` ile hesaplanarak `AltMenuDock`'a bağlandı; üst bar sağındaki ayar ikonu `time-outline` / `time` ikonlu Geçmiş sekmesi geçiş butonuna dönüştürüldü.
+- **Dar Ekran Dock Düzeni:** `styles.ts` içindeki `dockOrtaYuva` esnekliği `1.55` olarak güncellendi ve yan sekme etiketlerine `numberOfLines={1}` eklendi.
 
 ## Doğrulama
-- `cd mobil; npx tsc --noEmit` -> **0 hata** ile başarıyla geçti.
-- `git status --short` ile `.env` ve `mobil/.env` dosyalarının değişiklik listesinde olmadığı doğrulandı.
+- `cd mobil; npx tsc --noEmit` -> **0 hata** ile geçti.
 
 ## Değişen Dosyalar
-- `mobil/src/components/YeniKartModali.tsx`
-- `mobil/src/components/ToastBildirim.tsx`
+- `mobil/src/components/AltMenuDock.tsx`
+- `mobil/src/styles.ts`
 - `mobil/App.tsx`
-- `mobil/src/components/KartDetayModali.tsx`
-- `mobil/src/components/PanelUyeleriModali.tsx`
-- `mobil/src/components/PanelKopruleriModali.tsx`
-- `mobil/src/components/KodaGoreKatilModali.tsx`
-- `mobil/src/components/PanelIbanModali.tsx`
-- `mobil/src/components/PanelDavetModali.tsx`
-- `mobil/src/components/PanelSessizSaatModali.tsx`
-- `mobil/src/components/PersonalInviteModal.tsx`
-- `mobil/src/components/PersonalConnectionsPanel.tsx`
+- `ortak/PROJE_DURUMU.md`
 - `SON_DEGISIKLIK.md`

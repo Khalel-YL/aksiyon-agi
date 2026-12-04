@@ -11,11 +11,6 @@ import { GorunumModu, SekmeAdi } from '../types';
 // 1. nokta = Bireysel (sol), 2. nokta = Kurumsal (sağ)
 const MOD_LISTESI: GorunumModu[] = ['bireysel', 'kurumsal'];
 
-const ORB_GRADYAN: Record<GorunumModu, [string, string, string]> = {
-  bireysel: ['#FF4D8D', '#A855F7', '#38BDF8'],
-  kurumsal: ['#2563EB', '#06B6D4', '#6366F1'],
-};
-
 interface AltMenuDockProps {
   aktifSekme: SekmeAdi;
   gorunumModu: GorunumModu;
@@ -23,8 +18,13 @@ interface AltMenuDockProps {
   styles: UygulamaStilleri;
   blurTargetRef: RefObject<ComponentRef<typeof View> | null>;
   yazmaKapaliMi?: boolean;
+  bireyselBekleyenSayisi?: number;
+  kurumsalBekleyenSayisi?: number;
+  bireyselAcilVarMi?: boolean;
+  kurumsalAcilVarMi?: boolean;
   onSekmeSec: (sekme: SekmeAdi) => void;
   onGorunumModuDegistir: () => void;
+  onGorunumModuSec?: (hedefMod: GorunumModu) => void;
   onYeniKartAc: () => void;
 }
 
@@ -35,14 +35,24 @@ export function AltMenuDock({
   styles,
   blurTargetRef,
   yazmaKapaliMi = false,
+  bireyselBekleyenSayisi = 0,
+  kurumsalBekleyenSayisi = 0,
+  bireyselAcilVarMi = false,
+  kurumsalAcilVarMi = false,
   onSekmeSec,
   onGorunumModuDegistir,
+  onGorunumModuSec,
   onYeniKartAc,
 }: AltMenuDockProps) {
   const modBilgi = MOD_BILGILERI[gorunumModu];
-  const orbRenkleri = ORB_GRADYAN[gorunumModu];
+  const aktifBireyselMi = gorunumModu === 'bireysel';
+  const aktifNabizRenk = aktifBireyselMi ? '#FF4D8D' : '#2563EB';
+  const aktifGolgeRenk = aktifBireyselMi ? '#A855F7' : '#2563EB';
 
   const olcekAnim = useRef(new Animated.Value(1)).current;
+  const vurguKaymaAnim = useRef(
+    new Animated.Value(aktifBireyselMi ? 0 : 48)
+  ).current;
   const nabizOlcek = useRef(new Animated.Value(1)).current;
   const nabizOpaklik = useRef(new Animated.Value(0.42)).current;
   const ilkRenderMi = useRef(true);
@@ -52,7 +62,7 @@ export function AltMenuDock({
       Animated.parallel([
         Animated.sequence([
           Animated.timing(nabizOlcek, {
-            toValue: 1.16,
+            toValue: 1.1,
             duration: 2100,
             useNativeDriver: true,
           }),
@@ -69,7 +79,7 @@ export function AltMenuDock({
             useNativeDriver: true,
           }),
           Animated.timing(nabizOpaklik, {
-            toValue: 0.45,
+            toValue: 0.42,
             duration: 2100,
             useNativeDriver: true,
           }),
@@ -84,24 +94,44 @@ export function AltMenuDock({
   }, [nabizOlcek, nabizOpaklik]);
 
   useEffect(() => {
+    Animated.spring(vurguKaymaAnim, {
+      toValue: aktifBireyselMi ? 0 : 48,
+      friction: 7,
+      tension: 140,
+      useNativeDriver: true,
+    }).start();
+
     if (ilkRenderMi.current) {
       ilkRenderMi.current = false;
       return;
     }
 
-    olcekAnim.setValue(0.84);
+    olcekAnim.setValue(0.92);
     Animated.spring(olcekAnim, {
       toValue: 1,
       friction: 5,
       tension: 170,
       useNativeDriver: true,
     }).start();
-  }, [gorunumModu, olcekAnim]);
+  }, [aktifBireyselMi, gorunumModu, olcekAnim, vurguKaymaAnim]);
 
-  const modButonunaBasildi = () => {
+  const yariyaBasildi = (tiklananMod: GorunumModu) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    onGorunumModuDegistir();
+    const hedefMod: GorunumModu =
+      gorunumModu === tiklananMod
+        ? tiklananMod === 'bireysel'
+          ? 'kurumsal'
+          : 'bireysel'
+        : tiklananMod;
+
+    if (onGorunumModuSec) {
+      onGorunumModuSec(hedefMod);
+    } else {
+      onGorunumModuDegistir();
+    }
   };
+
+  const rozetMetni = (sayi: number) => (sayi > 9 ? '9+' : String(sayi));
 
   const sekmeOgesi = (
     sekme: SekmeAdi,
@@ -121,7 +151,10 @@ export function AltMenuDock({
           size={21}
           color={aktifMi ? tema.metin : tema.dockPasif}
         />
-        <Text style={[styles.dockEtiket, aktifMi && styles.dockAktifEtiket]}>
+        <Text
+          numberOfLines={1}
+          style={[styles.dockEtiket, aktifMi && styles.dockAktifEtiket]}
+        >
           {etiket}
         </Text>
       </TouchableOpacity>
@@ -153,96 +186,231 @@ export function AltMenuDock({
           {sekmeOgesi('gelenler', 'Akış', 'layers', 'layers-outline')}
           {sekmeOgesi('ozet', 'Özet', 'pie-chart', 'pie-chart-outline')}
 
-          {/* Siri Tarzı Yuvarlak Modern Orb Mod Geçiş Küresi */}
+          {/* Çift Yarımküreli Tek Orb (Dual-Aura Orb) */}
           <View style={styles.dockOrtaYuva} collapsable={false}>
             <View
               style={{
-                marginTop: -24,
+                marginTop: -22,
                 alignItems: 'center',
                 justifyContent: 'center',
-                width: 66,
-                height: 66,
+                width: 102,
+                height: 56,
+                overflow: 'visible',
               }}
             >
-              {/* Dış katman: Yumuşak nefes alan parlama halkası */}
+              {/* Dış katman: Yumuşak nefes alan kapsül parlama halkası */}
               <Animated.View
                 pointerEvents="none"
                 style={{
                   position: 'absolute',
-                  width: 64,
-                  height: 64,
-                  borderRadius: 32,
-                  backgroundColor: orbRenkleri[0],
+                  width: 102,
+                  height: 56,
+                  borderRadius: 28,
+                  backgroundColor: aktifNabizRenk,
                   opacity: nabizOpaklik,
                   transform: [{ scale: nabizOlcek }],
                 }}
               />
 
-              <Animated.View style={{ transform: [{ scale: olcekAnim }] }}>
-                <TouchableOpacity
-                  activeOpacity={0.86}
-                  onPress={modButonunaBasildi}
+              <Animated.View
+                style={{
+                  transform: [{ scale: olcekAnim }],
+                  overflow: 'visible',
+                }}
+              >
+                <View
                   style={{
-                    width: 58,
-                    height: 58,
-                    borderRadius: 29,
+                    width: 96,
+                    height: 50,
+                    borderRadius: 25,
                     overflow: 'hidden',
-                    shadowColor: orbRenkleri[1],
+                    shadowColor: aktifGolgeRenk,
                     shadowOffset: { width: 0, height: 6 },
-                    shadowOpacity: 0.45,
+                    shadowOpacity: 0.42,
                     shadowRadius: 12,
                     elevation: 12,
                   }}
                 >
-                  {/* Orta katman: Çok renkli canlı aurora küre */}
+                  {/* Tek parça birleşik yatay aurora gradyanı */}
                   <LinearGradient
-                    colors={orbRenkleri}
-                    start={{ x: 0.1, y: 0.05 }}
-                    end={{ x: 0.9, y: 0.95 }}
+                    colors={['#FF4D8D', '#A855F7', '#2563EB', '#06B6D4']}
+                    locations={[0, 0.36, 0.64, 1]}
+                    start={{ x: 0, y: 0.5 }}
+                    end={{ x: 1, y: 0.5 }}
                     style={{
-                      width: 58,
-                      height: 58,
-                      borderRadius: 29,
+                      width: 96,
+                      height: 50,
+                      borderRadius: 25,
+                      flexDirection: 'row',
                       alignItems: 'center',
-                      justifyContent: 'center',
                     }}
                   >
-                    {/* İç katman: Yarı saydam ince cam parlama halkası ve üst yansıma */}
+                    {/* Pasif yarının üzerine hafif koyu cam perdesi */}
                     <View
                       pointerEvents="none"
                       style={{
                         position: 'absolute',
-                        top: 1.5,
-                        left: 1.5,
-                        right: 1.5,
-                        bottom: 1.5,
-                        borderRadius: 28,
-                        borderWidth: 1.2,
-                        borderColor: 'rgba(255, 255, 255, 0.28)',
+                        top: 0,
+                        bottom: 0,
+                        left: aktifBireyselMi ? 48 : 0,
+                        width: 48,
+                        backgroundColor: 'rgba(8, 10, 16, 0.42)',
+                      }}
+                    />
+
+                    {/* Kayan aktif ışık vurgusu */}
+                    <Animated.View
+                      pointerEvents="none"
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        width: 48,
+                        height: 50,
+                        borderRadius: 25,
+                        backgroundColor: 'rgba(255, 255, 255, 0.22)',
+                        borderWidth: 1,
+                        borderColor: 'rgba(255, 255, 255, 0.38)',
+                        transform: [{ translateX: vurguKaymaAnim }],
+                      }}
+                    />
+
+                    {/* İç ince cam çerçeve ve üst yansıma */}
+                    <View
+                      pointerEvents="none"
+                      style={{
+                        position: 'absolute',
+                        top: 1,
+                        left: 1,
+                        right: 1,
+                        bottom: 1,
+                        borderRadius: 24,
+                        borderWidth: 1,
+                        borderColor: 'rgba(255, 255, 255, 0.24)',
                       }}
                     />
                     <LinearGradient
                       pointerEvents="none"
                       colors={[
-                        'rgba(255, 255, 255, 0.36)',
+                        'rgba(255, 255, 255, 0.30)',
                         'rgba(255, 255, 255, 0)',
                       ]}
                       style={{
                         position: 'absolute',
                         top: 2,
-                        left: 10,
-                        right: 10,
-                        height: 20,
-                        borderRadius: 14,
+                        left: 12,
+                        right: 12,
+                        height: 16,
+                        borderRadius: 12,
                       }}
                     />
-                    <Ionicons
-                      name={modBilgi.ikon}
-                      size={24}
-                      color="#FFFFFF"
-                    />
+
+                    {/* Sol yarı: Bireysel */}
+                    <TouchableOpacity
+                      activeOpacity={0.82}
+                      onPress={() => yariyaBasildi('bireysel')}
+                      style={{
+                        flex: 1,
+                        height: '100%',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Ionicons
+                        name="person-outline"
+                        size={20}
+                        color="#FFFFFF"
+                        style={{ opacity: aktifBireyselMi ? 1 : 0.58 }}
+                      />
+                    </TouchableOpacity>
+
+                    {/* Sağ yarı: Kurumsal */}
+                    <TouchableOpacity
+                      activeOpacity={0.82}
+                      onPress={() => yariyaBasildi('kurumsal')}
+                      style={{
+                        flex: 1,
+                        height: '100%',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Ionicons
+                        name="briefcase-outline"
+                        size={20}
+                        color="#FFFFFF"
+                        style={{ opacity: !aktifBireyselMi ? 1 : 0.58 }}
+                      />
+                    </TouchableOpacity>
                   </LinearGradient>
-                </TouchableOpacity>
+                </View>
+
+                {/* Canlı Bildirim Rozetleri */}
+                {bireyselBekleyenSayisi > 0 ? (
+                  <View
+                    pointerEvents="none"
+                    style={{
+                      position: 'absolute',
+                      top: -6,
+                      left: -4,
+                      minWidth: 20,
+                      height: 20,
+                      paddingHorizontal: 5,
+                      borderRadius: 10,
+                      backgroundColor: bireyselAcilVarMi
+                        ? '#FF385C'
+                        : '#FF4D8D',
+                      borderWidth: 1.5,
+                      borderColor: tema.zemin,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      opacity: aktifBireyselMi ? 0.88 : 1,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: '#FFFFFF',
+                        fontSize: 10.5,
+                        fontWeight: '800',
+                      }}
+                    >
+                      {rozetMetni(bireyselBekleyenSayisi)}
+                    </Text>
+                  </View>
+                ) : null}
+
+                {kurumsalBekleyenSayisi > 0 ? (
+                  <View
+                    pointerEvents="none"
+                    style={{
+                      position: 'absolute',
+                      top: -6,
+                      right: -4,
+                      minWidth: 20,
+                      height: 20,
+                      paddingHorizontal: 5,
+                      borderRadius: 10,
+                      backgroundColor: kurumsalAcilVarMi
+                        ? '#FF385C'
+                        : '#2563EB',
+                      borderWidth: 1.5,
+                      borderColor: tema.zemin,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      opacity: !aktifBireyselMi ? 0.88 : 1,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: '#FFFFFF',
+                        fontSize: 10.5,
+                        fontWeight: '800',
+                      }}
+                    >
+                      {rozetMetni(kurumsalBekleyenSayisi)}
+                    </Text>
+                  </View>
+                ) : null}
               </Animated.View>
             </View>
 
@@ -278,12 +446,16 @@ export function AltMenuDock({
               onPress={onYeniKartAc}
             >
               <Ionicons name="add" size={24} color={tema.metin} />
-              <Text style={styles.dockEtiket}>Yeni</Text>
+              <Text numberOfLines={1} style={styles.dockEtiket}>
+                Yeni
+              </Text>
             </TouchableOpacity>
           ) : (
             <View style={[styles.dockEleman, { opacity: 0.45 }]}>
               <Ionicons name="eye-outline" size={21} color={tema.dockPasif} />
-              <Text style={styles.dockEtiket}>Denetim</Text>
+              <Text numberOfLines={1} style={styles.dockEtiket}>
+                Denetim
+              </Text>
             </View>
           )}
         </View>

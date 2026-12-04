@@ -693,6 +693,52 @@ function UygulamaKok() {
     return hareketler.filter((h) => kartIdKumesi.has(h.kart_id));
   }, [hareketler, modKartlari]);
 
+  const {
+    bireyselBekleyenSayisi,
+    kurumsalBekleyenSayisi,
+    bireyselAcilVarMi,
+    kurumsalAcilVarMi,
+  } = useMemo(() => {
+    const bireyselPanelIdleri = new Set(
+      paneller.filter((p) => p.tip === 'kisisel').map((p) => p.id)
+    );
+    const kurumsalPanelIdleri = new Set(
+      paneller.filter((p) => p.tip !== 'kisisel').map((p) => p.id)
+    );
+
+    const acikKartlar = kartlar.filter(
+      (k) =>
+        k.durum !== 'tamamlandi' &&
+        k.durum !== 'gecersiz_kilindi' &&
+        k.durum !== 'arsivlendi'
+    );
+
+    const bireyselAcikKartlar = acikKartlar.filter((k) =>
+      bireyselPanelIdleri.has(k.panel_id)
+    );
+    const kurumsalAcikKartlar = acikKartlar.filter((k) =>
+      kurumsalPanelIdleri.has(k.panel_id)
+    );
+
+    const bekleyenKopruToplam = Object.values(bekleyenKopruSayilari).reduce(
+      (t, s) => t + s,
+      0
+    );
+
+    return {
+      bireyselBekleyenSayisi:
+        bireyselAcikKartlar.length + bireyselBaglantilar.incomingPending.length,
+      kurumsalBekleyenSayisi: kurumsalAcikKartlar.length + bekleyenKopruToplam,
+      bireyselAcilVarMi: bireyselAcikKartlar.some((k) => k.acil_mi === true),
+      kurumsalAcilVarMi: kurumsalAcikKartlar.some((k) => k.acil_mi === true),
+    };
+  }, [
+    paneller,
+    kartlar,
+    bireyselBaglantilar.incomingPending.length,
+    bekleyenKopruSayilari,
+  ]);
+
   useEffect(() => {
     if (
       seciliPanelFiltresi &&
@@ -1258,14 +1304,21 @@ function UygulamaKok() {
           {kullanici ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <TouchableOpacity
-                style={styles.avatarButon}
+                style={[
+                  styles.avatarButon,
+                  aktifSekme === 'gecmis' && { borderColor: tema.vurgu },
+                ]}
                 activeOpacity={0.8}
-                onPress={() => setHesapModaliAcik(true)}
+                onPress={() =>
+                  setAktifSekme((onceki) =>
+                    onceki === 'gecmis' ? 'gelenler' : 'gecmis'
+                  )
+                }
               >
                 <Ionicons
-                  name="settings-outline"
+                  name={aktifSekme === 'gecmis' ? 'time' : 'time-outline'}
                   size={18}
-                  color={tema.metin}
+                  color={aktifSekme === 'gecmis' ? tema.vurgu : tema.metin}
                 />
               </TouchableOpacity>
               <TouchableOpacity
@@ -1503,8 +1556,13 @@ function UygulamaKok() {
           styles={styles}
           blurTargetRef={blurTargetRef}
           yazmaKapaliMi={saltOkunurDenetimMi}
+          bireyselBekleyenSayisi={bireyselBekleyenSayisi}
+          kurumsalBekleyenSayisi={kurumsalBekleyenSayisi}
+          bireyselAcilVarMi={bireyselAcilVarMi}
+          kurumsalAcilVarMi={kurumsalAcilVarMi}
           onSekmeSec={setAktifSekme}
           onGorunumModuDegistir={gorunumModuDegistir}
+          onGorunumModuSec={(hedef) => setGorunumModu(hedef)}
           onYeniKartAc={yeniKartModaliniAc}
         />
       ) : null}
