@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 import { UygulamaStilleri } from '../styles';
 import { Tema } from '../theme';
 import {
@@ -302,7 +302,6 @@ export function PanellerSekmesi({
       ) : null}
 
       {filtrelenmisPaneller.map((panel) => {
-        const yildizMi = panel.bag_tipi === 'yildiz_panel';
         const sapkaVeyaBirim = sapkaVeyaBirimEtiketiGoster(panel.sapka_etiketi);
         const acikSayi = panelAcikKartSayisi(panel.id);
 

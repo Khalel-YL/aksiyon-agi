@@ -23,6 +23,7 @@ import { BottomSheetKapsayici } from './src/components/BottomSheetKapsayici';
 import { CreateIsolatedCardModal } from './src/components/CreateIsolatedCardModal';
 import { GecmisSekmesi } from './src/components/GecmisSekmesi';
 import { GirisEkrani } from './src/components/GirisEkrani';
+import { HataSiniri } from './src/components/HataSiniri';
 import { KartDetayModali } from './src/components/KartDetayModali';
 import { KartlarSekmesi } from './src/components/KartlarSekmesi';
 import { KisiselOzetSekmesi } from './src/components/KisiselOzetSekmesi';
@@ -122,7 +123,7 @@ import {
 
 const MOD_SIRASI: GorunumModu[] = ['bireysel', 'kurumsal'];
 
-export default function App() {
+function UygulamaKok() {
   const [telefon, setTelefon] = useState('+905000000000');
   const [adSoyad, setAdSoyad] = useState('İbrahim Halil');
   const [girisKodu, setGirisKodu] = useState('123456');
@@ -2173,5 +2174,13 @@ export default function App() {
         />
       ) : null}
     </View>
+  );
+}
+
+export default function App() {
+  return (
+    <HataSiniri>
+      <UygulamaKok />
+    </HataSiniri>
   );
 }

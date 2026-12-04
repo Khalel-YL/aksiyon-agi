@@ -96,6 +96,7 @@
   - `AltMenuDock.tsx`: `BlurView`, alt `LinearGradient` perde ve squircle çekirdek butonlu yüzen oval alt menü.
   - `BottomSheetKapsayici.tsx`: Tüm bottom sheet modallar için ortak `BlurView` karartmalı ve sıfır alt boşluklu kapsayıcı.
   - `GirisEkrani.tsx`: Tek kimlik giriş/kayıt ekranı.
+  - `HataSiniri.tsx`: Uygulama kökünü saran global React ErrorBoundary ve güvenli yeniden deneme ekranı.
   - `KartlarSekmesi.tsx`: Sadeleştirilmiş aksiyon akışı, filtre çipleri ve boş mod karşılama kartları.
   - `KartDetayModali.tsx`: Karta dokununca açılan detay ve hareket geçmişi bottom sheet penceresi.
   - `PanellerSekmesi.tsx`: "Panellerim" sekmesi, bağ tipi/rol/etiket rozetleri, yönetici IBAN butonu ve tıklanabilir panel kartları.
@@ -116,6 +117,6 @@
   - `PersonalInviteModal.tsx`: Tek kullanımlık kişisel davet (QR + link + `KIS-` kodu) oluşturma, önizleme ve bağlantı talebi gönderme modalı.
   - `CreateIsolatedCardModal.tsx`: `Sadece Eş` kilitli, `Aile Planı` ve `Özel Çember` şablonlu izole kart oluşturma modalı.
 
-## 5. Sıradaki Fazlar
-1. **Faz 2 — Toplu/Bireysel Tahsilat ve Sessiz Saatler:** Tutarsız toplu / kişiye özel değişkenli tahsilat kartları, bildirim kademeleri ve şapka bazlı sessiz saat kalkanı.
-2. **Faz 3 — Süreli QR / Davet Linkleri:** Tek tıkla yenilenebilen süreli davet bağlantıları, QR kodlar ve web köprüsü akışı.
+## 5. Aşama Durumu (6/6 Tamamlandı ve Mühürlü)
+- **Aşama 1–6 + Ağ Omurgası & Köprü Protokolü:** Tamamlandı ve mühürlendi.
+  - Çekirdek modül, tek adımlı KVKK, kilit/revizyon/tahsilat ayrımı, 4 evrensel arketip, dinamik şablonlar, dış tünel, kurumsal finans & nakit akışı öngörüsü, panel yaşam döngüsü/arşivleme, üye özel unvan/renk paleti, paneller arası köprü protokolü ve global hata sınırı (`HataSiniri`) canlı yapıya entegre edildi.

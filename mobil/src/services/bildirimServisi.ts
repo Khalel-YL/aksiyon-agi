@@ -106,12 +106,16 @@ export async function bildirimIzniVeTokenAl(): Promise<string | null> {
     }
 
     if (sonDurum !== 'granted') {
-      console.info('[Bildirim] Bildirim izni verilmedi:', sonDurum);
+      if (__DEV__) {
+        console.info('[Bildirim] Bildirim izni verilmedi:', sonDurum);
+      }
       return null;
     }
 
     if (!Device.isDevice) {
-      console.info('[Bildirim] Fiziksel cihaz olmadığı için uzaktan push token atlandı.');
+      if (__DEV__) {
+        console.info('[Bildirim] Fiziksel cihaz olmadığı için uzaktan push token atlandı.');
+      }
       return null;
     }
 
@@ -124,7 +128,9 @@ export async function bildirimIzniVeTokenAl(): Promise<string | null> {
       : await Notifications.getExpoPushTokenAsync();
 
     if (tokenYaniti.data) {
-      console.info('[Bildirim] Expo push token alındı.');
+      if (__DEV__) {
+        console.info('[Bildirim] Expo push token alındı.');
+      }
       return tokenYaniti.data;
     }
     return null;
@@ -152,7 +158,9 @@ export async function kullaniciPushTokeniniKaydet(): Promise<string | null> {
       return null;
     }
 
-    console.info('[Bildirim] Push token veritabanına kaydedildi.');
+    if (__DEV__) {
+      console.info('[Bildirim] Push token veritabanına kaydedildi.');
+    }
     return token;
   } catch (hata) {
     console.warn('[Bildirim] Token kayıt sürecinde hata:', hata);
@@ -168,7 +176,7 @@ export async function kullaniciPushTokeniniSil(token?: string | null): Promise<v
     });
     if (error) {
       console.warn('[Bildirim] Token pasife çekilemedi:', error.message);
-    } else {
+    } else if (__DEV__) {
       console.info('[Bildirim] Push token pasife çekildi.');
     }
   } catch (hata) {
@@ -275,7 +283,7 @@ export async function olayBildirimiTetikle(params: {
       return true;
     });
 
-    if (sessizAtlananSayisi > 0) {
+    if (sessizAtlananSayisi > 0 && __DEV__) {
       console.info(
         `[Bildirim] Sessiz saat nedeniyle ${sessizAtlananSayisi} alıcı atlandı.`
       );
@@ -290,9 +298,11 @@ export async function olayBildirimiTetikle(params: {
     );
 
     if (gonderilecekTokenlar.length === 0) {
-      console.info(
-        '[Bildirim] Gönderilecek aktif uzaktan push tokenı bulunamadı; ana akış kesilmeden devam ediyor.'
-      );
+      if (__DEV__) {
+        console.info(
+          '[Bildirim] Gönderilecek aktif uzaktan push tokenı bulunamadı; ana akış kesilmeden devam ediyor.'
+        );
+      }
       return;
     }
 
@@ -330,9 +340,11 @@ export async function olayBildirimiTetikle(params: {
       return;
     }
 
-    console.info(
-      `[Bildirim] ${gonderilecekTokenlar.length} hedef cihaza push gönderildi (kanal: ${kanalId}, ses: ${ses}).`
-    );
+    if (__DEV__) {
+      console.info(
+        `[Bildirim] ${gonderilecekTokenlar.length} hedef cihaza push gönderildi (kanal: ${kanalId}, ses: ${ses}).`
+      );
+    }
   } catch (hata) {
     console.warn('[Bildirim] Push gönderimi sırasında hata:', hata);
   }

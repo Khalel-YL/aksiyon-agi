@@ -91,7 +91,7 @@ export function PanelUyeleriModali({
     panelUyeleriniGetirRpc(panel.id)
       .then((liste) => {
         if (!iptalEdildi) {
-          setUyeler(liste);
+          setUyeler(Array.isArray(liste) ? liste : []);
         }
       })
       .catch((e: any) => {

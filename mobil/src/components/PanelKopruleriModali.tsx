@@ -77,19 +77,20 @@ export function PanelKopruleriModali({
   const [talepGonderiliyor, setTalepGonderiliyor] = useState(false);
 
   const yoneticiMi = Boolean(panel && panelYoneticiMi(panel.rol));
+  const guvenliPaneller = useMemo(() => tumPaneller ?? [], [tumPaneller]);
 
   const digerPaneller = useMemo(
-    () => (panel ? tumPaneller.filter((p) => p.id !== panel.id) : []),
-    [panel, tumPaneller]
+    () => (panel ? guvenliPaneller.filter((p) => p.id !== panel.id) : []),
+    [panel, guvenliPaneller]
   );
 
   const panelAdHaritasi = useMemo(() => {
     const map: Record<string, string> = {};
-    for (const p of tumPaneller) {
-      map[p.id] = p.ad;
+    for (const p of guvenliPaneller) {
+      map[p.id] = p.ad || 'Panel';
     }
     return map;
-  }, [tumPaneller]);
+  }, [guvenliPaneller]);
 
   const kopruleriYukle = useCallback(async (panelId: string) => {
     setYukleniyor(true);
@@ -127,6 +128,7 @@ export function PanelKopruleriModali({
       kopru.kaynakPanelId === panel.id
         ? kopru.hedefPanelId
         : kopru.kaynakPanelId;
+    if (!karsiId) return 'Bağlı Panel';
     return panelAdHaritasi[karsiId] ?? `Panel (${karsiId.slice(0, 6)})`;
   };
 

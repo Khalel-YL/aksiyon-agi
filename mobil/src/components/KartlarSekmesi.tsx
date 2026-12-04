@@ -645,12 +645,6 @@ export function KartlarSekmesi({
           kullanici
         );
 
-        const yonSatiri = kendimeMi
-          ? `Sen • ${panelAdiBul(kart.panel_id, paneller)}`
-          : gonderdigimMi
-          ? `Sen → ${karsiTarafMetni}`
-          : `${karsiTarafMetni} → Sen`;
-
         const durumArkaPlan = tamamlandi
           ? tema.basariYumusak
           : teyitBekliyor

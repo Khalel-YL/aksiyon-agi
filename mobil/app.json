@@ -1,11 +1,16 @@
 {
   "expo": {
-    "name": "mobil",
+    "name": "Aksiyon Ağı",
     "slug": "mobil",
     "scheme": "aksiyonagi",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#060709"
+    },
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,

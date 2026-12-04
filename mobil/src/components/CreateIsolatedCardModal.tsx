@@ -102,12 +102,17 @@ export function CreateIsolatedCardModal({
   const notInputRef = useRef<ComponentRef<typeof TextInput> | null>(null);
   const tarihInputRef = useRef<ComponentRef<typeof TextInput> | null>(null);
 
+  const guvenliBaglantilar = useMemo(
+    () => acceptedConnections ?? [],
+    [acceptedConnections]
+  );
+
   const onayliEs = useMemo(
     () =>
-      acceptedConnections.find(
-        (c) => c.connection.relation_type === 'spouse'
+      guvenliBaglantilar.find(
+        (c) => c.connection?.relation_type === 'spouse'
       ) ?? null,
-    [acceptedConnections]
+    [guvenliBaglantilar]
   );
 
   const gecerliSablon: CardTemplate =
@@ -169,12 +174,12 @@ export function CreateIsolatedCardModal({
 
   const seciliAliciAdlari = useMemo(() => {
     if (gecerliSablon === 'spouse_only') {
-      return onayliEs ? [onayliEs.otherFullName] : [];
+      return onayliEs ? [onayliEs.otherFullName?.trim() || 'Eş'] : [];
     }
-    return acceptedConnections
+    return guvenliBaglantilar
       .filter((c) => seciliUyeIdleri.includes(c.otherAuthUserId))
-      .map((c) => c.otherFullName);
-  }, [gecerliSablon, onayliEs, acceptedConnections, seciliUyeIdleri]);
+      .map((c) => c.otherFullName?.trim() || 'Bağlantı');
+  }, [gecerliSablon, onayliEs, guvenliBaglantilar, seciliUyeIdleri]);
 
   const gonderilebilirMi =
     title.trim().length > 0 &&
@@ -381,7 +386,7 @@ export function CreateIsolatedCardModal({
               }}
             >
               {onayliEs
-                ? `Yalnızca onaylı eşin (${onayliEs.otherFullName}) görebilir. Başka kişi eklenemez.`
+                ? `Yalnızca onaylı eşin (${onayliEs.otherFullName?.trim() || 'Eş'}) görebilir. Başka kişi eklenemez.`
                 : 'Onaylı bir eş bağlantısı bulunamadı. Önce Çember & Gizlilik üzerinden eş bağlantısını onaylayın.'}
             </Text>
           </View>
@@ -391,24 +396,24 @@ export function CreateIsolatedCardModal({
               2. Görecek Kişileri Seç
             </Text>
 
-            {acceptedConnections.length === 0 ? (
+            {guvenliBaglantilar.length === 0 ? (
               <Text style={styles.panelEtiket}>
                 Henüz onaylı bireysel bağlantın bulunmuyor.
               </Text>
             ) : (
               <View style={{ gap: 6 }}>
-                {acceptedConnections.map((baglanti) => {
+                {guvenliBaglantilar.map((baglanti) => {
                   const secili = seciliUyeIdleri.includes(
                     baglanti.otherAuthUserId
                   );
                   const iliski =
-                    RELATION_LABELS[baglanti.connection.relation_type] ??
+                    RELATION_LABELS[baglanti.connection?.relation_type] ??
                     'Bağlantı';
                   const mod =
                     baglanti.privacyControl?.visibility_mode ?? 'full';
                   const kisitliVeyaGorunmez =
                     mod === 'restricted' || mod === 'invisible';
-                  const modMeta = VISIBILITY_META[mod];
+                  const modMeta = VISIBILITY_META[mod] ?? VISIBILITY_META.full;
 
                   return (
                     <TouchableOpacity
@@ -439,7 +444,7 @@ export function CreateIsolatedCardModal({
                           }}
                           numberOfLines={1}
                         >
-                          {baglanti.otherFullName}
+                          {baglanti.otherFullName?.trim() || 'Bağlantı'}
                         </Text>
                         <Text
                           style={{
