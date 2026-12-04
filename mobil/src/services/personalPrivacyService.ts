@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../supabase';
 import {
   ConnectionPrivacyControlRow,
@@ -14,8 +15,45 @@ import {
   PrivateCardWithMembers,
   RedeemPersonalInviteResult,
 } from '../types';
+import {
+  AG_BAGLANTISI_YOK_MESAJI,
+  kullaniciDostuHataMesaji,
+} from '../utils/helpers';
+
+export const BAGLI_ADLAR_ONBELLEK_ANAHTARI = 'aksiyon_agi_bagli_adlar_v1';
+let bellekAdOnbellegi: Record<string, string> = {};
+let adOnbellegiYuklendiMi = false;
+
+export function bagliAdOnbelleginiSifirla(): void {
+  bellekAdOnbellegi = {};
+  adOnbellegiYuklendiMi = false;
+}
+
+async function onbellegiYukle(): Promise<void> {
+  if (adOnbellegiYuklendiMi) return;
+  try {
+    const ham = await AsyncStorage.getItem(BAGLI_ADLAR_ONBELLEK_ANAHTARI);
+    if (ham) {
+      const cozumlenen = JSON.parse(ham) as unknown;
+      if (cozumlenen && typeof cozumlenen === 'object') {
+        bellekAdOnbellegi = {
+          ...(cozumlenen as Record<string, string>),
+          ...bellekAdOnbellegi,
+        };
+      }
+    }
+  } catch (err) {
+    console.warn('[personalPrivacyService] İsim önbelleği okunamadı:', err);
+  } finally {
+    adOnbellegiYuklendiMi = true;
+  }
+}
 
 async function requireAuthUserId(): Promise<string> {
+  const { data: sessionData } = await supabase.auth.getSession();
+  if (sessionData.session?.user?.id) {
+    return sessionData.session.user.id;
+  }
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user?.id) {
     throw new Error('Oturum bulunamadı. Lütfen tekrar giriş yapın.');
@@ -24,11 +62,14 @@ async function requireAuthUserId(): Promise<string> {
 }
 
 function hataMesajiniCevir(err: unknown, varsayilan: string): Error {
-  const ham =
-    typeof err === 'object' && err !== null && 'message' in err
-      ? String((err as { message?: unknown }).message ?? '')
-      : String(err ?? '');
-  const kucuk = ham.toLowerCase();
+  const dostuMesaj = kullaniciDostuHataMesaji(err, varsayilan);
+  if (dostuMesaj === AG_BAGLANTISI_YOK_MESAJI) {
+    return new Error(
+      'İnternet bağlantısı yok. İzole kart ve gizlilik işlemleri için bağlantı gereklidir.'
+    );
+  }
+
+  const kucuk = dostuMesaj.toLowerCase();
 
   if (kucuk.includes('eş kaydı var') || kucuk.includes('es kaydi var')) {
     return new Error(
@@ -42,7 +83,7 @@ function hataMesajiniCevir(err: unknown, varsayilan: string): Error {
     return new Error('Bu işlemi gerçekleştirmek için yetkiniz bulunmuyor.');
   }
 
-  return new Error(ham.trim() || varsayilan);
+  return new Error(dostuMesaj);
 }
 
 async function kullaniciAdlariniGetir(
@@ -50,6 +91,8 @@ async function kullaniciAdlariniGetir(
 ): Promise<Record<string, string>> {
   const benzersiz = Array.from(new Set(authUserIds.filter(Boolean)));
   if (benzersiz.length === 0) return {};
+
+  await onbellegiYukle();
 
   const { data, error } = await supabase.rpc('get_connected_user_names', {
     p_auth_user_ids: benzersiz,
@@ -59,21 +102,50 @@ async function kullaniciAdlariniGetir(
     if (error) {
       console.warn('get_connected_user_names RPC hatası:', error);
     }
-    return {};
+    const yedekHarita: Record<string, string> = {};
+    for (const id of benzersiz) {
+      if (bellekAdOnbellegi[id]) {
+        yedekHarita[id] = bellekAdOnbellegi[id];
+      }
+    }
+    return yedekHarita;
   }
 
   const harita: Record<string, string> = {};
   const satirlar = Array.isArray(data) ? data : [];
+  let guncellendiMi = false;
   for (const satir of satirlar as Array<{
     auth_user_id?: string | null;
     full_name?: string | null;
     ad_soyad?: string | null;
   }>) {
     if (satir.auth_user_id) {
-      harita[satir.auth_user_id] =
-        satir.full_name || satir.ad_soyad || 'Kullanıcı';
+      const gercekAd = (satir.full_name || satir.ad_soyad || '').trim();
+      if (gercekAd) {
+        harita[satir.auth_user_id] = gercekAd;
+        if (bellekAdOnbellegi[satir.auth_user_id] !== gercekAd) {
+          bellekAdOnbellegi[satir.auth_user_id] = gercekAd;
+          guncellendiMi = true;
+        }
+      } else if (bellekAdOnbellegi[satir.auth_user_id]) {
+        harita[satir.auth_user_id] = bellekAdOnbellegi[satir.auth_user_id];
+      } else {
+        harita[satir.auth_user_id] = 'Kullanıcı';
+      }
     }
   }
+
+  if (guncellendiMi) {
+    try {
+      await AsyncStorage.setItem(
+        BAGLI_ADLAR_ONBELLEK_ANAHTARI,
+        JSON.stringify(bellekAdOnbellegi)
+      );
+    } catch (err) {
+      console.warn('[personalPrivacyService] İsim önbelleği yazılamadı:', err);
+    }
+  }
+
   return harita;
 }
 

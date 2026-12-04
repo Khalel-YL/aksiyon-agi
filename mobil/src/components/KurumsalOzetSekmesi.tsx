@@ -33,7 +33,10 @@ import {
   OdemeKanali,
   PanelGorunumu,
 } from '../types';
-import { tarihKisaBicimle } from '../utils/helpers';
+import {
+  kullaniciDostuHataMesaji,
+  tarihKisaBicimle,
+} from '../utils/helpers';
 import { BottomSheetKapsayici } from './BottomSheetKapsayici';
 
 interface KurumsalOzetSekmesiProps {
@@ -157,9 +160,11 @@ export function KurumsalOzetSekmesi({
     try {
       const veri = await kurumsalFinansOzetiGetir(seciliPanelId, donemGun);
       setOzet(veri);
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.warn('[KurumsalOzetSekmesi] Özet yüklenemedi:', e);
-      setHata(e?.message ?? 'Kurumsal finans özeti yüklenemedi.');
+      setHata(
+        kullaniciDostuHataMesaji(e, 'Kurumsal finans özeti yüklenemedi.')
+      );
     } finally {
       setYukleniyor(false);
     }
@@ -222,8 +227,10 @@ export function KurumsalOzetSekmesi({
       );
       await ozetYukle();
       if (onVeriYenile) await onVeriYenile();
-    } catch (e: any) {
-      setFormHatasi(e?.message ?? 'Finans hareketi kaydedilemedi.');
+    } catch (e: unknown) {
+      setFormHatasi(
+        kullaniciDostuHataMesaji(e, 'Finans hareketi kaydedilemedi.')
+      );
     } finally {
       setFormKaydediliyor(false);
     }
@@ -252,8 +259,10 @@ export function KurumsalOzetSekmesi({
       );
       await ozetYukle();
       if (onVeriYenile) await onVeriYenile();
-    } catch (e: any) {
-      setTersHatasi(e?.message ?? 'Ters kayıt oluşturulamadı.');
+    } catch (e: unknown) {
+      setTersHatasi(
+        kullaniciDostuHataMesaji(e, 'Ters kayıt oluşturulamadı.')
+      );
     } finally {
       setTersKaydediliyor(false);
     }
@@ -431,30 +440,48 @@ export function KurumsalOzetSekmesi({
       </View>
 
       {hata ? (
-        <View
-          style={{
-            padding: 16,
-            borderRadius: 16,
-            borderWidth: 1,
-            borderColor: tema.hata,
-            backgroundColor: tema.kart,
-            alignItems: 'center',
-            gap: 10,
-          }}
-        >
-          <Text style={{ fontSize: 13, fontWeight: '600', color: tema.metin, textAlign: 'center' }}>
-            {hata}
-          </Text>
-          <TouchableOpacity
-            onPress={() => void ozetYukle()}
-            style={[
-              styles.monokromHapButon,
-              { paddingHorizontal: 16, paddingVertical: 8 },
-            ]}
+        ozet ? (
+          <View style={styles.bilgiSeridi}>
+            <Ionicons
+              name="cloud-offline-outline"
+              size={16}
+              color={tema.ikincilMetin}
+            />
+            <Text style={styles.bilgiSeridiYazi}>{hata}</Text>
+          </View>
+        ) : (
+          <View
+            style={{
+              padding: 16,
+              borderRadius: 16,
+              borderWidth: 1,
+              borderColor: tema.hata,
+              backgroundColor: tema.kart,
+              alignItems: 'center',
+              gap: 10,
+            }}
           >
-            <Text style={styles.monokromHapButonYazi}>Tekrar Dene</Text>
-          </TouchableOpacity>
-        </View>
+            <Text
+              style={{
+                fontSize: 13,
+                fontWeight: '600',
+                color: tema.metin,
+                textAlign: 'center',
+              }}
+            >
+              {hata}
+            </Text>
+            <TouchableOpacity
+              onPress={() => void ozetYukle()}
+              style={[
+                styles.monokromHapButon,
+                { paddingHorizontal: 16, paddingVertical: 8 },
+              ]}
+            >
+              <Text style={styles.monokromHapButonYazi}>Tekrar Dene</Text>
+            </TouchableOpacity>
+          </View>
+        )
       ) : null}
 
       {yukleniyor && !ozet ? (

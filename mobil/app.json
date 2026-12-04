@@ -25,9 +25,10 @@
     "android": {
       "package": "com.aksiyonagi.mobil",
       "permissions": [
-        "CAMERA",
-        "POST_NOTIFICATIONS",
-        "VIBRATE"
+        "android.permission.CAMERA",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.VIBRATE",
+        "android.permission.RECORD_AUDIO"
       ],
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
@@ -56,6 +57,12 @@
     ],
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "840f1b0e-99c0-4861-ad3c-d4ee77168d62"
+      }
+    },
+    "owner": "valhein"
   }
 }

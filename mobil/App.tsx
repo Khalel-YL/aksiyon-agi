@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BlurTargetView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import * as Linking from 'expo-linking';
@@ -60,6 +61,7 @@ import {
   olayBildirimiTetikle,
 } from './src/services/bildirimServisi';
 import {
+  bagliAdOnbelleginiSifirla,
   getMyConnectionsWithPrivacy,
   getMyPrivateCards,
 } from './src/services/personalPrivacyService';
@@ -108,11 +110,13 @@ import {
 } from './src/types';
 import {
   SESSIZ_SAAT_SABLONLARI,
+  agBaglantisiHatasiMi,
   basHarfleriBul,
   davetKoduAyristir,
   gercekAdSoyadDogrula,
   karsiTarafOnayiBekleniyorMu,
   kisiselDavetKoduMu,
+  kullaniciDostuHataMesaji,
   panelYoneticiMi,
   saatFormatGecerliMi,
   saatMetniFormatla,
@@ -256,10 +260,17 @@ function UygulamaKok() {
     );
     setKullaniciAdlari(adHaritasi);
     setPanelEtiketleri(panelEtiketHaritasi);
-    setKartlar(kartListesi);
-    setHareketler(hareketListesi);
-    setVeriYuklemeHatasi(kartHatasi ?? null);
-    setCevrimdisiMi(false);
+    if (kartHatasi) {
+      setVeriYuklemeHatasi(
+        kullaniciDostuHataMesaji(kartHatasi, 'Veriler yüklenemedi.')
+      );
+      setCevrimdisiMi(true);
+    } else {
+      setKartlar(kartListesi);
+      setHareketler(hareketListesi);
+      setVeriYuklemeHatasi(null);
+      setCevrimdisiMi(false);
+    }
 
     const yoneticiPanelIdleri = panelListesi
       .filter((p) => p.tip !== 'kisisel' && panelYoneticiMi(p.rol))
@@ -814,6 +825,8 @@ function UygulamaKok() {
     setPanelYasamModalPaneli(null);
     setPanelYasamKontrolSonucu(null);
     setArsivPaneller([]);
+    bagliAdOnbelleginiSifirla();
+    void AsyncStorage.removeItem('aksiyon_agi_bagli_adlar_v1');
     void kuyruguTemizle();
     setDurumNotu('');
   };
@@ -828,13 +841,13 @@ function UygulamaKok() {
       if (kuyrukSonuc.gonderilen > 0) {
         setDurumNotu('Senkronize edildi');
       }
-    } catch (e: any) {
-      const mesaj = e?.message ?? String(e);
-      if (/network|fetch|timeout|failed/i.test(mesaj)) {
+    } catch (e: unknown) {
+      const mesaj = kullaniciDostuHataMesaji(e, 'Veriler yüklenemedi.');
+      if (agBaglantisiHatasiMi(e)) {
         setCevrimdisiMi(true);
       }
-      setVeriYuklemeHatasi('Veriler yüklenemedi: ' + mesaj);
-      setDurumNotu('Yenileme hatası: ' + mesaj);
+      setVeriYuklemeHatasi(mesaj);
+      setDurumNotu(mesaj);
     } finally {
       setYenileniyor(false);
     }
@@ -1520,10 +1533,13 @@ function UygulamaKok() {
           setYeniKartAcikMi(false);
           setAktifSekme('gelenler');
           if (kuyrugaAlindi) {
+            setCevrimdisiMi(true);
             setDurumNotu(
               `"${baslik}" çevrimdışı kuyruğa alındı; bağlantı gelince gönderilecek.`
             );
-          } else if (uyariNotu) {
+            return;
+          }
+          if (uyariNotu) {
             setDurumNotu(`"${baslik}" yayınlandı. Uyarı: ${uyariNotu}`);
           } else {
             setDurumNotu(`"${baslik}" yayınlandı.`);

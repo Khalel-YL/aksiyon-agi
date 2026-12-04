@@ -405,3 +405,41 @@ export const gercekAdSoyadDogrula = (
   }
   return { gecerli: true, temiz };
 };
+
+const AG_HATASI_ANAHTARLARI = [
+  'unknownhostexception',
+  'unable to resolve host',
+  'fetch failed',
+  'network request failed',
+  'network error',
+  'timed out',
+  'timeout',
+  'offline',
+];
+
+export const AG_BAGLANTISI_YOK_MESAJI =
+  'İnternet bağlantısı yok. Bağlantı geldiğinde otomatik güncellenecek.';
+
+export const agBaglantisiHatasiMi = (err: unknown): boolean => {
+  const ham =
+    typeof err === 'object' && err !== null && 'message' in err
+      ? String((err as { message?: unknown }).message ?? '')
+      : String(err ?? '');
+  const kucuk = ham.toLowerCase();
+  return AG_HATASI_ANAHTARLARI.some((anahtar) => kucuk.includes(anahtar));
+};
+
+export const kullaniciDostuHataMesaji = (
+  err: unknown,
+  varsayilan: string
+): string => {
+  if (agBaglantisiHatasiMi(err)) {
+    return AG_BAGLANTISI_YOK_MESAJI;
+  }
+  const ham =
+    typeof err === 'object' && err !== null && 'message' in err
+      ? String((err as { message?: unknown }).message ?? '')
+      : String(err ?? '');
+  const temiz = ham.trim();
+  return temiz || varsayilan;
+};
