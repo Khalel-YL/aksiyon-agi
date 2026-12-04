@@ -417,6 +417,20 @@ export const ARKETIP_ETIKETLERI: Record<ArketipTipi, string> = {
   transfer_deger: 'Transfer & Değer',
 };
 
+export const BIREYSEL_ARKETIP_ETIKETLERI: Record<ArketipTipi, string> = {
+  surec_gorev: 'Görev & Karar',
+  zaman_kaynak: 'Buluşma & Plan',
+  varlik_dongu: 'Ev, Araç & Bakım',
+  transfer_deger: 'Hesap & Paylaşım',
+};
+
+export interface KartKatilimNotu {
+  kullaniciId: string;
+  durum: string;
+  notMetni: string;
+  guncellenmeTarihi: string;
+}
+
 export const KAPANIS_ETIKETLERI: Record<KapanisKurali, string> = {
   tekil: 'Tekil Kapanış',
   ikili_mutabakat: 'İkili Mutabakat',

@@ -570,6 +570,13 @@ function UygulamaKok() {
           tetikleYenile();
         }
       )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'kart_katilim_notlari' },
+        () => {
+          tetikleYenile();
+        }
+      )
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {
           setCevrimdisiMi((onceki) => {
@@ -1752,18 +1759,35 @@ function UygulamaKok() {
               <View style={styles.detayBilgiSatir}>
                 <Text style={styles.detayEtiket}>Ad Soyad</Text>
                 <TouchableOpacity
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+                  style={{
+                    flex: 1,
+                    flexShrink: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'flex-end',
+                    gap: 6,
+                  }}
                   onPress={() => {
                     setProfilAdDuzenleniyor((o) => !o);
                     setProfilAdGirdisi(kullanici.ad_soyad);
                     setProfilAdHatasi('');
                   }}
                 >
-                  <Text style={styles.detayDeger}>{kullanici.ad_soyad}</Text>
+                  <Text
+                    style={[
+                      styles.detayDeger,
+                      { flex: 1, flexShrink: 1, textAlign: 'right' },
+                    ]}
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
+                  >
+                    {kullanici.ad_soyad}
+                  </Text>
                   <Ionicons
                     name="create-outline"
                     size={15}
                     color={tema.vurgu}
+                    style={{ flexShrink: 0 }}
                   />
                 </TouchableOpacity>
               </View>
@@ -2034,17 +2058,42 @@ function UygulamaKok() {
                       borderTopColor: tema.sinir,
                     }}
                   >
-                    <View style={{ flex: 1 }}>
+                    <View style={{ flex: 1, flexShrink: 1, gap: 2 }}>
                       <Text
                         style={{
                           fontSize: 13.5,
                           fontWeight: '700',
                           color: tema.metin,
                         }}
+                        numberOfLines={1}
+                        ellipsizeMode="tail"
                       >
-                        {ap.ad}
+                        {ap.ad?.trim() || 'Arşivli Panel'}
                       </Text>
-                      <Text style={styles.panelEtiket}>{ap.panel_kodu}</Text>
+                      {ap.panel_kodu || ap.arsivlenme_tarihi || ap.guncellenme_tarihi ? (
+                        <Text
+                          style={{
+                            fontSize: 11.5,
+                            color: tema.solukMetin,
+                          }}
+                          numberOfLines={1}
+                        >
+                          {[
+                            ap.panel_kodu || null,
+                            ap.arsivlenme_tarihi || ap.guncellenme_tarihi
+                              ? `Arşiv: ${new Date(
+                                  ap.arsivlenme_tarihi ?? ap.guncellenme_tarihi ?? ''
+                                ).toLocaleDateString('tr-TR', {
+                                  day: '2-digit',
+                                  month: 'short',
+                                  year: 'numeric',
+                                })}`
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </Text>
+                      ) : null}
                     </View>
                     <TouchableOpacity
                       onPress={() => void arsivPanelGeriAc(ap)}

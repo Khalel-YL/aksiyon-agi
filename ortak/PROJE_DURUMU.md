@@ -50,6 +50,7 @@
   - `kurumsal_finans_ozeti_getir`, `finans_hareketi_ekle`, `finans_hareketi_ters_kayit`: Aşama 4 kurumsal finans özeti, 30/60/90 günlük nakit akışı öngörüsü, kısmi tahsilat/ödeme hareketi ve ters kayıt RPC'leri.
   - `panel_yasam_dongusu_islem`, `arsiv_panellerimi_getir`: Panel durum kontrolü, kalıcı silme, arşivleme ve arşivden geri açma RPC'leri.
   - `uye_unvan_guncelle`, `panel_koprusu_talep_et`, `panel_koprusu_yanitla`: Üye özel unvan/renk paleti güncelleme ve paneller arası köprü talebi/yanıt RPC'leri (`panel_kopruleri` tablosu ile birlikte mobil servis/UI entegrasyonu hazır).
+  - `kart_yanit_notu_kaydet({ p_kart_id, p_durum, p_not_metni })`: `kart_katilim_notlari` tablosuna tüm 4×4 kartlarda katılımcı yanıt/mazeret notu kaydeder (Realtime senkronize).
 
 ## 3. Tamamlanan Özellikler (Canlıda Çalışanlar)
 - Canlı Supabase Auth oturumu, otomatik `kullanicilar` profil eşlemesi ve ilk giriş başlangıç panelleri/kartları.
@@ -98,7 +99,7 @@
   - `GirisEkrani.tsx`: Tek kimlik giriş/kayıt ekranı.
   - `HataSiniri.tsx`: Uygulama kökünü saran global React ErrorBoundary ve güvenli yeniden deneme ekranı.
   - `KartlarSekmesi.tsx`: Sadeleştirilmiş aksiyon akışı, filtre çipleri ve boş mod karşılama kartları.
-  - `KartDetayModali.tsx`: Karta dokununca açılan detay ve hareket geçmişi bottom sheet penceresi.
+  - `KartDetayModali.tsx`: Karta dokununca açılan detay, bireysel samimi dil, katılımcı yanıt notları (`kart_katilim_notlari`) ve hareket geçmişi bottom sheet penceresi.
   - `PanellerSekmesi.tsx`: "Panellerim" sekmesi, bağ tipi/rol/etiket rozetleri, yönetici IBAN butonu ve tıklanabilir panel kartları.
   - `PanelIbanModali.tsx`: Yönetici/sahip için varsayılan panel IBAN ayarları ve toplu tahsilat takip özeti modalı.
   - `PanelSessizSaatModali.tsx`: Yönetici/sahip için panel bazlı sessiz saat aralığı ayarlama modalı.

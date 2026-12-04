@@ -1,26 +1,20 @@
-# Son Değişiklik Kaydı — Paket 6 (6/6 Final Kapanış)
+# Son Değişiklik Kaydı — Paket 6B (Ekran Hataları, Samimi Dil & Katılımcı Yanıt Notu)
 
 ## Tarih ve Özet
 - **Tarih:** 2026-12-04
-- **Global Hata Sınırı (`HataSiniri.tsx`):** Beklenmeyen çalışma zamanı hatalarında beyaz ekranı önleyen, yalnızca `__DEV__` modunda konsola hata detayı basan ve uygulamayı güvenle sıfırlayan **"Yeniden Dene"** butonlu React Class `ErrorBoundary` oluşturuldu; `App.tsx` kök çıktısı `<HataSiniri>` ile sarıldı.
-- **Kod Hijyeni ve Ölü Kod Temizliği:** `PanellerSekmesi.tsx` içindeki kullanılmayan `ScrollView` import'u ile `yildizMi` değişkeni ve `KartlarSekmesi.tsx` içindeki kullanılmayan `yonSatiri` değişkeni kaldırıldı; `bildirimServisi.ts` içindeki `console.info` satırları `__DEV__` korumasına alındı.
-- **Null / Boş Dizi Güvenliği:** `PanelKopruleriModali.tsx`, `PanelUyeleriModali.tsx` ve `CreateIsolatedCardModal.tsx` içinde boş dizi, null profil adı ve eksik ilişki/görünürlük alanlarına karşı güvenli varsayılanlar pekiştirildi (`YeniPanelModali.tsx` doğrulandı).
-- **Expo Yapılandırma & 6/6 Mühürleme:** `mobil/app.json` içindeki tüm asset yollarının (`mobil/assets/*`) mevcut olduğu doğrulandı, uygulama adı `"Aksiyon Ağı"` olarak güncellendi, `splash` yapılandırması eklendi ve Türkçe kamera/galeri izin metinleri doğrulandı; `ortak/PROJE_DURUMU.md` 6/6 mühürlü duruma güncellendi.
+- **Hesap Modalı Taşması & Arşiv Panelleri (`App.tsx`, `veriServisi.ts`):** `Tek Kimlik Hesabım` modalında Ad Soyad alanı `flex: 1`, `flexShrink: 1`, `numberOfLines={1}` ve `ellipsizeMode="tail"` ile düzeltildi. `arsivPanellerimiGetir` yanıtı (`ad` / `panel_adi` / `arsivlenme_tarihi`) normalize edilerek `Arşivlenen Paneller` listesinde panel adı ve arşiv tarihi net görünür hale getirildi.
+- **Ham Metadata Temizliği & Bireysel Samimi Dil (`KartDetayModali.tsx`):** `alt_tur`, `alt_tur_etiket`, `tamamlanma_notu` iç alanları gizlendi; `oncelik`, `hedef_tarih`, `saat`, `konum`/`mekan` okunaklı Türkçe'ye ve `10 Ara 2026` tarih biçimine çevrildi. Bireysel kartlarda `Ortak Plan`, `Yanıt Bekliyor`, `Ortak Katılım`, `Geliyorum`/`Katılıyorum`, `Katılamıyorum`, kompakt `Fotoğraf Ekle` çubuğu ve tekil `Katılımcı` gösterimi uygulandı.
+- **4×4 Bireysel Çatı Etiketleri (`types.ts`, `YeniPanelModali.tsx`):** DB değerleri korunarak bireysel arayüzde `Görev & Karar`, `Buluşma & Plan`, `Ev, Araç & Bakım`, `Hesap & Paylaşım` etiketleri (`BIREYSEL_ARKETIP_ETIKETLERI`) aktif edildi.
+- **Evrensel 4×4 Katılımcı Yanıt Notu & Realtime (`veriServisi.ts`, `KartDetayModali.tsx`, `App.tsx`):** `kartYanitNotlariniGetir` (`kart_katilim_notlari`) ve `kartYanitNotuKaydet` (`kart_yanit_notu_kaydet`) eklendi. Kart detayında opsiyonel tek satırlık `Yanıt Notu` + `Notu Kaydet` alanı, aksiyon butonlarıyla otomatik not kaydı, `Katılımcı Durumları` altında not/saat gösterimi ve `aksiyon-agi-canli` Realtime kanalında `kart_katilim_notlari` dinleyicisi bağlandı.
 
 ## Doğrulama
 - `cd mobil; npx tsc --noEmit` -> **0 hata** (geçti).
-- `cd mobil; npx tsc --noEmit --noUnusedLocals` -> `React` varsayılan JSX import'ları dışında kullanılmayan değişken/import kalmadı.
-- `mobil/assets/` dosya kontrolü -> `app.json` içindeki tüm ikon, adaptiveIcon, favicon ve splash dosyaları mevcut.
 
 ## Değişen Dosyalar
-- `mobil/src/components/HataSiniri.tsx` (yeni)
 - `mobil/App.tsx`
-- `mobil/app.json`
-- `mobil/src/services/bildirimServisi.ts`
-- `mobil/src/components/PanellerSekmesi.tsx`
-- `mobil/src/components/KartlarSekmesi.tsx`
-- `mobil/src/components/PanelKopruleriModali.tsx`
-- `mobil/src/components/PanelUyeleriModali.tsx`
-- `mobil/src/components/CreateIsolatedCardModal.tsx`
+- `mobil/src/types.ts`
+- `mobil/src/services/veriServisi.ts`
+- `mobil/src/components/YeniPanelModali.tsx`
+- `mobil/src/components/KartDetayModali.tsx`
 - `ortak/PROJE_DURUMU.md`
 - `SON_DEGISIKLIK.md`

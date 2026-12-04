@@ -18,6 +18,7 @@ import {
   KartAksiyonTipi,
   KartDurumu,
   KartEkiKaydi,
+  KartKatilimNotu,
   KartKatilimcisi,
   KartKaydi,
   KartSablonu,
@@ -957,6 +958,45 @@ export async function kartKatilimcilariniGetir(
   return (data ?? []) as KartKatilimcisi[];
 }
 
+export async function kartYanitNotlariniGetir(
+  kartId: string
+): Promise<KartKatilimNotu[]> {
+  const { data, error } = await supabase
+    .from('kart_katilim_notlari')
+    .select('kullanici_id, durum, not_metni, guncellenme_tarihi')
+    .eq('kart_id', kartId)
+    .order('guncellenme_tarihi', { ascending: false });
+
+  if (error) {
+    console.warn('[veriServisi] kart_katilim_notlari okunamadı:', error.message);
+    return [];
+  }
+
+  return (data ?? []).map((r: any) => ({
+    kullaniciId: String(r?.kullanici_id ?? ''),
+    durum: String(r?.durum ?? ''),
+    notMetni: String(r?.not_metni ?? ''),
+    guncellenmeTarihi: String(r?.guncellenme_tarihi ?? ''),
+  }));
+}
+
+export async function kartYanitNotuKaydet(
+  kartId: string,
+  durum: string,
+  notMetni: string
+): Promise<void> {
+  const { error } = await supabase.rpc('kart_yanit_notu_kaydet', {
+    p_kart_id: kartId,
+    p_durum: durum,
+    p_not_metni: notMetni.trim(),
+  });
+
+  if (error) {
+    console.warn('[veriServisi] kart_yanit_notu_kaydet hatası:', error.message);
+    throw new Error(error.message);
+  }
+}
+
 export async function disBaglantilariGetir(
   panelId: string
 ): Promise<DisBaglanti[]> {
@@ -1271,7 +1311,16 @@ export async function arsivPanellerimiGetir(): Promise<ArsivPanelKaydi[]> {
     console.warn('[veriServisi] arsiv_panellerimi_getir hatası:', error.message);
     throw new Error(error.message);
   }
-  return (Array.isArray(data) ? data : []) as ArsivPanelKaydi[];
+  const hamListe = Array.isArray(data) ? data : [];
+  return hamListe.map((r: any) => ({
+    id: String(r?.id ?? r?.panel_id ?? ''),
+    panel_kodu: String(r?.panel_kodu ?? r?.kod ?? ''),
+    ad: String(r?.ad ?? r?.panel_adi ?? r?.name ?? 'Arşivli Panel'),
+    tip: r?.tip,
+    bag_tipi: r?.bag_tipi,
+    arsivlenme_tarihi: r?.arsivlenme_tarihi ?? r?.guncellenme_tarihi ?? null,
+    guncellenme_tarihi: r?.guncellenme_tarihi ?? null,
+  }));
 }
 
 export async function uyeUnvanGuncelle(

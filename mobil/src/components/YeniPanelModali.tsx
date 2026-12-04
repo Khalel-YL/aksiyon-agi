@@ -12,6 +12,7 @@ import { UygulamaStilleri } from '../styles';
 import { Tema } from '../theme';
 import {
   ArketipTipi,
+  BIREYSEL_ARKETIP_ETIKETLERI,
   BagTipi,
   CATI_ARKETIP_SECENEKLERI,
   GorunumModu,
@@ -258,7 +259,9 @@ export function YeniPanelModali({
                       color: tema.metin,
                     }}
                   >
-                    {ark.baslik}
+                    {bireyselMi
+                      ? BIREYSEL_ARKETIP_ETIKETLERI[ark.deger]
+                      : ark.baslik}
                   </Text>
                   <Text
                     style={{
