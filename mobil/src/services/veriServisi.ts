@@ -1478,3 +1478,28 @@ export async function kullaniciAdSoyadGuncelle(
   }
   return data as KullaniciKaydi;
 }
+
+export async function kartOdemeDetayiGuncelleRpc(
+  kartId: string,
+  detay: {
+    iban?: string | null;
+    aliciAdi?: string | null;
+    bankaAdi?: string | null;
+    vadeTarihi?: string | null;
+    odemeAciklamasi?: string | null;
+  }
+): Promise<void> {
+  const { error } = await supabase.rpc('kart_odeme_detayi_guncelle', {
+    p_kart_id: kartId,
+    p_iban: detay.iban?.trim() || null,
+    p_alici_adi: detay.aliciAdi?.trim() || null,
+    p_banka_adi: detay.bankaAdi?.trim() || null,
+    p_vade_tarihi: detay.vadeTarihi?.trim() || null,
+    p_odeme_aciklamasi: detay.odemeAciklamasi?.trim() || null,
+  });
+
+  if (error) {
+    console.warn('[veriServisi] kart_odeme_detayi_guncelle hatası:', error.message);
+    throw new Error(error.message);
+  }
+}

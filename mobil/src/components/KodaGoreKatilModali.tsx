@@ -195,14 +195,15 @@ export function KodaGoreKatilModali({
   const yildizPanelMi = aktifTip === 'yildiz_panel';
 
   return (
-    <BottomSheetKapsayici
-      acikMi={acikMi}
-      onKapat={onKapat}
-      tema={tema}
-      styles={styles}
-      blurTargetRef={blurTargetRef}
-      klavyeKorumali
-    >
+    <>
+      <BottomSheetKapsayici
+        acikMi={acikMi && !qrTarayiciAcik}
+        onKapat={onKapat}
+        tema={tema}
+        styles={styles}
+        blurTargetRef={blurTargetRef}
+        klavyeKorumali
+      >
       <View style={styles.modalUst}>
         <Text style={styles.modalBaslik}>Kod ile Panele Katıl</Text>
         <TouchableOpacity style={styles.modalKapatButon} onPress={onKapat}>
@@ -397,6 +398,7 @@ export function KodaGoreKatilModali({
           </Text>
         </TouchableOpacity>
       </ScrollView>
+    </BottomSheetKapsayici>
 
       <QrTarayiciModali
         acikMi={qrTarayiciAcik}
@@ -409,6 +411,6 @@ export function KodaGoreKatilModali({
           koduKontrolEt(okunanKod);
         }}
       />
-    </BottomSheetKapsayici>
+    </>
   );
 }

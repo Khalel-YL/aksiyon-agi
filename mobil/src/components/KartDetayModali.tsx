@@ -377,7 +377,7 @@ export function KartDetayModali({
 
   const odemeBilgisiVarMi =
     finansAktifMi &&
-    kart.kalip === 'tahsilat_odeme' &&
+    (kart.kalip === 'tahsilat_odeme' || kart.arketip === 'transfer_deger') &&
     Boolean(
       kart.iban?.trim() ||
         kart.alici_adi?.trim() ||
@@ -385,7 +385,9 @@ export function KartDetayModali({
         kart.odeme_aciklamasi?.trim()
     );
   const vadeBilgisi =
-    finansAktifMi && kart.kalip === 'tahsilat_odeme' && kart.vade_tarihi
+    finansAktifMi &&
+    (kart.kalip === 'tahsilat_odeme' || kart.arketip === 'transfer_deger') &&
+    kart.vade_tarihi
       ? vadeDurumuHesapla(kart.vade_tarihi)
       : null;
 
@@ -623,13 +625,14 @@ export function KartDetayModali({
     : tema.solukMetin;
 
   return (
-    <BottomSheetKapsayici
-      acikMi={Boolean(kart)}
-      onKapat={onKapat}
-      tema={tema}
-      styles={styles}
-      blurTargetRef={blurTargetRef}
-    >
+    <>
+      <BottomSheetKapsayici
+        acikMi={Boolean(kart) && !duzenlenecekGorsel && !onizlemeEki}
+        onKapat={onKapat}
+        tema={tema}
+        styles={styles}
+        blurTargetRef={blurTargetRef}
+      >
       <View style={styles.modalUst}>
         <View style={styles.kategoriSatir}>
           <Ionicons name={gorsel.ikon} size={17} color={kalipRenk} />
@@ -1361,29 +1364,27 @@ export function KartDetayModali({
                         : 'Tamamladım / Onayla'}
                     </Text>
                   </TouchableOpacity>
-                  {!bireyselPanelMi || kart.mali_kritik ? (
-                    <TouchableOpacity
-                      style={{
-                        flex: 1,
-                        paddingVertical: 14,
-                        borderRadius: 999,
-                        borderWidth: 1,
-                        borderColor: tema.hata,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexDirection: 'row',
-                        gap: 6,
-                        opacity: aksiyonYukleniyor ? 0.6 : 1,
-                      }}
-                      onPress={() => yeniKapanisAksiyonuCalistir('reddet')}
-                      disabled={aksiyonYukleniyor}
-                    >
-                      <Ionicons name="close-circle-outline" size={18} color={tema.hata} />
-                      <Text style={{ fontSize: 13.5, fontWeight: '700', color: tema.hata }}>
-                        {bireyselPanelMi ? 'Katılamıyorum' : 'İtiraz Et'}
-                      </Text>
-                    </TouchableOpacity>
-                  ) : null}
+                  <TouchableOpacity
+                    style={{
+                      flex: 1,
+                      paddingVertical: 14,
+                      borderRadius: 999,
+                      borderWidth: 1,
+                      borderColor: tema.hata,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexDirection: 'row',
+                      gap: 6,
+                      opacity: aksiyonYukleniyor ? 0.6 : 1,
+                    }}
+                    onPress={() => yeniKapanisAksiyonuCalistir('reddet')}
+                    disabled={aksiyonYukleniyor}
+                  >
+                    <Ionicons name="close-circle-outline" size={18} color={tema.hata} />
+                    <Text style={{ fontSize: 13.5, fontWeight: '700', color: tema.hata }}>
+                      {bireyselPanelMi ? 'Katılamıyorum' : 'İtiraz Et'}
+                    </Text>
+                  </TouchableOpacity>
                 </View>
               );
             }
@@ -2131,6 +2132,7 @@ export function KartDetayModali({
           })
         )}
       </ScrollView>
+    </BottomSheetKapsayici>
 
       <KvkkGorselModali
         acikMi={Boolean(duzenlenecekGorsel)}
@@ -2237,6 +2239,6 @@ export function KartDetayModali({
           ) : null}
         </SafeAreaView>
       </Modal>
-    </BottomSheetKapsayici>
+    </>
   );
 }

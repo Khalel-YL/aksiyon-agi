@@ -1,26 +1,30 @@
-# Son Değişiklik (Paket 6C)
+# Son Değişiklik Kaydı
 
 ## Tarih ve Özet
-- **Tarih:** 2026-12-04
-- **Çift Tıklama Korumaları:** `PanelUyeleriModali`, `PanelKopruleriModali` ve `KartDetayModali` içindeki kritik kayıt/yanıt aksiyonlarına fonksiyon başı `in-flight` guard'ları eklendi.
-- **Bireysel Dil Temizliği:** `KartDetayModali` ekler bölümünde ve `App.tsx` onay/yanıt bildirimlerinde bireysel kartlar için kalan `"Dekont"` ve `"Teyit"` jargonları `"Fotoğraf / Ek"` ve `"Yanıt Bekleniyor"` olarak sadeleştirildi.
-- **Hata Yönetimi, Zamanlayıcı & Tip Güvenliği:** `veriServisi.ts`, `offlineKuyrukServisi.ts`, `helpers.ts`, `App.tsx` ve `PanelDavetModali.tsx` içindeki boş `catch` / `as any` / kontrolsüz `insert` noktaları temizlendi; `CreateIsolatedCardModal.tsx` zamanlayıcıları unmount/kapanış temizliğine bağlandı.
-- **Repo & SQL Hijyeni:** Geçici inceleme arşivleri `.gitignore` içine alınıp Git takibinden çıkarıldı (`git rm -r --cached`); Paket 4C–6C omurga/sertleştirme SQL'leri `supabase/14_paket_4c_6c_omurga_ve_sertlestirme.sql` dosyasına kaydedildi.
+- **Tarih:** 2026-12-04 (Paket 6D — Bağımsız Kod & SQL Denetimi Bulguları)
+- `YeniKartModali.tsx` ve `veriServisi.ts` içinde evrensel kart oluşturma sonrası `kartOdemeDetayiGuncelleRpc` ile IBAN/alıcı/banka/vade kaydı ve `kartEkiYukle` ile KVKK korumalı fotoğraf/dekont eklerinin yüklenmesi sağlandı; bireysel modda `BIREYSEL_ARKETIP_ETIKETLERI` kullanıldı.
+- `personalPrivacyService.ts` içindeki `kullaniciAdlariniGetir` fonksiyonu `get_connected_user_names` çıktısından `full_name` sütununu da okuyacak şekilde düzeltildi.
+- `KartDetayModali.tsx` içinde gelen bireysel kartlarda `Katılamıyorum` butonu her zaman görünür yapıldı; `odemeBilgisiVarMi` ve `vadeBilgisi` kontrolleri `transfer_deger` arketipini de kapsayacak şekilde genişletildi.
+- `helpers.ts` (`panelYoneticiMi`, `birimEtiketiTemizle`) ve `PanelUyeleriModali.tsx` içinde `yedek_sahip` yetkisi ve sahte şapka etiketi temizliği tamamlandı; `KartDetayModali.tsx`, `YeniKartModali.tsx` ve `KodaGoreKatilModali.tsx` içindeki iç içe `<Modal>` yapıları kardeş fragment'lara taşındı.
+- `KartlarSekmesi.tsx`, `KisiselOzetSekmesi.tsx`, `ToastBildirim.tsx`, `PanellerSekmesi.tsx` ve `App.tsx` bireysel dil, animasyon güvenliği, `__DEV__` koruması ve kullanılmayan `sapkaFiltresi` temizliği ile güncellendi; `supabase/14_paket_4c_6c_omurga_ve_sertlestirme.sql` ve `supabase/15_paket_6d_yedek_sahip_ve_kart_odeme.sql` senkronize edildi.
 
 ## Doğrulama
-- `cd mobil; npx tsc --noEmit`: **0 hata** ile geçti.
+- `cd mobil; npx tsc --noEmit` → **0 hata** ile geçti.
 
 ## Değişen Dosyalar
-- `.gitignore`
-- `mobil/App.tsx`
-- `mobil/src/components/CreateIsolatedCardModal.tsx`
-- `mobil/src/components/KartDetayModali.tsx`
-- `mobil/src/components/PanelDavetModali.tsx`
-- `mobil/src/components/PanelKopruleriModali.tsx`
-- `mobil/src/components/PanelUyeleriModali.tsx`
-- `mobil/src/services/offlineKuyrukServisi.ts`
 - `mobil/src/services/veriServisi.ts`
+- `mobil/src/services/personalPrivacyService.ts`
 - `mobil/src/utils/helpers.ts`
-- `ortak/PROJE_DURUMU.md`
+- `mobil/src/components/PanelUyeleriModali.tsx`
+- `mobil/src/components/YeniKartModali.tsx`
+- `mobil/src/components/KartDetayModali.tsx`
+- `mobil/src/components/KodaGoreKatilModali.tsx`
+- `mobil/src/components/KartlarSekmesi.tsx`
+- `mobil/src/components/KisiselOzetSekmesi.tsx`
+- `mobil/src/components/ToastBildirim.tsx`
+- `mobil/src/components/PanellerSekmesi.tsx`
+- `mobil/App.tsx`
 - `supabase/14_paket_4c_6c_omurga_ve_sertlestirme.sql`
+- `supabase/15_paket_6d_yedek_sahip_ve_kart_odeme.sql`
+- `ortak/PROJE_DURUMU.md`
 - `SON_DEGISIKLIK.md`

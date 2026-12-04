@@ -20,6 +20,8 @@ import {
   TopluTahsilatGirdisi,
   disBaglantilariGetir,
   evrenselKartOlusturRpc,
+  kartEkiYukle,
+  kartOdemeDetayiGuncelleRpc,
   panelUyeleriniGetirRpc,
   topluKartDagitRpc,
 } from '../services/veriServisi';
@@ -30,6 +32,7 @@ import {
   ARKETIP_ETIKETLERI,
   AlanSemasiAlani,
   ArketipTipi,
+  BIREYSEL_ARKETIP_ETIKETLERI,
   CATI_ARKETIP_SECENEKLERI,
   DisBaglanti,
   GorunumModu,
@@ -185,6 +188,7 @@ interface YeniKartModaliProps {
   onEvrenselKartOlusturuldu?: (bilgi: {
     kuyrugaAlindi: boolean;
     baslik: string;
+    uyariNotu?: string;
   }) => Promise<void>;
 }
 
@@ -591,6 +595,55 @@ export function YeniKartModali({
         disBaglantiId: seciliDisBaglantiId || null,
         acilMi,
       });
+
+      const uyariNotlari: string[] = [];
+      if (!sonuc.kuyrugaAlindi && sonuc.kartId) {
+        const temizIban = ibanTemizle(iban);
+        const temizAlici = aliciAdi.trim();
+        const temizBanka = bankaAdi.trim();
+        const temizVade = ggAaYyyyToIso(vadeTarihi);
+
+        if (
+          tahsilatMi &&
+          (temizIban || temizAlici || temizBanka || temizVade)
+        ) {
+          try {
+            await kartOdemeDetayiGuncelleRpc(sonuc.kartId, {
+              iban: temizIban || null,
+              aliciAdi: temizAlici || null,
+              bankaAdi: temizBanka || null,
+              vadeTarihi: temizVade || null,
+            });
+          } catch (odemeErr: any) {
+            console.warn(
+              '[YeniKartModali] Ödeme detayı kaydedilemedi:',
+              odemeErr?.message ?? odemeErr
+            );
+            uyariNotlari.push('Ödeme detayları kaydedilemedi.');
+          }
+        }
+
+        if (hazirEkler.length > 0) {
+          try {
+            await Promise.all(
+              hazirEkler.map((ek) =>
+                kartEkiYukle({
+                  panelId: seciliYeniPanelId,
+                  kartId: sonuc.kartId!,
+                  ek,
+                })
+              )
+            );
+          } catch (ekErr: any) {
+            console.warn(
+              '[YeniKartModali] Kart ekleri yüklenemedi:',
+              ekErr?.message ?? ekErr
+            );
+            uyariNotlari.push('Kart eklendi ancak bazı fotoğraf/ekler yüklenemedi.');
+          }
+        }
+      }
+
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       const baslikKopya = yeniBaslik.trim();
       formuSifirla();
@@ -598,6 +651,8 @@ export function YeniKartModali({
         await onEvrenselKartOlusturuldu({
           kuyrugaAlindi: sonuc.kuyrugaAlindi,
           baslik: baslikKopya,
+          uyariNotu:
+            uyariNotlari.length > 0 ? uyariNotlari.join(' ') : undefined,
         });
       }
     } catch (e: any) {
@@ -616,14 +671,15 @@ export function YeniKartModali({
   });
 
   return (
-    <BottomSheetKapsayici
-      acikMi={acikMi}
-      onKapat={onKapat}
-      tema={tema}
-      styles={styles}
-      blurTargetRef={blurTargetRef}
-      klavyeKorumali
-    >
+    <>
+      <BottomSheetKapsayici
+        acikMi={acikMi && !duzenlenecekGorsel}
+        onKapat={onKapat}
+        tema={tema}
+        styles={styles}
+        blurTargetRef={blurTargetRef}
+        klavyeKorumali
+      >
       <View style={styles.modalUst}>
         <Text style={styles.modalBaslik}>
           {bireyselMi ? 'Yeni Kişisel Kart' : 'Yeni İşlem Kartı'}
@@ -702,7 +758,9 @@ export function YeniKartModali({
                     aktifMi && styles.aktifFiltreYazi,
                   ]}
                 >
-                  {ARKETIP_ETIKETLERI[arkKod]}
+                  {bireyselMi
+                    ? BIREYSEL_ARKETIP_ETIKETLERI[arkKod]
+                    : ARKETIP_ETIKETLERI[arkKod]}
                 </Text>
               </TouchableOpacity>
             );
@@ -1535,6 +1593,8 @@ export function YeniKartModali({
         )}
       </View>
 
+      </BottomSheetKapsayici>
+
       <KvkkGorselModali
         acikMi={Boolean(duzenlenecekGorsel)}
         gorsel={duzenlenecekGorsel}
@@ -1546,6 +1606,6 @@ export function YeniKartModali({
           setDuzenlenecekGorsel(null);
         }}
       />
-    </BottomSheetKapsayici>
+    </>
   );
 }

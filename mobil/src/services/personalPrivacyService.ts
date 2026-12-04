@@ -66,10 +66,12 @@ async function kullaniciAdlariniGetir(
   const satirlar = Array.isArray(data) ? data : [];
   for (const satir of satirlar as Array<{
     auth_user_id?: string | null;
+    full_name?: string | null;
     ad_soyad?: string | null;
   }>) {
     if (satir.auth_user_id) {
-      harita[satir.auth_user_id] = satir.ad_soyad || 'Kullanıcı';
+      harita[satir.auth_user_id] =
+        satir.full_name || satir.ad_soyad || 'Kullanıcı';
     }
   }
   return harita;

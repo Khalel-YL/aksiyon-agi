@@ -8,7 +8,6 @@ import {
   GorunumModu,
   KartKaydi,
   PanelGorunumu,
-  SapkaFiltresi,
 } from '../types';
 import {
   panelYoneticiMi,
@@ -22,8 +21,6 @@ interface PanellerSekmesiProps {
   paneller: PanelGorunumu[];
   kartlar: KartKaydi[];
   gorunumModu: GorunumModu;
-  sapkaFiltresi: SapkaFiltresi;
-  setSapkaFiltresi: (filtre: SapkaFiltresi) => void;
   tema: Tema;
   styles: UygulamaStilleri;
   hata?: string | null;
@@ -46,8 +43,6 @@ export function PanellerSekmesi({
   paneller,
   kartlar,
   gorunumModu,
-  sapkaFiltresi,
-  setSapkaFiltresi,
   tema,
   styles,
   hata = null,

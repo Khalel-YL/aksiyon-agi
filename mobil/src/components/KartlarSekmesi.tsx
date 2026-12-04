@@ -781,7 +781,9 @@ export function KartlarSekmesi({
                 style={[styles.durumRozet, { backgroundColor: durumArkaPlan }]}
               >
                 <Text style={[styles.durumRozetYazi, { color: durumYaziRenk }]}>
-                  {KART_DURUM_ETIKETLERI[kart.durum] ?? kart.durum}
+                  {gorunumModu === 'bireysel' && kart.durum === 'teyit_bekliyor'
+                    ? 'Yanıt Bekliyor'
+                    : KART_DURUM_ETIKETLERI[kart.durum] ?? kart.durum}
                 </Text>
               </View>
             </View>

@@ -64,8 +64,22 @@ CREATE TABLE IF NOT EXISTS public.panel_kopruleri (
   aciklama text,
   olusturulma_tarihi timestamptz NOT NULL DEFAULT now(),
   guncellenme_tarihi timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT panel_kopruleri_farkli_panel CHECK (kaynak_panel_id <> hedef_panel_id)
+  CONSTRAINT panel_kopruleri_farkli_panel CHECK (kaynak_panel_id <> hedef_panel_id),
+  CONSTRAINT panel_kopruleri_benzersiz UNIQUE (kaynak_panel_id, hedef_panel_id)
 );
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_constraint
+    WHERE conname = 'panel_kopruleri_benzersiz'
+  ) THEN
+    ALTER TABLE public.panel_kopruleri
+      ADD CONSTRAINT panel_kopruleri_benzersiz UNIQUE (kaynak_panel_id, hedef_panel_id);
+  END IF;
+END;
+$$;
 
 ALTER TABLE public.panel_kopruleri ENABLE ROW LEVEL SECURITY;
 
@@ -275,15 +289,54 @@ BEGIN
 END;
 $$;
 
--- 4) Performans FK İndeksleri
+-- 4) Gerçek Ad Soyad Doğrulama Fonksiyonu (kullanicilar)
+CREATE OR REPLACE FUNCTION public.gercek_ad_soyad_gecerli_mi(p_ad_soyad text)
+RETURNS boolean
+LANGUAGE sql
+IMMUTABLE
+AS $$
+  SELECT COALESCE(btrim(p_ad_soyad), '') <> ''
+    AND btrim(p_ad_soyad) !~ '[0-9_]'
+    AND btrim(p_ad_soyad) ~ '^[a-zA-ZçğıöşüÇĞİÖŞÜ\s]+$'
+    AND array_length(
+      ARRAY(
+        SELECT k
+        FROM unnest(regexp_split_to_array(regexp_replace(btrim(p_ad_soyad), '\s+', ' ', 'g'), ' ')) AS k
+        WHERE char_length(k) >= 2
+      ),
+      1
+    ) >= 2;
+$$;
+
+-- 5) Performans FK İndeksleri (13 FK İndeksi)
 CREATE INDEX IF NOT EXISTS idx_panel_kopruleri_kaynak_durum
   ON public.panel_kopruleri (kaynak_panel_id, durum);
 CREATE INDEX IF NOT EXISTS idx_panel_kopruleri_hedef_durum
   ON public.panel_kopruleri (hedef_panel_id, durum);
+CREATE INDEX IF NOT EXISTS idx_panel_kopruleri_olusturan
+  ON public.panel_kopruleri (olusturan_kullanici_id);
 CREATE INDEX IF NOT EXISTS idx_kart_katilim_notlari_kart_tarih
   ON public.kart_katilim_notlari (kart_id, guncellenme_tarihi DESC);
+CREATE INDEX IF NOT EXISTS idx_kart_katilim_notlari_kullanici
+  ON public.kart_katilim_notlari (kullanici_id);
+CREATE INDEX IF NOT EXISTS idx_kartlar_panel_durum
+  ON public.kartlar (panel_id, durum);
+CREATE INDEX IF NOT EXISTS idx_kartlar_gonderen
+  ON public.kartlar (gonderen_kullanici_id);
+CREATE INDEX IF NOT EXISTS idx_kartlar_hedef
+  ON public.kartlar (hedef_kullanici_id);
+CREATE INDEX IF NOT EXISTS idx_kayit_hareketleri_kart
+  ON public.kayit_hareketleri (kart_id);
+CREATE INDEX IF NOT EXISTS idx_kayit_hareketleri_yapan
+  ON public.kayit_hareketleri (yapan_kullanici_id);
+CREATE INDEX IF NOT EXISTS idx_panel_uyelikleri_kullanici
+  ON public.panel_uyelikleri (kullanici_id);
+CREATE INDEX IF NOT EXISTS idx_kart_ekleri_kart
+  ON public.kart_ekleri (kart_id);
+CREATE INDEX IF NOT EXISTS idx_panel_davetleri_panel
+  ON public.panel_davetleri (panel_id);
 
--- 5) Realtime Yayını ve Anon Kilidi
+-- 6) Realtime Yayını ve Genel Anon Kilidi
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
@@ -295,10 +348,21 @@ BEGIN
       ALTER PUBLICATION supabase_realtime ADD TABLE public.kart_katilim_notlari;
     EXCEPTION WHEN duplicate_object THEN NULL;
     END;
+    BEGIN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.kartlar;
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END;
+    BEGIN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.panel_uyelikleri;
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END;
   END IF;
 END;
 $$;
 
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM anon;
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM anon;
 REVOKE ALL ON public.panel_kopruleri FROM anon;
 REVOKE ALL ON public.kart_katilim_notlari FROM anon;
 REVOKE ALL ON FUNCTION public.uye_unvan_guncelle(uuid, uuid, text, text) FROM anon;
@@ -306,6 +370,8 @@ REVOKE ALL ON FUNCTION public.panel_koprusu_talep_et(uuid, uuid, text, text) FRO
 REVOKE ALL ON FUNCTION public.panel_koprusu_yanitla(uuid, text) FROM anon;
 REVOKE ALL ON FUNCTION public.kart_yanit_notu_kaydet(uuid, text, text) FROM anon;
 
+GRANT SELECT ON public.panel_kopruleri TO authenticated;
+GRANT SELECT ON public.kart_katilim_notlari TO authenticated;
 GRANT EXECUTE ON FUNCTION public.uye_unvan_guncelle(uuid, uuid, text, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.panel_koprusu_talep_et(uuid, uuid, text, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.panel_koprusu_yanitla(uuid, text) TO authenticated;

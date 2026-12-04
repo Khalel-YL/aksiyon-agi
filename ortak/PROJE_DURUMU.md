@@ -51,6 +51,7 @@
   - `panel_yasam_dongusu_islem`, `arsiv_panellerimi_getir`: Panel durum kontrolü, kalıcı silme, arşivleme ve arşivden geri açma RPC'leri.
   - `uye_unvan_guncelle`, `panel_koprusu_talep_et`, `panel_koprusu_yanitla`: Üye özel unvan/renk paleti güncelleme ve paneller arası köprü talebi/yanıt RPC'leri (`panel_kopruleri` tablosu ile birlikte mobil servis/UI entegrasyonu hazır).
   - `kart_yanit_notu_kaydet({ p_kart_id, p_durum, p_not_metni })`: `kart_katilim_notlari` tablosuna tüm 4×4 kartlarda katılımcı yanıt/mazeret notu kaydeder (Realtime senkronize).
+  - `kart_odeme_detayi_guncelle({ p_kart_id, p_iban, p_alici_adi, p_banka_adi, p_vade_tarihi, p_odeme_aciklamasi })`: Evrensel kart oluşturulduktan sonra IBAN, alıcı, banka, vade ve ödeme açıklamasını günceller.
 
 ## 3. Tamamlanan Özellikler (Canlıda Çalışanlar)
 - Canlı Supabase Auth oturumu, otomatik `kullanicilar` profil eşlemesi ve ilk giriş başlangıç panelleri/kartları.
@@ -78,7 +79,8 @@
 - `supabase/11_kisisel_davetler_ve_isim_rpc.sql`: `set_updated_at_timestamp` trigger'ları, `get_connected_user_names`, `personal_invites` tablosu + RLS ve 5 kişisel davet RPC'si.
 - `supabase/12_cekirdek_modul_ve_hiyerarsi.sql`: `contexts`, `kvkk_consents`, `core_records`, `audit_logs` tabloları, immutability/append-only trigger'ları, RLS ve 5 `SECURITY DEFINER` RPC.
 - `supabase/13_sektorel_esik_ve_mali_takvim.sql`: `core_schedule_rules` tablosu, RLS politikaları ve `cekirdek_esik_guncelle` `SECURITY DEFINER` RPC'si.
-- `supabase/14_paket_4c_6c_omurga_ve_sertlestirme.sql`: `panel_uyelikleri` özel unvan/renk, `panel_kopruleri` ve `kart_katilim_notlari` tabloları, RLS, `SECURITY DEFINER` RPC'ler, FK indeksleri, Realtime yayını ve `anon` rolü kilidi.
+- `supabase/14_paket_4c_6c_omurga_ve_sertlestirme.sql`: `panel_uyelikleri` özel unvan/renk, `panel_kopruleri` ve `kart_katilim_notlari` tabloları, RLS, `SECURITY DEFINER` RPC'ler, `gercek_ad_soyad_gecerli_mi`, FK indeksleri, Realtime yayını ve genel `anon` rolü kilidi.
+- `supabase/15_paket_6d_yedek_sahip_ve_kart_odeme.sql`: `yedek_sahip` yetki eşitlemesi ve `kart_odeme_detayi_guncelle` `SECURITY DEFINER` RPC'si.
 - `mobil/src/types/coreTypes.ts`: Çekirdek modül tipleri (`CoreContext`, `CoreRecord`, `CoreSummary`, `AuditLogEntry`, `KvkkConsent`, `TunnelConsolidationRow`).
 - `mobil/src/utils/coreStateMachine.ts`: Kilit/revizyon/tahsilat/sesli taslak ve `micro` hiyerarşi gizleme durum geçiş kontrolleri.
 - `mobil/src/services/coreModuleService.ts`: Çekirdek modül Supabase servis ve RPC katmanı.

@@ -232,6 +232,7 @@ export function PanelUyeleriModali({
                   : '');
               const yoneticiMi =
                 uye.rol === 'sahip' ||
+                uye.rol === 'yedek_sahip' ||
                 uye.rol === 'yonetici' ||
                 uye.rol === 'ortak';
               const unvanMetni = uye.ozel_unvan?.trim() ?? '';

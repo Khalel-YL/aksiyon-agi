@@ -34,8 +34,8 @@ export function ToastBildirim({ mesaj, tema, onKapat }: ToastBildirimProps) {
         duration: 200,
         useNativeDriver: true,
       }),
-    ]).start(() => {
-      onKapat();
+    ]).start(({ finished }) => {
+      if (finished) onKapat();
     });
   };
 

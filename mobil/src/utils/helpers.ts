@@ -83,10 +83,14 @@ export const rolEtiketiBul = (rol?: string | null) => {
   return ROL_ETIKETLERI[rol] ?? rol;
 };
 
+const SAPKA_ETIKET_DEGERLERI = new Set(Object.values(SAPKA_ETIKETLERI));
+
 export const birimEtiketiTemizle = (etiket?: string | null): string => {
   if (!etiket) return '';
   const temiz = etiket.trim();
-  if (!temiz || SAPKA_ETIKETLERI[temiz]) return '';
+  if (!temiz || SAPKA_ETIKETLERI[temiz] || SAPKA_ETIKET_DEGERLERI.has(temiz)) {
+    return '';
+  }
   return temiz;
 };
 
@@ -139,7 +143,7 @@ export const karsiTarafOnayiBekleniyorMu = (
 };
 
 export const panelYoneticiMi = (rol?: string | null): boolean =>
-  rol === 'sahip' || rol === 'yonetici';
+  rol === 'sahip' || rol === 'yedek_sahip' || rol === 'yonetici';
 
 export const ibanTemizle = (iban?: string | null): string =>
   (iban ?? '').replace(/\s+/g, '').toUpperCase();

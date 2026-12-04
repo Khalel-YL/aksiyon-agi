@@ -4,7 +4,7 @@ import { Text, TouchableOpacity, View } from 'react-native';
 import { UygulamaStilleri } from '../styles';
 import { Tema } from '../theme';
 import {
-  ARKETIP_ETIKETLERI,
+  BIREYSEL_ARKETIP_ETIKETLERI,
   KART_DURUM_ETIKETLERI,
   KartKaydi,
   PanelGorunumu,
@@ -269,7 +269,7 @@ export function KisiselOzetSekmesi({
                 <Text style={styles.panelEtiket} numberOfLines={1}>
                   {panelAdiBul(kart.panel_id, paneller)}
                   {kart.arketip
-                    ? ` • ${ARKETIP_ETIKETLERI[kart.arketip] ?? kart.arketip}`
+                    ? ` • ${BIREYSEL_ARKETIP_ETIKETLERI[kart.arketip] ?? kart.arketip}`
                     : ''}
                   {kart.vade_tarihi
                     ? ` • ${tarihKisaBicimle(kart.vade_tarihi)}`
@@ -283,7 +283,9 @@ export function KisiselOzetSekmesi({
                 ]}
               >
                 <Text style={[styles.durumRozetYazi, { color: tema.solukMetin }]}>
-                  {KART_DURUM_ETIKETLERI[kart.durum] ?? kart.durum}
+                  {kart.durum === 'teyit_bekliyor'
+                    ? 'Yanıt Bekliyor'
+                    : KART_DURUM_ETIKETLERI[kart.durum] ?? kart.durum}
                 </Text>
               </View>
             </TouchableOpacity>

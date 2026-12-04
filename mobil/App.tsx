@@ -104,7 +104,6 @@ import {
   PanelGorunumu,
   PanelYasamDongusuSonuc,
   PrivateCardWithMembers,
-  SapkaFiltresi,
   SekmeAdi,
 } from './src/types';
 import {
@@ -124,9 +123,9 @@ import {
 const MOD_SIRASI: GorunumModu[] = ['bireysel', 'kurumsal'];
 
 function UygulamaKok() {
-  const [telefon, setTelefon] = useState('+905000000000');
-  const [adSoyad, setAdSoyad] = useState('İbrahim Halil');
-  const [girisKodu, setGirisKodu] = useState('123456');
+  const [telefon, setTelefon] = useState(__DEV__ ? '+905000000000' : '');
+  const [adSoyad, setAdSoyad] = useState(__DEV__ ? 'İbrahim Halil' : '');
+  const [girisKodu, setGirisKodu] = useState(__DEV__ ? '123456' : '');
 
   const [yukleniyor, setYukleniyor] = useState(false);
   const [yenileniyor, setYenileniyor] = useState(false);
@@ -143,7 +142,6 @@ function UygulamaKok() {
 
   const [aktifSekme, setAktifSekme] = useState<SekmeAdi>('gelenler');
   const [gorunumModu, setGorunumModu] = useState<GorunumModu>('bireysel');
-  const [sapkaFiltresi, setSapkaFiltresi] = useState<SapkaFiltresi>('hepsi');
   const [kartYonFiltresi, setKartYonFiltresi] = useState<KartYonFiltresi>('tumu');
   const [seciliPanelFiltresi, setSeciliPanelFiltresi] = useState<string | null>(null);
 
@@ -783,8 +781,8 @@ function UygulamaKok() {
     setPanelEtiketleri({});
     setYeniPanelId('');
     setSeciliPanelFiltresi(null);
+    setAktifSekme('gelenler');
     setGorunumModu('bireysel');
-    setSapkaFiltresi('hepsi');
     setKartYonFiltresi('tumu');
     setYeniKartAcikMi(false);
     setYeniPanelModalAcik(false);
@@ -1386,8 +1384,6 @@ function UygulamaKok() {
                 paneller={modPanelleri}
                 kartlar={modKartlari}
                 gorunumModu={gorunumModu}
-                sapkaFiltresi={sapkaFiltresi}
-                setSapkaFiltresi={setSapkaFiltresi}
                 tema={tema}
                 styles={styles}
                 hata={veriYuklemeHatasi}
@@ -1516,13 +1512,19 @@ function UygulamaKok() {
         onKapat={() => setYeniKartAcikMi(false)}
         onKaydet={yeniKartKaydet}
         onTopluTahsilatOlustur={topluTahsilatKaydet}
-        onEvrenselKartOlusturuldu={async ({ kuyrugaAlindi, baslik }) => {
+        onEvrenselKartOlusturuldu={async ({
+          kuyrugaAlindi,
+          baslik,
+          uyariNotu,
+        }) => {
           setYeniKartAcikMi(false);
           setAktifSekme('gelenler');
           if (kuyrugaAlindi) {
             setDurumNotu(
               `"${baslik}" çevrimdışı kuyruğa alındı; bağlantı gelince gönderilecek.`
             );
+          } else if (uyariNotu) {
+            setDurumNotu(`"${baslik}" yayınlandı. Uyarı: ${uyariNotu}`);
           } else {
             setDurumNotu(`"${baslik}" yayınlandı.`);
           }
