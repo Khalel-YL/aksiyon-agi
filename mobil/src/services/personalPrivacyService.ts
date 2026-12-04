@@ -3,6 +3,7 @@ import { supabase } from '../supabase';
 import {
   ConnectionPrivacyControlRow,
   ConnectionsWithPrivacyResult,
+  IzoleAltMadde,
   PersonalConnectionRow,
   PersonalConnectionWithPrivacy,
   PersonalInvitePreview,
@@ -631,6 +632,31 @@ export async function deletePrivateCard(cardId: string): Promise<void> {
   }
 }
 
+/** İzole kartın kontrol listesini (alt maddeler) günceller. */
+export async function updatePrivateCardChecklist(
+  cardId: string,
+  maddeler: IzoleAltMadde[]
+): Promise<void> {
+  await requireAuthUserId();
+
+  const temizListe = maddeler
+    .map((m) => ({
+      baslik: m.baslik.trim(),
+      tamamlandi: Boolean(m.tamamlandi),
+      mazeret_notu: m.mazeret_notu?.trim() || null,
+    }))
+    .filter((m) => m.baslik.length > 0);
+
+  const { error } = await supabase.rpc('update_private_card_checklist', {
+    p_card_id: cardId,
+    p_maddeler: temizListe,
+  });
+
+  if (error) {
+    throw hataMesajiniCevir(error, 'Kontrol listesi güncellenemedi.');
+  }
+}
+
 export const personalPrivacyService = {
   getMyConnectionsWithPrivacy,
   sendConnectionInvite,
@@ -643,6 +669,7 @@ export const personalPrivacyService = {
   togglePrivateCardStatus,
   upsertPrivateCardNote,
   deletePrivateCard,
+  updatePrivateCardChecklist,
   createPersonalInvite,
   listMyPersonalInvites,
   revokePersonalInvite,

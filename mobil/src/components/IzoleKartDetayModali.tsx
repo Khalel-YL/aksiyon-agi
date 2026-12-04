@@ -14,12 +14,14 @@ import {
   deletePrivateCard,
   getPrivateCardNotes,
   togglePrivateCardStatus,
+  updatePrivateCardChecklist,
   upsertPrivateCardNote,
 } from '../services/personalPrivacyService';
 import { UygulamaStilleri } from '../styles';
 import { supabase } from '../supabase';
 import { Tema } from '../theme';
 import {
+  IzoleAltMadde,
   PrivateCardNoteRow,
   PrivateCardTemplate,
   PrivateCardWithMembers,
@@ -56,6 +58,10 @@ export function IzoleKartDetayModali({
   const [yanitNotu, setYanitNotu] = useState('');
   const [islemSuruyor, setIslemSuruyor] = useState(false);
   const [hataMesaji, setHataMesaji] = useState('');
+  const [maddeler, setMaddeler] = useState<IzoleAltMadde[]>([]);
+  const [maddeIslemIndex, setMaddeIslemIndex] = useState<number | null>(null);
+  const [mazeretAcikIndex, setMazeretAcikIndex] = useState<number | null>(null);
+  const [mazeretGirdisi, setMazeretGirdisi] = useState('');
 
   const notlariYukle = useCallback(async (cardId: string) => {
     setNotlarYukleniyor(true);
@@ -74,8 +80,27 @@ export function IzoleKartDetayModali({
       setNotlar([]);
       setYanitNotu('');
       setHataMesaji('');
+      setMaddeler([]);
+      setMaddeIslemIndex(null);
+      setMazeretAcikIndex(null);
+      setMazeretGirdisi('');
       return;
     }
+
+    const hamMaddeler = Array.isArray(kart.content?.maddeler)
+      ? (kart.content.maddeler as Array<Record<string, unknown>>)
+          .filter((m) => m && typeof m.baslik === 'string' && m.baslik.trim())
+          .map((m) => ({
+            baslik: String(m.baslik).trim(),
+            tamamlandi: Boolean(m.tamamlandi),
+            mazeret_notu:
+              typeof m.mazeret_notu === 'string' ? m.mazeret_notu : null,
+          }))
+      : [];
+    setMaddeler(hamMaddeler);
+    setMaddeIslemIndex(null);
+    setMazeretAcikIndex(null);
+    setMazeretGirdisi('');
 
     setHataMesaji('');
     setYanitNotu('');
@@ -118,6 +143,48 @@ export function IzoleKartDetayModali({
     typeof icerik.not === 'string' ? icerik.not.trim() : '';
   const tarihMetni =
     typeof icerik.tarih === 'string' ? icerik.tarih.trim() : '';
+
+  const maddeDurumDegistir = async (indeks: number) => {
+    if (maddeIslemIndex !== null || islemSuruyor || tamamlandiMi) return;
+    const guncelListe = maddeler.map((m, i) =>
+      i === indeks ? { ...m, tamamlandi: !m.tamamlandi } : m
+    );
+    setMaddeIslemIndex(indeks);
+    setHataMesaji('');
+    try {
+      await updatePrivateCardChecklist(kart.id, guncelListe);
+      setMaddeler(guncelListe);
+      await Haptics.selectionAsync();
+      await onGuncellendi();
+    } catch (err: any) {
+      setHataMesaji(err?.message ?? 'Kontrol listesi güncellenemedi.');
+    } finally {
+      setMaddeIslemIndex(null);
+    }
+  };
+
+  const maddeMazeretKaydet = async (indeks: number) => {
+    if (maddeIslemIndex !== null || islemSuruyor || tamamlandiMi) return;
+    const guncelListe = maddeler.map((m, i) =>
+      i === indeks
+        ? { ...m, tamamlandi: false, mazeret_notu: mazeretGirdisi.trim() || null }
+        : m
+    );
+    setMaddeIslemIndex(indeks);
+    setHataMesaji('');
+    try {
+      await updatePrivateCardChecklist(kart.id, guncelListe);
+      setMaddeler(guncelListe);
+      setMazeretAcikIndex(null);
+      setMazeretGirdisi('');
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      await onGuncellendi('Madde notu kaydedildi.');
+    } catch (err: any) {
+      setHataMesaji(err?.message ?? 'Madde notu kaydedilemedi.');
+    } finally {
+      setMaddeIslemIndex(null);
+    }
+  };
 
   const notuKaydet = async () => {
     const temiz = yanitNotu.trim();
@@ -278,6 +345,176 @@ export function IzoleKartDetayModali({
             }}
           >
             <Text style={styles.kartOzet}>{aciklamaMetni}</Text>
+          </View>
+        ) : null}
+
+        {maddeler.length > 0 ? (
+          <View
+            style={{
+              padding: 12,
+              borderRadius: 14,
+              backgroundColor: tema.ikincilYuzey,
+              borderWidth: 1,
+              borderColor: tema.sinir,
+              gap: 8,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Ionicons name="checkbox-outline" size={15} color={tema.metin} />
+              <Text style={{ fontSize: 13, fontWeight: '700', color: tema.metin }}>
+                Kontrol Listesi · {maddeler.filter((m) => m.tamamlandi).length}/
+                {maddeler.length}
+              </Text>
+            </View>
+            {maddeler.map((madde, idx) => {
+              const isleniyorMu = maddeIslemIndex === idx;
+              const mazeretAcikMi = mazeretAcikIndex === idx;
+              return (
+                <View
+                  key={`${madde.baslik}-${idx}`}
+                  style={{
+                    paddingVertical: 7,
+                    paddingHorizontal: 9,
+                    borderRadius: 12,
+                    backgroundColor: tema.kart,
+                    borderWidth: 1,
+                    borderColor: tema.sinir,
+                    gap: 6,
+                  }}
+                >
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    <TouchableOpacity
+                      onPress={() => void maddeDurumDegistir(idx)}
+                      disabled={
+                        tamamlandiMi || maddeIslemIndex !== null || islemSuruyor
+                      }
+                      style={{
+                        flex: 1,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 8,
+                        opacity: isleniyorMu ? 0.55 : 1,
+                      }}
+                    >
+                      <Ionicons
+                        name={
+                          madde.tamamlandi
+                            ? 'checkmark-circle'
+                            : 'ellipse-outline'
+                        }
+                        size={20}
+                        color={
+                          madde.tamamlandi ? tema.basari : tema.solukMetin
+                        }
+                      />
+                      <Text
+                        style={{
+                          flex: 1,
+                          fontSize: 13,
+                          color: madde.tamamlandi
+                            ? tema.solukMetin
+                            : tema.metin,
+                          textDecorationLine: madde.tamamlandi
+                            ? 'line-through'
+                            : 'none',
+                        }}
+                      >
+                        {madde.baslik}
+                      </Text>
+                    </TouchableOpacity>
+
+                    {!madde.tamamlandi && !tamamlandiMi ? (
+                      <TouchableOpacity
+                        onPress={() => {
+                          if (mazeretAcikMi) {
+                            setMazeretAcikIndex(null);
+                            setMazeretGirdisi('');
+                          } else {
+                            setMazeretAcikIndex(idx);
+                            setMazeretGirdisi(madde.mazeret_notu ?? '');
+                          }
+                        }}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Ionicons
+                          name="chatbubble-ellipses-outline"
+                          size={17}
+                          color={
+                            madde.mazeret_notu ? tema.vurgu : tema.solukMetin
+                          }
+                        />
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+
+                  {madde.mazeret_notu && !mazeretAcikMi ? (
+                    <Text
+                      style={{
+                        fontSize: 11.5,
+                        color: tema.solukMetin,
+                        paddingLeft: 28,
+                      }}
+                    >
+                      Not: {madde.mazeret_notu}
+                    </Text>
+                  ) : null}
+
+                  {mazeretAcikMi ? (
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        gap: 6,
+                        alignItems: 'center',
+                        paddingLeft: 28,
+                      }}
+                    >
+                      <TextInput
+                        style={[
+                          styles.girdi,
+                          {
+                            flex: 1,
+                            marginBottom: 0,
+                            paddingVertical: 6,
+                            fontSize: 12,
+                          },
+                        ]}
+                        value={mazeretGirdisi}
+                        onChangeText={setMazeretGirdisi}
+                        placeholder="Örn: Stokta yoktu, yarın alınacak"
+                        placeholderTextColor={tema.placeholder}
+                        maxLength={160}
+                      />
+                      <TouchableOpacity
+                        onPress={() => void maddeMazeretKaydet(idx)}
+                        disabled={maddeIslemIndex !== null || islemSuruyor}
+                        style={[
+                          styles.monokromHapButon,
+                          { paddingHorizontal: 10, paddingVertical: 7 },
+                          (maddeIslemIndex !== null || islemSuruyor) && {
+                            opacity: 0.55,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.monokromHapButonYazi,
+                            { fontSize: 11.5 },
+                          ]}
+                        >
+                          Kaydet
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
           </View>
         ) : null}
 

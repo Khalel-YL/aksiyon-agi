@@ -15,6 +15,7 @@ import {
   HazirKartEki,
   IliskiHalkasi,
   KapanisKurali,
+  KartAltMaddesi,
   KartAksiyonTipi,
   KartDurumu,
   KartEkiKaydi,
@@ -1500,6 +1501,60 @@ export async function kartOdemeDetayiGuncelleRpc(
 
   if (error) {
     console.warn('[veriServisi] kart_odeme_detayi_guncelle hatası:', error.message);
+    throw new Error(error.message);
+  }
+}
+
+export async function kartAltMaddeleriniGetir(
+  kartId: string
+): Promise<KartAltMaddesi[]> {
+  const { data, error } = await supabase
+    .from('kart_alt_maddeleri')
+    .select(
+      'id, kart_id, baslik, tamamlandi, mazeret_notu, sira_no, tamamlayan_kullanici_id, guncellenme_tarihi'
+    )
+    .eq('kart_id', kartId)
+    .order('sira_no', { ascending: true });
+
+  if (error) {
+    console.warn('[veriServisi] kart_alt_maddeleri okuma hatası:', error.message);
+    throw new Error(error.message);
+  }
+
+  return (Array.isArray(data) ? data : []) as KartAltMaddesi[];
+}
+
+export async function kartAltMaddeleriEkleRpc(
+  kartId: string,
+  maddeler: string[]
+): Promise<void> {
+  const temizMaddeler = maddeler.map((m) => m.trim()).filter(Boolean);
+  if (temizMaddeler.length === 0) return;
+
+  const { error } = await supabase.rpc('kart_alt_maddeleri_ekle', {
+    p_kart_id: kartId,
+    p_maddeler: temizMaddeler,
+  });
+
+  if (error) {
+    console.warn('[veriServisi] kart_alt_maddeleri_ekle hatası:', error.message);
+    throw new Error(error.message);
+  }
+}
+
+export async function kartAltMaddeGuncelleRpc(
+  maddeId: string,
+  tamamlandi: boolean,
+  mazeretNotu?: string | null
+): Promise<void> {
+  const { error } = await supabase.rpc('kart_alt_madde_guncelle', {
+    p_madde_id: maddeId,
+    p_tamamlandi: tamamlandi,
+    p_mazeret_notu: mazeretNotu?.trim() || null,
+  });
+
+  if (error) {
+    console.warn('[veriServisi] kart_alt_madde_guncelle hatası:', error.message);
     throw new Error(error.message);
   }
 }

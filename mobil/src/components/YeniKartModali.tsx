@@ -21,6 +21,7 @@ import {
   TopluTahsilatGirdisi,
   disBaglantilariGetir,
   evrenselKartOlusturRpc,
+  kartAltMaddeleriEkleRpc,
   kartEkiYukle,
   kartOdemeDetayiGuncelleRpc,
   panelUyeleriniGetirRpc,
@@ -283,6 +284,8 @@ export function YeniKartModali({
   const [bankaAdi, setBankaAdi] = useState('');
   const [akisDetayAcik, setAkisDetayAcik] = useState(false);
   const [ibanAlaniAcik, setIbanAlaniAcik] = useState(false);
+  const [altMaddeler, setAltMaddeler] = useState<string[]>([]);
+  const [altMaddeGirdisi, setAltMaddeGirdisi] = useState('');
   const [hazirEkler, setHazirEkler] = useState<HazirKartEki[]>([]);
   const [duzenlenecekGorsel, setDuzenlenecekGorsel] =
     useState<HazirlananGorsel | null>(null);
@@ -350,6 +353,8 @@ export function YeniKartModali({
     setVadeOzelTarihAcik(false);
     setAkisDetayAcik(false);
     setIbanAlaniAcik(false);
+    setAltMaddeler([]);
+    setAltMaddeGirdisi('');
     setHazirEkler([]);
     setDuzenlenecekGorsel(null);
     setIzoleHedefModu('yok');
@@ -610,6 +615,13 @@ export function YeniKartModali({
       };
       if (yeniOzet.trim()) content.not = yeniOzet.trim();
       if (temizTarih) content.tarih = temizTarih;
+      if (altMaddeler.length > 0) {
+        content.maddeler = altMaddeler.map((b) => ({
+          baslik: b,
+          tamamlandi: false,
+          mazeret_notu: null,
+        }));
+      }
 
       setIzoleKaydediliyor(true);
       setFormHatasi('');
@@ -781,6 +793,18 @@ export function YeniKartModali({
             uyariNotlari.push('Kart eklendi ancak bazı fotoğraf/ekler yüklenemedi.');
           }
         }
+
+        if (altMaddeler.length > 0) {
+          try {
+            await kartAltMaddeleriEkleRpc(sonuc.kartId, altMaddeler);
+          } catch (maddeErr: any) {
+            console.warn(
+              '[YeniKartModali] Alt maddeler kaydedilemedi:',
+              maddeErr?.message ?? maddeErr
+            );
+            uyariNotlari.push('Kart eklendi ancak alt maddeler kaydedilemedi.');
+          }
+        }
       }
 
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -820,6 +844,9 @@ export function YeniKartModali({
   const detayOzetParcalari: string[] = [];
   if (aktifTarihVarMi) detayOzetParcalari.push('Tarih');
   if (oncelik !== 'Normal') detayOzetParcalari.push(oncelik);
+  if (altMaddeler.length > 0) {
+    detayOzetParcalari.push(`${altMaddeler.length} madde`);
+  }
   if (hazirEkler.length > 0) detayOzetParcalari.push(`${hazirEkler.length} ek`);
   if (yeniOzet.trim()) detayOzetParcalari.push('Not');
   if (seciliKapanis !== 'tekil') detayOzetParcalari.push(seciliAkisEtiketi);
@@ -1788,6 +1815,93 @@ export function YeniKartModali({
                 </ScrollView>
               </View>
             ) : null}
+
+            {/* Alt Maddeler / Liste (İsteğe Bağlı) */}
+            <View style={{ gap: 8 }}>
+              <Text style={[styles.alanEtiketi, { marginBottom: 0 }]}>
+                Alt Maddeler / Liste (İsteğe Bağlı)
+              </Text>
+              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                <TextInput
+                  style={[styles.girdi, { flex: 1, marginBottom: 0, paddingVertical: 8 }]}
+                  value={altMaddeGirdisi}
+                  onChangeText={setAltMaddeGirdisi}
+                  placeholder="Örn: Süt, ekmek veya kontrol adımı..."
+                  placeholderTextColor={tema.placeholder}
+                  maxLength={140}
+                  returnKeyType="done"
+                  onSubmitEditing={() => {
+                    const temiz = altMaddeGirdisi.trim();
+                    if (!temiz) return;
+                    setAltMaddeler((onceki) => [...onceki, temiz]);
+                    setAltMaddeGirdisi('');
+                  }}
+                />
+                <TouchableOpacity
+                  onPress={() => {
+                    const temiz = altMaddeGirdisi.trim();
+                    if (!temiz) return;
+                    setAltMaddeler((onceki) => [...onceki, temiz]);
+                    setAltMaddeGirdisi('');
+                    Haptics.selectionAsync().catch(() => {});
+                  }}
+                  disabled={!altMaddeGirdisi.trim()}
+                  style={[
+                    styles.monokromHapButon,
+                    { paddingHorizontal: 12, paddingVertical: 9 },
+                    !altMaddeGirdisi.trim() && { opacity: 0.45 },
+                  ]}
+                >
+                  <Text style={styles.monokromHapButonYazi}>+ Ekle</Text>
+                </TouchableOpacity>
+              </View>
+              {altMaddeler.length > 0 ? (
+                <View style={{ gap: 6 }}>
+                  {altMaddeler.map((madde, idx) => (
+                    <View
+                      key={`${madde}-${idx}`}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        paddingHorizontal: 10,
+                        paddingVertical: 7,
+                        borderRadius: 10,
+                        backgroundColor: tema.kart,
+                        borderWidth: 1,
+                        borderColor: tema.sinir,
+                        gap: 8,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          flex: 1,
+                          fontSize: 12.5,
+                          color: tema.metin,
+                        }}
+                        numberOfLines={2}
+                      >
+                        {idx + 1}. {madde}
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() =>
+                          setAltMaddeler((onceki) =>
+                            onceki.filter((_, i) => i !== idx)
+                          )
+                        }
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Ionicons
+                          name="close-circle"
+                          size={18}
+                          color={tema.solukMetin}
+                        />
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+            </View>
 
             {/* Fotoğraf / Dekont Ekle (KVKK) */}
             {!topluMod ? (

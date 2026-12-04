@@ -4,7 +4,19 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { ComponentRef, RefObject, useEffect, useRef } from 'react';
 import { Animated, Platform, Text, TouchableOpacity, View } from 'react-native';
-import Svg, { G, Line, Path } from 'react-native-svg';
+import Svg, {
+  Circle,
+  ClipPath,
+  Defs,
+  Ellipse,
+  G,
+  Line,
+  LinearGradient as SvgLinearGradient,
+  Path,
+  RadialGradient,
+  Rect,
+  Stop,
+} from 'react-native-svg';
 import { UygulamaStilleri } from '../styles';
 import { MOD_BILGILERI, Tema } from '../theme';
 import { GorunumModu, SekmeAdi } from '../types';
@@ -269,42 +281,266 @@ export function AltMenuDock({
                       }}
                     />
 
-                    {/* Dolgulu Tam-Profil Tek-Kimlik Orb SVG */}
+                    {/* 3D Heykelsi Cam-Seramik Tek-Kimlik Orb SVG */}
                     <Svg
                       width={60}
                       height={60}
                       viewBox="0 0 60 60"
                       pointerEvents="none"
                     >
-                      {/* Sol Yarım — Bireysel (Düz sade kafa + sade gündelik omuz, aksesuarsız) */}
-                      <G
-                        opacity={aktifBireyselMi ? 0.96 : 0.42}
-                        fill="#FFFFFF"
-                      >
-                        <Path d="M 30 29.2 A 8.2 8.2 0 0 1 30 12.8 Z" />
-                        <Path d="M 8 60 C 8 43 16.5 32.5 30 32.5 L 30 60 Z" />
+                      <Defs>
+                        <ClipPath id="orbSolYari">
+                          <Rect x="0" y="0" width="30" height="60" />
+                        </ClipPath>
+                        <ClipPath id="orbSagYari">
+                          <Rect x="30" y="0" width="30" height="60" />
+                        </ClipPath>
+                        <RadialGradient
+                          id="kafaAktif"
+                          cx="38%"
+                          cy="30%"
+                          r="70%"
+                          fx="34%"
+                          fy="26%"
+                        >
+                          <Stop offset="0%" stopColor="#FFFFFF" />
+                          <Stop offset="52%" stopColor="#F1F5F9" />
+                          <Stop offset="85%" stopColor="#CBD5E1" />
+                          <Stop offset="100%" stopColor="#94A3B8" />
+                        </RadialGradient>
+                        <RadialGradient id="kafaPasif" cx="38%" cy="30%" r="70%">
+                          <Stop
+                            offset="0%"
+                            stopColor="#FFFFFF"
+                            stopOpacity="0.65"
+                          />
+                          <Stop
+                            offset="65%"
+                            stopColor="#CBD5E1"
+                            stopOpacity="0.40"
+                          />
+                          <Stop
+                            offset="100%"
+                            stopColor="#64748B"
+                            stopOpacity="0.22"
+                          />
+                        </RadialGradient>
+                        <SvgLinearGradient
+                          id="omuzSolAktif"
+                          x1="15%"
+                          y1="0%"
+                          x2="85%"
+                          y2="100%"
+                        >
+                          <Stop offset="0%" stopColor="#FFFFFF" />
+                          <Stop offset="50%" stopColor="#E2E8F0" />
+                          <Stop offset="100%" stopColor="#94A3B8" />
+                        </SvgLinearGradient>
+                        <SvgLinearGradient
+                          id="omuzSolPasif"
+                          x1="15%"
+                          y1="0%"
+                          x2="85%"
+                          y2="100%"
+                        >
+                          <Stop
+                            offset="0%"
+                            stopColor="#FFFFFF"
+                            stopOpacity="0.58"
+                          />
+                          <Stop
+                            offset="100%"
+                            stopColor="#64748B"
+                            stopOpacity="0.24"
+                          />
+                        </SvgLinearGradient>
+                        <SvgLinearGradient
+                          id="ceketSagAktif"
+                          x1="10%"
+                          y1="0%"
+                          x2="90%"
+                          y2="100%"
+                        >
+                          <Stop offset="0%" stopColor="#F8FAFC" />
+                          <Stop offset="45%" stopColor="#CBD5E1" />
+                          <Stop offset="100%" stopColor="#64748B" />
+                        </SvgLinearGradient>
+                        <SvgLinearGradient
+                          id="ceketSagPasif"
+                          x1="10%"
+                          y1="0%"
+                          x2="90%"
+                          y2="100%"
+                        >
+                          <Stop
+                            offset="0%"
+                            stopColor="#E2E8F0"
+                            stopOpacity="0.52"
+                          />
+                          <Stop
+                            offset="100%"
+                            stopColor="#475569"
+                            stopOpacity="0.22"
+                          />
+                        </SvgLinearGradient>
+                        <SvgLinearGradient
+                          id="kravat3d"
+                          x1="0%"
+                          y1="0%"
+                          x2="100%"
+                          y2="100%"
+                        >
+                          <Stop offset="0%" stopColor="#BAE6FD" />
+                          <Stop offset="42%" stopColor="#3B82F6" />
+                          <Stop offset="100%" stopColor="#1E3A8A" />
+                        </SvgLinearGradient>
+                        <SvgLinearGradient
+                          id="camKubbe"
+                          x1="50%"
+                          y1="0%"
+                          x2="50%"
+                          y2="100%"
+                        >
+                          <Stop
+                            offset="0%"
+                            stopColor="#FFFFFF"
+                            stopOpacity="0.46"
+                          />
+                          <Stop
+                            offset="100%"
+                            stopColor="#FFFFFF"
+                            stopOpacity="0"
+                          />
+                        </SvgLinearGradient>
+                      </Defs>
+
+                      {/* Katman 1 — Yumuşak Düşme Gölgesi */}
+                      <Circle
+                        cx="30"
+                        cy="22.8"
+                        r="8.8"
+                        fill="rgba(8, 12, 24, 0.30)"
+                      />
+                      <Path
+                        d="M 9.5 60 C 9.5 44 17.5 34.2 30 34.2 C 42.5 34.2 50.5 44 50.5 60 Z"
+                        fill="rgba(8, 12, 24, 0.28)"
+                      />
+
+                      {/* Katman 2 — Sol Yarım (Bireysel 3D Sade Profil) */}
+                      <G clipPath="url(#orbSolYari)">
+                        <Circle
+                          cx="30"
+                          cy="21"
+                          r="8.8"
+                          fill={
+                            gorunumModu === 'bireysel'
+                              ? 'url(#kafaAktif)'
+                              : 'url(#kafaPasif)'
+                          }
+                        />
+                        <Ellipse
+                          cx="26.6"
+                          cy="17.2"
+                          rx="2.6"
+                          ry="1.4"
+                          transform="rotate(-26 26.6 17.2)"
+                          fill="#FFFFFF"
+                          opacity={gorunumModu === 'bireysel' ? 0.82 : 0.32}
+                        />
+                        <Path
+                          d="M 9 60 C 9 42.8 17.2 32.4 30 32.4 L 30 60 Z"
+                          fill={
+                            gorunumModu === 'bireysel'
+                              ? 'url(#omuzSolAktif)'
+                              : 'url(#omuzSolPasif)'
+                          }
+                        />
+                        <Path
+                          d="M 22.8 33.4 C 25 36.2 27.6 37 30 37 L 30 32.4 Z"
+                          fill="rgba(15, 23, 42, 0.22)"
+                        />
+                        <Path
+                          d="M 10.6 58.5 C 11 43.6 18 33.7 29.8 33.3"
+                          stroke="#FFFFFF"
+                          strokeWidth="1.1"
+                          strokeOpacity={
+                            gorunumModu === 'bireysel' ? 0.78 : 0.28
+                          }
+                          fill="none"
+                        />
                       </G>
 
-                      {/* Sağ Yarım — Kurumsal (Aynı kafanın sağ yarısı + keskin V-yaka ceket omzu + ortada yarım kravat) */}
-                      <G
-                        opacity={!aktifBireyselMi ? 0.96 : 0.42}
-                        fill="#FFFFFF"
-                      >
-                        <Path d="M 30 12.8 A 8.2 8.2 0 0 1 30 29.2 Z" />
-                        <Path d="M 40.7 35.2 C 47.8 39.4 52 48.1 52 60 L 33.2 60 Z" />
-                        <Path d="M 30 33.0 L 33.2 33.0 L 32.1 36.4 L 30 36.4 Z" />
-                        <Path d="M 30 37.3 L 32.1 37.3 L 33.8 48.2 L 30 53.4 Z" />
+                      {/* Katman 3 — Sağ Yarım (Kurumsal 3D Ceket + Katlı Yaka + Boyutlu Kravat) */}
+                      <G clipPath="url(#orbSagYari)">
+                        <Circle
+                          cx="30"
+                          cy="21"
+                          r="8.8"
+                          fill={
+                            gorunumModu === 'kurumsal'
+                              ? 'url(#kafaAktif)'
+                              : 'url(#kafaPasif)'
+                          }
+                        />
+                        <Path
+                          d="M 30 32.4 L 39.2 32.4 L 30 56 Z"
+                          fill="#F8FAFC"
+                          opacity={gorunumModu === 'kurumsal' ? 0.94 : 0.44}
+                        />
+                        <Path
+                          d="M 38.6 33.8 C 46.8 37.6 51 46.4 51 60 L 30 60 L 30 54.6 Z"
+                          fill={
+                            gorunumModu === 'kurumsal'
+                              ? 'url(#ceketSagAktif)'
+                              : 'url(#ceketSagPasif)'
+                          }
+                        />
+                        <Path
+                          d="M 37.8 33.3 L 41.6 35.6 L 35.6 47.4 L 33.2 47.0 L 30 54.6 Z"
+                          fill="#FFFFFF"
+                          opacity={gorunumModu === 'kurumsal' ? 0.88 : 0.34}
+                        />
+                        <Path
+                          d="M 30 32.4 L 36.8 33.2 C 34.8 35.8 32.4 36.8 30 36.8 Z"
+                          fill="rgba(15, 23, 42, 0.20)"
+                        />
+                        <Path
+                          d="M 30 33.0 L 33.6 33.0 L 32.4 36.8 L 30 36.8 Z"
+                          fill="url(#kravat3d)"
+                          opacity={gorunumModu === 'kurumsal' ? 1 : 0.55}
+                        />
+                        <Path
+                          d="M 30 37.4 L 32.4 37.4 L 34.2 48.2 L 30 53.6 Z"
+                          fill="url(#kravat3d)"
+                          opacity={gorunumModu === 'kurumsal' ? 1 : 0.55}
+                        />
+                        <Path
+                          d="M 30.8 37.8 L 31.9 37.8 L 33.2 47.6"
+                          stroke="#FFFFFF"
+                          strokeWidth="0.75"
+                          strokeOpacity={
+                            gorunumModu === 'kurumsal' ? 0.72 : 0.25
+                          }
+                          fill="none"
+                        />
                       </G>
 
-                      {/* Merkez Işık Ekseni */}
+                      {/* Katman 4 — Cam Küre Kubbe Parlaması + İnce Merkez Ekseni */}
                       <Line
                         x1="30"
                         y1="6"
                         x2="30"
-                        y2="58"
+                        y2="57"
                         stroke="#FFFFFF"
-                        strokeWidth="0.75"
-                        strokeOpacity="0.22"
+                        strokeWidth="0.7"
+                        strokeOpacity="0.20"
+                      />
+                      <Ellipse
+                        cx="30"
+                        cy="11.5"
+                        rx="19"
+                        ry="7.8"
+                        fill="url(#camKubbe)"
                       />
                     </Svg>
                   </LinearGradient>

@@ -1,24 +1,23 @@
 # Son Değişiklik Kaydı
 
 ## Tarih ve Özet
-- **Tarih:** 2026-12-04 (Paket 7C)
-- **Dolgulu Tam-Profil Tek-Kimlik Orb SVG (`AltMenuDock`):** İnce çizgili ikon kaldırılarak `60×60` tam yuvarlak daire içini dolduran, sol yarımda sade gündelik silüet, sağ yarımda V-yaka ceket omzu ve yarım kravat, ortada hafif dikey ışık ekseni barındıran dolgulu `react-native-svg` profili eklendi.
-- **2×2 Kaydırmasız Sabit Izgara (`YeniKartModali`):** `"Ne için?"` 4 ana tür seçimi ve `+ Detay Ekle` içindeki `"Alt Tür"` 4 seçeneği yatay kaydırmasız `2×2` (`width: '48.5%'`) sabit ızgaraya çevrildi.
-- **Tekleştirilmiş Bireysel/İzole Kart Akışı (`KartlarSekmesi`, `KisiselOzetSekmesi`, `YeniKartModali`):** Üst çubuktaki ayrı kırmızı `+ İzole Kart` butonu kaldırıldı; bireysel modda tek `+ Yeni` kapısından `Kendime`, `Sadece Eşim`, `Çemberden Seç` ve panel üyelerine gönderim sağlandı. İzole kartlar `akisSegmenti` (`Aktif` / `Tamamlananlar`) ile filtrelenip sayaçlara dahil edildi ve tıklanabilir hale getirildi.
-- **Etkileşimli İzole Kart Detay Modalı & SQL (`IzoleKartDetayModali`, `personalPrivacyService`, `16_paket_7c_izole_kart_etkilesim.sql`):** `private_cards` durum sütunları, `private_card_notes` tablosu + Realtime + RLS ve `toggle_private_card_status`, `upsert_private_card_note`, `delete_private_card` RPC'leri eklendi; `IzoleKartDetayModali` kardeş modal olarak `App.tsx` içine bağlandı.
+- **Tarih:** 2026-12-04 (Paket 7D)
+- `AltMenuDock.tsx` içindeki Tek-Kimlik Orb ikonu, `react-native-svg` radyal/lineer gradyanları, düşme gölgesi, katlı ceket yakası, 3D kravat ve cam kubbe parlamasıyla heykelsi 3D cam-seramik tasarıma yükseltildi.
+- `YeniKartModali.tsx`, `KartDetayModali.tsx`, `IzoleKartDetayModali.tsx`, `veriServisi.ts`, `personalPrivacyService.ts` ve `types.ts` içine çoklu alt maddeler (kart içi kontrol listesi, mazeret notu ve Realtime dinleyici) eklendi.
+- `KartDetayModali.tsx` ödeme bilgileri kutusuna panelin varsayılan IBAN'ı ile kart IBAN'ını karşılaştıran **IBAN Güvenlik Kalkanı** uyarı bandı eklendi.
+- `supabase/17_paket_7d_coklu_alt_maddeler.sql` dosyası (`kart_alt_maddeleri` tablosu, RLS, Realtime yayını ve 3 `SECURITY DEFINER` RPC) depoya eklendi ve `ortak/PROJE_DURUMU.md` güncellendi.
 
 ## Doğrulama
-- `cd mobil; npx tsc --noEmit` -> **0 hata** ile geçti.
+- `cd mobil; npx tsc --noEmit`: **0 hata** ile geçti (komut çıkış kodu: 0).
 
 ## Değişen Dosyalar
 - `mobil/src/components/AltMenuDock.tsx`
-- `mobil/src/components/YeniKartModali.tsx`
-- `mobil/src/components/KartlarSekmesi.tsx`
-- `mobil/src/components/KisiselOzetSekmesi.tsx`
-- `mobil/src/components/IzoleKartDetayModali.tsx` (Yeni)
-- `mobil/src/services/personalPrivacyService.ts`
 - `mobil/src/types.ts`
-- `mobil/App.tsx`
-- `supabase/16_paket_7c_izole_kart_etkilesim.sql` (Yeni)
+- `mobil/src/services/veriServisi.ts`
+- `mobil/src/services/personalPrivacyService.ts`
+- `mobil/src/components/YeniKartModali.tsx`
+- `mobil/src/components/KartDetayModali.tsx`
+- `mobil/src/components/IzoleKartDetayModali.tsx`
+- `supabase/17_paket_7d_coklu_alt_maddeler.sql`
 - `ortak/PROJE_DURUMU.md`
 - `SON_DEGISIKLIK.md`

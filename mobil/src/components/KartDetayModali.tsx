@@ -24,6 +24,9 @@ import {
 import {
   finansHareketiEkle,
   kartAksiyonIsleRpc,
+  kartAltMaddeGuncelleRpc,
+  kartAltMaddeleriEkleRpc,
+  kartAltMaddeleriniGetir,
   kartEkiKaliciSil,
   kartEkleriniGetir,
   kartEkiYukle,
@@ -45,6 +48,7 @@ import {
   KART_DURUM_ETIKETLERI,
   KATILIM_KARAR_ETIKETLERI,
   KartAksiyonTipi,
+  KartAltMaddesi,
   KartEkiKaydi,
   KartKatilimNotu,
   KartKatilimcisi,
@@ -201,6 +205,14 @@ export function KartDetayModali({
     useState<HazirlananGorsel | null>(null);
   const [onizlemeEki, setOnizlemeEki] = useState<KartEkiKaydi | null>(null);
   const [siliniyorId, setSiliniyorId] = useState<string | null>(null);
+  const [altMaddeler, setAltMaddeler] = useState<KartAltMaddesi[]>([]);
+  const [altMaddeYukleniyor, setAltMaddeYukleniyor] = useState(false);
+  const [altMaddeIslemId, setAltMaddeIslemId] = useState<string | null>(null);
+  const [mazeretAcikMaddeId, setMazeretAcikMaddeId] = useState<string | null>(null);
+  const [mazeretGirdisi, setMazeretGirdisi] = useState('');
+  const [yeniMaddeAcik, setYeniMaddeAcik] = useState(false);
+  const [yeniMaddeMetni, setYeniMaddeMetni] = useState('');
+  const [yeniMaddeEkleniyor, setYeniMaddeEkleniyor] = useState(false);
   const kopyaZamanlayiciRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -217,12 +229,18 @@ export function KartDetayModali({
     setGeriCekGerekce('');
     setDuzenlenecekGorsel(null);
     setOnizlemeEki(null);
+    setAltMaddeIslemId(null);
+    setMazeretAcikMaddeId(null);
+    setMazeretGirdisi('');
+    setYeniMaddeAcik(false);
+    setYeniMaddeMetni('');
     if (!kart?.id) {
       setEkler([]);
       setKatilimcilar([]);
       setYanitNotlari([]);
       setYanitNotuMetni('');
       setKayitliYanitNotum('');
+      setAltMaddeler([]);
       return;
     }
 
@@ -284,9 +302,42 @@ export function KartDetayModali({
       )
       .subscribe();
 
+    const altMaddeleriYukle = () => {
+      setAltMaddeYukleniyor(true);
+      kartAltMaddeleriniGetir(kart.id)
+        .then((liste) => {
+          if (!iptal) setAltMaddeler(liste);
+        })
+        .catch((err) => {
+          console.warn('[KartDetayModali] Alt maddeler alınamadı:', err);
+        })
+        .finally(() => {
+          if (!iptal) setAltMaddeYukleniyor(false);
+        });
+    };
+
+    altMaddeleriYukle();
+
+    const altMaddeKanal = supabase
+      .channel(`kart-detay-altmadde-${kart.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'kart_alt_maddeleri',
+          filter: `kart_id=eq.${kart.id}`,
+        },
+        () => {
+          altMaddeleriYukle();
+        }
+      )
+      .subscribe();
+
     return () => {
       iptal = true;
       void supabase.removeChannel(notKanal);
+      void supabase.removeChannel(altMaddeKanal);
       if (kopyaZamanlayiciRef.current) {
         clearTimeout(kopyaZamanlayiciRef.current);
       }
@@ -1134,6 +1185,335 @@ export function KartDetayModali({
           </View>
         ) : null}
 
+        {(() => {
+          const altMaddeEkleyebilirMi =
+            !denetciMi &&
+            !tamamlandi &&
+            kart.durum !== 'gecersiz_kilindi' &&
+            kart.durum !== 'arsivlendi' &&
+            (kart.gonderen_kullanici_id === kullanici.id || yoneticiMi);
+          if (altMaddeler.length === 0 && !altMaddeEkleyebilirMi) {
+            return null;
+          }
+          const tamamlananSayi = altMaddeler.filter((m) => m.tamamlandi).length;
+          const saltOkunurMu =
+            denetciMi ||
+            tamamlandi ||
+            kart.durum === 'gecersiz_kilindi' ||
+            kart.durum === 'arsivlendi';
+
+          const maddeDurumDegistir = async (madde: KartAltMaddesi) => {
+            if (saltOkunurMu || altMaddeIslemId) return;
+            setAltMaddeIslemId(madde.id);
+            setAksiyonHatasi('');
+            try {
+              await kartAltMaddeGuncelleRpc(
+                madde.id,
+                !madde.tamamlandi,
+                madde.mazeret_notu
+              );
+              await Haptics.selectionAsync();
+              const guncel = await kartAltMaddeleriniGetir(kart.id);
+              setAltMaddeler(guncel);
+            } catch (e: unknown) {
+              setAksiyonHatasi(
+                kullaniciDostuHataMesaji(e, 'Alt madde güncellenemedi.')
+              );
+            } finally {
+              setAltMaddeIslemId(null);
+            }
+          };
+
+          const mazeretKaydet = async (madde: KartAltMaddesi) => {
+            if (saltOkunurMu || altMaddeIslemId) return;
+            setAltMaddeIslemId(madde.id);
+            setAksiyonHatasi('');
+            try {
+              await kartAltMaddeGuncelleRpc(
+                madde.id,
+                false,
+                mazeretGirdisi.trim() || null
+              );
+              await Haptics.notificationAsync(
+                Haptics.NotificationFeedbackType.Success
+              );
+              setMazeretAcikMaddeId(null);
+              setMazeretGirdisi('');
+              const guncel = await kartAltMaddeleriniGetir(kart.id);
+              setAltMaddeler(guncel);
+            } catch (e: unknown) {
+              setAksiyonHatasi(
+                kullaniciDostuHataMesaji(e, 'Gerekçe kaydedilemedi.')
+              );
+            } finally {
+              setAltMaddeIslemId(null);
+            }
+          };
+
+          const hizliMaddeEkle = async () => {
+            const temiz = yeniMaddeMetni.trim();
+            if (!temiz || yeniMaddeEkleniyor) return;
+            setYeniMaddeEkleniyor(true);
+            setAksiyonHatasi('');
+            try {
+              await kartAltMaddeleriEkleRpc(kart.id, [temiz]);
+              await Haptics.notificationAsync(
+                Haptics.NotificationFeedbackType.Success
+              );
+              setYeniMaddeMetni('');
+              setYeniMaddeAcik(false);
+              const guncel = await kartAltMaddeleriniGetir(kart.id);
+              setAltMaddeler(guncel);
+            } catch (e: unknown) {
+              setAksiyonHatasi(
+                kullaniciDostuHataMesaji(e, 'Alt madde eklenemedi.')
+              );
+            } finally {
+              setYeniMaddeEkleniyor(false);
+            }
+          };
+
+          return (
+            <View
+              style={{
+                backgroundColor: tema.ikincilYuzey,
+                borderWidth: 1,
+                borderColor: tema.sinir,
+                borderRadius: 16,
+                padding: 12,
+                marginBottom: 12,
+                gap: 8,
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Ionicons name="checkbox-outline" size={15} color={tema.metin} />
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: tema.metin }}>
+                    {altMaddeler.length > 0
+                      ? `Kontrol Listesi · ${tamamlananSayi}/${altMaddeler.length}`
+                      : 'Kontrol Listesi'}
+                  </Text>
+                </View>
+                {altMaddeEkleyebilirMi ? (
+                  <TouchableOpacity
+                    onPress={() => setYeniMaddeAcik((o) => !o)}
+                    style={{
+                      paddingHorizontal: 9,
+                      paddingVertical: 4,
+                      borderRadius: 999,
+                      backgroundColor: tema.kart,
+                      borderWidth: 1,
+                      borderColor: tema.sinir,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: '700',
+                        color: tema.metin,
+                      }}
+                    >
+                      {yeniMaddeAcik ? 'Vazgeç' : '+ Madde ekle'}
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+
+              {altMaddeYukleniyor && altMaddeler.length === 0 ? (
+                <ActivityIndicator size="small" color={tema.vurgu} />
+              ) : null}
+
+              {altMaddeler.map((madde) => {
+                const isleniyorMu = altMaddeIslemId === madde.id;
+                const mazeretAcikMi = mazeretAcikMaddeId === madde.id;
+                return (
+                  <View
+                    key={madde.id}
+                    style={{
+                      paddingVertical: 7,
+                      paddingHorizontal: 9,
+                      borderRadius: 12,
+                      backgroundColor: tema.kart,
+                      borderWidth: 1,
+                      borderColor: tema.sinir,
+                      gap: 6,
+                    }}
+                  >
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 8,
+                      }}
+                    >
+                      <TouchableOpacity
+                        onPress={() => void maddeDurumDegistir(madde)}
+                        disabled={saltOkunurMu || Boolean(altMaddeIslemId)}
+                        style={{
+                          flex: 1,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 8,
+                          opacity: isleniyorMu ? 0.55 : 1,
+                        }}
+                      >
+                        <Ionicons
+                          name={
+                            madde.tamamlandi
+                              ? 'checkmark-circle'
+                              : 'ellipse-outline'
+                          }
+                          size={20}
+                          color={
+                            madde.tamamlandi ? tema.basari : tema.solukMetin
+                          }
+                        />
+                        <Text
+                          style={{
+                            flex: 1,
+                            fontSize: 13,
+                            color: madde.tamamlandi
+                              ? tema.solukMetin
+                              : tema.metin,
+                            textDecorationLine: madde.tamamlandi
+                              ? 'line-through'
+                              : 'none',
+                          }}
+                        >
+                          {madde.baslik}
+                        </Text>
+                      </TouchableOpacity>
+
+                      {!madde.tamamlandi && !saltOkunurMu ? (
+                        <TouchableOpacity
+                          onPress={() => {
+                            if (mazeretAcikMi) {
+                              setMazeretAcikMaddeId(null);
+                              setMazeretGirdisi('');
+                            } else {
+                              setMazeretAcikMaddeId(madde.id);
+                              setMazeretGirdisi(madde.mazeret_notu ?? '');
+                            }
+                          }}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        >
+                          <Ionicons
+                            name="chatbubble-ellipses-outline"
+                            size={17}
+                            color={
+                              madde.mazeret_notu
+                                ? tema.vurgu
+                                : tema.solukMetin
+                            }
+                          />
+                        </TouchableOpacity>
+                      ) : null}
+                    </View>
+
+                    {madde.mazeret_notu && !mazeretAcikMi ? (
+                      <Text
+                        style={{
+                          fontSize: 11.5,
+                          color: tema.solukMetin,
+                          paddingLeft: 28,
+                        }}
+                      >
+                        Not: {madde.mazeret_notu}
+                      </Text>
+                    ) : null}
+
+                    {mazeretAcikMi ? (
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          gap: 6,
+                          alignItems: 'center',
+                          paddingLeft: 28,
+                        }}
+                      >
+                        <TextInput
+                          style={[
+                            styles.girdi,
+                            {
+                              flex: 1,
+                              marginBottom: 0,
+                              paddingVertical: 6,
+                              fontSize: 12,
+                            },
+                          ]}
+                          value={mazeretGirdisi}
+                          onChangeText={setMazeretGirdisi}
+                          placeholder="Örn: Stokta yoktu, yarın alınacak"
+                          placeholderTextColor={tema.placeholder}
+                          maxLength={160}
+                        />
+                        <TouchableOpacity
+                          onPress={() => void mazeretKaydet(madde)}
+                          disabled={Boolean(altMaddeIslemId)}
+                          style={[
+                            styles.monokromHapButon,
+                            { paddingHorizontal: 10, paddingVertical: 7 },
+                            Boolean(altMaddeIslemId) && { opacity: 0.55 },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.monokromHapButonYazi,
+                              { fontSize: 11.5 },
+                            ]}
+                          >
+                            Kaydet
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    ) : null}
+                  </View>
+                );
+              })}
+
+              {yeniMaddeAcik && altMaddeEkleyebilirMi ? (
+                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                  <TextInput
+                    style={[
+                      styles.girdi,
+                      { flex: 1, marginBottom: 0, paddingVertical: 8 },
+                    ]}
+                    value={yeniMaddeMetni}
+                    onChangeText={setYeniMaddeMetni}
+                    placeholder="Yeni alt madde yaz..."
+                    placeholderTextColor={tema.placeholder}
+                    maxLength={140}
+                    returnKeyType="done"
+                    onSubmitEditing={() => void hizliMaddeEkle()}
+                  />
+                  <TouchableOpacity
+                    onPress={() => void hizliMaddeEkle()}
+                    disabled={!yeniMaddeMetni.trim() || yeniMaddeEkleniyor}
+                    style={[
+                      styles.monokromHapButon,
+                      { paddingHorizontal: 12, paddingVertical: 9 },
+                      (!yeniMaddeMetni.trim() || yeniMaddeEkleniyor) && {
+                        opacity: 0.5,
+                      },
+                    ]}
+                  >
+                    <Text style={styles.monokromHapButonYazi}>
+                      {yeniMaddeEkleniyor ? '...' : 'Ekle'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              ) : null}
+            </View>
+          );
+        })()}
+
         {!denetciMi &&
         kart.durum !== 'gecersiz_kilindi' &&
         kart.durum !== 'arsivlendi' ? (
@@ -1568,6 +1948,87 @@ export function KartDetayModali({
               gap: 10,
             }}
           >
+            {(() => {
+              if (!kart.iban?.trim()) return null;
+              const panelVarsayilanIban = ibanTemizle(
+                seciliPanel?.varsayilan_iban
+              );
+              const kartIban = ibanTemizle(kart.iban);
+              if (
+                panelVarsayilanIban &&
+                kartIban &&
+                kartIban !== panelVarsayilanIban
+              ) {
+                return (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'flex-start',
+                      gap: 8,
+                      padding: 10,
+                      borderRadius: 12,
+                      backgroundColor: 'rgba(239, 68, 68, 0.14)',
+                      borderWidth: 1,
+                      borderColor: 'rgba(239, 68, 68, 0.45)',
+                    }}
+                  >
+                    <Ionicons
+                      name="shield-half-outline"
+                      size={18}
+                      color="#EF4444"
+                      style={{ marginTop: 1 }}
+                    />
+                    <Text
+                      style={{
+                        flex: 1,
+                        fontSize: 12,
+                        fontWeight: '700',
+                        color: '#EF4444',
+                        lineHeight: 17,
+                      }}
+                    >
+                      IBAN Değişikliği Uyarısı: Bu karttaki IBAN, panelin kayıtlı
+                      varsayılan hesabından farklı. Ödeme yapmadan önce alıcıyı
+                      doğrulayın.
+                    </Text>
+                  </View>
+                );
+              }
+              if (!bireyselKartMi && !panelVarsayilanIban) {
+                return (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 6,
+                      paddingHorizontal: 10,
+                      paddingVertical: 7,
+                      borderRadius: 10,
+                      backgroundColor: tema.kart,
+                      borderWidth: 1,
+                      borderColor: tema.sinir,
+                    }}
+                  >
+                    <Ionicons
+                      name="information-circle-outline"
+                      size={15}
+                      color={tema.solukMetin}
+                    />
+                    <Text
+                      style={{
+                        flex: 1,
+                        fontSize: 11.5,
+                        color: tema.solukMetin,
+                      }}
+                    >
+                      Bu panelde kayıtlı varsayılan IBAN yok — ödeme öncesi alıcı
+                      adını teyit edin.
+                    </Text>
+                  </View>
+                );
+              }
+              return null;
+            })()}
             <View
               style={{
                 flexDirection: 'row',

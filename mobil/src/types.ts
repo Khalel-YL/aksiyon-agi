@@ -790,6 +790,23 @@ export interface PrivateCardNoteRow {
   authorFullName?: string;
 }
 
+export interface KartAltMaddesi {
+  id: string;
+  kart_id: string;
+  baslik: string;
+  tamamlandi: boolean;
+  mazeret_notu: string | null;
+  sira_no: number;
+  tamamlayan_kullanici_id: string | null;
+  guncellenme_tarihi: string;
+}
+
+export interface IzoleAltMadde {
+  baslik: string;
+  tamamlandi: boolean;
+  mazeret_notu?: string | null;
+}
+
 export interface PrivateCardMemberRow {
   card_id: string;
   member_id: string;

@@ -20,6 +20,7 @@
   - `personal_connections`, `connection_privacy_controls`, `private_cards`, `private_card_members`, `personal_invites` (Bireysel Mahremiyet ve İzole Kartlar — `auth.users(id)` / `kullanicilar.auth_user_id` bağlı)
   - `contexts`, `kvkk_consents`, `core_records`, `audit_logs`, `core_schedule_rules` (Çekirdek Modül: tek adımlı KVKK onayı, kilitli kayıt + `parent_record_id` revizyonu, tahsilat ayrımı, sesli taslak eşiği, `micro` gizlemeli "Adalar + Tek Çatı Başlık / Veri Tüneli" hiyerarşisi ve sektörel dinamik eşik / doğrulanmış mali takvim)
   - `kart_sablonlari`, `kart_katilimcilari`, `dis_baglantilar` (Aşama 2 & 3: 4 Evrensel Arketip, 6 Kapanış Kuralı, Dinamik Şablonlar, Dış Tünel, Mali Müşavir Salt-Okunur Denetim)
+  - `kart_alt_maddeleri` (Paket 7D: Çoklu alt maddeler / kontrol listesi + mazeret notu, Realtime senkronize)
 - **Supabase RPC Fonksiyonları:**
   - `panel_kod_onizle({ p_panel_kodu })`: Davet koduna göre panelin adını, bağ tipini (`yildiz_panel` / `ortak_havuz`) ve `etiket_basligi` bilgisini önizler.
   - `koda_gore_panele_katil({ p_panel_kodu, p_sapka_etiketi })`: Davet kodu ve dinamik birim/şapka etiketi ile panele katılım sağlar.
@@ -53,6 +54,7 @@
   - `uye_unvan_guncelle`, `panel_koprusu_talep_et`, `panel_koprusu_yanitla`: Üye özel unvan/renk paleti güncelleme ve paneller arası köprü talebi/yanıt RPC'leri (`panel_kopruleri` tablosu ile birlikte mobil servis/UI entegrasyonu hazır).
   - `kart_yanit_notu_kaydet({ p_kart_id, p_durum, p_not_metni })`: `kart_katilim_notlari` tablosuna tüm 4×4 kartlarda katılımcı yanıt/mazeret notu kaydeder (Realtime senkronize).
   - `kart_odeme_detayi_guncelle({ p_kart_id, p_iban, p_alici_adi, p_banka_adi, p_vade_tarihi, p_odeme_aciklamasi })`: Evrensel kart oluşturulduktan sonra IBAN, alıcı, banka, vade ve ödeme açıklamasını günceller.
+  - `kart_alt_maddeleri_ekle({ p_kart_id, p_maddeler })`, `kart_alt_madde_guncelle({ p_madde_id, p_tamamlandi, p_mazeret_notu })`, `update_private_card_checklist({ p_card_id, p_maddeler })`: Normal ve izole kartlarda çoklu alt madde kontrol listesi ve mazeret notu RPC'leri.
 
 ## 3. Tamamlanan Özellikler (Canlıda Çalışanlar)
 - Canlı Supabase Auth oturumu, otomatik `kullanicilar` profil eşlemesi ve ilk giriş başlangıç panelleri/kartları.
@@ -83,6 +85,7 @@
 - `supabase/14_paket_4c_6c_omurga_ve_sertlestirme.sql`: `panel_uyelikleri` özel unvan/renk, `panel_kopruleri` ve `kart_katilim_notlari` tabloları, RLS, `SECURITY DEFINER` RPC'ler, `gercek_ad_soyad_gecerli_mi`, FK indeksleri, Realtime yayını ve genel `anon` rolü kilidi.
 - `supabase/15_paket_6d_yedek_sahip_ve_kart_odeme.sql`: `yedek_sahip` yetki eşitlemesi ve `kart_odeme_detayi_guncelle` `SECURITY DEFINER` RPC'si.
 - `supabase/16_paket_7c_izole_kart_etkilesim.sql`: `private_cards` durum sütunları (`status`, `completed_at`, `completed_by`), `private_card_notes` tablosu + RLS + Realtime, `toggle_private_card_status`, `upsert_private_card_note` ve `delete_private_card` `SECURITY DEFINER` RPC'leri.
+- `supabase/17_paket_7d_coklu_alt_maddeler.sql`: `kart_alt_maddeleri` tablosu + RLS + Realtime, `kart_alt_maddeleri_ekle`, `kart_alt_madde_guncelle` ve `update_private_card_checklist` `SECURITY DEFINER` RPC'leri.
 - `mobil/src/types/coreTypes.ts`: Çekirdek modül tipleri (`CoreContext`, `CoreRecord`, `CoreSummary`, `AuditLogEntry`, `KvkkConsent`, `TunnelConsolidationRow`).
 - `mobil/src/utils/coreStateMachine.ts`: Kilit/revizyon/tahsilat/sesli taslak ve `micro` hiyerarşi gizleme durum geçiş kontrolleri.
 - `mobil/src/services/coreModuleService.ts`: Çekirdek modül Supabase servis ve RPC katmanı.
