@@ -1,30 +1,17 @@
 # Son Değişiklik Kaydı
 
 ## Tarih ve Özet
-- **Tarih:** 2026-12-04 (Paket 6D — Bağımsız Kod & SQL Denetimi Bulguları)
-- `YeniKartModali.tsx` ve `veriServisi.ts` içinde evrensel kart oluşturma sonrası `kartOdemeDetayiGuncelleRpc` ile IBAN/alıcı/banka/vade kaydı ve `kartEkiYukle` ile KVKK korumalı fotoğraf/dekont eklerinin yüklenmesi sağlandı; bireysel modda `BIREYSEL_ARKETIP_ETIKETLERI` kullanıldı.
-- `personalPrivacyService.ts` içindeki `kullaniciAdlariniGetir` fonksiyonu `get_connected_user_names` çıktısından `full_name` sütununu da okuyacak şekilde düzeltildi.
-- `KartDetayModali.tsx` içinde gelen bireysel kartlarda `Katılamıyorum` butonu her zaman görünür yapıldı; `odemeBilgisiVarMi` ve `vadeBilgisi` kontrolleri `transfer_deger` arketipini de kapsayacak şekilde genişletildi.
-- `helpers.ts` (`panelYoneticiMi`, `birimEtiketiTemizle`) ve `PanelUyeleriModali.tsx` içinde `yedek_sahip` yetkisi ve sahte şapka etiketi temizliği tamamlandı; `KartDetayModali.tsx`, `YeniKartModali.tsx` ve `KodaGoreKatilModali.tsx` içindeki iç içe `<Modal>` yapıları kardeş fragment'lara taşındı.
-- `KartlarSekmesi.tsx`, `KisiselOzetSekmesi.tsx`, `ToastBildirim.tsx`, `PanellerSekmesi.tsx` ve `App.tsx` bireysel dil, animasyon güvenliği, `__DEV__` koruması ve kullanılmayan `sapkaFiltresi` temizliği ile güncellendi; `supabase/14_paket_4c_6c_omurga_ve_sertlestirme.sql` ve `supabase/15_paket_6d_yedek_sahip_ve_kart_odeme.sql` senkronize edildi.
+- **Tarih:** 2026-12-04
+- `mobil/app.json` içinde `expo.android.package` değeri `"com.aksiyonagi.mobil"` olarak eklendi.
+- `mobil/app.json` içinde `expo.ios.bundleIdentifier` değeri `"com.aksiyonagi.mobil"` olarak eklendi.
+- Mevcut ikon, splash, scheme ve plugin yapılandırmaları korundu.
+- Android Preview APK (`buildType: "apk"`), `development` ve `production` profillerini içeren `mobil/eas.json` oluşturuldu (`cli.version`: `">= 13.0.0"`).
 
 ## Doğrulama
-- `cd mobil; npx tsc --noEmit` → **0 hata** ile geçti.
+- `cd mobil; npx tsc --noEmit`: 0 hata ile geçti.
+- `git status --short`: `.env` ve `mobil/.env` dosyalarının izlenmediği doğrulandı.
 
 ## Değişen Dosyalar
-- `mobil/src/services/veriServisi.ts`
-- `mobil/src/services/personalPrivacyService.ts`
-- `mobil/src/utils/helpers.ts`
-- `mobil/src/components/PanelUyeleriModali.tsx`
-- `mobil/src/components/YeniKartModali.tsx`
-- `mobil/src/components/KartDetayModali.tsx`
-- `mobil/src/components/KodaGoreKatilModali.tsx`
-- `mobil/src/components/KartlarSekmesi.tsx`
-- `mobil/src/components/KisiselOzetSekmesi.tsx`
-- `mobil/src/components/ToastBildirim.tsx`
-- `mobil/src/components/PanellerSekmesi.tsx`
-- `mobil/App.tsx`
-- `supabase/14_paket_4c_6c_omurga_ve_sertlestirme.sql`
-- `supabase/15_paket_6d_yedek_sahip_ve_kart_odeme.sql`
-- `ortak/PROJE_DURUMU.md`
-- `SON_DEGISIKLIK.md`
+- `mobil/app.json` (güncellendi)
+- `mobil/eas.json` (eklendi)
+- `SON_DEGISIKLIK.md` (güncellendi)

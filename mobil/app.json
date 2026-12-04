@@ -13,6 +13,7 @@
     },
     "userInterfaceStyle": "automatic",
     "ios": {
+      "bundleIdentifier": "com.aksiyonagi.mobil",
       "supportsTablet": true,
       "infoPlist": {
         "NSCameraUsageDescription": "QR kod ile panellere hızlıca katılabilmek için kamera erişimi gereklidir.",
@@ -22,6 +23,7 @@
       }
     },
     "android": {
+      "package": "com.aksiyonagi.mobil",
       "permissions": [
         "CAMERA",
         "POST_NOTIFICATIONS",
