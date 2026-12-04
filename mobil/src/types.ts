@@ -775,7 +775,19 @@ export interface PrivateCardRow {
   template: PrivateCardTemplate;
   title: string;
   content: Record<string, unknown>;
+  status?: 'active' | 'completed';
+  completed_at?: string | null;
+  completed_by?: string | null;
   created_at: string;
+}
+
+export interface PrivateCardNoteRow {
+  id: string;
+  card_id: string;
+  user_id: string;
+  note_text: string;
+  updated_at: string;
+  authorFullName?: string;
 }
 
 export interface PrivateCardMemberRow {

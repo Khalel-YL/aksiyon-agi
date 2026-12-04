@@ -10,6 +10,7 @@ import {
   PersonalRelationType,
   PrivacyVisibilityMode,
   PrivateCardMemberRow,
+  PrivateCardNoteRow,
   PrivateCardRow,
   PrivateCardTemplate,
   PrivateCardWithMembers,
@@ -410,7 +411,7 @@ export async function getMyPrivateCards(): Promise<PrivateCardWithMembers[]> {
 
   const { data: kartlarData, error: kartlarHata } = await supabase
     .from('private_cards')
-    .select('id, creator_id, template, title, content, created_at')
+    .select('id, creator_id, template, title, content, status, completed_at, completed_by, created_at')
     .order('created_at', { ascending: false });
 
   if (kartlarHata) {
@@ -552,6 +553,84 @@ export async function redeemPersonalInvite(
   return kayit as RedeemPersonalInviteResult;
 }
 
+/** İzole kartın yanıt notlarını yazar adlarıyla birlikte getirir. */
+export async function getPrivateCardNotes(
+  cardId: string
+): Promise<PrivateCardNoteRow[]> {
+  await requireAuthUserId();
+
+  const { data, error } = await supabase
+    .from('private_card_notes')
+    .select('id, card_id, user_id, note_text, updated_at')
+    .eq('card_id', cardId)
+    .order('updated_at', { ascending: true });
+
+  if (error) {
+    throw hataMesajiniCevir(error, 'İzole kart notları yüklenemedi.');
+  }
+
+  const notlar = (data ?? []) as PrivateCardNoteRow[];
+  if (notlar.length === 0) return [];
+
+  const adHaritasi = await kullaniciAdlariniGetir(notlar.map((n) => n.user_id));
+  return notlar.map((n) => ({
+    ...n,
+    authorFullName: adHaritasi[n.user_id] ?? 'Kullanıcı',
+  }));
+}
+
+/** İzole kart durumunu ('active' / 'completed') günceller. */
+export async function togglePrivateCardStatus(
+  cardId: string,
+  status: 'active' | 'completed'
+): Promise<void> {
+  await requireAuthUserId();
+
+  const { error } = await supabase.rpc('toggle_private_card_status', {
+    p_card_id: cardId,
+    p_status: status,
+  });
+
+  if (error) {
+    throw hataMesajiniCevir(error, 'İzole kart durumu güncellenemedi.');
+  }
+}
+
+/** İzole karta kullanıcı yanıt notu ekler veya günceller. */
+export async function upsertPrivateCardNote(
+  cardId: string,
+  noteText: string
+): Promise<void> {
+  await requireAuthUserId();
+
+  const temizNot = noteText.trim();
+  if (!temizNot) {
+    throw new Error('Yanıt notu boş bırakılamaz.');
+  }
+
+  const { error } = await supabase.rpc('upsert_private_card_note', {
+    p_card_id: cardId,
+    p_note_text: temizNot,
+  });
+
+  if (error) {
+    throw hataMesajiniCevir(error, 'Yanıt notu kaydedilemedi.');
+  }
+}
+
+/** İzole kartı kalıcı olarak siler (yalnızca oluşturan kullanıcı). */
+export async function deletePrivateCard(cardId: string): Promise<void> {
+  await requireAuthUserId();
+
+  const { error } = await supabase.rpc('delete_private_card', {
+    p_card_id: cardId,
+  });
+
+  if (error) {
+    throw hataMesajiniCevir(error, 'İzole kart silinemedi.');
+  }
+}
+
 export const personalPrivacyService = {
   getMyConnectionsWithPrivacy,
   sendConnectionInvite,
@@ -560,6 +639,10 @@ export const personalPrivacyService = {
   upsertPrivacyControl,
   createIsolatedCard,
   getMyPrivateCards,
+  getPrivateCardNotes,
+  togglePrivateCardStatus,
+  upsertPrivateCardNote,
+  deletePrivateCard,
   createPersonalInvite,
   listMyPersonalInvites,
   revokePersonalInvite,

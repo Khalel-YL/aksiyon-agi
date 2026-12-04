@@ -48,7 +48,7 @@ interface KartlarSekmesiProps {
   akisSegmenti?: 'aktif' | 'tamamlanan';
   setAkisSegmenti?: (seg: 'aktif' | 'tamamlanan') => void;
   onTekrarDene?: () => void;
-  onIzoleKartAc?: () => void;
+  onIzoleKartDetayAc?: (kart: PrivateCardWithMembers) => void;
   onCemberAc?: () => void;
 }
 
@@ -92,7 +92,7 @@ export function KartlarSekmesi({
   akisSegmenti: disAkisSegmenti,
   setAkisSegmenti: disSetAkisSegmenti,
   onTekrarDene,
-  onIzoleKartAc,
+  onIzoleKartDetayAc,
   onCemberAc,
 }: KartlarSekmesiProps) {
   const [icAkisSegmenti, setIcAkisSegmenti] = useState<AkisSegmenti>('aktif');
@@ -118,6 +118,31 @@ export function KartlarSekmesi({
     return liste;
   }, [kartlar, seciliPanelFiltresi, kartYonFiltresi, kullanici.id]);
 
+  const { aktifIzoleKartlar, tamamlananIzoleKartlar, segmentIzoleKartlari } =
+    useMemo(() => {
+      if (gorunumModu !== 'bireysel') {
+        return {
+          aktifIzoleKartlar: [] as PrivateCardWithMembers[],
+          tamamlananIzoleKartlar: [] as PrivateCardWithMembers[],
+          segmentIzoleKartlari: [] as PrivateCardWithMembers[],
+        };
+      }
+      const aktif: PrivateCardWithMembers[] = [];
+      const tamamlanan: PrivateCardWithMembers[] = [];
+      for (const izole of izoleKartlar) {
+        if (izole.status === 'completed') {
+          tamamlanan.push(izole);
+        } else {
+          aktif.push(izole);
+        }
+      }
+      return {
+        aktifIzoleKartlar: aktif,
+        tamamlananIzoleKartlar: tamamlanan,
+        segmentIzoleKartlari: akisSegmenti === 'aktif' ? aktif : tamamlanan,
+      };
+    }, [gorunumModu, izoleKartlar, akisSegmenti]);
+
   const { aktifSayisi, tamamlananSayisi, segmentKartlari } = useMemo(() => {
     const aktifListe: KartKaydi[] = [];
     const tamamListe: KartKaydi[] = [];
@@ -135,11 +160,16 @@ export function KartlarSekmesi({
     );
 
     return {
-      aktifSayisi: siralanmisAktif.length,
-      tamamlananSayisi: tamamListe.length,
+      aktifSayisi: siralanmisAktif.length + aktifIzoleKartlar.length,
+      tamamlananSayisi: tamamListe.length + tamamlananIzoleKartlar.length,
       segmentKartlari: akisSegmenti === 'aktif' ? siralanmisAktif : tamamListe,
     };
-  }, [panelVeYonFiltreliKartlar, akisSegmenti]);
+  }, [
+    panelVeYonFiltreliKartlar,
+    akisSegmenti,
+    aktifIzoleKartlar.length,
+    tamamlananIzoleKartlar.length,
+  ]);
 
   const kisiselSessizAktifMi = sessizSaatteMi(
     kullanici.sessiz_saat_aktif,
@@ -193,89 +223,62 @@ export function KartlarSekmesi({
   ]);
 
   const bireyselUstCubuk =
-    gorunumModu === 'bireysel' && (onIzoleKartAc || onCemberAc) ? (
+    gorunumModu === 'bireysel' && onCemberAc ? (
       <View
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 8,
           marginBottom: 12,
         }}
       >
-        {onIzoleKartAc ? (
-          <TouchableOpacity
-            onPress={onIzoleKartAc}
-            activeOpacity={0.85}
-            style={{
-              flex: 1,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 6,
-              paddingVertical: 10,
-              paddingHorizontal: 12,
-              borderRadius: 999,
-              backgroundColor: '#FF385C',
-            }}
-          >
-            <Ionicons name="add" size={16} color="#FFFFFF" />
-            <Text style={{ fontSize: 12.5, fontWeight: '700', color: '#FFFFFF' }}>
-              İzole Kart
-            </Text>
-          </TouchableOpacity>
-        ) : null}
-
-        {onCemberAc ? (
-          <TouchableOpacity
-            onPress={onCemberAc}
-            activeOpacity={0.85}
-            style={{
-              flex: 1,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 6,
-              paddingVertical: 10,
-              paddingHorizontal: 12,
-              borderRadius: 999,
-              borderWidth: 1,
-              borderColor: tema.sinir,
-              backgroundColor: tema.kart,
-            }}
-          >
-            <Ionicons name="shield-outline" size={15} color={tema.metin} />
-            <Text style={{ fontSize: 12.5, fontWeight: '700', color: tema.metin }}>
-              Çember & Gizlilik
-            </Text>
-            {bekleyenDavetSayisi > 0 ? (
-              <View
-                style={{
-                  minWidth: 18,
-                  height: 18,
-                  borderRadius: 9,
-                  paddingHorizontal: 5,
-                  backgroundColor: '#FF385C',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#FFFFFF' }}>
-                  {bekleyenDavetSayisi}
-                </Text>
-              </View>
-            ) : null}
-          </TouchableOpacity>
-        ) : null}
+        <TouchableOpacity
+          onPress={onCemberAc}
+          activeOpacity={0.85}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+            paddingVertical: 9,
+            paddingHorizontal: 14,
+            borderRadius: 999,
+            borderWidth: 1,
+            borderColor: tema.sinir,
+            backgroundColor: tema.kart,
+          }}
+        >
+          <Ionicons name="shield-outline" size={15} color={tema.metin} />
+          <Text style={{ fontSize: 12.5, fontWeight: '700', color: tema.metin }}>
+            Çember & Gizlilik
+          </Text>
+          {bekleyenDavetSayisi > 0 ? (
+            <View
+              style={{
+                minWidth: 18,
+                height: 18,
+                borderRadius: 9,
+                paddingHorizontal: 5,
+                backgroundColor: '#FF385C',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#FFFFFF' }}>
+                {bekleyenDavetSayisi}
+              </Text>
+            </View>
+          ) : null}
+        </TouchableOpacity>
       </View>
     ) : null;
 
   const izoleKartlarBolumu =
-    gorunumModu === 'bireysel' && izoleKartlar.length > 0 ? (
+    gorunumModu === 'bireysel' && segmentIzoleKartlari.length > 0 ? (
       <View style={{ marginBottom: 14, gap: 8 }}>
         <Text style={styles.bolumBaslik}>
-          İzole Kartlarım ({izoleKartlar.length})
+          İzole Kartlarım ({segmentIzoleKartlari.length})
         </Text>
-        {izoleKartlar.map((izole) => {
+        {segmentIzoleKartlari.map((izole) => {
           const icerik = (izole.content ?? {}) as {
             not?: unknown;
             tarih?: unknown;
@@ -284,10 +287,13 @@ export function KartlarSekmesi({
             typeof icerik.not === 'string' ? icerik.not.trim() : '';
           const tarihMetni =
             typeof icerik.tarih === 'string' ? icerik.tarih.trim() : '';
+          const tamamlandi = izole.status === 'completed';
 
           return (
-            <View
+            <TouchableOpacity
               key={izole.id}
+              activeOpacity={0.86}
+              onPress={() => onIzoleKartDetayAc?.(izole)}
               style={[
                 styles.kart,
                 {
@@ -319,9 +325,25 @@ export function KartlarSekmesi({
                     {IZOLE_SABLON_ETIKETI[izole.template] ?? izole.template}
                   </Text>
                 </View>
-                {tarihMetni ? (
-                  <Text style={styles.panelEtiket}>{tarihMetni}</Text>
-                ) : null}
+                <View
+                  style={[
+                    styles.durumRozet,
+                    {
+                      backgroundColor: tamamlandi
+                        ? tema.basariYumusak
+                        : tema.ikincilYuzey,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.durumRozetYazi,
+                      { color: tamamlandi ? tema.basari : tema.solukMetin },
+                    ]}
+                  >
+                    {tamamlandi ? 'Tamamlandı' : 'Aktif'}
+                  </Text>
+                </View>
               </View>
 
               <Text style={styles.kartBaslik} numberOfLines={2}>
@@ -334,10 +356,24 @@ export function KartlarSekmesi({
                 </Text>
               ) : null}
 
-              <Text style={styles.panelEtiket}>
-                {izole.creatorFullName ? `Oluşturan: ${izole.creatorFullName}` : 'İzole Paylaşım'}
-              </Text>
-            </View>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                }}
+              >
+                <Text style={styles.panelEtiket}>
+                  {izole.creatorFullName
+                    ? `Oluşturan: ${izole.creatorFullName}`
+                    : 'İzole Paylaşım'}
+                </Text>
+                {tarihMetni ? (
+                  <Text style={styles.panelEtiket}>{tarihMetni}</Text>
+                ) : null}
+              </View>
+            </TouchableOpacity>
           );
         })}
       </View>

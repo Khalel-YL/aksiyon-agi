@@ -45,6 +45,7 @@
   - `create_isolated_card({ p_template, p_title, p_content, p_target_member_ids })`: Bireysel mahremiyet için izole kart (`spouse_only` / `family_plan` / `custom_group`) oluşturur.
   - `get_connected_user_names({ p_auth_user_ids })`: Bireysel bağlantılardaki kullanıcı adlarını `SECURITY DEFINER` üzerinden güvenli döndürür.
   - `create_personal_invite({ p_relation_type, p_expires_minutes, p_note })`, `list_my_personal_invites()`, `revoke_personal_invite({ p_invite_id })`, `preview_personal_invite({ p_invite_code })`, `redeem_personal_invite({ p_invite_code })`: Süreli kişisel davet oluşturma, listeleme, iptal etme, önizleme ve kullanma RPC'leri.
+  - `toggle_private_card_status({ p_card_id, p_status })`, `upsert_private_card_note({ p_card_id, p_note_text })`, `delete_private_card({ p_card_id })`: İzole kart tamamlama/tekrar açma, yanıt notu ve silme `SECURITY DEFINER` RPC'leri.
   - `kvkk_onay_isle`, `cekirdek_kayit_kilitle`, `cekirdek_revizyon_olustur`, `cekirdek_tahsilat_guncelle`, `veri_tuneli_konsolidasyon_getir`, `cekirdek_esik_guncelle`: Çekirdek modül tek adımlı KVKK, kilitleme/audit, kilitli kayda revizyon, tahsilat ayrımı, salt-okunur veri tüneli konsolidasyon ve sektörel eşik / mali takvim güncelleme RPC'leri.
   - `aktif_baglamlarimi_getir`, `evrensel_kart_olustur`, `kart_aksiyon_isle`, `kart_kismi_ilerleme_ekle`, `toplu_kart_dagit`, `zamanli_tetikleyicileri_isle`: Aşama 2 & 3 idempotent evrensel kart, kapanış kuralı, kısmi ilerleme, toplu dağıtım ve zamanlı tetikleyici RPC'leri.
   - `kurumsal_finans_ozeti_getir`, `finans_hareketi_ekle`, `finans_hareketi_ters_kayit`: Aşama 4 kurumsal finans özeti, 30/60/90 günlük nakit akışı öngörüsü, kısmi tahsilat/ödeme hareketi ve ters kayıt RPC'leri.
@@ -81,6 +82,7 @@
 - `supabase/13_sektorel_esik_ve_mali_takvim.sql`: `core_schedule_rules` tablosu, RLS politikaları ve `cekirdek_esik_guncelle` `SECURITY DEFINER` RPC'si.
 - `supabase/14_paket_4c_6c_omurga_ve_sertlestirme.sql`: `panel_uyelikleri` özel unvan/renk, `panel_kopruleri` ve `kart_katilim_notlari` tabloları, RLS, `SECURITY DEFINER` RPC'ler, `gercek_ad_soyad_gecerli_mi`, FK indeksleri, Realtime yayını ve genel `anon` rolü kilidi.
 - `supabase/15_paket_6d_yedek_sahip_ve_kart_odeme.sql`: `yedek_sahip` yetki eşitlemesi ve `kart_odeme_detayi_guncelle` `SECURITY DEFINER` RPC'si.
+- `supabase/16_paket_7c_izole_kart_etkilesim.sql`: `private_cards` durum sütunları (`status`, `completed_at`, `completed_by`), `private_card_notes` tablosu + RLS + Realtime, `toggle_private_card_status`, `upsert_private_card_note` ve `delete_private_card` `SECURITY DEFINER` RPC'leri.
 - `mobil/src/types/coreTypes.ts`: Çekirdek modül tipleri (`CoreContext`, `CoreRecord`, `CoreSummary`, `AuditLogEntry`, `KvkkConsent`, `TunnelConsolidationRow`).
 - `mobil/src/utils/coreStateMachine.ts`: Kilit/revizyon/tahsilat/sesli taslak ve `micro` hiyerarşi gizleme durum geçiş kontrolleri.
 - `mobil/src/services/coreModuleService.ts`: Çekirdek modül Supabase servis ve RPC katmanı.
@@ -101,6 +103,7 @@
   - `BottomSheetKapsayici.tsx`: Tüm bottom sheet modallar için ortak `BlurView` karartmalı ve sıfır alt boşluklu kapsayıcı.
   - `GirisEkrani.tsx`: Tek kimlik giriş/kayıt ekranı.
   - `HataSiniri.tsx`: Uygulama kökünü saran global React ErrorBoundary ve güvenli yeniden deneme ekranı.
+  - `IzoleKartDetayModali.tsx`: İzole kartlar için katılımcı yanıt notları (`private_card_notes` + Realtime), tamamlama/tekrar açma ve silme bottom sheet modalı.
   - `KartlarSekmesi.tsx`: Sadeleştirilmiş aksiyon akışı, filtre çipleri ve boş mod karşılama kartları.
   - `KartDetayModali.tsx`: Karta dokununca açılan detay, bireysel samimi dil, katılımcı yanıt notları (`kart_katilim_notlari`) ve hareket geçmişi bottom sheet penceresi.
   - `PanellerSekmesi.tsx`: "Panellerim" sekmesi, bağ tipi/rol/etiket rozetleri, yönetici IBAN butonu ve tıklanabilir panel kartları.

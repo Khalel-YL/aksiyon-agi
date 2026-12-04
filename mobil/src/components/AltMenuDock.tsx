@@ -4,7 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { ComponentRef, RefObject, useEffect, useRef } from 'react';
 import { Animated, Platform, Text, TouchableOpacity, View } from 'react-native';
-import Svg, { Circle, G, Line, Path } from 'react-native-svg';
+import Svg, { G, Line, Path } from 'react-native-svg';
 import { UygulamaStilleri } from '../styles';
 import { MOD_BILGILERI, Tema } from '../theme';
 import { GorunumModu, SekmeAdi } from '../types';
@@ -269,56 +269,42 @@ export function AltMenuDock({
                       }}
                     />
 
-                    {/* Ortadan ikiye bölünmüş tek kişi + sağda kravat/yaka SVG */}
-                    <Svg width={28} height={28} viewBox="0 0 28 28">
-                      {/* Tek kafa */}
-                      <Circle
-                        cx="14"
-                        cy="7.8"
-                        r="3.9"
-                        stroke="#FFFFFF"
-                        strokeWidth={1.8}
-                        fill="none"
-                      />
-
-                      {/* Sol yarı (Bireysel): Yuvarlak, sade gündelik omuz/yaka yayı */}
-                      <G opacity={aktifBireyselMi ? 1 : 0.58}>
-                        <Path
-                          d="M4.8 22.8 C5.1 17.4 8.7 14.4 14 14.4"
-                          stroke="#FFFFFF"
-                          strokeWidth={1.8}
-                          strokeLinecap="round"
-                          fill="none"
-                        />
+                    {/* Dolgulu Tam-Profil Tek-Kimlik Orb SVG */}
+                    <Svg
+                      width={60}
+                      height={60}
+                      viewBox="0 0 60 60"
+                      pointerEvents="none"
+                    >
+                      {/* Sol Yarım — Bireysel (Düz sade kafa + sade gündelik omuz, aksesuarsız) */}
+                      <G
+                        opacity={aktifBireyselMi ? 0.96 : 0.42}
+                        fill="#FFFFFF"
+                      >
+                        <Path d="M 30 29.2 A 8.2 8.2 0 0 1 30 12.8 Z" />
+                        <Path d="M 8 60 C 8 43 16.5 32.5 30 32.5 L 30 60 Z" />
                       </G>
 
-                      {/* Sağ yarı (Kurumsal): Keskin ceket omuz/yaka + minimalist kravat */}
-                      <G opacity={!aktifBireyselMi ? 1 : 0.58}>
-                        <Path
-                          d="M14 14.4 C19.3 14.4 22.9 17.4 23.2 22.8"
-                          stroke="#FFFFFF"
-                          strokeWidth={1.8}
-                          strokeLinecap="round"
-                          fill="none"
-                        />
-                        <Path
-                          d="M14 14.6 L16.2 16.4 L14.8 18 L15.6 22.2 L14 23.8 L14 14.6"
-                          stroke="#FFFFFF"
-                          strokeWidth={1.4}
-                          strokeLinejoin="round"
-                          fill="rgba(255, 255, 255, 0.25)"
-                        />
+                      {/* Sağ Yarım — Kurumsal (Aynı kafanın sağ yarısı + keskin V-yaka ceket omzu + ortada yarım kravat) */}
+                      <G
+                        opacity={!aktifBireyselMi ? 0.96 : 0.42}
+                        fill="#FFFFFF"
+                      >
+                        <Path d="M 30 12.8 A 8.2 8.2 0 0 1 30 29.2 Z" />
+                        <Path d="M 40.7 35.2 C 47.8 39.4 52 48.1 52 60 L 33.2 60 Z" />
+                        <Path d="M 30 33.0 L 33.2 33.0 L 32.1 36.4 L 30 36.4 Z" />
+                        <Path d="M 30 37.3 L 32.1 37.3 L 33.8 48.2 L 30 53.4 Z" />
                       </G>
 
-                      {/* Ortada çok hafif yarı saydam dikey ışık ekseni */}
+                      {/* Merkez Işık Ekseni */}
                       <Line
-                        x1="14"
-                        y1="3.4"
-                        x2="14"
-                        y2="24.6"
+                        x1="30"
+                        y1="6"
+                        x2="30"
+                        y2="58"
                         stroke="#FFFFFF"
-                        strokeWidth={0.8}
-                        strokeOpacity={0.28}
+                        strokeWidth="0.75"
+                        strokeOpacity="0.22"
                       />
                     </Svg>
                   </LinearGradient>

@@ -21,7 +21,8 @@ interface KisiselOzetSekmesiProps {
   tema: Tema;
   styles: UygulamaStilleri;
   onKartDetayAc: (kart: KartKaydi) => void;
-  onIzoleKartAc: () => void;
+  onYeniKartAc?: () => void;
+  onIzoleKartAc?: () => void;
   onCemberAc: () => void;
   onAktifKartlarAc: () => void;
   onTamamlananKartlarAc: () => void;
@@ -37,13 +38,14 @@ export function KisiselOzetSekmesi({
   tema,
   styles,
   onKartDetayAc,
+  onYeniKartAc,
   onIzoleKartAc,
   onCemberAc,
   onAktifKartlarAc,
   onTamamlananKartlarAc,
   onKisiselAlanlarAc,
 }: KisiselOzetSekmesiProps) {
-  const { aktifKartlar, tamamlananSayisi } = useMemo(() => {
+  const { aktifKartlar, aktifIzoleSayisi, tamamlananSayisi } = useMemo(() => {
     const aktif: KartKaydi[] = [];
     let tamamlanan = 0;
     for (const k of kartlar) {
@@ -57,8 +59,20 @@ export function KisiselOzetSekmesi({
         aktif.push(k);
       }
     }
-    return { aktifKartlar: aktif, tamamlananSayisi: tamamlanan };
-  }, [kartlar]);
+    let izoleAktif = 0;
+    for (const izole of izoleKartlar) {
+      if (izole.status === 'completed') {
+        tamamlanan += 1;
+      } else {
+        izoleAktif += 1;
+      }
+    }
+    return {
+      aktifKartlar: aktif,
+      aktifIzoleSayisi: izoleAktif,
+      tamamlananSayisi: tamamlanan,
+    };
+  }, [kartlar, izoleKartlar]);
 
   return (
     <View style={{ gap: 12, paddingBottom: 20 }}>
@@ -87,7 +101,7 @@ export function KisiselOzetSekmesi({
             />
           </View>
           <Text style={{ fontSize: 22, fontWeight: '800', color: tema.metin }}>
-            {aktifKartlar.length}
+            {aktifKartlar.length + aktifIzoleSayisi}
           </Text>
         </TouchableOpacity>
 
@@ -207,7 +221,7 @@ export function KisiselOzetSekmesi({
         </Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <TouchableOpacity
-            onPress={onIzoleKartAc}
+            onPress={onYeniKartAc ?? onIzoleKartAc}
             style={[
               styles.monokromHapButon,
               { flex: 1, paddingVertical: 10, backgroundColor: tema.vurgu },
@@ -215,7 +229,7 @@ export function KisiselOzetSekmesi({
           >
             <Ionicons name="add" size={16} color="#FFFFFF" />
             <Text style={[styles.monokromHapButonYazi, { color: '#FFFFFF' }]}>
-              İzole Kart
+              Yeni Kart
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
