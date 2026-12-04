@@ -295,6 +295,25 @@ export function KartDetayModali({
     return hareketler.filter((h) => h.kart_id === kart.id);
   }, [kart, hareketler]);
 
+  const yanitNotuHaritasi = useMemo(() => {
+    const map: Record<string, KartKatilimNotu> = {};
+    for (const n of yanitNotlari) {
+      if (n.kullaniciId && !map[n.kullaniciId]) {
+        map[n.kullaniciId] = n;
+      }
+    }
+    return map;
+  }, [yanitNotlari]);
+
+  const ekstraNotluKullanicilar = useMemo(() => {
+    const katilimciIdSet = new Set(
+      katilimcilar.map((k) => k.kullanici_id).filter(Boolean) as string[]
+    );
+    return yanitNotlari.filter(
+      (n) => n.kullaniciId && !katilimciIdSet.has(n.kullaniciId) && n.notMetni.trim()
+    );
+  }, [katilimcilar, yanitNotlari]);
+
   if (!kart || !kullanici) return null;
 
   const panoyaKopyala = async (
@@ -322,25 +341,6 @@ export function KartDetayModali({
   const sahaVeyaYoneticiMi =
     yoneticiMi || seciliPanel?.rol === 'saha_gorevlisi';
   const finansAktifMi = seciliPanel?.finans_katmani_aktif !== false;
-
-  const yanitNotuHaritasi = useMemo(() => {
-    const map: Record<string, KartKatilimNotu> = {};
-    for (const n of yanitNotlari) {
-      if (n.kullaniciId && !map[n.kullaniciId]) {
-        map[n.kullaniciId] = n;
-      }
-    }
-    return map;
-  }, [yanitNotlari]);
-
-  const ekstraNotluKullanicilar = useMemo(() => {
-    const katilimciIdSet = new Set(
-      katilimcilar.map((k) => k.kullanici_id).filter(Boolean) as string[]
-    );
-    return yanitNotlari.filter(
-      (n) => n.kullaniciId && !katilimciIdSet.has(n.kullaniciId) && n.notMetni.trim()
-    );
-  }, [katilimcilar, yanitNotlari]);
 
   const notDegistiMi =
     yanitNotuMetni.trim() !== kayitliYanitNotum.trim() &&
