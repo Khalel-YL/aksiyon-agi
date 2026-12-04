@@ -110,11 +110,11 @@ export function ToastBildirim({ mesaj, tema, onKapat }: ToastBildirimProps) {
             borderRadius: 999,
             borderWidth: 1,
             borderColor: tema.koyuMu
-              ? 'rgba(255, 255, 255, 0.16)'
-              : 'rgba(255, 255, 255, 0.18)',
+              ? 'rgba(255, 255, 255, 0.22)'
+              : 'rgba(255, 255, 255, 0.24)',
             backgroundColor: tema.koyuMu
-              ? 'rgba(17, 19, 24, 0.90)'
-              : 'rgba(23, 26, 32, 0.92)',
+              ? 'rgba(17, 19, 24, 0.97)'
+              : 'rgba(23, 26, 32, 0.97)',
             shadowColor: '#000000',
             shadowOffset: { width: 0, height: 8 },
             shadowOpacity: 0.28,

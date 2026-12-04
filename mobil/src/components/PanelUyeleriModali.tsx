@@ -24,6 +24,7 @@ import {
 } from '../types';
 import {
   birimEtiketiTemizle,
+  kullaniciDostuHataMesaji,
   panelKisiEtiketiBul,
   panelYoneticiMi,
   rolEtiketiBul,
@@ -94,10 +95,10 @@ export function PanelUyeleriModali({
           setUyeler(Array.isArray(liste) ? liste : []);
         }
       })
-      .catch((e: any) => {
+      .catch((e: unknown) => {
         if (!iptalEdildi) {
           setUyeler([]);
-          setHata('Üyeler alınamadı: ' + (e?.message ?? String(e)));
+          setHata(kullaniciDostuHataMesaji(e, 'Üyeler alınamadı.'));
         }
       })
       .finally(() => {
@@ -154,8 +155,10 @@ export function PanelUyeleriModali({
       );
       setDuzenlenenUyeId(null);
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch (e: any) {
-      setKayitHatasi(e?.message ?? 'Özel unvan güncellenemedi.');
+    } catch (e: unknown) {
+      setKayitHatasi(
+        kullaniciDostuHataMesaji(e, 'Özel unvan güncellenemedi.')
+      );
     } finally {
       setKaydediliyor(false);
     }

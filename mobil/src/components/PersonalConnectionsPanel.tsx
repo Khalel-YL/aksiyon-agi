@@ -21,7 +21,10 @@ import {
   RELATION_LABELS,
   VISIBILITY_META,
 } from '../types';
-import { saatMetniFormatla } from '../utils/helpers';
+import {
+  kullaniciDostuHataMesaji,
+  saatMetniFormatla,
+} from '../utils/helpers';
 
 interface PersonalConnectionsPanelProps {
   tema?: Tema;
@@ -64,8 +67,8 @@ export function PersonalConnectionsPanel({
     try {
       const sonuc = await getMyConnectionsWithPrivacy();
       setVeriler(sonuc);
-    } catch (e: any) {
-      setHataMesaji(e?.message ?? 'Bağlantılar yüklenemedi.');
+    } catch (e: unknown) {
+      setHataMesaji(kullaniciDostuHataMesaji(e, 'Bağlantılar yüklenemedi.'));
     } finally {
       setYukleniyor(false);
     }
@@ -86,8 +89,8 @@ export function PersonalConnectionsPanel({
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await listeyiYukle();
       onChanged?.();
-    } catch (e: any) {
-      setHataMesaji(e?.message ?? 'Davet yanıtlanamadı.');
+    } catch (e: unknown) {
+      setHataMesaji(kullaniciDostuHataMesaji(e, 'Davet yanıtlanamadı.'));
     } finally {
       setIslemdekiId(null);
     }
@@ -117,8 +120,10 @@ export function PersonalConnectionsPanel({
               );
               await listeyiYukle();
               onChanged?.();
-            } catch (e: any) {
-              setHataMesaji(e?.message ?? 'İşlem tamamlanamadı.');
+            } catch (e: unknown) {
+              setHataMesaji(
+                kullaniciDostuHataMesaji(e, 'İşlem tamamlanamadı.')
+              );
             } finally {
               setIslemdekiId(null);
             }

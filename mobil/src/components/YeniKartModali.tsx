@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import React, {
   ComponentRef,
@@ -44,9 +45,11 @@ import {
   PanelUyesi,
 } from '../types';
 import {
+  agBaglantisiHatasiMi,
   birimEtiketiTemizle,
   ibanBicimle,
   ibanTemizle,
+  kullaniciDostuHataMesaji,
   panelKisiEtiketiBul,
   panelYoneticiMi,
   trIbanGecerliMi,
@@ -224,6 +227,7 @@ export function YeniKartModali({
   const [hedefKullaniciId, setHedefKullaniciId] = useState<string>('');
   const [seciliTopluUyeler, setSeciliTopluUyeler] = useState<string[]>([]);
   const [uyelerYukleniyor, setUyelerYukleniyor] = useState(false);
+  const [uyeCevrimdisiNotu, setUyeCevrimdisiNotu] = useState('');
 
   const [yeniBaslik, setYeniBaslik] = useState('');
   const [baslikElleDuzenlendi, setBaslikElleDuzenlendi] = useState(false);
@@ -302,6 +306,7 @@ export function YeniKartModali({
     setIbanAlaniAcik(false);
     setHazirEkler([]);
     setDuzenlenecekGorsel(null);
+    setUyeCevrimdisiNotu('');
     setFormHatasi('');
   };
 
@@ -316,7 +321,10 @@ export function YeniKartModali({
   useEffect(() => {
     if (acikMi) {
       formuSifirla();
-      if (modPanelleri.length > 0) {
+      if (
+        modPanelleri.length > 0 &&
+        !modPanelleri.some((p) => p.id === yeniPanelId)
+      ) {
         setYeniPanelId(modPanelleri[0].id);
       }
     } else {
@@ -359,6 +367,32 @@ export function YeniKartModali({
 
     let iptalEdildi = false;
     setUyelerYukleniyor(true);
+    setUyeCevrimdisiNotu('');
+    const onbellekAnahtari = `aksiyon_agi_panel_uyeleri_${seciliYeniPanelId}`;
+
+    const uyeSecimleriniAyarla = (liste: PanelUyesi[]) => {
+      setPanelUyeleri(liste);
+      const ilkBaskasi = liste.find(
+        (u) => !u.ben_mi && u.kullanici_id !== kullanici.id
+      );
+      const kendim = liste.find(
+        (u) => u.ben_mi || u.kullanici_id === kullanici.id
+      );
+      setHedefKullaniciId(
+        ilkBaskasi?.kullanici_id ??
+          kendim?.kullanici_id ??
+          liste[0]?.kullanici_id ??
+          kullanici.id
+      );
+      const digerUyeler = liste
+        .filter((u) => !u.ben_mi && u.kullanici_id !== kullanici.id)
+        .map((u) => u.kullanici_id);
+      setSeciliTopluUyeler(
+        digerUyeler.length > 0
+          ? digerUyeler
+          : liste.map((u) => u.kullanici_id)
+      );
+    };
 
     const uyeleriGetir = async () => {
       try {
@@ -377,28 +411,13 @@ export function YeniKartModali({
                 },
               ];
 
-        setPanelUyeleri(liste);
-        const ilkBaskasi = liste.find(
-          (u) => !u.ben_mi && u.kullanici_id !== kullanici.id
-        );
-        const kendim = liste.find(
-          (u) => u.ben_mi || u.kullanici_id === kullanici.id
-        );
-        setHedefKullaniciId(
-          ilkBaskasi?.kullanici_id ??
-            kendim?.kullanici_id ??
-            liste[0]?.kullanici_id ??
-            kullanici.id
-        );
-        const digerUyeler = liste
-          .filter((u) => !u.ben_mi && u.kullanici_id !== kullanici.id)
-          .map((u) => u.kullanici_id);
-        setSeciliTopluUyeler(
-          digerUyeler.length > 0
-            ? digerUyeler
-            : liste.map((u) => u.kullanici_id)
-        );
-      } catch (e: any) {
+        uyeSecimleriniAyarla(liste);
+        try {
+          await AsyncStorage.setItem(onbellekAnahtari, JSON.stringify(liste));
+        } catch (cacheErr) {
+          console.warn('[YeniKartModali] Üye önbelleği yazılamadı:', cacheErr);
+        }
+      } catch (e: unknown) {
         if (iptalEdildi) return;
         const yedekKendim: PanelUyesi[] = [
           {
@@ -408,9 +427,29 @@ export function YeniKartModali({
             ben_mi: true,
           },
         ];
-        setPanelUyeleri(yedekKendim);
-        setHedefKullaniciId(kullanici.id);
-        setFormHatasi('Panel üyeleri alınamadı: ' + (e?.message ?? String(e)));
+
+        if (agBaglantisiHatasiMi(e)) {
+          let onbellekListe: PanelUyesi[] | null = null;
+          try {
+            const hamOnbellek = await AsyncStorage.getItem(onbellekAnahtari);
+            if (hamOnbellek) {
+              const cozumlenen = JSON.parse(hamOnbellek) as unknown;
+              if (Array.isArray(cozumlenen) && cozumlenen.length > 0) {
+                onbellekListe = cozumlenen as PanelUyesi[];
+              }
+            }
+          } catch (cacheErr) {
+            console.warn('[YeniKartModali] Üye önbelleği okunamadı:', cacheErr);
+          }
+          if (iptalEdildi) return;
+          uyeSecimleriniAyarla(onbellekListe ?? yedekKendim);
+          setUyeCevrimdisiNotu('Çevrimdışı mod: kayıtlı üyeler gösteriliyor.');
+        } else {
+          uyeSecimleriniAyarla(yedekKendim);
+          setFormHatasi(
+            kullaniciDostuHataMesaji(e, 'Panel üyeleri yüklenemedi.')
+          );
+        }
       } finally {
         if (!iptalEdildi) {
           setUyelerYukleniyor(false);
@@ -655,8 +694,8 @@ export function YeniKartModali({
             uyariNotlari.length > 0 ? uyariNotlari.join(' ') : undefined,
         });
       }
-    } catch (e: any) {
-      setFormHatasi('İşlem hatası: ' + (e?.message ?? String(e)));
+    } catch (e: unknown) {
+      setFormHatasi(kullaniciDostuHataMesaji(e, 'Kart oluşturulamadı.'));
     }
   };
 
@@ -889,6 +928,16 @@ export function YeniKartModali({
             })}
           </View>
         )}
+        {uyeCevrimdisiNotu ? (
+          <Text
+            style={[
+              styles.panelEtiket,
+              { marginTop: 4, marginBottom: 4, color: tema.solukMetin },
+            ]}
+          >
+            {uyeCevrimdisiNotu}
+          </Text>
+        ) : null}
 
         {disBaglantilar.length > 0 && !topluMod ? (
           <View style={{ marginTop: 8 }}>

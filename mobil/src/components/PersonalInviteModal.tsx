@@ -38,6 +38,7 @@ import {
   davetKalanSureBicimle,
   davetKoduAyristir,
   kisiselDavetLinkiUret,
+  kullaniciDostuHataMesaji,
 } from '../utils/helpers';
 import { BottomSheetKapsayici } from './BottomSheetKapsayici';
 
@@ -136,9 +137,11 @@ export function PersonalInviteModal({
           liste.find((d) => kisiselDavetDurumBilgisi(d).aktifMi) ?? null
         );
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.warn('Kişisel davet listesi yüklenemedi:', e);
-      setOlusturmaHatasi(e?.message ?? 'Davetler yüklenemedi.');
+      setOlusturmaHatasi(
+        kullaniciDostuHataMesaji(e, 'Davetler yüklenemedi.')
+      );
     } finally {
       setListeYukleniyor(false);
     }
@@ -158,10 +161,13 @@ export function PersonalInviteModal({
     try {
       const sonuc = await previewPersonalInvite(temizKod);
       setOnizleme(sonuc);
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.warn('Kişisel davet önizleme hatası:', e);
       setOnizlemeHatasi(
-        e?.message ?? 'Davet kodu bulunamadı veya süresi dolmuş.'
+        kullaniciDostuHataMesaji(
+          e,
+          'Davet kodu bulunamadı veya süresi dolmuş.'
+        )
       );
     } finally {
       setOnizlemeYukleniyor(false);
@@ -214,9 +220,11 @@ export function PersonalInviteModal({
       setNotMetni('');
       setSeciliDavet(yeni);
       await davetListesiniYukle(yeni.id);
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.warn('Kişisel davet oluşturma hatası:', e);
-      setOlusturmaHatasi(e?.message ?? 'Kişisel davet oluşturulamadı.');
+      setOlusturmaHatasi(
+        kullaniciDostuHataMesaji(e, 'Kişisel davet oluşturulamadı.')
+      );
     } finally {
       setOlusturuluyor(false);
     }
@@ -230,9 +238,11 @@ export function PersonalInviteModal({
       await revokePersonalInvite(davet.id);
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       await davetListesiniYukle();
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.warn('Kişisel davet iptal hatası:', e);
-      setOlusturmaHatasi(e?.message ?? 'Davet iptal edilemedi.');
+      setOlusturmaHatasi(
+        kullaniciDostuHataMesaji(e, 'Davet iptal edilemedi.')
+      );
     } finally {
       setOlusturuluyor(false);
     }
@@ -272,9 +282,11 @@ export function PersonalInviteModal({
         `${sonuc.target_full_name} kişisine bağlantı talebin iletildi. Onayladığında çemberinde görünecek.`
       );
       onClose();
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.warn('Kişisel davet kullanma hatası:', e);
-      setOnizlemeHatasi(e?.message ?? 'Bağlantı talebi gönderilemedi.');
+      setOnizlemeHatasi(
+        kullaniciDostuHataMesaji(e, 'Bağlantı talebi gönderilemedi.')
+      );
     } finally {
       setBaglaniliyor(false);
     }

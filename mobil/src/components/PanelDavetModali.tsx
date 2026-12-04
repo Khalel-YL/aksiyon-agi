@@ -23,6 +23,7 @@ import { PanelDaveti, PanelGorunumu } from '../types';
 import {
   davetKalanSureBicimle,
   davetLinkiUret,
+  kullaniciDostuHataMesaji,
 } from '../utils/helpers';
 import { BottomSheetKapsayici } from './BottomSheetKapsayici';
 
@@ -111,11 +112,11 @@ export function PanelDavetModali({
           liste.find((d) => davetDurumBilgisi(d).aktifMi) ?? null;
         setSeciliDavet(ilkAktif);
       })
-      .catch((e: any) => {
+      .catch((e: unknown) => {
         if (!iptal) {
           setDavetler([]);
           setSeciliDavet(null);
-          setHata(e?.message ?? 'Davetler yüklenemedi.');
+          setHata(kullaniciDostuHataMesaji(e, 'Davetler yüklenemedi.'));
         }
       })
       .finally(() => {
@@ -149,8 +150,8 @@ export function PanelDavetModali({
       setSeciliDavet(yeni);
       setDavetEtiketi('');
       onBilgiNotu?.(`Süreli davet oluşturuldu: ${yeni.davet_kodu}`);
-    } catch (e: any) {
-      setHata(e?.message ?? 'Davet oluşturulamadı.');
+    } catch (e: unknown) {
+      setHata(kullaniciDostuHataMesaji(e, 'Davet oluşturulamadı.'));
     } finally {
       setIslemYapiliyor(false);
     }
@@ -169,8 +170,8 @@ export function PanelDavetModali({
         yeniListe.find((d) => davetDurumBilgisi(d).aktifMi) ?? null;
       setSeciliDavet(sonrakiAktif);
       onBilgiNotu?.(`${davet.davet_kodu} daveti iptal edildi.`);
-    } catch (e: any) {
-      setHata(e?.message ?? 'Davet iptal edilemedi.');
+    } catch (e: unknown) {
+      setHata(kullaniciDostuHataMesaji(e, 'Davet iptal edilemedi.'));
     } finally {
       setIslemYapiliyor(false);
     }

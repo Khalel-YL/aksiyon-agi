@@ -22,7 +22,7 @@ import {
   PanelGorunumu,
   PanelKoprusu,
 } from '../types';
-import { panelYoneticiMi } from '../utils/helpers';
+import { kullaniciDostuHataMesaji, panelYoneticiMi } from '../utils/helpers';
 import { BottomSheetKapsayici } from './BottomSheetKapsayici';
 
 interface PanelKopruleriModaliProps {
@@ -98,9 +98,9 @@ export function PanelKopruleriModali({
     try {
       const liste = await panelKopruleriniGetir(panelId);
       setKopruler(liste);
-    } catch (e: any) {
+    } catch (e: unknown) {
       setKopruler([]);
-      setHata(e?.message ?? 'Panel köprüleri yüklenemedi.');
+      setHata(kullaniciDostuHataMesaji(e, 'Panel köprüleri yüklenemedi.'));
     } finally {
       setYukleniyor(false);
     }
@@ -176,8 +176,8 @@ export function PanelKopruleriModali({
         onBilgiNotu(`"${karsiAd}" ile köprü sonlandırıldı.`);
       }
       await kopruleriYukle(panel.id);
-    } catch (e: any) {
-      setHata(e?.message ?? 'Köprü işlemi tamamlanamadı.');
+    } catch (e: unknown) {
+      setHata(kullaniciDostuHataMesaji(e, 'Köprü işlemi tamamlanamadı.'));
     } finally {
       setIslemdekiId(null);
     }
@@ -208,8 +208,8 @@ export function PanelKopruleriModali({
       );
       setAciklama('');
       await kopruleriYukle(panel.id);
-    } catch (e: any) {
-      setHata(e?.message ?? 'Köprü talebi gönderilemedi.');
+    } catch (e: unknown) {
+      setHata(kullaniciDostuHataMesaji(e, 'Köprü talebi gönderilemedi.'));
     } finally {
       setTalepGonderiliyor(false);
     }

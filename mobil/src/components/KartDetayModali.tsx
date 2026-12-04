@@ -58,6 +58,7 @@ import {
   ibanBicimle,
   ibanTemizle,
   kalipBilgisi,
+  kullaniciDostuHataMesaji,
   karsiTarafOnayiBekleniyorMu,
   kisiAdiBul,
   kisiAdiVeEtiketiBul,
@@ -231,8 +232,10 @@ export function KartDetayModali({
       .then((liste) => {
         if (!iptal) setEkler(liste);
       })
-      .catch((e: any) => {
-        if (!iptal) setEkHatasi(e?.message ?? 'Ekler yüklenemedi.');
+      .catch((e: unknown) => {
+        if (!iptal) {
+          setEkHatasi(kullaniciDostuHataMesaji(e, 'Ekler yüklenemedi.'));
+        }
       })
       .finally(() => {
         if (!iptal) setEklerYukleniyor(false);
@@ -368,8 +371,10 @@ export function KartDetayModali({
       setKayitliYanitNotum(yanitNotuMetni.trim());
       const guncelNotlar = await kartYanitNotlariniGetir(kart.id);
       setYanitNotlari(guncelNotlar);
-    } catch (e: any) {
-      setAksiyonHatasi(e?.message ?? 'Yanıt notu kaydedilemedi.');
+    } catch (e: unknown) {
+      setAksiyonHatasi(
+        kullaniciDostuHataMesaji(e, 'Yanıt notu kaydedilemedi.')
+      );
     } finally {
       setNotKaydediliyor(false);
     }
@@ -450,7 +455,9 @@ export function KartDetayModali({
         const guncel = await kartKatilimcilariniGetir(kart.id).catch(() => []);
         setKatilimcilar(guncel);
       } else {
-        setAksiyonHatasi(e?.message ?? 'İşlem gerçekleştirilemedi.');
+        setAksiyonHatasi(
+          kullaniciDostuHataMesaji(e, 'İşlem gerçekleştirilemedi.')
+        );
       }
     } finally {
       setAksiyonYukleniyor(false);
@@ -488,7 +495,7 @@ export function KartDetayModali({
           await onKartYenile('Kart başka biri tarafından güncellendi, yenilendi.');
         }
       } else {
-        setAksiyonHatasi(e?.message ?? 'İlerleme eklenemedi.');
+        setAksiyonHatasi(kullaniciDostuHataMesaji(e, 'İlerleme eklenemedi.'));
       }
     } finally {
       setAksiyonYukleniyor(false);
@@ -537,8 +544,8 @@ export function KartDetayModali({
             : 'Tahsilat / ödeme kaydedildi.'
         );
       }
-    } catch (e: any) {
-      setAksiyonHatasi(e?.message ?? 'Tahsilat kaydedilemedi.');
+    } catch (e: unknown) {
+      setAksiyonHatasi(kullaniciDostuHataMesaji(e, 'Tahsilat kaydedilemedi.'));
     } finally {
       setTahsilatKaydediliyor(false);
     }
@@ -551,8 +558,8 @@ export function KartDetayModali({
       if (secilen) {
         setDuzenlenecekGorsel(secilen);
       }
-    } catch (e: any) {
-      setEkHatasi(e?.message ?? 'Görsel seçilemedi.');
+    } catch (e: unknown) {
+      setEkHatasi(kullaniciDostuHataMesaji(e, 'Görsel seçilemedi.'));
     }
   };
 
@@ -568,8 +575,8 @@ export function KartDetayModali({
       });
       const guncelListe = await kartEkleriniGetir(kart.id);
       setEkler(guncelListe);
-    } catch (e: any) {
-      setEkHatasi(e?.message ?? 'Ek yüklenemedi.');
+    } catch (e: unknown) {
+      setEkHatasi(kullaniciDostuHataMesaji(e, 'Ek yüklenemedi.'));
     } finally {
       setEkYukleniyor(false);
     }
@@ -593,8 +600,8 @@ export function KartDetayModali({
               );
               setEkler((onceki) => onceki.filter((x) => x.id !== ek.id));
               setOnizlemeEki(null);
-            } catch (e: any) {
-              setEkHatasi(e?.message ?? 'Ek silinemedi.');
+            } catch (e: unknown) {
+              setEkHatasi(kullaniciDostuHataMesaji(e, 'Ek silinemedi.'));
             } finally {
               setSiliniyorId(null);
             }

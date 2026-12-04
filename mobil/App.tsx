@@ -827,6 +827,18 @@ function UygulamaKok() {
     setArsivPaneller([]);
     bagliAdOnbelleginiSifirla();
     void AsyncStorage.removeItem('aksiyon_agi_bagli_adlar_v1');
+    void AsyncStorage.getAllKeys()
+      .then((anahtarlar) => {
+        const uyeAnahtarlari = anahtarlar.filter((k) =>
+          k.startsWith('aksiyon_agi_panel_uyeleri_')
+        );
+        if (uyeAnahtarlari.length > 0) {
+          return AsyncStorage.multiRemove(uyeAnahtarlari);
+        }
+      })
+      .catch((err) => {
+        console.warn('[App] Panel üye önbelleği temizlenemedi:', err);
+      });
     void kuyruguTemizle();
     setDurumNotu('');
   };
@@ -1170,9 +1182,18 @@ function UygulamaKok() {
       setYeniPanelModalAcik(true);
       return;
     }
-    setYeniPanelId((onceki) =>
-      hedefListe.some((p) => p.id === onceki) ? onceki : hedefListe[0]?.id ?? ''
-    );
+    if (
+      seciliPanelFiltresi &&
+      hedefListe.some((p) => p.id === seciliPanelFiltresi)
+    ) {
+      setYeniPanelId(seciliPanelFiltresi);
+    } else {
+      setYeniPanelId((onceki) =>
+        hedefListe.some((p) => p.id === onceki)
+          ? onceki
+          : hedefListe[0]?.id ?? ''
+      );
+    }
     setYeniKartAcikMi(true);
   };
 
@@ -1539,13 +1560,13 @@ function UygulamaKok() {
             );
             return;
           }
+          if (kullanici) {
+            await verileriYukle(kullanici);
+          }
           if (uyariNotu) {
             setDurumNotu(`"${baslik}" yayınlandı. Uyarı: ${uyariNotu}`);
           } else {
             setDurumNotu(`"${baslik}" yayınlandı.`);
-          }
-          if (kullanici) {
-            await verileriYukle(kullanici);
           }
         }}
       />

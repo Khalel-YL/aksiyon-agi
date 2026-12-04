@@ -19,6 +19,7 @@ import { PanelGorunumu, TopluTahsilatOzeti } from '../types';
 import {
   ibanBicimle,
   ibanTemizle,
+  kullaniciDostuHataMesaji,
   tarihKisaBicimle,
   trIbanGecerliMi,
   tutarBicimle,
@@ -73,10 +74,12 @@ export function PanelIbanModali({
       .then((liste) => {
         if (!iptal) setOzetler(liste);
       })
-      .catch((e: any) => {
+      .catch((e: unknown) => {
         if (!iptal) {
           setOzetler([]);
-          setOzetHata(e?.message ?? 'Tahsilat özeti alınamadı.');
+          setOzetHata(
+            kullaniciDostuHataMesaji(e, 'Tahsilat özeti alınamadı.')
+          );
         }
       })
       .finally(() => {
@@ -122,8 +125,8 @@ export function PanelIbanModali({
           : `"${panel.ad}" için IBAN bilgisi temizlendi.`
       );
       onKapat();
-    } catch (e: any) {
-      setHata(e?.message ?? 'IBAN bilgisi kaydedilemedi.');
+    } catch (e: unknown) {
+      setHata(kullaniciDostuHataMesaji(e, 'IBAN bilgisi kaydedilemedi.'));
     } finally {
       setKaydediliyor(false);
     }

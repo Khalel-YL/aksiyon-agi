@@ -22,6 +22,7 @@ import {
 import {
   davetKalanSureBicimle,
   davetKoduAyristir,
+  kullaniciDostuHataMesaji,
   sureliDavetKoduMu,
 } from '../utils/helpers';
 import { BottomSheetKapsayici } from './BottomSheetKapsayici';
@@ -118,10 +119,12 @@ export function KodaGoreKatilModali({
           setOnizlemeMesaji('Bu koda ait aktif bir panel bulunamadı.');
         }
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       setOnizleme(null);
       setDavetOnizleme(null);
-      setOnizlemeMesaji(e?.message ?? String(e));
+      setOnizlemeMesaji(
+        kullaniciDostuHataMesaji(e, 'Davet kodu kontrol edilemedi.')
+      );
     } finally {
       setOnizlemeYukleniyor(false);
     }
@@ -186,8 +189,8 @@ export function KodaGoreKatilModali({
       setDavetOnizleme(null);
       setOnizlemeMesaji('');
       setKatilHatasi('');
-    } catch (e: any) {
-      setKatilHatasi(e?.message ?? 'Panele katılınamadı.');
+    } catch (e: unknown) {
+      setKatilHatasi(kullaniciDostuHataMesaji(e, 'Panele katılınamadı.'));
     }
   };
 

@@ -15,6 +15,7 @@ import { Tema } from '../theme';
 import { PanelGorunumu } from '../types';
 import {
   SESSIZ_SAAT_SABLONLARI,
+  kullaniciDostuHataMesaji,
   saatFormatGecerliMi,
   saatMetniFormatla,
   sessizSaatteMi,
@@ -75,8 +76,10 @@ export function PanelSessizSaatModali({
           ? `"${panel.ad}" için sessiz saat (${baslangic}–${bitis}) kaydedildi.`
           : `"${panel.ad}" için sessiz saat kapatıldı.`
       );
-    } catch (e: any) {
-      setHata(e?.message ?? 'Panel sessiz saat ayarı güncellenemedi.');
+    } catch (e: unknown) {
+      setHata(
+        kullaniciDostuHataMesaji(e, 'Panel sessiz saat ayarı güncellenemedi.')
+      );
     } finally {
       setKaydediliyor(false);
     }
