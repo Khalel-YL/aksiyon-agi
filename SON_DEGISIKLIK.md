@@ -1,11 +1,11 @@
 # Son Değişiklik Kaydı
 
 ## Tarih ve Özet
-- **Tarih:** 2026-12-04 (Paket 7A)
-- **Çift Yarımküreli Tek Orb (Dual-Aura Orb):** `AltMenuDock` içindeki tek yuvarlak küre, `96×50` boyutunda yatay cam kapsül tasarımına dönüştürüldü; Bireysel (`#FF4D8D` -> `#A855F7`) ve Kurumsal (`#2563EB` -> `#06B6D4`) gradyanları tek gövdede birleştirildi, kayan `Animated.spring` ışık vurgusu, pasif yarı koyu cam perdesi ve nefes alan kapsül parlama halkası eklendi.
-- **Akıllı Yarı Dokunuş ve Canlı Rozetler:** Sol (`person-outline`) ve sağ (`briefcase-outline`) yarılar için akıllı mod geçişi (`onGorunumModuSec`), dokunsal titreşim (`Haptics`) ve acil durum duyarlı (`#FF385C` / mod rengi, `9+` sınırlı) canlı bildirim rozetleri eklendi.
-- **Canlı Mod Sayaçları ve Geçmiş Sekmesi Erişimi:** `App.tsx` içinde açık kartlar, bekleyen kişisel davetler ve bekleyen köprü sayıları `useMemo` ile hesaplanarak `AltMenuDock`'a bağlandı; üst bar sağındaki ayar ikonu `time-outline` / `time` ikonlu Geçmiş sekmesi geçiş butonuna dönüştürüldü.
-- **Dar Ekran Dock Düzeni:** `styles.ts` içindeki `dockOrtaYuva` esnekliği `1.55` olarak güncellendi ve yan sekme etiketlerine `numberOfLines={1}` eklendi.
+- **Tarih:** 2026-12-04 (Paket 7B)
+- **Dairesel Tek-Kimlik Orb (Split-Aura + Kravatlı Tek Kişi SVG):** `AltMenuDock` içindeki yatay kapsül kaldırılarak `60×60` tam yuvarlak daireye (`68×68` dış nefes alan halka) dönüldü; aktif moda göre keskin çizgisiz blurlu iki yarımküre renk geçişi, `react-native-svg` ile ortadan bölünmüş tek kişi + sağda kravat/yaka ikonu ve sol/sağ üst kenarda zarif bildirim rozetleri eklendi.
+- **3 Saniyelik İnsan Dili Kart Formu (`YeniKartModali`):** Numaralı mühendis başlıkları ve sahte mikrofon dikte butonu kaldırıldı; ilk görünüm `Ne için?`, `Başlık` (+ tahsilatta `Tutar (₺)`) ve `Kime?` (2+ panelde kompakt panel seçici + yatay üye çipleri) olarak sadeleştirildi. Alt tür, tarih, not, akış kuralı, öncelik, IBAN, dış bağlantı ve KVKK görsel ekleme `+ Detay Ekle` çekmecesinde toplandı; alt buton metni `Kendime Kaydet` / `Gönder` / `${n} Kişiye Gönder` olarak güncellendi.
+- **İnsan Dili Panel Formu (`YeniPanelModali`):** `"Bu alanda neler takip edilecek?"` başlığı, günlük Türkçe tür isimleri ve sonuç odaklı bağ tipi etiketleri (`Üyeler Birbirini Görmesin` / `Herkes Birbirini Görsün`) uygulandı.
+- **Sahte Mikrofon Temizliği (`CreateIsolatedCardModal`):** Yanıltıcı `Dikte` (`mic-outline`) butonu, `mikrofonIpucu` state'i ve ilgili zamanlayıcı kaldırıldı.
 
 ## Doğrulama
 - `cd mobil; npx tsc --noEmit` -> **0 hata** ile geçti.
@@ -13,6 +13,8 @@
 ## Değişen Dosyalar
 - `mobil/src/components/AltMenuDock.tsx`
 - `mobil/src/styles.ts`
-- `mobil/App.tsx`
+- `mobil/src/components/YeniKartModali.tsx`
+- `mobil/src/components/YeniPanelModali.tsx`
+- `mobil/src/components/CreateIsolatedCardModal.tsx`
 - `ortak/PROJE_DURUMU.md`
 - `SON_DEGISIKLIK.md`

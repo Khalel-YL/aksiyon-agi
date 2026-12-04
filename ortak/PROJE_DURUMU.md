@@ -57,7 +57,7 @@
 - Canlı Supabase Auth oturumu, otomatik `kullanicilar` profil eşlemesi ve ilk giriş başlangıç panelleri/kartları.
 - **Yıldız Panel ve Birim/Şapka Etiketi Mahremiyeti:** Varsayılan `yildiz_panel` veya `ortak_havuz` modunda `etiket_basligi` tanımlayarak panel oluşturma; `panel_kod_onizle` ile davet kodu önizleme ve dinamik etiketle katılma; panel bazlı üye listesi modalı ve mahremiyet şeritleri.
 - Panel üyesi seçerek (`panel_uyelerini_getir`, `Ad Soyad • Etiket`) kişiye hedefli canlı aksiyon kartı oluşturma.
-- **Modern Ürün Arayüzü ve Çift Yarımküreli Tek Orb (`AltMenuDock`):** Ekran altında `BlurView` + `LinearGradient` perdeli yüzen oval kapsül menü ve yay (`Animated.spring`) + dokunsal titreşim (`Haptics`) efektli **Dual-Aura Orb** (Bireysel + Kurumsal birleşik yatay cam kapsül, kayan aktif ışık vurgusu, acil durum duyarlı canlı bildirim rozetleri).
+- **Modern Ürün Arayüzü ve Dairesel Tek-Kimlik Orb (`AltMenuDock`):** Ekran altında `BlurView` + `LinearGradient` perdeli yüzen oval kapsül menü ve yay (`Animated.spring`) + dokunsal titreşim (`Haptics`) efektli **Split-Aura Tek-Kimlik Orb** (`60×60` tam daire, blurlu iki yarımküre renk geçişi, `react-native-svg` kravatlı tek kişi ikonu, zarif bildirim rozetleri).
 - **Sade Akış ve Bottom Sheet Modallar (`KartlarSekmesi` + `KartDetayModali` + `BottomSheetKapsayici`):** Baş harfli avatar/hesap penceresi, yatay kaydırılabilir filtre çipleri, yumuşak ikon kapsüllü kartlar ve alt kenara sıfır oturan `BlurView` karartmalı bottom sheet modallar.
 - Kritik kartlarda iki kişilik **Karşılıklı Teyit Kilidi** (`teyit_istendi` başlatan kişinin kendi onayını tamamlayamaması, karşı taraf onayı beklemesi) ve tamamlanan kartlarda **Düzeltme Kaydı** açma.
 - **Toplu / Bireysel Tahsilat ve IBAN Kartları:** Panel sahibi/yöneticisi için varsayılan IBAN/alıcı/banka tanımlama ve toplu tahsilat takip özeti (`PanelIbanModali`), tekli veya çoklu üye seçimi + vade çipleriyle toplu tahsilat dağıtımı (`YeniKartModali`), kart akışında vade uyarı rozeti (`KartlarSekmesi`) ve `expo-clipboard` + `expo-haptics` ile tek dokunuşla IBAN/Alıcı/Açıklama kopyalama (`KartDetayModali`).
@@ -97,7 +97,7 @@
 - `mobil/src/services/bildirimServisi.ts`: `expo-notifications` izin/token yönetimi, Android kanalları, sessiz saat kontrolü ve Expo Push API + yerel bildirim servisi.
 - `mobil/src/services/personalPrivacyService.ts`: Bireysel Mahremiyet ve İzole Kart servis katmanı (`getMyConnectionsWithPrivacy`, `sendConnectionInvite`, `respondToConnectionInvite`, `removeConnection`, `upsertPrivacyControl`, `createIsolatedCard`, `getMyPrivateCards`, `createPersonalInvite`, `listMyPersonalInvites`, `revokePersonalInvite`, `previewPersonalInvite`, `redeemPersonalInvite`).
 - `mobil/src/components/`:
-  - `AltMenuDock.tsx`: `BlurView`, alt `LinearGradient` perde ve çift yarımküreli yatay cam kapsüllü (Dual-Aura Orb) + canlı rozetli yüzen oval alt menü.
+  - `AltMenuDock.tsx`: `BlurView`, alt `LinearGradient` perde ve dairesel Split-Aura Tek-Kimlik Orb (`react-native-svg` ikonu + canlı rozetli) yüzen oval alt menü.
   - `BottomSheetKapsayici.tsx`: Tüm bottom sheet modallar için ortak `BlurView` karartmalı ve sıfır alt boşluklu kapsayıcı.
   - `GirisEkrani.tsx`: Tek kimlik giriş/kayıt ekranı.
   - `HataSiniri.tsx`: Uygulama kökünü saran global React ErrorBoundary ve güvenli yeniden deneme ekranı.

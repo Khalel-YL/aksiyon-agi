@@ -91,7 +91,6 @@ export function CreateIsolatedCardModal({
   const [sadeceEs, setSadeceEs] = useState(true);
   const [title, setTitle] = useState('');
   const [notMetni, setNotMetni] = useState('');
-  const [mikrofonIpucu, setMikrofonIpucu] = useState(false);
   const [seciliTarihCipi, setSeciliTarihCipi] =
     useState<HizliTarihSecenegi>('tarih_yok');
   const [tarihMetni, setTarihMetni] = useState('');
@@ -99,7 +98,6 @@ export function CreateIsolatedCardModal({
   const [kaydediliyor, setKaydediliyor] = useState(false);
   const [hataMesaji, setHataMesaji] = useState('');
 
-  const notInputRef = useRef<ComponentRef<typeof TextInput> | null>(null);
   const tarihInputRef = useRef<ComponentRef<typeof TextInput> | null>(null);
 
   const guvenliBaglantilar = useMemo(
@@ -124,16 +122,11 @@ export function CreateIsolatedCardModal({
 
   const oncekiVisibleRef = useRef(false);
   const tarihOdakZamanlayiciRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const mikrofonIpucuZamanlayiciRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const zamanlayicilariTemizle = () => {
     if (tarihOdakZamanlayiciRef.current) {
       clearTimeout(tarihOdakZamanlayiciRef.current);
       tarihOdakZamanlayiciRef.current = null;
-    }
-    if (mikrofonIpucuZamanlayiciRef.current) {
-      clearTimeout(mikrofonIpucuZamanlayiciRef.current);
-      mikrofonIpucuZamanlayiciRef.current = null;
     }
   };
 
@@ -154,7 +147,6 @@ export function CreateIsolatedCardModal({
       setSadeceEs(Boolean(onayliEs));
       setTitle('');
       setNotMetni('');
-      setMikrofonIpucu(false);
       setSeciliTarihCipi('tarih_yok');
       setTarihMetni('');
       setSeciliUyeIdleri([]);
@@ -191,19 +183,6 @@ export function CreateIsolatedCardModal({
         tarihOdakZamanlayiciRef.current = null;
       }, 60);
     }
-  };
-
-  const mikrofonKisayolDokun = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    setMikrofonIpucu(true);
-    notInputRef.current?.focus();
-    if (mikrofonIpucuZamanlayiciRef.current) {
-      clearTimeout(mikrofonIpucuZamanlayiciRef.current);
-    }
-    mikrofonIpucuZamanlayiciRef.current = setTimeout(() => {
-      setMikrofonIpucu(false);
-      mikrofonIpucuZamanlayiciRef.current = null;
-    }, 3000);
   };
 
   const seciliAliciAdlari = useMemo(() => {
@@ -572,48 +551,8 @@ export function CreateIsolatedCardModal({
           placeholderTextColor={tema.placeholder}
         />
 
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <Text style={styles.alanEtiketi}>Kısa Not (İsteğe Bağlı)</Text>
-          <TouchableOpacity
-            onPress={mikrofonKisayolDokun}
-            activeOpacity={0.8}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 4,
-              paddingHorizontal: 9,
-              paddingVertical: 4,
-              borderRadius: 999,
-              borderWidth: 1,
-              borderColor: tema.sinir,
-              backgroundColor: tema.ikincilYuzey,
-            }}
-          >
-            <Ionicons name="mic-outline" size={14} color="#FF385C" />
-            <Text style={{ fontSize: 11, fontWeight: '600', color: tema.metin }}>
-              Dikte
-            </Text>
-          </TouchableOpacity>
-        </View>
-        {mikrofonIpucu ? (
-          <Text
-            style={{
-              fontSize: 11,
-              color: tema.ikincilMetin,
-              marginBottom: 6,
-            }}
-          >
-            Klavyedeki mikrofon simgesine dokunarak sesli not yazdırabilirsin.
-          </Text>
-        ) : null}
+        <Text style={styles.alanEtiketi}>Kısa Not (İsteğe Bağlı)</Text>
         <TextInput
-          ref={notInputRef}
           style={[styles.girdi, { minHeight: 72, textAlignVertical: 'top' }]}
           value={notMetni}
           onChangeText={setNotMetni}

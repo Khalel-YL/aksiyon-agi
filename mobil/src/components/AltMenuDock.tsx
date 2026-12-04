@@ -4,6 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { ComponentRef, RefObject, useEffect, useRef } from 'react';
 import { Animated, Platform, Text, TouchableOpacity, View } from 'react-native';
+import Svg, { Circle, G, Line, Path } from 'react-native-svg';
 import { UygulamaStilleri } from '../styles';
 import { MOD_BILGILERI, Tema } from '../theme';
 import { GorunumModu, SekmeAdi } from '../types';
@@ -47,12 +48,15 @@ export function AltMenuDock({
   const modBilgi = MOD_BILGILERI[gorunumModu];
   const aktifBireyselMi = gorunumModu === 'bireysel';
   const aktifNabizRenk = aktifBireyselMi ? '#FF4D8D' : '#2563EB';
-  const aktifGolgeRenk = aktifBireyselMi ? '#A855F7' : '#2563EB';
+  const aktifGolgeRenk = aktifBireyselMi ? '#C026D3' : '#2563EB';
+  const orbRenkleri: [string, string, string, string] = aktifBireyselMi
+    ? ['#FF4D8D', '#C026D3', '#1E3A8A', '#1D4ED8']
+    : ['#831843', '#6B21A8', '#2563EB', '#06B6D4'];
+  const orbKonumlari: [number, number, number, number] = aktifBireyselMi
+    ? [0, 0.44, 0.68, 1]
+    : [0, 0.32, 0.56, 1];
 
   const olcekAnim = useRef(new Animated.Value(1)).current;
-  const vurguKaymaAnim = useRef(
-    new Animated.Value(aktifBireyselMi ? 0 : 48)
-  ).current;
   const nabizOlcek = useRef(new Animated.Value(1)).current;
   const nabizOpaklik = useRef(new Animated.Value(0.42)).current;
   const ilkRenderMi = useRef(true);
@@ -62,7 +66,7 @@ export function AltMenuDock({
       Animated.parallel([
         Animated.sequence([
           Animated.timing(nabizOlcek, {
-            toValue: 1.1,
+            toValue: 1.14,
             duration: 2100,
             useNativeDriver: true,
           }),
@@ -79,7 +83,7 @@ export function AltMenuDock({
             useNativeDriver: true,
           }),
           Animated.timing(nabizOpaklik, {
-            toValue: 0.42,
+            toValue: 0.44,
             duration: 2100,
             useNativeDriver: true,
           }),
@@ -94,38 +98,24 @@ export function AltMenuDock({
   }, [nabizOlcek, nabizOpaklik]);
 
   useEffect(() => {
-    Animated.spring(vurguKaymaAnim, {
-      toValue: aktifBireyselMi ? 0 : 48,
-      friction: 7,
-      tension: 140,
-      useNativeDriver: true,
-    }).start();
-
     if (ilkRenderMi.current) {
       ilkRenderMi.current = false;
       return;
     }
 
-    olcekAnim.setValue(0.92);
+    olcekAnim.setValue(0.86);
     Animated.spring(olcekAnim, {
       toValue: 1,
       friction: 5,
       tension: 170,
       useNativeDriver: true,
     }).start();
-  }, [aktifBireyselMi, gorunumModu, olcekAnim, vurguKaymaAnim]);
+  }, [gorunumModu, olcekAnim]);
 
-  const yariyaBasildi = (tiklananMod: GorunumModu) => {
+  const orbBasildi = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    const hedefMod: GorunumModu =
-      gorunumModu === tiklananMod
-        ? tiklananMod === 'bireysel'
-          ? 'kurumsal'
-          : 'bireysel'
-        : tiklananMod;
-
     if (onGorunumModuSec) {
-      onGorunumModuSec(hedefMod);
+      onGorunumModuSec(aktifBireyselMi ? 'kurumsal' : 'bireysel');
     } else {
       onGorunumModuDegistir();
     }
@@ -186,26 +176,26 @@ export function AltMenuDock({
           {sekmeOgesi('gelenler', 'Akış', 'layers', 'layers-outline')}
           {sekmeOgesi('ozet', 'Özet', 'pie-chart', 'pie-chart-outline')}
 
-          {/* Çift Yarımküreli Tek Orb (Dual-Aura Orb) */}
+          {/* Dairesel Tek-Kimlik Orb (Split-Aura + Kravatlı Tek Kişi SVG) */}
           <View style={styles.dockOrtaYuva} collapsable={false}>
             <View
               style={{
-                marginTop: -22,
+                marginTop: -24,
                 alignItems: 'center',
                 justifyContent: 'center',
-                width: 102,
-                height: 56,
+                width: 68,
+                height: 68,
                 overflow: 'visible',
               }}
             >
-              {/* Dış katman: Yumuşak nefes alan kapsül parlama halkası */}
+              {/* Dış katman: Tam dairesel nefes alan parlama halkası */}
               <Animated.View
                 pointerEvents="none"
                 style={{
                   position: 'absolute',
-                  width: 102,
-                  height: 56,
-                  borderRadius: 28,
+                  width: 68,
+                  height: 68,
+                  borderRadius: 34,
                   backgroundColor: aktifNabizRenk,
                   opacity: nabizOpaklik,
                   transform: [{ scale: nabizOlcek }],
@@ -218,145 +208,134 @@ export function AltMenuDock({
                   overflow: 'visible',
                 }}
               >
-                <View
+                <TouchableOpacity
+                  activeOpacity={0.86}
+                  onPress={orbBasildi}
                   style={{
-                    width: 96,
-                    height: 50,
-                    borderRadius: 25,
+                    width: 60,
+                    height: 60,
+                    borderRadius: 30,
                     overflow: 'hidden',
                     shadowColor: aktifGolgeRenk,
                     shadowOffset: { width: 0, height: 6 },
-                    shadowOpacity: 0.42,
+                    shadowOpacity: 0.45,
                     shadowRadius: 12,
                     elevation: 12,
                   }}
                 >
-                  {/* Tek parça birleşik yatay aurora gradyanı */}
+                  {/* İç daire: Blurlu iki yarımküre renk geçişi */}
                   <LinearGradient
-                    colors={['#FF4D8D', '#A855F7', '#2563EB', '#06B6D4']}
-                    locations={[0, 0.36, 0.64, 1]}
+                    colors={orbRenkleri}
+                    locations={orbKonumlari}
                     start={{ x: 0, y: 0.5 }}
                     end={{ x: 1, y: 0.5 }}
                     style={{
-                      width: 96,
-                      height: 50,
-                      borderRadius: 25,
-                      flexDirection: 'row',
+                      width: 60,
+                      height: 60,
+                      borderRadius: 30,
                       alignItems: 'center',
+                      justifyContent: 'center',
                     }}
                   >
-                    {/* Pasif yarının üzerine hafif koyu cam perdesi */}
+                    {/* İnce iç cam kenarlık */}
                     <View
                       pointerEvents="none"
                       style={{
                         position: 'absolute',
-                        top: 0,
-                        bottom: 0,
-                        left: aktifBireyselMi ? 48 : 0,
-                        width: 48,
-                        backgroundColor: 'rgba(8, 10, 16, 0.42)',
+                        top: 1.5,
+                        left: 1.5,
+                        right: 1.5,
+                        bottom: 1.5,
+                        borderRadius: 29,
+                        borderWidth: 1.2,
+                        borderColor: 'rgba(255, 255, 255, 0.30)',
                       }}
                     />
 
-                    {/* Kayan aktif ışık vurgusu */}
-                    <Animated.View
-                      pointerEvents="none"
-                      style={{
-                        position: 'absolute',
-                        top: 0,
-                        left: 0,
-                        width: 48,
-                        height: 50,
-                        borderRadius: 25,
-                        backgroundColor: 'rgba(255, 255, 255, 0.22)',
-                        borderWidth: 1,
-                        borderColor: 'rgba(255, 255, 255, 0.38)',
-                        transform: [{ translateX: vurguKaymaAnim }],
-                      }}
-                    />
-
-                    {/* İç ince cam çerçeve ve üst yansıma */}
-                    <View
-                      pointerEvents="none"
-                      style={{
-                        position: 'absolute',
-                        top: 1,
-                        left: 1,
-                        right: 1,
-                        bottom: 1,
-                        borderRadius: 24,
-                        borderWidth: 1,
-                        borderColor: 'rgba(255, 255, 255, 0.24)',
-                      }}
-                    />
+                    {/* Üst cam parlaması */}
                     <LinearGradient
                       pointerEvents="none"
                       colors={[
-                        'rgba(255, 255, 255, 0.30)',
+                        'rgba(255, 255, 255, 0.34)',
                         'rgba(255, 255, 255, 0)',
                       ]}
                       style={{
                         position: 'absolute',
                         top: 2,
-                        left: 12,
-                        right: 12,
-                        height: 16,
-                        borderRadius: 12,
+                        left: 10,
+                        right: 10,
+                        height: 20,
+                        borderRadius: 14,
                       }}
                     />
 
-                    {/* Sol yarı: Bireysel */}
-                    <TouchableOpacity
-                      activeOpacity={0.82}
-                      onPress={() => yariyaBasildi('bireysel')}
-                      style={{
-                        flex: 1,
-                        height: '100%',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Ionicons
-                        name="person-outline"
-                        size={20}
-                        color="#FFFFFF"
-                        style={{ opacity: aktifBireyselMi ? 1 : 0.58 }}
+                    {/* Ortadan ikiye bölünmüş tek kişi + sağda kravat/yaka SVG */}
+                    <Svg width={28} height={28} viewBox="0 0 28 28">
+                      {/* Tek kafa */}
+                      <Circle
+                        cx="14"
+                        cy="7.8"
+                        r="3.9"
+                        stroke="#FFFFFF"
+                        strokeWidth={1.8}
+                        fill="none"
                       />
-                    </TouchableOpacity>
 
-                    {/* Sağ yarı: Kurumsal */}
-                    <TouchableOpacity
-                      activeOpacity={0.82}
-                      onPress={() => yariyaBasildi('kurumsal')}
-                      style={{
-                        flex: 1,
-                        height: '100%',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Ionicons
-                        name="briefcase-outline"
-                        size={20}
-                        color="#FFFFFF"
-                        style={{ opacity: !aktifBireyselMi ? 1 : 0.58 }}
+                      {/* Sol yarı (Bireysel): Yuvarlak, sade gündelik omuz/yaka yayı */}
+                      <G opacity={aktifBireyselMi ? 1 : 0.58}>
+                        <Path
+                          d="M4.8 22.8 C5.1 17.4 8.7 14.4 14 14.4"
+                          stroke="#FFFFFF"
+                          strokeWidth={1.8}
+                          strokeLinecap="round"
+                          fill="none"
+                        />
+                      </G>
+
+                      {/* Sağ yarı (Kurumsal): Keskin ceket omuz/yaka + minimalist kravat */}
+                      <G opacity={!aktifBireyselMi ? 1 : 0.58}>
+                        <Path
+                          d="M14 14.4 C19.3 14.4 22.9 17.4 23.2 22.8"
+                          stroke="#FFFFFF"
+                          strokeWidth={1.8}
+                          strokeLinecap="round"
+                          fill="none"
+                        />
+                        <Path
+                          d="M14 14.6 L16.2 16.4 L14.8 18 L15.6 22.2 L14 23.8 L14 14.6"
+                          stroke="#FFFFFF"
+                          strokeWidth={1.4}
+                          strokeLinejoin="round"
+                          fill="rgba(255, 255, 255, 0.25)"
+                        />
+                      </G>
+
+                      {/* Ortada çok hafif yarı saydam dikey ışık ekseni */}
+                      <Line
+                        x1="14"
+                        y1="3.4"
+                        x2="14"
+                        y2="24.6"
+                        stroke="#FFFFFF"
+                        strokeWidth={0.8}
+                        strokeOpacity={0.28}
                       />
-                    </TouchableOpacity>
+                    </Svg>
                   </LinearGradient>
-                </View>
+                </TouchableOpacity>
 
-                {/* Canlı Bildirim Rozetleri */}
+                {/* Zarif Bildirim Rozetleri */}
                 {bireyselBekleyenSayisi > 0 ? (
                   <View
                     pointerEvents="none"
                     style={{
                       position: 'absolute',
-                      top: -6,
-                      left: -4,
-                      minWidth: 20,
-                      height: 20,
-                      paddingHorizontal: 5,
-                      borderRadius: 10,
+                      top: -4,
+                      left: -7,
+                      minWidth: 18,
+                      height: 18,
+                      paddingHorizontal: 4,
+                      borderRadius: 9,
                       backgroundColor: bireyselAcilVarMi
                         ? '#FF385C'
                         : '#FF4D8D',
@@ -370,7 +349,7 @@ export function AltMenuDock({
                     <Text
                       style={{
                         color: '#FFFFFF',
-                        fontSize: 10.5,
+                        fontSize: 10,
                         fontWeight: '800',
                       }}
                     >
@@ -384,12 +363,12 @@ export function AltMenuDock({
                     pointerEvents="none"
                     style={{
                       position: 'absolute',
-                      top: -6,
-                      right: -4,
-                      minWidth: 20,
-                      height: 20,
-                      paddingHorizontal: 5,
-                      borderRadius: 10,
+                      top: -4,
+                      right: -7,
+                      minWidth: 18,
+                      height: 18,
+                      paddingHorizontal: 4,
+                      borderRadius: 9,
                       backgroundColor: kurumsalAcilVarMi
                         ? '#FF385C'
                         : '#2563EB',
@@ -403,7 +382,7 @@ export function AltMenuDock({
                     <Text
                       style={{
                         color: '#FFFFFF',
-                        fontSize: 10.5,
+                        fontSize: 10,
                         fontWeight: '800',
                       }}
                     >

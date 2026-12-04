@@ -5,7 +5,6 @@ import React, {
   ComponentRef,
   RefObject,
   useEffect,
-  useRef,
   useState,
 } from 'react';
 import {
@@ -30,10 +29,8 @@ import { UygulamaStilleri } from '../styles';
 import { Tema } from '../theme';
 import {
   ALT_BOLUM_MATRISI,
-  ARKETIP_ETIKETLERI,
   AlanSemasiAlani,
   ArketipTipi,
-  BIREYSEL_ARKETIP_ETIKETLERI,
   CATI_ARKETIP_SECENEKLERI,
   DisBaglanti,
   GorunumModu,
@@ -143,6 +140,42 @@ const HIZLI_TARIH_CIPLERI = [
 
 type OncelikSeviyesi = 'Normal' | 'Yüksek' | 'Acil';
 
+const INSAN_DILI_TUR_ETIKETLERI: Record<
+  GorunumModu,
+  Record<ArketipTipi, string>
+> = {
+  bireysel: {
+    surec_gorev: 'Görev',
+    zaman_kaynak: 'Buluşma / Plan',
+    varlik_dongu: 'Hatırlatma',
+    transfer_deger: 'Hesap / Paylaşım',
+  },
+  kurumsal: {
+    surec_gorev: 'İş / Görev',
+    zaman_kaynak: 'Randevu / Plan',
+    varlik_dongu: 'Bakım / Takip',
+    transfer_deger: 'Tahsilat / Ödeme',
+  },
+};
+
+const INSAN_DILI_ORNEK_BASLIK: Record<
+  GorunumModu,
+  Record<ArketipTipi, string>
+> = {
+  bireysel: {
+    surec_gorev: 'Örn: Marketten çay ve meyve al',
+    zaman_kaynak: 'Örn: Cumartesi 19:00 akşam yemeği',
+    varlik_dongu: 'Örn: Araç muayene hatırlatması',
+    transfer_deger: 'Örn: Ortak ev alışverişi paylaşımı',
+  },
+  kurumsal: {
+    surec_gorev: 'Örn: Haftalık depo kontrolü',
+    zaman_kaynak: 'Örn: Salı 10:30 müşteri toplantısı',
+    varlik_dongu: 'Örn: Klima periyodik bakımı',
+    transfer_deger: 'Örn: Mart ayı aidat / fatura tahsilatı',
+  },
+};
+
 const AKIS_KURAL_SECENEKLERI: {
   kod: KapanisKurali;
   etiket: string;
@@ -232,8 +265,6 @@ export function YeniKartModali({
   const [yeniBaslik, setYeniBaslik] = useState('');
   const [baslikElleDuzenlendi, setBaslikElleDuzenlendi] = useState(false);
   const [yeniOzet, setYeniOzet] = useState('');
-  const [dikteIpucuAcik, setDikteIpucuAcik] = useState(false);
-  const notInputRef = useRef<ComponentRef<typeof TextInput> | null>(null);
 
   const [yeniTutar, setYeniTutar] = useState('');
   const [vadeTarihi, setVadeTarihi] = useState('');
@@ -297,7 +328,6 @@ export function YeniKartModali({
     setYeniBaslik('');
     setBaslikElleDuzenlendi(false);
     setYeniOzet('');
-    setDikteIpucuAcik(false);
     setYeniTutar('');
     setVadeTarihi('');
     setOzelTarihModlari({});
@@ -709,6 +739,36 @@ export function YeniKartModali({
     return true;
   });
 
+  const aktifTarihVarMi =
+    Boolean(vadeTarihi.trim()) ||
+    (ARKETIP_VARSAYILAN_ALANLARI[standartArketip] ?? []).some(
+      (a) =>
+        a.tip === 'tarih' &&
+        Boolean(String(ozelAlanDegerleri[a.anahtar] ?? '').trim())
+    );
+
+  const detayOzetParcalari: string[] = [];
+  if (aktifTarihVarMi) detayOzetParcalari.push('Tarih');
+  if (oncelik !== 'Normal') detayOzetParcalari.push(oncelik);
+  if (hazirEkler.length > 0) detayOzetParcalari.push(`${hazirEkler.length} ek`);
+  if (yeniOzet.trim()) detayOzetParcalari.push('Not');
+  if (seciliKapanis !== 'tekil') detayOzetParcalari.push(seciliAkisEtiketi);
+  if (seciliDisBaglantiId) detayOzetParcalari.push('Dış Bağlantı');
+  const detayOzetMetni = detayOzetParcalari.join(' · ');
+
+  const kendimeMi =
+    !topluMod &&
+    !seciliDisBaglantiId &&
+    (!hedefKullaniciId || hedefKullaniciId === kullanici?.id);
+
+  const gonderButonMetni = yukleniyor
+    ? 'Gönderiliyor...'
+    : topluMod && yoneticiMi
+    ? `${seciliTopluUyeler.length} Kişiye Gönder`
+    : kendimeMi
+    ? 'Kendime Kaydet'
+    : 'Gönder';
+
   return (
     <>
       <BottomSheetKapsayici
@@ -733,47 +793,13 @@ export function YeniKartModali({
         contentContainerStyle={{ paddingBottom: 24 }}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.alanEtiketi}>
-          {bireyselMi ? '1. Kişisel Alan' : '1. Panel'}
-        </Text>
+        {/* 1) Ne için? */}
+        <Text style={styles.alanEtiketi}>Ne için?</Text>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           overScrollMode="never"
-          contentContainerStyle={{ gap: 8, paddingBottom: 6 }}
-        >
-          {modPanelleri.map((panel) => {
-            const aktifMi = seciliYeniPanelId === panel.id;
-            return (
-              <TouchableOpacity
-                key={panel.id}
-                style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
-                onPress={() => {
-                  setFormHatasi('');
-                  setYeniPanelId(panel.id);
-                }}
-              >
-                <Text
-                  style={[
-                    styles.filtreYazi,
-                    aktifMi && styles.aktifFiltreYazi,
-                  ]}
-                >
-                  {panel.ad}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-
-        <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>
-          2. Çatı Arketipi
-        </Text>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          overScrollMode="never"
-          contentContainerStyle={{ gap: 8, paddingBottom: 6 }}
+          contentContainerStyle={{ gap: 8, paddingBottom: 10 }}
         >
           {gorunenStandartArketipler.map((arkKod) => {
             const aktifMi = standartArketip === arkKod;
@@ -797,55 +823,92 @@ export function YeniKartModali({
                     aktifMi && styles.aktifFiltreYazi,
                   ]}
                 >
-                  {bireyselMi
-                    ? BIREYSEL_ARKETIP_ETIKETLERI[arkKod]
-                    : ARKETIP_ETIKETLERI[arkKod]}
+                  {INSAN_DILI_TUR_ETIKETLERI[gorunumModu][arkKod]}
                 </Text>
               </TouchableOpacity>
             );
           })}
         </ScrollView>
 
-        {/* 4x4 Evrensel Alt Bölüm Matrisi */}
-        <Text style={[styles.alanEtiketi, { marginTop: 6 }]}>Alt Bölüm</Text>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          overScrollMode="never"
-          contentContainerStyle={{ gap: 8, paddingBottom: 6 }}
-        >
-          {altBolumListesi.map((alt) => {
-            const aktifMi = seciliAltTur === alt.kod;
-            return (
-              <TouchableOpacity
-                key={alt.kod}
-                style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
-                onPress={() => altBolumSec(alt.kod)}
-              >
-                <Text
-                  style={[
-                    styles.filtreYazi,
-                    aktifMi && styles.aktifFiltreYazi,
-                  ]}
-                >
-                  {alt.etiket}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+        {/* 2) Başlık (+ Tahsilat ise hemen altında Tutar) */}
+        <Text style={styles.alanEtiketi}>Başlık</Text>
+        <TextInput
+          style={styles.girdi}
+          value={yeniBaslik}
+          onChangeText={(metin) => {
+            setYeniBaslik(metin);
+            setBaslikElleDuzenlendi(metin.trim().length > 0);
+            if (formHatasi) setFormHatasi('');
+          }}
+          placeholder={INSAN_DILI_ORNEK_BASLIK[gorunumModu][standartArketip]}
+          placeholderTextColor={tema.placeholder}
+        />
+
+        {tahsilatMi ? (
+          <>
+            <Text style={styles.alanEtiketi}>Tutar (₺)</Text>
+            <TextInput
+              style={styles.girdi}
+              value={yeniTutar}
+              onChangeText={(metin) => {
+                setYeniTutar(metin);
+                if (formHatasi) setFormHatasi('');
+              }}
+              placeholder="Örn: 1500"
+              placeholderTextColor={tema.placeholder}
+              keyboardType="numeric"
+            />
+          </>
+        ) : null}
+
+        {/* 3) Kime? (2+ panel varsa kompakt panel seçici + yatay üye çipleri) */}
+        {modPanelleri.length > 1 ? (
+          <View style={{ marginBottom: 8 }}>
+            <Text style={styles.alanEtiketi}>
+              {bireyselMi ? 'Alan' : 'Panel'}
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              overScrollMode="never"
+              contentContainerStyle={{ gap: 8, paddingBottom: 2 }}
+            >
+              {modPanelleri.map((panel) => {
+                const aktifMi = seciliYeniPanelId === panel.id;
+                return (
+                  <TouchableOpacity
+                    key={panel.id}
+                    style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
+                    onPress={() => {
+                      setFormHatasi('');
+                      setYeniPanelId(panel.id);
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.filtreYazi,
+                        aktifMi && styles.aktifFiltreYazi,
+                      ]}
+                    >
+                      {panel.ad}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        ) : null}
 
         <View
           style={{
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
-            marginTop: 10,
             marginBottom: 6,
           }}
         >
           <Text style={[styles.alanEtiketi, { marginBottom: 0 }]}>
-            {topluMod ? 'Hedef Üyeler (Toplu Dağıtım)' : 'Hedef Kişi Seç'}
+            {topluMod ? 'Kime? (Toplu)' : 'Kime?'}
           </Text>
           {topluMod && panelUyeleri.length > 0 ? (
             <TouchableOpacity onPress={tumunuSecVeyaTemizle}>
@@ -876,13 +939,19 @@ export function YeniKartModali({
             </Text>
           </View>
         ) : null}
+
         {uyelerYukleniyor ? (
           <View style={styles.uyeYuklemeSatir}>
             <ActivityIndicator size="small" color={tema.vurgu} />
-            <Text style={styles.panelEtiket}>Panel üyeleri yükleniyor...</Text>
+            <Text style={styles.panelEtiket}>Üyeler yükleniyor...</Text>
           </View>
         ) : (
-          <View style={styles.filtreSatir}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            overScrollMode="never"
+            contentContainerStyle={{ gap: 8, paddingBottom: 10 }}
+          >
             {panelUyeleri.map((uye) => {
               const seciliMi = topluMod
                 ? seciliTopluUyeler.includes(uye.kullanici_id)
@@ -926,443 +995,62 @@ export function YeniKartModali({
                 </TouchableOpacity>
               );
             })}
-          </View>
+          </ScrollView>
         )}
+
         {uyeCevrimdisiNotu ? (
           <Text
             style={[
               styles.panelEtiket,
-              { marginTop: 4, marginBottom: 4, color: tema.solukMetin },
+              { marginTop: -4, marginBottom: 8, color: tema.solukMetin },
             ]}
           >
             {uyeCevrimdisiNotu}
           </Text>
         ) : null}
 
-        {disBaglantilar.length > 0 && !topluMod ? (
-          <View style={{ marginTop: 8 }}>
-            <Text style={styles.alanEtiketi}>Dış Bağlantı (İsteğe Bağlı)</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              overScrollMode="never"
-              contentContainerStyle={{ gap: 8, paddingBottom: 6 }}
-            >
-              <TouchableOpacity
-                style={[
-                  styles.filtreHap,
-                  !seciliDisBaglantiId && styles.aktifFiltreHap,
-                ]}
-                onPress={() => setSeciliDisBaglantiId('')}
-              >
-                <Text
-                  style={[
-                    styles.filtreYazi,
-                    !seciliDisBaglantiId && styles.aktifFiltreYazi,
-                  ]}
-                >
-                  Panel Üyesi
-                </Text>
-              </TouchableOpacity>
-              {disBaglantilar.map((db) => {
-                const aktifMi = seciliDisBaglantiId === db.id;
-                return (
-                  <TouchableOpacity
-                    key={db.id}
-                    style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
-                    onPress={() => setSeciliDisBaglantiId(db.id)}
-                  >
-                    <Text
-                      style={[
-                        styles.filtreYazi,
-                        aktifMi && styles.aktifFiltreYazi,
-                      ]}
-                    >
-                      {db.ad_soyad}
-                      {db.etiket ? ` · ${db.etiket}` : ''}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
-        ) : null}
-
-        <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>
-          3. Kart Başlığı
-        </Text>
-        <TextInput
-          style={styles.girdi}
-          value={yeniBaslik}
-          onChangeText={(metin) => {
-            setYeniBaslik(metin);
-            setBaslikElleDuzenlendi(metin.trim().length > 0);
-            if (formHatasi) setFormHatasi('');
-          }}
-          placeholder={
-            seciliAltBolumObj?.ornekPlaceholder ??
-            (bireyselMi
-              ? 'Örn: Araç muayene hatırlatması'
-              : 'Örn: Haftalık bakım kontrolü')
-          }
-          placeholderTextColor={tema.placeholder}
-        />
-
-        {(ARKETIP_VARSAYILAN_ALANLARI[standartArketip] ?? []).map((alan) => {
-          const deger = String(
-            ozelAlanDegerleri[alan.anahtar] ?? alan.varsayilan ?? ''
-          );
-          return (
-            <View key={alan.anahtar}>
-              <Text style={styles.alanEtiketi}>{alan.etiket}</Text>
-              {alan.tip === 'tarih' ? (
-                <>
-                  <View style={[styles.filtreSatir, { marginBottom: 8 }]}>
-                    {HIZLI_TARIH_CIPLERI.map((cip) => {
-                      const hedefIso =
-                        cip.kod === 'yok'
-                          ? ''
-                          : cip.gun !== null
-                          ? gunEkleyerekIsoUret(cip.gun)
-                          : '';
-                      const ozelAcik = Boolean(ozelTarihModlari[alan.anahtar]);
-                      const seciliMi =
-                        cip.kod === 'ozel'
-                          ? ozelAcik
-                          : !ozelAcik && deger === hedefIso;
-                      return (
-                        <TouchableOpacity
-                          key={cip.kod}
-                          style={[
-                            styles.filtreHap,
-                            seciliMi && styles.aktifFiltreHap,
-                          ]}
-                          onPress={() => {
-                            if (cip.kod === 'ozel') {
-                              setOzelTarihModlari((o) => ({
-                                ...o,
-                                [alan.anahtar]: true,
-                              }));
-                            } else {
-                              setOzelTarihModlari((o) => ({
-                                ...o,
-                                [alan.anahtar]: false,
-                              }));
-                              setOzelAlanDegerleri((o) => ({
-                                ...o,
-                                [alan.anahtar]: hedefIso,
-                              }));
-                            }
-                          }}
-                        >
-                          <Text
-                            style={[
-                              styles.filtreYazi,
-                              seciliMi && styles.aktifFiltreYazi,
-                            ]}
-                          >
-                            {cip.etiket}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                  {ozelTarihModlari[alan.anahtar] ? (
-                    <TextInput
-                      style={styles.girdi}
-                      value={deger}
-                      onChangeText={(m) => {
-                        setOzelAlanDegerleri((o) => ({
-                          ...o,
-                          [alan.anahtar]: ggAaYyyyOtomatikFormatla(m),
-                        }));
-                        if (formHatasi) setFormHatasi('');
-                      }}
-                      placeholder="GG.AA.YYYY"
-                      placeholderTextColor={tema.placeholder}
-                      keyboardType="numeric"
-                    />
-                  ) : null}
-                </>
-              ) : (
-                <TextInput
-                  style={styles.girdi}
-                  value={deger}
-                  onChangeText={(m) => {
-                    setOzelAlanDegerleri((o) => ({
-                      ...o,
-                      [alan.anahtar]: m,
-                    }));
-                    if (formHatasi) setFormHatasi('');
-                  }}
-                  placeholder={alan.tip === 'sayi' ? 'Örn: 10' : alan.etiket}
-                  placeholderTextColor={tema.placeholder}
-                  keyboardType={alan.tip === 'sayi' ? 'numeric' : 'default'}
-                />
-              )}
-            </View>
-          );
-        })}
-
-        {tahsilatMi && (
-          <>
-            <Text style={styles.alanEtiketi}>Tutar (TRY - Zorunlu)</Text>
-            <TextInput
-              style={styles.girdi}
-              value={yeniTutar}
-              onChangeText={(metin) => {
-                setYeniTutar(metin);
-                if (formHatasi) setFormHatasi('');
-              }}
-              placeholder="Örn: 1500"
-              placeholderTextColor={tema.placeholder}
-              keyboardType="numeric"
-            />
-
-            <Text style={styles.alanEtiketi}>
-              Son Ödeme Tarihi (İsteğe Bağlı)
-            </Text>
-            <View style={[styles.filtreSatir, { marginBottom: 8 }]}>
-              {HIZLI_TARIH_CIPLERI.map((cip) => {
-                const hedefDeger =
-                  cip.kod === 'yok'
-                    ? ''
-                    : cip.gun !== null
-                    ? gunEkleyerekIsoUret(cip.gun)
-                    : '';
-                const seciliMi =
-                  cip.kod === 'ozel'
-                    ? vadeOzelTarihAcik
-                    : !vadeOzelTarihAcik && vadeTarihi === hedefDeger;
-                return (
-                  <TouchableOpacity
-                    key={cip.kod}
-                    style={[styles.filtreHap, seciliMi && styles.aktifFiltreHap]}
-                    onPress={() => {
-                      if (cip.kod === 'ozel') {
-                        setVadeOzelTarihAcik(true);
-                      } else {
-                        setVadeOzelTarihAcik(false);
-                        setVadeTarihi(hedefDeger);
-                      }
-                    }}
-                  >
-                    <Text
-                      style={[
-                        styles.filtreYazi,
-                        seciliMi && styles.aktifFiltreYazi,
-                      ]}
-                    >
-                      {cip.etiket}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-            {vadeOzelTarihAcik ? (
-              <TextInput
-                style={styles.girdi}
-                value={vadeTarihi}
-                onChangeText={(m) =>
-                  setVadeTarihi(ggAaYyyyOtomatikFormatla(m))
-                }
-                placeholder="GG.AA.YYYY"
-                placeholderTextColor={tema.placeholder}
-                keyboardType="numeric"
-              />
-            ) : null}
-
-            <TouchableOpacity
-              onPress={() => setIbanAlaniAcik((o) => !o)}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                paddingHorizontal: 12,
-                paddingVertical: 10,
-                borderRadius: 12,
-                borderWidth: 1,
-                borderColor: tema.sinir,
-                backgroundColor: tema.ikincilYuzey,
-                marginBottom: 10,
-              }}
-            >
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 8,
-                  flex: 1,
-                }}
-              >
-                <Ionicons name="wallet-outline" size={16} color={tema.metin} />
-                <Text
-                  style={{
-                    fontSize: 12.5,
-                    fontWeight: '600',
-                    color: tema.metin,
-                  }}
-                  numberOfLines={1}
-                >
-                  {iban.trim()
-                    ? `IBAN: ${iban.slice(0, 14)}...`
-                    : 'IBAN / Alıcı Bilgisi Ekle (İsteğe Bağlı)'}
-                </Text>
-              </View>
-              <Ionicons
-                name={ibanAlaniAcik ? 'chevron-up' : 'chevron-down'}
-                size={16}
-                color={tema.ikincilMetin}
-              />
-            </TouchableOpacity>
-
-            {ibanAlaniAcik ? (
-              <>
-                <Text style={styles.alanEtiketi}>IBAN (İsteğe Bağlı)</Text>
-                <TextInput
-                  style={styles.girdi}
-                  value={iban}
-                  onChangeText={(metin) =>
-                    setIban(ibanBicimle(ibanTemizle(metin).slice(0, 26)))
-                  }
-                  placeholder="TR00 0000 0000 0000 0000 0000 00"
-                  placeholderTextColor={tema.placeholder}
-                  autoCapitalize="characters"
-                />
-
-                <Text style={styles.alanEtiketi}>Alıcı Adı (İsteğe Bağlı)</Text>
-                <TextInput
-                  style={styles.girdi}
-                  value={aliciAdi}
-                  onChangeText={setAliciAdi}
-                  placeholder="Örn: Güneş Sitesi Yönetimi"
-                  placeholderTextColor={tema.placeholder}
-                />
-
-                <Text style={styles.alanEtiketi}>Banka Adı (İsteğe Bağlı)</Text>
-                <TextInput
-                  style={styles.girdi}
-                  value={bankaAdi}
-                  onChangeText={setBankaAdi}
-                  placeholder="Örn: Ziraat Bankası"
-                  placeholderTextColor={tema.placeholder}
-                />
-              </>
-            ) : null}
-          </>
-        )}
-
-        {/* Notlar Alanı + Sağ Üst Mikrofon (Sesli Dikte) Kısayolu */}
-        <Text style={styles.alanEtiketi}>Kısa Not (İsteğe Bağlı)</Text>
-        <View style={{ position: 'relative', marginBottom: dikteIpucuAcik ? 4 : 12 }}>
-          <TextInput
-            ref={notInputRef}
-            style={[
-              styles.girdi,
-              {
-                minHeight: 74,
-                textAlignVertical: 'top',
-                paddingRight: 40,
-                marginBottom: 0,
-              },
-            ]}
-            value={yeniOzet}
-            onChangeText={setYeniOzet}
-            placeholder="Sohbet açmadan net aksiyon detayını yaz..."
-            placeholderTextColor={tema.placeholder}
-            multiline
-          />
-          <TouchableOpacity
-            onPress={() => {
-              notInputRef.current?.focus();
-              setDikteIpucuAcik(true);
-              Haptics.selectionAsync().catch(() => {});
-            }}
-            activeOpacity={0.8}
-            style={{
-              position: 'absolute',
-              top: 8,
-              right: 8,
-              width: 30,
-              height: 30,
-              borderRadius: 15,
-              backgroundColor: tema.kart,
-              borderWidth: 1,
-              borderColor: tema.sinir,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Ionicons name="mic-outline" size={16} color={tema.vurgu} />
-          </TouchableOpacity>
-        </View>
-        {dikteIpucuAcik ? (
-          <Text
-            style={{
-              fontSize: 11.5,
-              color: tema.ikincilMetin,
-              marginBottom: 12,
-            }}
-          >
-            Klavyedeki mikrofonla sesli yazabilirsiniz
-          </Text>
-        ) : null}
-
-        {/* Premium Akış & Detaylar Satırı */}
+        {/* Tek Açılır Çekmece: + Detay Ekle (Varsayılan KAPALI) */}
         <TouchableOpacity
           onPress={() => setAkisDetayAcik((o) => !o)}
           activeOpacity={0.85}
           style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
             paddingHorizontal: 14,
             paddingVertical: 12,
             borderRadius: 14,
             borderWidth: 1,
             borderColor: acilMi ? 'rgba(255, 56, 92, 0.45)' : tema.sinir,
             backgroundColor: tema.ikincilYuzey,
+            marginTop: 4,
             marginBottom: 12,
-            gap: 4,
+            gap: 8,
           }}
         >
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 8,
-            }}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Ionicons name="options-outline" size={17} color={tema.metin} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+            <Ionicons
+              name={akisDetayAcik ? 'remove-circle-outline' : 'add-circle-outline'}
+              size={18}
+              color={tema.metin}
+            />
+            <Text style={{ fontSize: 13.5, fontWeight: '700', color: tema.metin }}>
+              + Detay Ekle
+            </Text>
+            {detayOzetMetni ? (
               <Text
-                style={{ fontSize: 13.5, fontWeight: '700', color: tema.metin }}
+                style={{ fontSize: 11.5, color: tema.solukMetin, flex: 1 }}
+                numberOfLines={1}
               >
-                Akış & Detaylar
+                {detayOzetMetni}
               </Text>
-            </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <View
-                style={[
-                  styles.durumRozet,
-                  { backgroundColor: tema.kart, borderWidth: 1, borderColor: tema.sinir },
-                ]}
-              >
-                <Text style={[styles.durumRozetYazi, { color: tema.metin }]}>
-                  {seciliAkisEtiketi}
-                </Text>
-              </View>
-              <Ionicons
-                name={akisDetayAcik ? 'chevron-up' : 'chevron-down'}
-                size={16}
-                color={tema.ikincilMetin}
-              />
-            </View>
+            ) : null}
           </View>
-          <Text
-            style={{ fontSize: 11.5, color: tema.solukMetin }}
-            numberOfLines={1}
-          >
-            Onay kuralı · Havuz · Oylama · Toplu · Öncelik · Fotoğraf
-          </Text>
+          <Ionicons
+            name={akisDetayAcik ? 'chevron-up' : 'chevron-down'}
+            size={16}
+            color={tema.ikincilMetin}
+          />
         </TouchableOpacity>
 
         {akisDetayAcik ? (
@@ -1377,6 +1065,221 @@ export function YeniKartModali({
               gap: 12,
             }}
           >
+            {/* Alt Tür */}
+            <View>
+              <Text style={styles.alanEtiketi}>Alt Tür</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                overScrollMode="never"
+                contentContainerStyle={{ gap: 8 }}
+              >
+                {altBolumListesi.map((alt) => {
+                  const aktifMi = seciliAltTur === alt.kod;
+                  return (
+                    <TouchableOpacity
+                      key={alt.kod}
+                      style={[
+                        styles.filtreHap,
+                        aktifMi && styles.aktifFiltreHap,
+                      ]}
+                      onPress={() => altBolumSec(alt.kod)}
+                    >
+                      <Text
+                        style={[
+                          styles.filtreYazi,
+                          aktifMi && styles.aktifFiltreYazi,
+                        ]}
+                      >
+                        {alt.etiket}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
+
+            {/* Tarih / Son Ödeme */}
+            {tahsilatMi ? (
+              <View>
+                <Text style={styles.alanEtiketi}>Son Ödeme Tarihi</Text>
+                <View style={[styles.filtreSatir, { marginBottom: vadeOzelTarihAcik ? 8 : 0 }]}>
+                  {HIZLI_TARIH_CIPLERI.map((cip) => {
+                    const hedefDeger =
+                      cip.kod === 'yok'
+                        ? ''
+                        : cip.gun !== null
+                        ? gunEkleyerekIsoUret(cip.gun)
+                        : '';
+                    const seciliMi =
+                      cip.kod === 'ozel'
+                        ? vadeOzelTarihAcik
+                        : !vadeOzelTarihAcik && vadeTarihi === hedefDeger;
+                    return (
+                      <TouchableOpacity
+                        key={cip.kod}
+                        style={[
+                          styles.filtreHap,
+                          seciliMi && styles.aktifFiltreHap,
+                        ]}
+                        onPress={() => {
+                          if (cip.kod === 'ozel') {
+                            setVadeOzelTarihAcik(true);
+                          } else {
+                            setVadeOzelTarihAcik(false);
+                            setVadeTarihi(hedefDeger);
+                          }
+                        }}
+                      >
+                        <Text
+                          style={[
+                            styles.filtreYazi,
+                            seciliMi && styles.aktifFiltreYazi,
+                          ]}
+                        >
+                          {cip.etiket}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+                {vadeOzelTarihAcik ? (
+                  <TextInput
+                    style={[styles.girdi, { marginBottom: 0 }]}
+                    value={vadeTarihi}
+                    onChangeText={(m) =>
+                      setVadeTarihi(ggAaYyyyOtomatikFormatla(m))
+                    }
+                    placeholder="GG.AA.YYYY"
+                    placeholderTextColor={tema.placeholder}
+                    keyboardType="numeric"
+                  />
+                ) : null}
+              </View>
+            ) : (
+              (ARKETIP_VARSAYILAN_ALANLARI[standartArketip] ?? []).map((alan) => {
+                const deger = String(
+                  ozelAlanDegerleri[alan.anahtar] ?? alan.varsayilan ?? ''
+                );
+                return (
+                  <View key={alan.anahtar}>
+                    <Text style={styles.alanEtiketi}>
+                      {alan.tip === 'tarih' ? 'Tarih / Son Ödeme' : alan.etiket}
+                    </Text>
+                    {alan.tip === 'tarih' ? (
+                      <>
+                        <View
+                          style={[
+                            styles.filtreSatir,
+                            { marginBottom: ozelTarihModlari[alan.anahtar] ? 8 : 0 },
+                          ]}
+                        >
+                          {HIZLI_TARIH_CIPLERI.map((cip) => {
+                            const hedefIso =
+                              cip.kod === 'yok'
+                                ? ''
+                                : cip.gun !== null
+                                ? gunEkleyerekIsoUret(cip.gun)
+                                : '';
+                            const ozelAcik = Boolean(
+                              ozelTarihModlari[alan.anahtar]
+                            );
+                            const seciliMi =
+                              cip.kod === 'ozel'
+                                ? ozelAcik
+                                : !ozelAcik && deger === hedefIso;
+                            return (
+                              <TouchableOpacity
+                                key={cip.kod}
+                                style={[
+                                  styles.filtreHap,
+                                  seciliMi && styles.aktifFiltreHap,
+                                ]}
+                                onPress={() => {
+                                  if (cip.kod === 'ozel') {
+                                    setOzelTarihModlari((o) => ({
+                                      ...o,
+                                      [alan.anahtar]: true,
+                                    }));
+                                  } else {
+                                    setOzelTarihModlari((o) => ({
+                                      ...o,
+                                      [alan.anahtar]: false,
+                                    }));
+                                    setOzelAlanDegerleri((o) => ({
+                                      ...o,
+                                      [alan.anahtar]: hedefIso,
+                                    }));
+                                  }
+                                }}
+                              >
+                                <Text
+                                  style={[
+                                    styles.filtreYazi,
+                                    seciliMi && styles.aktifFiltreYazi,
+                                  ]}
+                                >
+                                  {cip.etiket}
+                                </Text>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
+                        {ozelTarihModlari[alan.anahtar] ? (
+                          <TextInput
+                            style={[styles.girdi, { marginBottom: 0 }]}
+                            value={deger}
+                            onChangeText={(m) => {
+                              setOzelAlanDegerleri((o) => ({
+                                ...o,
+                                [alan.anahtar]: ggAaYyyyOtomatikFormatla(m),
+                              }));
+                              if (formHatasi) setFormHatasi('');
+                            }}
+                            placeholder="GG.AA.YYYY"
+                            placeholderTextColor={tema.placeholder}
+                            keyboardType="numeric"
+                          />
+                        ) : null}
+                      </>
+                    ) : (
+                      <TextInput
+                        style={[styles.girdi, { marginBottom: 0 }]}
+                        value={deger}
+                        onChangeText={(m) => {
+                          setOzelAlanDegerleri((o) => ({
+                            ...o,
+                            [alan.anahtar]: m,
+                          }));
+                          if (formHatasi) setFormHatasi('');
+                        }}
+                        placeholder={alan.tip === 'sayi' ? 'Örn: 10' : alan.etiket}
+                        placeholderTextColor={tema.placeholder}
+                        keyboardType={alan.tip === 'sayi' ? 'numeric' : 'default'}
+                      />
+                    )}
+                  </View>
+                );
+              })
+            )}
+
+            {/* Kısa Not */}
+            <View>
+              <Text style={styles.alanEtiketi}>Kısa Not</Text>
+              <TextInput
+                style={[
+                  styles.girdi,
+                  { minHeight: 72, textAlignVertical: 'top', marginBottom: 0 },
+                ]}
+                value={yeniOzet}
+                onChangeText={setYeniOzet}
+                placeholder="İsteğe bağlı kısa açıklama veya detay..."
+                placeholderTextColor={tema.placeholder}
+                multiline
+              />
+            </View>
+
+            {/* Akış Kuralı */}
             <View>
               <Text style={styles.alanEtiketi}>Akış Kuralı</Text>
               <View style={[styles.filtreSatir, { marginBottom: 0 }]}>
@@ -1405,6 +1308,7 @@ export function YeniKartModali({
               </View>
             </View>
 
+            {/* Öncelik */}
             <View>
               <Text style={styles.alanEtiketi}>Öncelik</Text>
               <View style={[styles.filtreSatir, { marginBottom: 0 }]}>
@@ -1443,6 +1347,146 @@ export function YeniKartModali({
               </View>
             </View>
 
+            {/* IBAN / Alıcı (Yalnızca Tahsilat Modunda) */}
+            {tahsilatMi ? (
+              <View>
+                <TouchableOpacity
+                  onPress={() => setIbanAlaniAcik((o) => !o)}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    paddingHorizontal: 12,
+                    paddingVertical: 10,
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor: tema.sinir,
+                    backgroundColor: tema.kart,
+                  }}
+                >
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 8,
+                      flex: 1,
+                    }}
+                  >
+                    <Ionicons
+                      name="wallet-outline"
+                      size={16}
+                      color={tema.metin}
+                    />
+                    <Text
+                      style={{
+                        fontSize: 12.5,
+                        fontWeight: '600',
+                        color: tema.metin,
+                      }}
+                      numberOfLines={1}
+                    >
+                      {iban.trim()
+                        ? `IBAN: ${iban.slice(0, 14)}...`
+                        : 'IBAN / Alıcı Bilgisi'}
+                    </Text>
+                  </View>
+                  <Ionicons
+                    name={ibanAlaniAcik ? 'chevron-up' : 'chevron-down'}
+                    size={16}
+                    color={tema.ikincilMetin}
+                  />
+                </TouchableOpacity>
+
+                {ibanAlaniAcik ? (
+                  <View style={{ marginTop: 10 }}>
+                    <Text style={styles.alanEtiketi}>IBAN</Text>
+                    <TextInput
+                      style={styles.girdi}
+                      value={iban}
+                      onChangeText={(metin) =>
+                        setIban(ibanBicimle(ibanTemizle(metin).slice(0, 26)))
+                      }
+                      placeholder="TR00 0000 0000 0000 0000 0000 00"
+                      placeholderTextColor={tema.placeholder}
+                      autoCapitalize="characters"
+                    />
+
+                    <Text style={styles.alanEtiketi}>Alıcı Adı</Text>
+                    <TextInput
+                      style={styles.girdi}
+                      value={aliciAdi}
+                      onChangeText={setAliciAdi}
+                      placeholder="Örn: Güneş Sitesi Yönetimi"
+                      placeholderTextColor={tema.placeholder}
+                    />
+
+                    <Text style={styles.alanEtiketi}>Banka Adı</Text>
+                    <TextInput
+                      style={[styles.girdi, { marginBottom: 0 }]}
+                      value={bankaAdi}
+                      onChangeText={setBankaAdi}
+                      placeholder="Örn: Ziraat Bankası"
+                      placeholderTextColor={tema.placeholder}
+                    />
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+
+            {/* Dış Bağlantı (Varsa) */}
+            {disBaglantilar.length > 0 && !topluMod ? (
+              <View>
+                <Text style={styles.alanEtiketi}>Dış Bağlantı</Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  overScrollMode="never"
+                  contentContainerStyle={{ gap: 8 }}
+                >
+                  <TouchableOpacity
+                    style={[
+                      styles.filtreHap,
+                      !seciliDisBaglantiId && styles.aktifFiltreHap,
+                    ]}
+                    onPress={() => setSeciliDisBaglantiId('')}
+                  >
+                    <Text
+                      style={[
+                        styles.filtreYazi,
+                        !seciliDisBaglantiId && styles.aktifFiltreYazi,
+                      ]}
+                    >
+                      Panel Üyesi
+                    </Text>
+                  </TouchableOpacity>
+                  {disBaglantilar.map((db) => {
+                    const aktifMi = seciliDisBaglantiId === db.id;
+                    return (
+                      <TouchableOpacity
+                        key={db.id}
+                        style={[
+                          styles.filtreHap,
+                          aktifMi && styles.aktifFiltreHap,
+                        ]}
+                        onPress={() => setSeciliDisBaglantiId(db.id)}
+                      >
+                        <Text
+                          style={[
+                            styles.filtreYazi,
+                            aktifMi && styles.aktifFiltreYazi,
+                          ]}
+                        >
+                          {db.ad_soyad}
+                          {db.etiket ? ` · ${db.etiket}` : ''}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            ) : null}
+
+            {/* Fotoğraf / Dekont Ekle (KVKK) */}
             {!topluMod ? (
               <View style={{ gap: 8 }}>
                 <View
@@ -1453,7 +1497,7 @@ export function YeniKartModali({
                   }}
                 >
                   <Text style={[styles.alanEtiketi, { marginBottom: 0 }]}>
-                    Fotoğraf Ekle (KVKK Korumalı)
+                    Fotoğraf / Dekont Ekle (KVKK)
                   </Text>
                   {hazirEkler.length > 0 ? (
                     <Text
@@ -1631,13 +1675,7 @@ export function YeniKartModali({
               size={18}
               color={tema.monokromButonYazi}
             />
-            <Text style={styles.anaButonYazi}>
-              {yukleniyor
-                ? 'Gönderiliyor...'
-                : topluMod && yoneticiMi
-                ? `${seciliTopluUyeler.length} Kişiye Dağıt`
-                : 'Kartı Yayınla'}
-            </Text>
+            <Text style={styles.anaButonYazi}>{gonderButonMetni}</Text>
           </TouchableOpacity>
         )}
       </View>

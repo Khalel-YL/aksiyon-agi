@@ -638,7 +638,7 @@ export function createStyles(tema: Tema) {
       fontWeight: '800',
     },
     dockOrtaYuva: {
-      flex: 1.55,
+      flex: 1.15,
       alignItems: 'center',
       justifyContent: 'flex-end',
       paddingBottom: 7,

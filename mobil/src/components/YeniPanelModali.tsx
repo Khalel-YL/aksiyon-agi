@@ -12,7 +12,6 @@ import { UygulamaStilleri } from '../styles';
 import { Tema } from '../theme';
 import {
   ArketipTipi,
-  BIREYSEL_ARKETIP_ETIKETLERI,
   BagTipi,
   CATI_ARKETIP_SECENEKLERI,
   GorunumModu,
@@ -45,6 +44,24 @@ interface YeniPanelModaliProps {
   onKapat: () => void;
   onOlustur: (girdi: YeniPanelGirdisi) => Promise<void>;
 }
+
+const INSAN_DILI_PANEL_TUR_ETIKETLERI: Record<
+  GorunumModu,
+  Record<ArketipTipi, string>
+> = {
+  bireysel: {
+    surec_gorev: 'Görev',
+    zaman_kaynak: 'Buluşma / Plan',
+    varlik_dongu: 'Hatırlatma',
+    transfer_deger: 'Hesap / Paylaşım',
+  },
+  kurumsal: {
+    surec_gorev: 'İş / Görev',
+    zaman_kaynak: 'Randevu / Plan',
+    varlik_dongu: 'Bakım / Takip',
+    transfer_deger: 'Tahsilat / Ödeme',
+  },
+};
 
 const BIREYSEL_ARKETIP_ACIKLAMALARI: Record<ArketipTipi, string> = {
   surec_gorev: 'Ev, aile ve kişisel görev takibi',
@@ -212,7 +229,7 @@ export function YeniPanelModali({
           placeholderTextColor={tema.placeholder}
         />
 
-        <Text style={styles.alanEtiketi}>2. Çatı Arketipleri (En az 1 seçin)</Text>
+        <Text style={styles.alanEtiketi}>Bu alanda neler takip edilecek?</Text>
         <View style={{ gap: 8, marginBottom: 12 }}>
           {CATI_ARKETIP_SECENEKLERI.map((ark) => {
             const aktifMi = seciliArketipler.includes(ark.deger);
@@ -259,9 +276,7 @@ export function YeniPanelModali({
                       color: tema.metin,
                     }}
                   >
-                    {bireyselMi
-                      ? BIREYSEL_ARKETIP_ETIKETLERI[ark.deger]
-                      : ark.baslik}
+                    {INSAN_DILI_PANEL_TUR_ETIKETLERI[gorunumModu][ark.deger]}
                   </Text>
                   <Text
                     style={{
@@ -359,8 +374,14 @@ export function YeniPanelModali({
                 <View style={styles.filtreSatir}>
                   {(
                     [
-                      ['yildiz_panel', 'Yıldız Panel (Üyeler birbirini görmez)'],
-                      ['ortak_havuz', 'Ortak Havuz (Ekip içi görünür)'],
+                      [
+                        'yildiz_panel',
+                        'Üyeler Birbirini Görmesin (Müşteri / Sakin)',
+                      ],
+                      [
+                        'ortak_havuz',
+                        'Herkes Birbirini Görsün (Ekip / Çalışma Grubu)',
+                      ],
                     ] as const
                   ).map(([deger, etiket]) => {
                     const aktifMi = yeniPanelBagTipi === deger;
