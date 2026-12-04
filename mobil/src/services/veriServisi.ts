@@ -21,6 +21,8 @@ import {
   KartKatilimcisi,
   KartKaydi,
   KartSablonu,
+  KopruDurumu,
+  KopruTipi,
   KullaniciKaydi,
   KurumsalFinansOzeti,
   OdemeKanali,
@@ -28,6 +30,7 @@ import {
   PanelDaveti,
   PanelGorunumu,
   PanelKodOnizleme,
+  PanelKoprusu,
   PanelTipi,
   PanelUyesi,
   PanelYasamDongusuIslem,
@@ -1293,7 +1296,7 @@ export async function uyeUnvanGuncelle(
 export async function panelKoprusuTalepEt(
   kaynakPanelId: string,
   hedefPanelId: string,
-  kopruTipi: string,
+  kopruTipi: KopruTipi | string,
   aciklama?: string | null
 ): Promise<unknown> {
   const { data, error } = await supabase.rpc('panel_koprusu_talep_et', {
@@ -1307,6 +1310,47 @@ export async function panelKoprusuTalepEt(
     throw new Error(error.message);
   }
   return data;
+}
+
+export async function panelKopruleriniGetir(
+  panelId: string
+): Promise<PanelKoprusu[]> {
+  const { data, error } = await supabase
+    .from('panel_kopruleri')
+    .select(
+      'id, kaynak_panel_id, hedef_panel_id, kopru_tipi, durum, aciklama, olusturulma_tarihi'
+    )
+    .or(`kaynak_panel_id.eq.${panelId},hedef_panel_id.eq.${panelId}`)
+    .order('olusturulma_tarihi', { ascending: false });
+
+  if (error) {
+    console.warn('[veriServisi] panel_kopruleri okuma hatası:', error.message);
+    throw new Error(error.message);
+  }
+
+  return (Array.isArray(data) ? data : []).map((satir: any) => ({
+    id: String(satir.id),
+    kaynakPanelId: String(satir.kaynak_panel_id),
+    hedefPanelId: String(satir.hedef_panel_id),
+    kopruTipi: (satir.kopru_tipi as KopruTipi) ?? 'operasyonel',
+    durum: (satir.durum as KopruDurumu) ?? 'beklemede',
+    aciklama: satir.aciklama ?? null,
+    olusturulmaTarihi: String(satir.olusturulma_tarihi ?? ''),
+  }));
+}
+
+export async function panelKoprusuYanitla(
+  kopruId: string,
+  karar: 'aktif' | 'reddedildi' | 'sonlandirildi'
+): Promise<void> {
+  const { error } = await supabase.rpc('panel_koprusu_yanitla', {
+    p_kopru_id: kopruId,
+    p_karar: karar,
+  });
+  if (error) {
+    console.warn('[veriServisi] panel_koprusu_yanitla hatası:', error.message);
+    throw new Error(error.message);
+  }
 }
 
 export async function kullaniciAdSoyadGuncelle(

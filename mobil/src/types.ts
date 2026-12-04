@@ -216,6 +216,30 @@ export const UNVAN_RENK_PALETI: Record<
   },
 };
 
+export type KopruTipi = 'hiyerarsik' | 'operasyonel' | 'paylasimli';
+
+export type KopruDurumu =
+  | 'beklemede'
+  | 'aktif'
+  | 'reddedildi'
+  | 'sonlandirildi';
+
+export interface PanelKoprusu {
+  id: string;
+  kaynakPanelId: string;
+  hedefPanelId: string;
+  kopruTipi: KopruTipi;
+  durum: KopruDurumu;
+  aciklama: string | null;
+  olusturulmaTarihi: string;
+}
+
+export const KOPRU_TIPI_ETIKETLERI: Record<KopruTipi, string> = {
+  hiyerarsik: 'Hiyerarşik',
+  operasyonel: 'Operasyonel',
+  paylasimli: 'Paylaşımlı',
+};
+
 export interface PanelUyesi {
   kullanici_id: string;
   ad_soyad: string;

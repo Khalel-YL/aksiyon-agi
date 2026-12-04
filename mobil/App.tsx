@@ -35,6 +35,7 @@ import { PanelDavetModali } from './src/components/PanelDavetModali';
 import { PanelIbanModali } from './src/components/PanelIbanModali';
 import { PanelSessizSaatModali } from './src/components/PanelSessizSaatModali';
 import { PanellerSekmesi } from './src/components/PanellerSekmesi';
+import { PanelKopruleriModali } from './src/components/PanelKopruleriModali';
 import { PanelUyeleriModali } from './src/components/PanelUyeleriModali';
 import { PersonalConnectionsPanel } from './src/components/PersonalConnectionsPanel';
 import { PersonalInviteModal } from './src/components/PersonalInviteModal';
@@ -148,6 +149,7 @@ export default function App() {
   const [yeniPanelModalAcik, setYeniPanelModalAcik] = useState(false);
   const [katilModalAcik, setKatilModalAcik] = useState(false);
   const [uyelerModaliPaneli, setUyelerModaliPaneli] = useState<PanelGorunumu | null>(null);
+  const [kopruModaliPaneli, setKopruModaliPaneli] = useState<PanelGorunumu | null>(null);
   const [ibanModaliPaneli, setIbanModaliPaneli] = useState<PanelGorunumu | null>(null);
   const [sessizModaliPaneli, setSessizModaliPaneli] = useState<PanelGorunumu | null>(null);
   const [davetModaliPaneli, setDavetModaliPaneli] = useState<PanelGorunumu | null>(null);
@@ -327,6 +329,10 @@ export default function App() {
         setUyelerModaliPaneli(null);
         return true;
       }
+      if (kopruModaliPaneli) {
+        setKopruModaliPaneli(null);
+        return true;
+      }
       if (ibanModaliPaneli) {
         setIbanModaliPaneli(null);
         return true;
@@ -384,6 +390,7 @@ export default function App() {
     yeniPanelModalAcik,
     katilModalAcik,
     uyelerModaliPaneli,
+    kopruModaliPaneli,
     ibanModaliPaneli,
     sessizModaliPaneli,
     davetModaliPaneli,
@@ -653,6 +660,7 @@ export default function App() {
     setYeniPanelModalAcik(false);
     setKatilModalAcik(false);
     setUyelerModaliPaneli(null);
+    setKopruModaliPaneli(null);
     setIbanModaliPaneli(null);
     setDavetModaliPaneli(null);
     setSessizModaliPaneli(null);
@@ -1218,6 +1226,7 @@ export default function App() {
                   setAktifSekme('gelenler');
                 }}
                 onPanelUyeleriAc={(panel) => setUyelerModaliPaneli(panel)}
+                onPanelKopruleriAc={(panel) => setKopruModaliPaneli(panel)}
                 onPanelIbanAc={(panel) => setIbanModaliPaneli(panel)}
                 onPanelSessizSaatAc={(panel) => setSessizModaliPaneli(panel)}
                 onPanelDavetAc={(panel) => setDavetModaliPaneli(panel)}
@@ -1506,6 +1515,16 @@ export default function App() {
         styles={styles}
         blurTargetRef={blurTargetRef}
         onKapat={() => setUyelerModaliPaneli(null)}
+      />
+
+      <PanelKopruleriModali
+        panel={kopruModaliPaneli}
+        tumPaneller={paneller}
+        tema={tema}
+        styles={styles}
+        blurTargetRef={blurTargetRef}
+        onKapat={() => setKopruModaliPaneli(null)}
+        onBilgiNotu={(mesaj) => setDurumNotu(mesaj)}
       />
 
       <PanelIbanModali

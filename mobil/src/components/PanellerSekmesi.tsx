@@ -36,6 +36,7 @@ interface PanellerSekmesiProps {
   onPanelSessizSaatAc: (panel: PanelGorunumu) => void;
   onPanelDavetAc: (panel: PanelGorunumu) => void;
   onPanelKoduPaylas: (panel: PanelGorunumu) => void;
+  onPanelKopruleriAc?: (panel: PanelGorunumu) => void;
   onPanelKaldirVeyaArsivle?: (panel: PanelGorunumu) => void;
   onModSifirla: () => void;
 }
@@ -58,6 +59,7 @@ export function PanellerSekmesi({
   onPanelSessizSaatAc,
   onPanelDavetAc,
   onPanelKoduPaylas,
+  onPanelKopruleriAc,
   onPanelKaldirVeyaArsivle,
   onModSifirla,
 }: PanellerSekmesiProps) {
@@ -131,6 +133,15 @@ export function PanellerSekmesi({
           onPress: () => onPanelSessizSaatAc(yonetilenPanel),
         }
       );
+      if (onPanelKopruleriAc) {
+        liste.push({
+          anahtar: 'kopruler',
+          etiket: 'Bağlı Paneller',
+          altEtiket: 'Paneller arası köprü ve talepleri yönet',
+          ikon: 'git-network-outline',
+          onPress: () => onPanelKopruleriAc(yonetilenPanel),
+        });
+      }
     }
 
     liste.push({
@@ -181,6 +192,7 @@ export function PanellerSekmesi({
     onPanelSessizSaatAc,
     onPanelUyeleriAc,
     onPanelKoduPaylas,
+    onPanelKopruleriAc,
     onPanelKaldirVeyaArsivle,
   ]);
 
@@ -303,38 +315,76 @@ export function PanellerSekmesi({
               <Text style={[styles.kartBaslik, { flex: 1 }]} numberOfLines={1}>
                 {panel.ad}
               </Text>
-              <TouchableOpacity
-                onPress={(e) => {
-                  e.stopPropagation?.();
-                  setYonetilenPanel(panel);
-                }}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 5,
-                  paddingHorizontal: 11,
-                  paddingVertical: 6,
-                  borderRadius: 999,
-                  borderWidth: 1,
-                  borderColor: tema.sinir,
-                  backgroundColor: tema.ikincilYuzey,
-                }}
-              >
-                <Ionicons
-                  name="ellipsis-horizontal"
-                  size={15}
-                  color={tema.metin}
-                />
-                <Text
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                {onPanelKopruleriAc &&
+                panel.tip !== 'kisisel' &&
+                panelYoneticiMi(panel.rol) ? (
+                  <TouchableOpacity
+                    onPress={(e) => {
+                      e.stopPropagation?.();
+                      onPanelKopruleriAc(panel);
+                    }}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 4,
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      borderRadius: 999,
+                      borderWidth: 1,
+                      borderColor: tema.sinir,
+                      backgroundColor: tema.ikincilYuzey,
+                    }}
+                  >
+                    <Ionicons
+                      name="git-network-outline"
+                      size={14}
+                      color={tema.vurgu}
+                    />
+                    <Text
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: '700',
+                        color: tema.metin,
+                      }}
+                    >
+                      Bağlı Paneller
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
+                <TouchableOpacity
+                  onPress={(e) => {
+                    e.stopPropagation?.();
+                    setYonetilenPanel(panel);
+                  }}
                   style={{
-                    fontSize: 12,
-                    fontWeight: '700',
-                    color: tema.metin,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 5,
+                    paddingHorizontal: 11,
+                    paddingVertical: 6,
+                    borderRadius: 999,
+                    borderWidth: 1,
+                    borderColor: tema.sinir,
+                    backgroundColor: tema.ikincilYuzey,
                   }}
                 >
-                  Yönet
-                </Text>
-              </TouchableOpacity>
+                  <Ionicons
+                    name="ellipsis-horizontal"
+                    size={15}
+                    color={tema.metin}
+                  />
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: '700',
+                      color: tema.metin,
+                    }}
+                  >
+                    Yönet
+                  </Text>
+                </TouchableOpacity>
+              </View>
             </View>
 
             <View
