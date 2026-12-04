@@ -161,7 +161,7 @@ export function PanelKopruleriModali({
     kopru: PanelKoprusu,
     karar: 'aktif' | 'reddedildi' | 'sonlandirildi'
   ) => {
-    if (!panel) return;
+    if (!panel || islemdekiId) return;
     setIslemdekiId(kopru.id);
     setHata('');
     try {
@@ -184,7 +184,7 @@ export function PanelKopruleriModali({
   };
 
   const kopruTalebiGonder = async () => {
-    if (!panel || !seciliHedefId) return;
+    if (!panel || !seciliHedefId || talepGonderiliyor) return;
     setTalepGonderiliyor(true);
     setHata('');
     try {

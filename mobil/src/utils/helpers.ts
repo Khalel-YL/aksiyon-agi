@@ -248,7 +248,10 @@ export const davetKoduAyristir = (hamGirdi?: string | null): string => {
   if (yolEslesme?.[1]) {
     try {
       return decodeURIComponent(yolEslesme[1]).trim().toUpperCase();
-    } catch {
+    } catch (err) {
+      if (__DEV__) {
+        console.warn('[helpers] Davet kodu URI çözümlenemedi:', err);
+      }
       return yolEslesme[1].trim().toUpperCase();
     }
   }
@@ -269,8 +272,10 @@ export const davetKoduAyristir = (hamGirdi?: string | null): string => {
         return parcalar[davetIdx + 1].trim().toUpperCase();
       }
     }
-  } catch {
-    // Düz metin olarak devam et
+  } catch (err) {
+    if (__DEV__) {
+      console.warn('[helpers] Linking.parse başarısız, düz metin kullanılıyor:', err);
+    }
   }
 
   return temiz.toUpperCase();

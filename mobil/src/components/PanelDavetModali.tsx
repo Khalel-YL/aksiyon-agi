@@ -192,7 +192,10 @@ export function PanelDavetModali({
       await Share.share({
         message: `Aksiyon Ağı "${panel.ad}" paneline katıl!\nDavet Kodu: ${davet.davet_kodu} (${kalan})\nBağlantı: ${link}`,
       });
-    } catch {
+    } catch (err) {
+      if (__DEV__) {
+        console.warn('[PanelDavetModali] Paylaşım iptal edildi veya başarısız:', err);
+      }
       onBilgiNotu?.(`Davet Kodu: ${davet.davet_kodu}`);
     }
   };

@@ -850,6 +850,8 @@ function UygulamaKok() {
     setIslemdekiKartId(kart.id);
     try {
       const adimSonucu = await kartDurumuIlerlet(kart, kullanici.id);
+      const kartPaneli = paneller.find((p) => p.id === kart.panel_id);
+      const bireyselKartPaneliMi = kartPaneli?.tip === 'kisisel';
       const karsiTarafId =
         kart.gonderen_kullanici_id && kart.gonderen_kullanici_id !== kullanici.id
           ? kart.gonderen_kullanici_id
@@ -862,11 +864,13 @@ function UygulamaKok() {
         panelId: kart.panel_id,
         baslik:
           adimSonucu === 'teyit_istendi'
-            ? `Teyit Bekleniyor: ${kart.baslik}`
+            ? `${bireyselKartPaneliMi ? 'Yanıt Bekleniyor' : 'Teyit Bekleniyor'}: ${kart.baslik}`
             : `Onaylandı: ${kart.baslik}`,
         mesaj:
           adimSonucu === 'teyit_istendi'
-            ? `${kullanici.ad_soyad} ödeme veya işlem teyidi bekliyor.`
+            ? bireyselKartPaneliMi
+              ? `${kullanici.ad_soyad} için onay bekleniyor.`
+              : `${kullanici.ad_soyad} ödeme veya işlem teyidi bekliyor.`
             : `${kullanici.ad_soyad} kartı onaylayıp tamamladı.`,
         acilMi: Boolean(kart.acil_mi),
         kartId: kart.id,
@@ -1085,7 +1089,10 @@ function UygulamaKok() {
       await Share.share({
         message: `Aksiyon Ağı "${panel.ad}" paneline katıl!\nPanel Kodu: ${panel.panel_kodu}`,
       });
-    } catch {
+    } catch (err) {
+      if (__DEV__) {
+        console.warn('[App] Panel kodu paylaşımı iptal edildi veya başarısız:', err);
+      }
       setDurumNotu(`Panel Kodu: ${panel.panel_kodu}`);
     }
   };

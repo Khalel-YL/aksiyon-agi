@@ -78,6 +78,7 @@
 - `supabase/11_kisisel_davetler_ve_isim_rpc.sql`: `set_updated_at_timestamp` trigger'ları, `get_connected_user_names`, `personal_invites` tablosu + RLS ve 5 kişisel davet RPC'si.
 - `supabase/12_cekirdek_modul_ve_hiyerarsi.sql`: `contexts`, `kvkk_consents`, `core_records`, `audit_logs` tabloları, immutability/append-only trigger'ları, RLS ve 5 `SECURITY DEFINER` RPC.
 - `supabase/13_sektorel_esik_ve_mali_takvim.sql`: `core_schedule_rules` tablosu, RLS politikaları ve `cekirdek_esik_guncelle` `SECURITY DEFINER` RPC'si.
+- `supabase/14_paket_4c_6c_omurga_ve_sertlestirme.sql`: `panel_uyelikleri` özel unvan/renk, `panel_kopruleri` ve `kart_katilim_notlari` tabloları, RLS, `SECURITY DEFINER` RPC'ler, FK indeksleri, Realtime yayını ve `anon` rolü kilidi.
 - `mobil/src/types/coreTypes.ts`: Çekirdek modül tipleri (`CoreContext`, `CoreRecord`, `CoreSummary`, `AuditLogEntry`, `KvkkConsent`, `TunnelConsolidationRow`).
 - `mobil/src/utils/coreStateMachine.ts`: Kilit/revizyon/tahsilat/sesli taslak ve `micro` hiyerarşi gizleme durum geçiş kontrolleri.
 - `mobil/src/services/coreModuleService.ts`: Çekirdek modül Supabase servis ve RPC katmanı.

@@ -100,12 +100,16 @@ async function baslangicPanelleriniHazirla(
       throw new Error('Panel üyeliği eklenemedi: ' + uHata.message);
     }
 
+    const yeniPanelKaydi = yeniPanel as unknown as Record<string, unknown>;
     olusanPaneller.push({
       id: yeniPanel.id,
       panel_kodu: yeniPanel.panel_kodu,
       ad: yeniPanel.ad,
       bag_tipi: yeniPanel.bag_tipi as BagTipi,
-      tip: ((yeniPanel as any).tip as PanelTipi) ?? p.tip,
+      tip:
+        typeof yeniPanelKaydi.tip === 'string'
+          ? (yeniPanelKaydi.tip as PanelTipi)
+          : p.tip,
       finans_katmani_aktif: true,
       aktif_arketipler: ['surec_gorev', 'zaman_kaynak', 'varlik_dongu', 'transfer_deger'],
       rol: 'sahip',
@@ -482,7 +486,7 @@ export async function yeniKartEkle(girdi: YeniKartGirdisi, kullaniciId: string) 
     throw new Error(ekleHata?.message ?? 'Kart kaydedilemedi');
   }
 
-  await supabase.from('kayit_hareketleri').insert({
+  const { error: hareketHata } = await supabase.from('kayit_hareketleri').insert({
     kart_id: olusanKart.id,
     yapan_kullanici_id: kullaniciId,
     kanal: 'mobil',
@@ -491,6 +495,9 @@ export async function yeniKartEkle(girdi: YeniKartGirdisi, kullaniciId: string) 
     onay_gerektirir_mi: false,
     karsi_onay_durumu: 'gerekmiyor',
   });
+  if (hareketHata && __DEV__) {
+    console.warn('[veriServisi] yeniKartEkle kayit_hareketleri eklenemedi:', hareketHata.message);
+  }
 
   return olusanKart.id as string;
 }
@@ -552,20 +559,28 @@ export async function yeniPanelEkle(
   });
   if (uHata) throw new Error(uHata.message);
 
+  const olusanPanelKaydi = olusanPanel as unknown as Record<string, unknown>;
   return {
     id: olusanPanel.id,
     panel_kodu: olusanPanel.panel_kodu,
     ad: olusanPanel.ad,
     bag_tipi: (olusanPanel.bag_tipi as BagTipi) ?? girdi.bagTipi,
-    tip: ((olusanPanel as any).tip as PanelTipi) ?? etkinTip,
+    tip:
+      typeof olusanPanelKaydi.tip === 'string'
+        ? (olusanPanelKaydi.tip as PanelTipi)
+        : etkinTip,
     ust_panel_id: null,
     finans_katmani_aktif:
-      typeof (olusanPanel as any).finans_katmani_aktif === 'boolean'
-        ? (olusanPanel as any).finans_katmani_aktif
+      typeof olusanPanelKaydi.finans_katmani_aktif === 'boolean'
+        ? olusanPanelKaydi.finans_katmani_aktif
         : etkinFinans,
-    aktif_arketipler:
-      ((olusanPanel as any).aktif_arketipler as ArketipTipi[]) ?? etkinArketipler,
-    pasif_onay_saat: (olusanPanel as any).pasif_onay_saat ?? 48,
+    aktif_arketipler: Array.isArray(olusanPanelKaydi.aktif_arketipler)
+      ? (olusanPanelKaydi.aktif_arketipler as ArketipTipi[])
+      : etkinArketipler,
+    pasif_onay_saat:
+      typeof olusanPanelKaydi.pasif_onay_saat === 'number'
+        ? olusanPanelKaydi.pasif_onay_saat
+        : 48,
     etiket_basligi: olusanPanel.etiket_basligi ?? null,
     rol: 'sahip',
     sapka_etiketi: etkinSapkaEtiketi,
@@ -847,7 +862,14 @@ export async function kartEkiYukle(params: {
   });
 
   if (rpcHatasi) {
-    await supabase.storage.from(KART_EKLERI_BUCKET).remove([dosyaYolu]).catch(() => {});
+    await supabase.storage
+      .from(KART_EKLERI_BUCKET)
+      .remove([dosyaYolu])
+      .catch((err) => {
+        if (__DEV__) {
+          console.warn('[veriServisi] Hata sonrası storage temizleme başarısız:', err);
+        }
+      });
     throw new Error(rpcHatasi.message);
   }
 
@@ -896,7 +918,11 @@ export async function kartEkiKaliciSil(ekId: string): Promise<void> {
     await supabase.storage
       .from(KART_EKLERI_BUCKET)
       .remove([dosyaYolu])
-      .catch(() => {});
+      .catch((err) => {
+        if (__DEV__) {
+          console.warn('[veriServisi] Storage eki silinemedi:', err);
+        }
+      });
   }
 }
 
@@ -1424,7 +1450,9 @@ export async function bekleyenKopruSayilariniGetir(
 
   const sayilar: Record<string, number> = {};
   for (const satir of Array.isArray(data) ? data : []) {
-    const hedefId = String((satir as any).hedef_panel_id ?? '');
+    const kayit =
+      satir && typeof satir === 'object' ? (satir as Record<string, unknown>) : null;
+    const hedefId = typeof kayit?.hedef_panel_id === 'string' ? kayit.hedef_panel_id : '';
     if (hedefId) {
       sayilar[hedefId] = (sayilar[hedefId] ?? 0) + 1;
     }

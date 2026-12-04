@@ -289,7 +289,12 @@ export async function kuyruguBosalt(): Promise<{
         }
 
         const satir = Array.isArray(data) ? data[0] : data;
-        if (satir && typeof satir === 'object' && (satir as any).tekrar_islem === true) {
+        if (
+          satir &&
+          typeof satir === 'object' &&
+          'tekrar_islem' in satir &&
+          (satir as Record<string, unknown>).tekrar_islem === true
+        ) {
           gonderilen += 1;
           continue;
         }

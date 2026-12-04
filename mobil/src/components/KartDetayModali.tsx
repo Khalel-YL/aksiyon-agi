@@ -355,7 +355,7 @@ export function KartDetayModali({
   };
 
   const yalnizcaNotuKaydet = async () => {
-    if (denetciMi || !notDegistiMi) return;
+    if (denetciMi || !notDegistiMi || notKaydediliyor) return;
     setNotKaydediliyor(true);
     setAksiyonHatasi('');
     try {
@@ -1835,7 +1835,9 @@ export function KartDetayModali({
               }}
             >
               <Text style={[styles.bolumBaslik, { marginBottom: 0 }]}>
-                Ekler & Dekontlar ({ekler.length})
+                {bireyselKartMi
+                  ? `Fotoğraf & Ekler (${ekler.length})`
+                  : `Ekler & Dekontlar (${ekler.length})`}
               </Text>
               {!denetciMi ? (
                 <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -1856,7 +1858,11 @@ export function KartDetayModali({
                 >
                   <Ionicons name="camera-outline" size={14} color={tema.metin} />
                   <Text style={{ fontSize: 11.5, fontWeight: '600', color: tema.metin }}>
-                    {kart.kalip === 'tahsilat_odeme' ? 'Dekont Çek' : 'Kamera'}
+                    {bireyselKartMi
+                      ? 'Fotoğraf Çek'
+                      : kart.kalip === 'tahsilat_odeme'
+                      ? 'Dekont Çek'
+                      : 'Kamera'}
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -1876,7 +1882,11 @@ export function KartDetayModali({
                 >
                   <Ionicons name="images-outline" size={14} color={tema.metin} />
                     <Text style={{ fontSize: 11.5, fontWeight: '600', color: tema.metin }}>
-                      {kart.kalip === 'tahsilat_odeme' ? 'Dekont Ekle' : 'Galeri'}
+                      {bireyselKartMi
+                        ? 'Fotoğraf Ekle'
+                        : kart.kalip === 'tahsilat_odeme'
+                        ? 'Dekont Ekle'
+                        : 'Galeri'}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -1898,7 +1908,9 @@ export function KartDetayModali({
               <ActivityIndicator size="small" color={tema.ikincilMetin} />
             ) : ekler.length === 0 ? (
               <Text style={styles.panelEtiket}>
-                {kart.kalip === 'tahsilat_odeme'
+                {bireyselKartMi
+                  ? 'Henüz fotoğraf veya belge eklenmemiş.'
+                  : kart.kalip === 'tahsilat_odeme'
                   ? 'Henüz dekont eklenmemiş. Ödeme sonrası KVKK korumalı dekont ekleyebilirsiniz.'
                   : 'Bu karta eklenmiş fotoğraf veya belge bulunmuyor.'}
               </Text>
@@ -2163,7 +2175,9 @@ export function KartDetayModali({
             <View style={{ alignItems: 'center' }}>
               <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '700' }}>
                 {onizlemeEki?.ek_tipi === 'dekont'
-                  ? 'Dekont Önizleme'
+                  ? bireyselKartMi
+                    ? 'Ek Önizleme'
+                    : 'Dekont Önizleme'
                   : 'KVKK Korumalı Görsel'}
               </Text>
               <Text style={{ color: 'rgba(255,255,255,0.65)', fontSize: 11.5 }}>

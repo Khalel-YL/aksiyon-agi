@@ -123,6 +123,28 @@ export function CreateIsolatedCardModal({
       : 'custom_group';
 
   const oncekiVisibleRef = useRef(false);
+  const tarihOdakZamanlayiciRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mikrofonIpucuZamanlayiciRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const zamanlayicilariTemizle = () => {
+    if (tarihOdakZamanlayiciRef.current) {
+      clearTimeout(tarihOdakZamanlayiciRef.current);
+      tarihOdakZamanlayiciRef.current = null;
+    }
+    if (mikrofonIpucuZamanlayiciRef.current) {
+      clearTimeout(mikrofonIpucuZamanlayiciRef.current);
+      mikrofonIpucuZamanlayiciRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    if (!visible) {
+      zamanlayicilariTemizle();
+    }
+    return () => {
+      zamanlayicilariTemizle();
+    };
+  }, [visible]);
 
   useEffect(() => {
     const onceki = oncekiVisibleRef.current;
@@ -161,7 +183,13 @@ export function CreateIsolatedCardModal({
     } else if (secenek === 'hafta_sonu') {
       setTarihMetni('Hafta Sonu');
     } else if (secenek === 'ozel') {
-      setTimeout(() => tarihInputRef.current?.focus(), 60);
+      if (tarihOdakZamanlayiciRef.current) {
+        clearTimeout(tarihOdakZamanlayiciRef.current);
+      }
+      tarihOdakZamanlayiciRef.current = setTimeout(() => {
+        tarihInputRef.current?.focus();
+        tarihOdakZamanlayiciRef.current = null;
+      }, 60);
     }
   };
 
@@ -169,7 +197,13 @@ export function CreateIsolatedCardModal({
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     setMikrofonIpucu(true);
     notInputRef.current?.focus();
-    setTimeout(() => setMikrofonIpucu(false), 3000);
+    if (mikrofonIpucuZamanlayiciRef.current) {
+      clearTimeout(mikrofonIpucuZamanlayiciRef.current);
+    }
+    mikrofonIpucuZamanlayiciRef.current = setTimeout(() => {
+      setMikrofonIpucu(false);
+      mikrofonIpucuZamanlayiciRef.current = null;
+    }, 3000);
   };
 
   const seciliAliciAdlari = useMemo(() => {

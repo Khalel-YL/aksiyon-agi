@@ -129,7 +129,7 @@ export function PanelUyeleriModali({
   };
 
   const unvaniKaydet = async (uye: PanelUyesi, temizle = false) => {
-    if (!panel) return;
+    if (!panel || kaydediliyor) return;
     setKaydediliyor(true);
     setKayitHatasi('');
     const yeniUnvan = temizle ? null : unvanGirdisi.trim() || null;
