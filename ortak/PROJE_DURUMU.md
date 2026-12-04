@@ -49,6 +49,7 @@
   - `aktif_baglamlarimi_getir`, `evrensel_kart_olustur`, `kart_aksiyon_isle`, `kart_kismi_ilerleme_ekle`, `toplu_kart_dagit`, `zamanli_tetikleyicileri_isle`: Aşama 2 & 3 idempotent evrensel kart, kapanış kuralı, kısmi ilerleme, toplu dağıtım ve zamanlı tetikleyici RPC'leri.
   - `kurumsal_finans_ozeti_getir`, `finans_hareketi_ekle`, `finans_hareketi_ters_kayit`: Aşama 4 kurumsal finans özeti, 30/60/90 günlük nakit akışı öngörüsü, kısmi tahsilat/ödeme hareketi ve ters kayıt RPC'leri.
   - `panel_yasam_dongusu_islem`, `arsiv_panellerimi_getir`: Panel durum kontrolü, kalıcı silme, arşivleme ve arşivden geri açma RPC'leri.
+  - `uye_unvan_guncelle`, `panel_koprusu_talep_et`: Üye özel unvan/renk paleti güncelleme ve paneller arası köprü talebi RPC'leri (mobil servis entegrasyonu hazır).
 
 ## 3. Tamamlanan Özellikler (Canlıda Çalışanlar)
 - Canlı Supabase Auth oturumu, otomatik `kullanicilar` profil eşlemesi ve ilk giriş başlangıç panelleri/kartları.
@@ -103,6 +104,7 @@
   - `PanelDavetModali.tsx`: Yönetici/sahip için süreli QR kod ve link daveti oluşturma/yönetme modalı.
   - `PanelUyeleriModali.tsx`: Panel üyeleri listesi ve Yıldız Panel koruma şeridi modalı.
   - `QrTarayiciModali.tsx`: `expo-camera` (`CameraView`) tabanlı tam ekran QR kod tarama modalı.
+  - `ToastBildirim.tsx`: Safe-area altında ortalanmış, koyu cam pill formunda `Animated` yüzen toast bildirimi.
   - `GecmisSekmesi.tsx`: Hareket ve düzeltme kayıtları sekmesi.
   - `YeniKartModali.tsx`: Etiketli üye seçicili yeni aksiyon kartı oluşturma modalı.
   - `YeniPanelModali.tsx`: Görünüm moduna duyarlı bağ tipi ve `etiket_basligi` destekli panel oluşturma modalı.

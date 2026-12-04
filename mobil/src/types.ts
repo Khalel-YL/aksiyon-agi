@@ -166,11 +166,63 @@ export interface PanelGorunumu {
   sapka_etiketi: string;
 }
 
+export type UnvanRengi =
+  | 'slate'
+  | 'blue'
+  | 'emerald'
+  | 'amber'
+  | 'rose'
+  | 'violet';
+
+export const UNVAN_RENK_PALETI: Record<
+  UnvanRengi,
+  { etiket: string; yazi: string; arkaPlan: string; kenarlik: string }
+> = {
+  slate: {
+    etiket: 'Kurşun',
+    yazi: '#94A3B8',
+    arkaPlan: 'rgba(148, 163, 184, 0.16)',
+    kenarlik: 'rgba(148, 163, 184, 0.36)',
+  },
+  blue: {
+    etiket: 'Safir',
+    yazi: '#60A5FA',
+    arkaPlan: 'rgba(59, 130, 246, 0.16)',
+    kenarlik: 'rgba(59, 130, 246, 0.38)',
+  },
+  emerald: {
+    etiket: 'Zümrüt',
+    yazi: '#34D399',
+    arkaPlan: 'rgba(16, 185, 129, 0.16)',
+    kenarlik: 'rgba(16, 185, 129, 0.38)',
+  },
+  amber: {
+    etiket: 'Kehribar',
+    yazi: '#FBBF24',
+    arkaPlan: 'rgba(245, 158, 11, 0.16)',
+    kenarlik: 'rgba(245, 158, 11, 0.38)',
+  },
+  rose: {
+    etiket: 'Gül',
+    yazi: '#FB7185',
+    arkaPlan: 'rgba(244, 63, 94, 0.16)',
+    kenarlik: 'rgba(244, 63, 94, 0.38)',
+  },
+  violet: {
+    etiket: 'Mor',
+    yazi: '#A78BFA',
+    arkaPlan: 'rgba(139, 92, 246, 0.16)',
+    kenarlik: 'rgba(139, 92, 246, 0.38)',
+  },
+};
+
 export interface PanelUyesi {
   kullanici_id: string;
   ad_soyad: string;
   rol: string;
   sapka_etiketi?: string | null;
+  ozel_unvan?: string | null;
+  unvan_rengi?: UnvanRengi | string | null;
   ben_mi: boolean;
 }
 
@@ -527,12 +579,11 @@ export const ALT_BOLUM_MATRISI: Record<
 };
 
 export const UYE_KIMLIK_BASLIGI_SECENEKLERI: string[] = [
-  'Ad Soyad',
+  'Yok (Sadece Profil Adı)',
   'Birim / Görev',
   'Daire / Kapı No',
   'Firma / Kurum',
   'Plaka / Kod',
-  'İsteğe Bağlı',
 ];
 
 export const SAPKA_ETIKETLERI: Record<string, string> = {

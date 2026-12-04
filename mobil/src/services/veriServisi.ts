@@ -1270,3 +1270,60 @@ export async function arsivPanellerimiGetir(): Promise<ArsivPanelKaydi[]> {
   }
   return (Array.isArray(data) ? data : []) as ArsivPanelKaydi[];
 }
+
+export async function uyeUnvanGuncelle(
+  panelId: string,
+  hedefKullaniciId: string,
+  ozelUnvan: string | null,
+  unvanRengi: string
+): Promise<void> {
+  const temizUnvan = ozelUnvan?.trim() || null;
+  const { error } = await supabase.rpc('uye_unvan_guncelle', {
+    p_panel_id: panelId,
+    p_hedef_kullanici_id: hedefKullaniciId,
+    p_ozel_unvan: temizUnvan,
+    p_unvan_rengi: unvanRengi || 'slate',
+  });
+  if (error) {
+    console.warn('[veriServisi] uye_unvan_guncelle hatası:', error.message);
+    throw new Error(error.message);
+  }
+}
+
+export async function panelKoprusuTalepEt(
+  kaynakPanelId: string,
+  hedefPanelId: string,
+  kopruTipi: string,
+  aciklama?: string | null
+): Promise<unknown> {
+  const { data, error } = await supabase.rpc('panel_koprusu_talep_et', {
+    p_kaynak_panel_id: kaynakPanelId,
+    p_hedef_panel_id: hedefPanelId,
+    p_kopru_tipi: kopruTipi,
+    p_aciklama: aciklama?.trim() || null,
+  });
+  if (error) {
+    console.warn('[veriServisi] panel_koprusu_talep_et hatası:', error.message);
+    throw new Error(error.message);
+  }
+  return data;
+}
+
+export async function kullaniciAdSoyadGuncelle(
+  kullaniciId: string,
+  adSoyad: string
+): Promise<KullaniciKaydi> {
+  const { data, error } = await supabase
+    .from('kullanicilar')
+    .update({ ad_soyad: adSoyad.trim() })
+    .eq('id', kullaniciId)
+    .select(
+      'id, auth_user_id, telefon_e164, ad_soyad, sessiz_saat_aktif, sessiz_baslangic, sessiz_bitis, hafta_sonu_sessiz'
+    )
+    .single();
+  if (error || !data) {
+    console.warn('[veriServisi] kullaniciAdSoyadGuncelle hatası:', error?.message);
+    throw new Error(error?.message ?? 'Ad Soyad güncellenemedi.');
+  }
+  return data as KullaniciKaydi;
+}

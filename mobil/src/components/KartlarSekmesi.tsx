@@ -359,7 +359,7 @@ export function KartlarSekmesi({
         </View>
         <Text style={styles.bosModBaslik}>
           {kurumsalMi
-            ? 'Kurumsal Yıldız Panelin Henüz Yok'
+            ? 'Kurumsal Panelin Henüz Yok'
             : 'Bireysel Ortak Havuzun Henüz Yok'}
         </Text>
         <Text style={styles.bosModAciklama}>
@@ -375,7 +375,7 @@ export function KartlarSekmesi({
               color={tema.monokromButonYazi}
             />
             <Text style={styles.anaButonYazi}>
-              {kurumsalMi ? 'Kurumsal Yıldız Panel Kur' : 'Bireysel Panel Kur'}
+              {kurumsalMi ? 'Kurumsal Panel Kur' : 'Bireysel Panel Kur'}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.ikincilButon} onPress={onModSifirla}>

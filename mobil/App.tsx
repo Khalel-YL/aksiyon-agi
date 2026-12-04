@@ -40,6 +40,7 @@ import { PersonalConnectionsPanel } from './src/components/PersonalConnectionsPa
 import { PersonalInviteModal } from './src/components/PersonalInviteModal';
 import { PrivacyControlModal } from './src/components/PrivacyControlModal';
 import { QrTarayiciModali } from './src/components/QrTarayiciModali';
+import { ToastBildirim } from './src/components/ToastBildirim';
 import {
   YeniKartGirdisi,
   YeniKartModali,
@@ -73,6 +74,7 @@ import {
   kartEkiYukle,
   kodaGoreKatilRpc,
   kullaniciProfiliGetirVeyaOlustur,
+  kullaniciAdSoyadGuncelle,
   kullaniciSessizSaatGuncelleRpc,
   kullaniciVerileriniGetir,
   panelYasamDongusuIslem,
@@ -106,6 +108,7 @@ import {
   SESSIZ_SAAT_SABLONLARI,
   basHarfleriBul,
   davetKoduAyristir,
+  gercekAdSoyadDogrula,
   karsiTarafOnayiBekleniyorMu,
   kisiselDavetKoduMu,
   saatFormatGecerliMi,
@@ -187,6 +190,10 @@ export default function App() {
   const [panelYasamYukleniyor, setPanelYasamYukleniyor] = useState(false);
   const [arsivPaneller, setArsivPaneller] = useState<ArsivPanelKaydi[]>([]);
   const [arsivYukleniyor, setArsivYukleniyor] = useState(false);
+  const [profilAdDuzenleniyor, setProfilAdDuzenleniyor] = useState(false);
+  const [profilAdGirdisi, setProfilAdGirdisi] = useState('');
+  const [profilAdHatasi, setProfilAdHatasi] = useState('');
+  const [profilAdKaydediliyor, setProfilAdKaydediliyor] = useState(false);
 
   const blurTargetRef = useRef<ComponentRef<typeof View> | null>(null);
   const aktifPushTokenRef = useRef<string | null>(null);
@@ -266,6 +273,9 @@ export default function App() {
     setKisiselSessizBitis(saatMetniFormatla(kullanici.sessiz_bitis ?? '08:00'));
     setKisiselHaftaSonuSessiz(Boolean(kullanici.hafta_sonu_sessiz));
     setKisiselSessizHata('');
+    setProfilAdDuzenleniyor(false);
+    setProfilAdGirdisi(kullanici.ad_soyad);
+    setProfilAdHatasi('');
   }, [kullanici, hesapModaliAcik]);
 
   useEffect(() => {
@@ -355,11 +365,6 @@ export default function App() {
         }
         cikisOnayZamaniRef.current = simdi;
         setDurumNotu('Çıkmak için tekrar kaydırın');
-        setTimeout(() => {
-          setDurumNotu((onceki) =>
-            onceki === 'Çıkmak için tekrar kaydırın' ? '' : onceki
-          );
-        }, 2000);
         return true;
       }
 
@@ -564,6 +569,10 @@ export default function App() {
   };
 
   const canliGirisYap = async () => {
+    const adKontrol = gercekAdSoyadDogrula(adSoyad);
+    if (!adKontrol.gecerli) {
+      return setDurumNotu(adKontrol.hata ?? 'Lütfen geçerli Ad Soyad girin.');
+    }
     const temizTel = telefon.trim();
     const temizKod = girisKodu.trim();
     if (!temizTel) return setDurumNotu('Lütfen telefon numaranı gir.');
@@ -584,12 +593,42 @@ export default function App() {
         );
         return;
       }
-      await profiliHazirlaVeYukle(sonuc.user.id, temizTel, adSoyad);
+      await profiliHazirlaVeYukle(sonuc.user.id, temizTel, adKontrol.temiz);
       setDurumNotu('');
     } catch (e: any) {
       setDurumNotu('Bağlantı hatası: ' + (e?.message ?? String(e)));
     } finally {
       setYukleniyor(false);
+    }
+  };
+
+  const profilAdiniKaydet = async () => {
+    if (!kullanici) return;
+    const kontrol = gercekAdSoyadDogrula(profilAdGirdisi);
+    if (!kontrol.gecerli) {
+      setProfilAdHatasi(kontrol.hata ?? 'Lütfen geçerli Ad Soyad girin.');
+      return;
+    }
+
+    setProfilAdKaydediliyor(true);
+    setProfilAdHatasi('');
+    try {
+      const guncel = await kullaniciAdSoyadGuncelle(
+        kullanici.id,
+        kontrol.temiz
+      );
+      setKullanici(guncel);
+      setKullaniciAdlari((onceki) => ({
+        ...onceki,
+        [guncel.id]: guncel.ad_soyad,
+      }));
+      setProfilAdDuzenleniyor(false);
+      setDurumNotu('Ad Soyad güncellendi.');
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (e: any) {
+      setProfilAdHatasi(e?.message ?? 'Ad Soyad güncellenemedi.');
+    } finally {
+      setProfilAdKaydediliyor(false);
     }
   };
 
@@ -1125,20 +1164,6 @@ export default function App() {
               </View>
             ) : null}
 
-            {durumNotu ? (
-              <View style={styles.bilgiSeridi}>
-                <Ionicons
-                  name="information-circle-outline"
-                  size={17}
-                  color={tema.vurgu}
-                />
-                <Text style={styles.bilgiSeridiYazi}>{durumNotu}</Text>
-                <TouchableOpacity onPress={() => setDurumNotu('')}>
-                  <Ionicons name="close" size={16} color={tema.solukMetin} />
-                </TouchableOpacity>
-              </View>
-            ) : null}
-
             {aktifSekme === 'gelenler' && (
               <KartlarSekmesi
                 kullanici={kullanici}
@@ -1537,8 +1562,67 @@ export default function App() {
             <View style={styles.detayBilgiKutu}>
               <View style={styles.detayBilgiSatir}>
                 <Text style={styles.detayEtiket}>Ad Soyad</Text>
-                <Text style={styles.detayDeger}>{kullanici.ad_soyad}</Text>
+                <TouchableOpacity
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+                  onPress={() => {
+                    setProfilAdDuzenleniyor((o) => !o);
+                    setProfilAdGirdisi(kullanici.ad_soyad);
+                    setProfilAdHatasi('');
+                  }}
+                >
+                  <Text style={styles.detayDeger}>{kullanici.ad_soyad}</Text>
+                  <Ionicons
+                    name="create-outline"
+                    size={15}
+                    color={tema.vurgu}
+                  />
+                </TouchableOpacity>
               </View>
+              {profilAdDuzenleniyor ? (
+                <View style={{ gap: 6, marginTop: 4, marginBottom: 4 }}>
+                  <TextInput
+                    style={[styles.girdi, { marginBottom: 0 }]}
+                    value={profilAdGirdisi}
+                    onChangeText={(m) => {
+                      setProfilAdGirdisi(m);
+                      if (profilAdHatasi) setProfilAdHatasi('');
+                    }}
+                    placeholder="Gerçek Ad Soyad (örn. Ahmet Yılmaz)"
+                    placeholderTextColor={tema.placeholder}
+                  />
+                  {profilAdHatasi ? (
+                    <Text style={styles.hataYazi}>{profilAdHatasi}</Text>
+                  ) : null}
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <TouchableOpacity
+                      style={[
+                        styles.ikincilButon,
+                        { flex: 1, paddingVertical: 8 },
+                      ]}
+                      disabled={profilAdKaydediliyor}
+                      onPress={() => {
+                        setProfilAdDuzenleniyor(false);
+                        setProfilAdHatasi('');
+                      }}
+                    >
+                      <Text style={styles.ikincilButonYazi}>İptal</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[
+                        styles.monokromHapButon,
+                        { flex: 1, paddingVertical: 8 },
+                        profilAdKaydediliyor && { opacity: 0.6 },
+                      ]}
+                      disabled={profilAdKaydediliyor}
+                      onPress={() => void profilAdiniKaydet()}
+                    >
+                      <Text style={styles.monokromHapButonYazi}>
+                        {profilAdKaydediliyor ? 'Kaydediliyor...' : 'Kaydet'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ) : null}
               <View style={styles.detayBilgiSatir}>
                 <Text style={styles.detayEtiket}>Telefon</Text>
                 <Text style={styles.detayDeger}>
@@ -1892,6 +1976,14 @@ export default function App() {
           </View>
         ) : null}
       </BottomSheetKapsayici>
+
+      {kullanici ? (
+        <ToastBildirim
+          mesaj={durumNotu}
+          tema={tema}
+          onKapat={() => setDurumNotu('')}
+        />
+      ) : null}
     </View>
   );
 }

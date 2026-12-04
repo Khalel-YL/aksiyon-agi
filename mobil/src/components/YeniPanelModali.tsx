@@ -45,6 +45,15 @@ interface YeniPanelModaliProps {
   onOlustur: (girdi: YeniPanelGirdisi) => Promise<void>;
 }
 
+const BIREYSEL_ARKETIP_ACIKLAMALARI: Record<ArketipTipi, string> = {
+  surec_gorev: 'Ev, aile ve kişisel görev takibi',
+  zaman_kaynak: 'Randevu, buluşma ve günlük planlar',
+  varlik_dongu: 'Araç, ev, fatura ve periyodik hatırlatma',
+  transfer_deger: 'Kişisel ödeme, alacak ve ortak paylaşım',
+};
+
+const VARSAYILAN_EK_BILGI = 'Yok (Sadece Profil Adı)';
+
 export function YeniPanelModali({
   acikMi,
   kullaniciId,
@@ -66,7 +75,7 @@ export function YeniPanelModali({
   const [yeniPanelBagTipi, setYeniPanelBagTipi] = useState<BagTipi>(
     bireyselMi ? 'ortak_havuz' : 'yildiz_panel'
   );
-  const [etiketBasligi, setEtiketBasligi] = useState('Ad Soyad');
+  const [etiketBasligi, setEtiketBasligi] = useState(VARSAYILAN_EK_BILGI);
   const [gelismisAcik, setGelismisAcik] = useState(false);
   const [panelFormHatasi, setPanelFormHatasi] = useState('');
 
@@ -78,7 +87,7 @@ export function YeniPanelModali({
     setFinansAcik(false);
     setFinansKullaniciDokundu(false);
     setYeniPanelBagTipi(bireyselMi ? 'ortak_havuz' : 'yildiz_panel');
-    setEtiketBasligi('Ad Soyad');
+    setEtiketBasligi(VARSAYILAN_EK_BILGI);
     setGelismisAcik(false);
     setPanelFormHatasi('');
   }, [kullaniciId, bireyselMi]);
@@ -91,7 +100,7 @@ export function YeniPanelModali({
       setSeciliArketipler(['surec_gorev']);
       setFinansAcik(false);
       setYeniPanelBagTipi(bireyselMi ? 'ortak_havuz' : 'yildiz_panel');
-      setEtiketBasligi('Ad Soyad');
+      setEtiketBasligi(VARSAYILAN_EK_BILGI);
     }
   }, [acikMi, bireyselMi]);
 
@@ -133,11 +142,13 @@ export function YeniPanelModali({
       ? aktifArketipler.includes('transfer_deger')
       : finansAcik;
 
+    const seciliEkBilgi = etiketBasligi.trim();
     const temizBaslik =
       !bireyselMi &&
-      etiketBasligi.trim() &&
-      etiketBasligi.trim().toLowerCase() !== 'isteğe bağlı'
-        ? etiketBasligi.trim()
+      seciliEkBilgi &&
+      seciliEkBilgi !== VARSAYILAN_EK_BILGI &&
+      seciliEkBilgi.toLowerCase() !== 'isteğe bağlı'
+        ? seciliEkBilgi
         : null;
 
     try {
@@ -256,7 +267,9 @@ export function YeniPanelModali({
                       marginTop: 1,
                     }}
                   >
-                    {ark.aciklama}
+                    {bireyselMi
+                      ? BIREYSEL_ARKETIP_ACIKLAMALARI[ark.deger]
+                      : ark.aciklama}
                   </Text>
                 </View>
                 <Ionicons
@@ -379,7 +392,7 @@ export function YeniPanelModali({
                 </View>
 
                 <Text style={[styles.alanEtiketi, { marginTop: 10 }]}>
-                  Üye Kimlik Başlığı
+                  Katılımcıdan İstenecek Ek Bilgi
                 </Text>
                 <View style={styles.filtreSatir}>
                   {UYE_KIMLIK_BASLIGI_SECENEKLERI.map((cip) => {
@@ -410,9 +423,18 @@ export function YeniPanelModali({
         {panelFormHatasi ? (
           <Text style={styles.hataYazi}>{panelFormHatasi}</Text>
         ) : null}
+      </ScrollView>
 
+      <View
+        style={{
+          borderTopWidth: 1,
+          borderTopColor: tema.sinir,
+          paddingTop: 12,
+          paddingBottom: 24,
+        }}
+      >
         <TouchableOpacity
-          style={[styles.anaButon, yukleniyor && { opacity: 0.7 }]}
+          style={[styles.anaButon, { marginTop: 0 }, yukleniyor && { opacity: 0.7 }]}
           onPress={formuGonder}
           disabled={yukleniyor}
         >
@@ -429,7 +451,7 @@ export function YeniPanelModali({
               : 'Paneli Oluştur ve Kod Üret'}
           </Text>
         </TouchableOpacity>
-      </ScrollView>
+      </View>
     </BottomSheetKapsayici>
   );
 }

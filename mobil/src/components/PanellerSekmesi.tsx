@@ -136,10 +136,11 @@ export function PanellerSekmesi({
     liste.push({
       anahtar: 'uyeler',
       etiket: 'Panel Üyeleri',
-      altEtiket:
-        yonetilenPanel.bag_tipi === 'yildiz_panel'
-          ? 'Yıldız Panel mahremiyeti korumalı'
-          : 'Ortak havuz üyelerini görüntüle',
+      altEtiket: yoneticiMi
+        ? 'Üye listesi ve özel unvan rozetlerini yönet'
+        : yonetilenPanel.bag_tipi === 'yildiz_panel'
+        ? 'Yıldız Panel mahremiyeti korumalı'
+        : 'Ortak havuz üyelerini görüntüle',
       ikon: 'people-outline',
       onPress: () => onPanelUyeleriAc(yonetilenPanel),
     });

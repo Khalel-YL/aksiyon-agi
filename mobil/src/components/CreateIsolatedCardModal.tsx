@@ -4,6 +4,7 @@ import React, { ComponentRef, RefObject, useEffect, useMemo, useRef, useState } 
 import {
   ActivityIndicator,
   ScrollView,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -15,7 +16,6 @@ import { Tema, useUygulamaTemasi } from '../theme';
 import {
   CardTemplate,
   EnrichedConnection,
-  PRIVATE_CARD_TEMPLATE_META,
   RELATION_LABELS,
   VISIBILITY_META,
 } from '../types';
@@ -31,26 +31,44 @@ interface CreateIsolatedCardModalProps {
   blurTargetRef?: RefObject<ComponentRef<typeof View> | null>;
 }
 
-const SABLON_SECENEKLERI: {
-  deger: CardTemplate;
+type CemberGrubu = 'cekirdek_aile' | 'genis_aile' | 'arkadas_cevre';
+type HizliTarihSecenegi = 'tarih_yok' | 'bugun' | 'yarin' | 'hafta_sonu' | 'ozel';
+
+const CEMBER_SECENEKLERI: {
+  deger: CemberGrubu;
   etiket: string;
+  aciklama: string;
   ikon: keyof typeof Ionicons.glyphMap;
 }[] = [
   {
-    deger: 'spouse_only',
-    etiket: PRIVATE_CARD_TEMPLATE_META.spouse_only.label,
-    ikon: 'heart-outline',
-  },
-  {
-    deger: 'family_plan',
-    etiket: PRIVATE_CARD_TEMPLATE_META.family_plan.label,
+    deger: 'cekirdek_aile',
+    etiket: 'Çekirdek Aile',
+    aciklama: 'Eş ve hane içi özel planlar',
     ikon: 'home-outline',
   },
   {
-    deger: 'custom_group',
-    etiket: PRIVATE_CARD_TEMPLATE_META.custom_group.label,
+    deger: 'genis_aile',
+    etiket: 'Geniş Aile',
+    aciklama: 'Anne, baba, kardeş, akraba',
+    ikon: 'heart-outline',
+  },
+  {
+    deger: 'arkadas_cevre',
+    etiket: 'Arkadaş & Çevre',
+    aciklama: 'Eş dost, sosyal çevre',
     ikon: 'people-outline',
   },
+];
+
+const HIZLI_TARIH_CIPLERI: {
+  deger: HizliTarihSecenegi;
+  etiket: string;
+}[] = [
+  { deger: 'tarih_yok', etiket: 'Tarih Yok' },
+  { deger: 'bugun', etiket: 'Bugün' },
+  { deger: 'yarin', etiket: 'Yarın' },
+  { deger: 'hafta_sonu', etiket: 'Hafta Sonu' },
+  { deger: 'ozel', etiket: 'Özel' },
 ];
 
 export function CreateIsolatedCardModal({
@@ -69,13 +87,20 @@ export function CreateIsolatedCardModal({
     [disStyles, tema]
   );
 
-  const [template, setTemplate] = useState<CardTemplate>('spouse_only');
+  const [cemberGrubu, setCemberGrubu] = useState<CemberGrubu>('cekirdek_aile');
+  const [sadeceEs, setSadeceEs] = useState(true);
   const [title, setTitle] = useState('');
   const [notMetni, setNotMetni] = useState('');
+  const [mikrofonIpucu, setMikrofonIpucu] = useState(false);
+  const [seciliTarihCipi, setSeciliTarihCipi] =
+    useState<HizliTarihSecenegi>('tarih_yok');
   const [tarihMetni, setTarihMetni] = useState('');
   const [seciliUyeIdleri, setSeciliUyeIdleri] = useState<string[]>([]);
   const [kaydediliyor, setKaydediliyor] = useState(false);
   const [hataMesaji, setHataMesaji] = useState('');
+
+  const notInputRef = useRef<ComponentRef<typeof TextInput> | null>(null);
+  const tarihInputRef = useRef<ComponentRef<typeof TextInput> | null>(null);
 
   const onayliEs = useMemo(
     () =>
@@ -85,15 +110,25 @@ export function CreateIsolatedCardModal({
     [acceptedConnections]
   );
 
+  const gecerliSablon: CardTemplate =
+    cemberGrubu === 'cekirdek_aile'
+      ? sadeceEs
+        ? 'spouse_only'
+        : 'family_plan'
+      : 'custom_group';
+
   const oncekiVisibleRef = useRef(false);
 
   useEffect(() => {
     const onceki = oncekiVisibleRef.current;
     oncekiVisibleRef.current = visible;
     if (!onceki && visible) {
-      setTemplate(onayliEs ? 'spouse_only' : 'family_plan');
+      setCemberGrubu('cekirdek_aile');
+      setSadeceEs(Boolean(onayliEs));
       setTitle('');
       setNotMetni('');
+      setMikrofonIpucu(false);
+      setSeciliTarihCipi('tarih_yok');
       setTarihMetni('');
       setSeciliUyeIdleri([]);
       setKaydediliyor(false);
@@ -109,19 +144,42 @@ export function CreateIsolatedCardModal({
     );
   };
 
+  const hizliTarihSec = (secenek: HizliTarihSecenegi) => {
+    setSeciliTarihCipi(secenek);
+    Haptics.selectionAsync().catch(() => {});
+    if (secenek === 'tarih_yok') {
+      setTarihMetni('');
+    } else if (secenek === 'bugun') {
+      setTarihMetni('Bugün');
+    } else if (secenek === 'yarin') {
+      setTarihMetni('Yarın');
+    } else if (secenek === 'hafta_sonu') {
+      setTarihMetni('Hafta Sonu');
+    } else if (secenek === 'ozel') {
+      setTimeout(() => tarihInputRef.current?.focus(), 60);
+    }
+  };
+
+  const mikrofonKisayolDokun = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    setMikrofonIpucu(true);
+    notInputRef.current?.focus();
+    setTimeout(() => setMikrofonIpucu(false), 3000);
+  };
+
   const seciliAliciAdlari = useMemo(() => {
-    if (template === 'spouse_only') {
+    if (gecerliSablon === 'spouse_only') {
       return onayliEs ? [onayliEs.otherFullName] : [];
     }
     return acceptedConnections
       .filter((c) => seciliUyeIdleri.includes(c.otherAuthUserId))
       .map((c) => c.otherFullName);
-  }, [template, onayliEs, acceptedConnections, seciliUyeIdleri]);
+  }, [gecerliSablon, onayliEs, acceptedConnections, seciliUyeIdleri]);
 
   const gonderilebilirMi =
     title.trim().length > 0 &&
     !kaydediliyor &&
-    (template === 'spouse_only'
+    (gecerliSablon === 'spouse_only'
       ? Boolean(onayliEs)
       : seciliUyeIdleri.length > 0);
 
@@ -136,10 +194,11 @@ export function CreateIsolatedCardModal({
       if (tarihMetni.trim()) content.tarih = tarihMetni.trim();
 
       await createIsolatedCard({
-        template,
+        template: gecerliSablon,
         title: title.trim(),
         content,
-        targetMemberIds: template === 'spouse_only' ? [] : seciliUyeIdleri,
+        targetMemberIds:
+          gecerliSablon === 'spouse_only' ? [] : seciliUyeIdleri,
       });
 
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -165,7 +224,7 @@ export function CreateIsolatedCardModal({
         <View style={{ flex: 1 }}>
           <Text style={styles.modalBaslik}>Yeni İzole Kart</Text>
           <Text style={[styles.panelEtiket, { marginTop: 2 }]}>
-            Yalnızca seçili kişilerle paylaşılan özel kart
+            Yalnızca seçili çemberle paylaşılan özel kart
           </Text>
         </View>
         <TouchableOpacity style={styles.modalKapatButon} onPress={onClose}>
@@ -174,41 +233,123 @@ export function CreateIsolatedCardModal({
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false}>
-        <Text style={styles.alanEtiketi}>1. Paylaşım Şablonu</Text>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          overScrollMode="never"
-          contentContainerStyle={{ gap: 8, paddingBottom: 8 }}
-        >
-          {SABLON_SECENEKLERI.map((secenek) => {
-            const aktif = template === secenek.deger;
+        <Text style={styles.alanEtiketi}>1. Paylaşım Çemberi</Text>
+        <View style={{ gap: 8, marginBottom: 10 }}>
+          {CEMBER_SECENEKLERI.map((secenek) => {
+            const aktif = cemberGrubu === secenek.deger;
             return (
               <TouchableOpacity
                 key={secenek.deger}
-                style={[styles.filtreHap, aktif && styles.aktifFiltreHap]}
+                activeOpacity={0.85}
                 onPress={() => {
-                  setTemplate(secenek.deger);
+                  setCemberGrubu(secenek.deger);
                   setHataMesaji('');
                 }}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 10,
+                  paddingHorizontal: 13,
+                  paddingVertical: 10,
+                  borderRadius: 14,
+                  borderWidth: aktif ? 1.5 : 1,
+                  borderColor: aktif ? '#FF385C' : tema.sinir,
+                  backgroundColor: aktif
+                    ? 'rgba(255, 56, 92, 0.08)'
+                    : tema.ikincilYuzey,
+                }}
               >
-                <Ionicons
-                  name={secenek.ikon}
-                  size={14}
-                  color={aktif ? tema.monokromButonYazi : '#FF385C'}
-                />
-                <Text
-                  style={[styles.filtreYazi, aktif && styles.aktifFiltreYazi]}
+                <View
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 16,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: tema.kart,
+                  }}
                 >
-                  {secenek.etiket}
-                </Text>
+                  <Ionicons
+                    name={secenek.ikon}
+                    size={17}
+                    color={aktif ? '#FF385C' : tema.solukMetin}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{
+                      fontSize: 13.5,
+                      fontWeight: '700',
+                      color: tema.metin,
+                    }}
+                  >
+                    {secenek.etiket}
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 11.5,
+                      color: tema.ikincilMetin,
+                      marginTop: 1,
+                    }}
+                  >
+                    {secenek.aciklama}
+                  </Text>
+                </View>
+                <Ionicons
+                  name={aktif ? 'radio-button-on' : 'radio-button-off'}
+                  size={20}
+                  color={aktif ? '#FF385C' : tema.solukMetin}
+                />
               </TouchableOpacity>
             );
           })}
-        </ScrollView>
+        </View>
 
-        {/* Şablona Göre Hedef Kişi / Kilit Bandı */}
-        {template === 'spouse_only' ? (
+        {cemberGrubu === 'cekirdek_aile' ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingHorizontal: 13,
+              paddingVertical: 10,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: sadeceEs ? '#FF385C' : tema.sinir,
+              backgroundColor: tema.ikincilYuzey,
+              marginBottom: 12,
+              gap: 10,
+            }}
+          >
+            <View style={{ flex: 1 }}>
+              <Text
+                style={{
+                  fontSize: 13,
+                  fontWeight: '700',
+                  color: tema.metin,
+                }}
+              >
+                Sadece Eş (İkimiz Arasında)
+              </Text>
+              <Text style={{ fontSize: 11, color: tema.ikincilMetin, marginTop: 1 }}>
+                {sadeceEs
+                  ? 'Açıksa yalnızca onaylı eş görür'
+                  : 'Kapalıysa seçili tüm çekirdek aile görür'}
+              </Text>
+            </View>
+            <Switch
+              value={sadeceEs}
+              onValueChange={(val) => {
+                setSadeceEs(val);
+                Haptics.selectionAsync().catch(() => {});
+              }}
+              trackColor={{ false: tema.sinir, true: '#FF385C' }}
+              thumbColor="#FFFFFF"
+            />
+          </View>
+        ) : null}
+
+        {gecerliSablon === 'spouse_only' ? (
           <View
             style={{
               flexDirection: 'row',
@@ -246,37 +387,6 @@ export function CreateIsolatedCardModal({
           </View>
         ) : (
           <View style={{ marginBottom: 14, gap: 8 }}>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'flex-start',
-                gap: 8,
-                paddingHorizontal: 12,
-                paddingVertical: 10,
-                borderRadius: 12,
-                borderWidth: 1,
-                borderColor: tema.sinir,
-                backgroundColor: tema.ikincilYuzey,
-              }}
-            >
-              <Ionicons
-                name="shield-checkmark-outline"
-                size={16}
-                color={tema.vurgu}
-                style={{ marginTop: 1 }}
-              />
-              <Text
-                style={{
-                  flex: 1,
-                  fontSize: 12,
-                  lineHeight: 17,
-                  color: tema.ikincilMetin,
-                }}
-              >
-                {PRIVATE_CARD_TEMPLATE_META[template].description}
-              </Text>
-            </View>
-
             <Text style={[styles.alanEtiketi, { marginBottom: 2 }]}>
               2. Görecek Kişileri Seç
             </Text>
@@ -423,8 +533,48 @@ export function CreateIsolatedCardModal({
           placeholderTextColor={tema.placeholder}
         />
 
-        <Text style={styles.alanEtiketi}>Kısa Not (İsteğe Bağlı)</Text>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <Text style={styles.alanEtiketi}>Kısa Not (İsteğe Bağlı)</Text>
+          <TouchableOpacity
+            onPress={mikrofonKisayolDokun}
+            activeOpacity={0.8}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 4,
+              paddingHorizontal: 9,
+              paddingVertical: 4,
+              borderRadius: 999,
+              borderWidth: 1,
+              borderColor: tema.sinir,
+              backgroundColor: tema.ikincilYuzey,
+            }}
+          >
+            <Ionicons name="mic-outline" size={14} color="#FF385C" />
+            <Text style={{ fontSize: 11, fontWeight: '600', color: tema.metin }}>
+              Dikte
+            </Text>
+          </TouchableOpacity>
+        </View>
+        {mikrofonIpucu ? (
+          <Text
+            style={{
+              fontSize: 11,
+              color: tema.ikincilMetin,
+              marginBottom: 6,
+            }}
+          >
+            Klavyedeki mikrofon simgesine dokunarak sesli not yazdırabilirsin.
+          </Text>
+        ) : null}
         <TextInput
+          ref={notInputRef}
           style={[styles.girdi, { minHeight: 72, textAlignVertical: 'top' }]}
           value={notMetni}
           onChangeText={setNotMetni}
@@ -434,10 +584,37 @@ export function CreateIsolatedCardModal({
         />
 
         <Text style={styles.alanEtiketi}>Tarih / Saat (İsteğe Bağlı)</Text>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          overScrollMode="never"
+          contentContainerStyle={{ gap: 7, paddingBottom: 8 }}
+        >
+          {HIZLI_TARIH_CIPLERI.map((cip) => {
+            const aktif = seciliTarihCipi === cip.deger;
+            return (
+              <TouchableOpacity
+                key={cip.deger}
+                style={[styles.filtreHap, aktif && styles.aktifFiltreHap]}
+                onPress={() => hizliTarihSec(cip.deger)}
+              >
+                <Text
+                  style={[styles.filtreYazi, aktif && styles.aktifFiltreYazi]}
+                >
+                  {cip.etiket}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
         <TextInput
+          ref={tarihInputRef}
           style={styles.girdi}
           value={tarihMetni}
-          onChangeText={setTarihMetni}
+          onChangeText={(metin) => {
+            setTarihMetni(metin);
+            setSeciliTarihCipi(metin.trim() ? 'ozel' : 'tarih_yok');
+          }}
           placeholder="Örn: Cumartesi 14:00"
           placeholderTextColor={tema.placeholder}
         />

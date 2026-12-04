@@ -371,3 +371,28 @@ export const sessizSaatteMi = (
   }
   return simdiDk >= baslangicDk || simdiDk < bitisDk;
 };
+
+export const gercekAdSoyadDogrula = (
+  deger: string
+): { gecerli: boolean; temiz: string; hata?: string } => {
+  const temiz = deger.trim().replace(/\s+/g, ' ');
+  if (!temiz) {
+    return { gecerli: false, temiz, hata: 'Lütfen adınızı ve soyadınızı yazın.' };
+  }
+  if (/[0-9_]/.test(temiz) || !/^[a-zA-ZçğıöşüÇĞİÖŞÜ\s]+$/.test(temiz)) {
+    return {
+      gecerli: false,
+      temiz,
+      hata: 'Ad Soyad alanında rakam, alt tire (_) veya özel karakter kullanılamaz.',
+    };
+  }
+  const kelimeler = temiz.split(' ').filter((k) => k.length >= 2);
+  if (kelimeler.length < 2) {
+    return {
+      gecerli: false,
+      temiz,
+      hata: 'Lütfen en az iki kelimeden oluşan gerçek Ad Soyad girin.',
+    };
+  }
+  return { gecerli: true, temiz };
+};
