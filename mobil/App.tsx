@@ -1469,7 +1469,7 @@ function UygulamaKok() {
                     size={18}
                     color={tema.metin}
                   />
-                  {bireyselBaglantilar.incomingPending.length > 0 ? (
+                  {(bireyselBaglantilar?.incomingPending?.length ?? 0) > 0 ? (
                     <View
                       style={{
                         position: 'absolute',
@@ -1649,8 +1649,8 @@ function UygulamaKok() {
                 onCemberAc={() => setCemberModalAcik(true)}
                 aktifAuthUserId={kullanici.auth_user_id}
                 onayliEsAdi={
-                  bireyselBaglantilar.accepted.find(
-                    (c) => c.connection?.relation_type === 'spouse'
+                  bireyselBaglantilar?.accepted?.find(
+                    (c) => c?.connection?.relation_type === 'spouse'
                   )?.otherFullName ?? null
                 }
                 aramaAcik={akisAramaAcik}

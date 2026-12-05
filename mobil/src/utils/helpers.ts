@@ -983,30 +983,39 @@ export const DINAMIK_OZEL_ALAN_ETIKETLERI: Record<string, string> = {
 };
 
 export function izoleTarihBicimle(tarih?: string | null): string {
-  const temiz = (tarih ?? '').trim();
-  if (!temiz) return '';
-  const eslesme = temiz.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|[T\s])/);
-  if (!eslesme) return temiz;
+  try {
+    if (typeof tarih !== 'string') return '';
+    const temiz = tarih.trim();
+    if (!temiz) return '';
+    const eslesme = temiz.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|[T\s])/);
+    if (!eslesme) return temiz;
 
-  const yil = Number(eslesme[1]);
-  const ay = Number(eslesme[2]);
-  const gun = Number(eslesme[3]);
-  if (!yil || !ay || !gun) return temiz;
+    const yil = Number(eslesme[1]);
+    const ay = Number(eslesme[2]);
+    const gun = Number(eslesme[3]);
+    if (!yil || !ay || !gun) return temiz;
 
-  const hedef = new Date(yil, ay - 1, gun);
-  if (Number.isNaN(hedef.getTime())) return temiz;
+    const hedef = new Date(yil, ay - 1, gun);
+    if (Number.isNaN(hedef.getTime())) return temiz;
 
-  const simdi = new Date();
-  const bugun = new Date(simdi.getFullYear(), simdi.getMonth(), simdi.getDate());
-  const farkGun = Math.round(
-    (hedef.getTime() - bugun.getTime()) / (1000 * 60 * 60 * 24)
-  );
-  if (farkGun === 0) return 'Bugün';
-  if (farkGun === 1) return 'Yarın';
+    const simdi = new Date();
+    const bugun = new Date(
+      simdi.getFullYear(),
+      simdi.getMonth(),
+      simdi.getDate()
+    );
+    const farkGun = Math.round(
+      (hedef.getTime() - bugun.getTime()) / (1000 * 60 * 60 * 24)
+    );
+    if (farkGun === 0) return 'Bugün';
+    if (farkGun === 1) return 'Yarın';
 
-  return hedef.toLocaleDateString('tr-TR', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
+    return hedef.toLocaleDateString('tr-TR', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+  } catch {
+    return typeof tarih === 'string' ? tarih.trim() : '';
+  }
 }

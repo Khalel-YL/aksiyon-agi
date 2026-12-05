@@ -426,6 +426,39 @@ export function KartlarSekmesi({
     );
   };
 
+  const birlesikAkisOgeleri = useMemo(() => {
+    type Oge =
+      | { tur: 'normal'; tarihMs: number; acil: boolean; kart: KartKaydi }
+      | {
+          tur: 'izole';
+          tarihMs: number;
+          acil: boolean;
+          izole: PrivateCardWithMembers;
+        };
+    const liste: Oge[] = [
+      ...gorunenKartlar.map((kart) => ({
+        tur: 'normal' as const,
+        tarihMs:
+          (kart?.olusturulma_tarihi
+            ? new Date(kart.olusturulma_tarihi).getTime()
+            : 0) || 0,
+        acil: akisSegmenti === 'aktif' && Boolean(kart?.acil_mi),
+        kart,
+      })),
+      ...segmentIzoleKartlari.map((izole) => ({
+        tur: 'izole' as const,
+        tarihMs:
+          (izole?.created_at ? new Date(izole.created_at).getTime() : 0) || 0,
+        acil: false,
+        izole,
+      })),
+    ];
+    return liste.sort((a, b) => {
+      if (a.acil !== b.acil) return (b.acil ? 1 : 0) - (a.acil ? 1 : 0);
+      return b.tarihMs - a.tarihMs;
+    });
+  }, [gorunenKartlar, segmentIzoleKartlari, akisSegmenti]);
+
   if (paneller.length === 0) {
     const kurumsalMi = gorunumModu === 'kurumsal';
     return (
@@ -474,35 +507,6 @@ export function KartlarSekmesi({
       </>
     );
   }
-
-  const birlesikAkisOgeleri = useMemo(() => {
-    type Oge =
-      | { tur: 'normal'; tarihMs: number; acil: boolean; kart: KartKaydi }
-      | {
-          tur: 'izole';
-          tarihMs: number;
-          acil: boolean;
-          izole: PrivateCardWithMembers;
-        };
-    const liste: Oge[] = [
-      ...gorunenKartlar.map((kart) => ({
-        tur: 'normal' as const,
-        tarihMs: new Date(kart.olusturulma_tarihi).getTime() || 0,
-        acil: akisSegmenti === 'aktif' && Boolean(kart.acil_mi),
-        kart,
-      })),
-      ...segmentIzoleKartlari.map((izole) => ({
-        tur: 'izole' as const,
-        tarihMs: new Date(izole.created_at).getTime() || 0,
-        acil: false,
-        izole,
-      })),
-    ];
-    return liste.sort((a, b) => {
-      if (a.acil !== b.acil) return (b.acil ? 1 : 0) - (a.acil ? 1 : 0);
-      return b.tarihMs - a.tarihMs;
-    });
-  }, [gorunenKartlar, segmentIzoleKartlari, akisSegmenti]);
 
   return (
     <>

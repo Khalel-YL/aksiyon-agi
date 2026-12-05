@@ -1,22 +1,18 @@
 # Son Değişiklik Kaydı
 
 ## Tarih ve Özet
-- **Tarih:** 2026-12-05 (Paket 7F)
-- `App.tsx` üst barına Akış için açılır/kapanır Arama ikonu ve bireysel mod için Çember & Gizlilik ikonu (bekleyen davet noktalı) taşındı; üst bar ayırıcı çizgisi, liste üst/alt boşlukları (`paddingBottom: 160`) ve yatay çip sağ boşluğu (`paddingRight: 28`) güncellendi.
-- `KartlarSekmesi.tsx` içinde `İzole Kartlarım` ayrı bölümü kaldırılarak normal ve izole kartlar aynı sakin kart yüzeyinde, ince sol pembe şeritli (`#FF4D8D`) tek birleşik kronolojik akışta birleştirildi; kendi oluşturulan izole kartlarda paylaşım hedefi ve `izoleTarihBicimle` ile okunaklı Türkçe tarih gösterildi.
-- `KurumsalOzetSekmesi.tsx` içinde `Gelir / Gider Kaydet` butonu dönem filtrelerinden ayrı tam genişlikli vurgu butonuna alındı, `Gerçekleşen:` / `Önümüzdeki Dönem:` etiketleri ayrıştırıldı ve `0 ₺` değerlerindeki gereksiz `+`/`-` işaretleri kaldırıldı.
-- `YeniKartModali.tsx` bireysel alt madde placeholder'ı `"Örn: Süt, ekmek, meyve..."` olarak kısaltıldı ve `styles.ts` kart iç dolgusu sıkılaştırıldı.
+- **Tarih:** 2026-12-05 (Paket 7F-Fix)
+- **Kök Neden & Çözüm:** `mobil/src/components/KartlarSekmesi.tsx` içinde `birlesikAkisOgeleri` `useMemo` hook'unun `if (paneller.length === 0) return ...` erken dönüşünden sonra (satır 478) çağrılması React Hook sırası ihlaline ("Rendered more hooks than during the previous render") ve ErrorBoundary çöküşüne yol açıyordu; `useMemo` erken dönüşün üstüne taşındı.
+- `mobil/src/utils/helpers.ts` (`izoleTarihBicimle`), `mobil/src/components/KartlarSekmesi.tsx` (`birlesikAkisOgeleri`) ve `mobil/App.tsx` (üst bar `bireyselBaglantilar` erişimleri) içine tam null/undefined ve `try/catch` korumaları eklendi.
+- `mobil/src/components/HataSiniri.tsx` içine `getDerivedStateFromError(error)` ile `hataMesaji` yakalama ve "Yeniden Dene" butonunun altında silik teknik teşhis özeti satırı eklendi.
 
 ## Doğrulama
-- `cd mobil; npx tsc --noEmit`: **0 hata** ile geçti (komut çıkış kodu: 0).
+- `cd mobil; npx tsc --noEmit`: **0 hata** ile geçti (çıkış kodu: 0).
+- `cd mobil; npx expo export --platform android --no-bytecode`: **1176 modül** hatasız bundle edildi (çıkış kodu: 0).
 
-## Değişen Dosalar
-- `mobil/App.tsx`
-- `mobil/src/styles.ts`
-- `mobil/src/utils/helpers.ts`
+## Değişen Dosyalar
 - `mobil/src/components/KartlarSekmesi.tsx`
-- `mobil/src/components/KisiselOzetSekmesi.tsx`
-- `mobil/src/components/KurumsalOzetSekmesi.tsx`
-- `mobil/src/components/YeniKartModali.tsx`
-- `ortak/PROJE_DURUMU.md`
+- `mobil/src/components/HataSiniri.tsx`
+- `mobil/src/utils/helpers.ts`
+- `mobil/App.tsx`
 - `SON_DEGISIKLIK.md`

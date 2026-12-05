@@ -16,6 +16,7 @@ interface HataSiniriProps {
 interface HataSiniriState {
   hataliMi: boolean;
   denemeSayaci: number;
+  hataMesaji?: string;
 }
 
 /**
@@ -26,10 +27,16 @@ export class HataSiniri extends Component<HataSiniriProps, HataSiniriState> {
   state: HataSiniriState = {
     hataliMi: false,
     denemeSayaci: 0,
+    hataMesaji: undefined,
   };
 
-  static getDerivedStateFromError(): Partial<HataSiniriState> {
-    return { hataliMi: true };
+  static getDerivedStateFromError(error: Error): Partial<HataSiniriState> {
+    const ad = error?.name ? `${error.name}: ` : '';
+    const mesaj = error?.message ?? String(error ?? '');
+    return {
+      hataliMi: true,
+      hataMesaji: `${ad}${mesaj}`.trim().slice(0, 140) || undefined,
+    };
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
@@ -42,6 +49,7 @@ export class HataSiniri extends Component<HataSiniriProps, HataSiniriState> {
     this.setState((onceki) => ({
       hataliMi: false,
       denemeSayaci: onceki.denemeSayaci + 1,
+      hataMesaji: undefined,
     }));
   };
 
@@ -98,6 +106,21 @@ export class HataSiniri extends Component<HataSiniriProps, HataSiniriState> {
               Yeniden Dene
             </Text>
           </TouchableOpacity>
+
+          {this.state.hataMesaji ? (
+            <Text
+              numberOfLines={2}
+              style={{
+                marginTop: 10,
+                fontSize: 11,
+                opacity: 0.55,
+                textAlign: 'center',
+                color: altMetinRenk,
+              }}
+            >
+              {this.state.hataMesaji}
+            </Text>
+          ) : null}
         </View>
       </SafeAreaView>
     );
