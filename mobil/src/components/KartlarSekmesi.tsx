@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   ScrollView,
   Text,
   TextInput,
@@ -63,6 +64,7 @@ interface KartlarSekmesiProps {
   aramaMetni?: string;
   setAramaMetni?: (metin: string) => void;
   onAramaKapat?: () => void;
+  yukleniyor?: boolean;
 }
 
 type AkisSegmenti = 'aktif' | 'tamamlanan';
@@ -112,6 +114,7 @@ export function KartlarSekmesi({
   aramaMetni: disAramaMetni,
   setAramaMetni: disSetAramaMetni,
   onAramaKapat,
+  yukleniyor = false,
 }: KartlarSekmesiProps) {
   const [icAkisSegmenti, setIcAkisSegmenti] = useState<AkisSegmenti>('aktif');
   const akisSegmenti = disAkisSegmenti ?? icAkisSegmenti;
@@ -459,16 +462,20 @@ export function KartlarSekmesi({
     });
   }, [gorunenKartlar, segmentIzoleKartlari, akisSegmenti]);
 
-  if (paneller.length === 0) {
+  if (
+    paneller.length === 0 &&
+    !(gorunumModu === 'bireysel' && izoleKartlar.length > 0)
+  ) {
+    if (yukleniyor) {
+      return (
+        <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+          <ActivityIndicator size="small" color={tema.vurgu} />
+        </View>
+      );
+    }
     const kurumsalMi = gorunumModu === 'kurumsal';
     return (
-      <>
-        {segmentIzoleKartlari.length > 0 ? (
-          <View style={{ gap: 12 }}>
-            {segmentIzoleKartlari.map(izoleKartSatiriOlustur)}
-          </View>
-        ) : null}
-        <View style={styles.bosModKart}>
+      <View style={styles.bosModKart}>
         <View style={styles.bosModIkonDaire}>
           <Ionicons
             name={kurumsalMi ? 'shield-checkmark-outline' : 'people-outline'}
@@ -479,12 +486,12 @@ export function KartlarSekmesi({
         <Text style={styles.bosModBaslik}>
           {kurumsalMi
             ? 'Kurumsal Panelin Henüz Yok'
-            : 'Bireysel Ortak Havuzun Henüz Yok'}
+            : 'Kişisel Alanın Henüz Yok'}
         </Text>
         <Text style={styles.bosModAciklama}>
           {kurumsalMi
             ? 'Üyelerin birbirini görmediği izole yönetim panelini tek dokunuşla kurabilirsin.'
-            : 'Aile veya ekip içi herkesin birbirini görebildiği ortak havuzu hemen açabilirsin.'}
+            : 'Kişisel işlerini ve günlük takiplerini düzenlemek için ilk kişisel alanını hemen açabilirsin.'}
         </Text>
         <View style={styles.bosModButonSatir}>
           <TouchableOpacity style={styles.anaButon} onPress={onYeniPanelAc}>
@@ -494,7 +501,7 @@ export function KartlarSekmesi({
               color={tema.monokromButonYazi}
             />
             <Text style={styles.anaButonYazi}>
-              {kurumsalMi ? 'Kurumsal Panel Kur' : 'Bireysel Panel Kur'}
+              {kurumsalMi ? 'Kurumsal Panel Kur' : 'Kişisel Alan Kur'}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.ikincilButon} onPress={onModSifirla}>
@@ -504,7 +511,6 @@ export function KartlarSekmesi({
           </TouchableOpacity>
         </View>
       </View>
-      </>
     );
   }
 
@@ -840,6 +846,7 @@ export function KartlarSekmesi({
         const kart = oge.kart;
         const tamamlandi = kapananKartMi(kart.durum);
         const teyitBekliyor = kart.durum === 'teyit_bekliyor';
+        const ihtilafliMi = kart.durum === 'ihtilafli';
         const gonderdigimMi =
           kart.gonderen_kullanici_id === kullanici.id &&
           kart.hedef_kullanici_id !== kullanici.id;
@@ -860,11 +867,15 @@ export function KartlarSekmesi({
 
         const durumArkaPlan = tamamlandi
           ? tema.basariYumusak
+          : ihtilafliMi
+          ? 'rgba(239, 68, 68, 0.16)'
           : teyitBekliyor
           ? tema.uyariYumusak
           : tema.ikincilYuzey;
         const durumYaziRenk = tamamlandi
           ? tema.basari
+          : ihtilafliMi
+          ? '#F87171'
           : teyitBekliyor
           ? tema.uyari
           : tema.solukMetin;
@@ -927,7 +938,7 @@ export function KartlarSekmesi({
                       ? 'arrow-up-outline'
                       : gelenMi
                       ? 'arrow-down-outline'
-                      : 'ellipse-outline'
+                      : 'person-outline'
                   }
                   size={12}
                   color={gidenMi || gelenMi ? tema.vurgu : tema.solukMetin}

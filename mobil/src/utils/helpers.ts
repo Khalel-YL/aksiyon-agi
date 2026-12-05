@@ -1019,3 +1019,119 @@ export function izoleTarihBicimle(tarih?: string | null): string {
     return typeof tarih === 'string' ? tarih.trim() : '';
   }
 }
+
+export interface AltMaddeKonfigurasyonu {
+  baslik: string;
+  placeholder: string;
+  olusturmadaOneCikar: boolean;
+}
+
+export function altMaddeKonfigurasyonuGetir(
+  catiArketipi?: ArketipTipi | string | null,
+  altBolum?: string | null,
+  bireyselMi = false
+): AltMaddeKonfigurasyonu {
+  const alt = (altBolum ?? '').trim().toLowerCase();
+
+  if (bireyselMi) {
+    if (alt === 'alisveris_liste') {
+      return {
+        baslik: 'Alışveriş Listesi',
+        placeholder: 'Örn: Süt, ekmek, meyve...',
+        olusturmadaOneCikar: true,
+      };
+    }
+    if (alt === 'yapilacak' || alt === 'rica_istek' || alt === 'gunluk_plan') {
+      return {
+        baslik: 'Yapılacak Adımlar',
+        placeholder: 'Örn: Kargoyu al, faturayı öde...',
+        olusturmadaOneCikar: false,
+      };
+    }
+    if (alt === 'etkinlik_gezi') {
+      return {
+        baslik: 'Hazırlık / Yanına Alınacaklar',
+        placeholder: 'Örn: Kimlik, şarj, bilet...',
+        olusturmadaOneCikar: false,
+      };
+    }
+    if (alt === 'ev_esya_bakimi') {
+      return {
+        baslik: 'Bakım / Malzeme Listesi',
+        placeholder: 'Örn: Filtre değişimi, servis formu...',
+        olusturmadaOneCikar: false,
+      };
+    }
+    if (alt === 'ortak_hesap' || alt === 'ev_grup_payi') {
+      return {
+        baslik: 'Harcama Kalemleri',
+        placeholder: 'Örn: Akşam yemeği, market...',
+        olusturmadaOneCikar: false,
+      };
+    }
+  } else {
+    if (alt === 'talep_istek') {
+      return {
+        baslik: 'Talep / Ekipman Listesi',
+        placeholder: 'Örn: 2 adet baret, 5 m kablo...',
+        olusturmadaOneCikar: true,
+      };
+    }
+    if (alt === 'teslim_kontrol') {
+      return {
+        baslik: 'Teslim & Kontrol Maddeleri',
+        placeholder: 'Örn: İrsaliye imzası, paket kontrolü...',
+        olusturmadaOneCikar: true,
+      };
+    }
+    if (alt === 'gorev_atama' || alt === 'is_plani_program') {
+      return {
+        baslik: 'İş Adımları',
+        placeholder: 'Örn: Evrak hazırlığı, sevkiyat...',
+        olusturmadaOneCikar: false,
+      };
+    }
+    if (alt === 'periyodik_bakim') {
+      return {
+        baslik: 'Bakım Adımları',
+        placeholder: 'Örn: Yağ seviyesi, filtre temizliği...',
+        olusturmadaOneCikar: false,
+      };
+    }
+    if (alt === 'envanter_zimmet') {
+      return {
+        baslik: 'Zimmet Parçaları',
+        placeholder: 'Örn: Laptop, adaptör, taşıma çantası...',
+        olusturmadaOneCikar: false,
+      };
+    }
+    if (alt === 'teklif_hakedis') {
+      return {
+        baslik: 'Teklif / Hakediş Kalemleri',
+        placeholder: 'Örn: İşçilik, malzeme tedariki...',
+        olusturmadaOneCikar: false,
+      };
+    }
+    if (alt === 'randevu_toplanti') {
+      return {
+        baslik: 'Gündem Maddeleri',
+        placeholder: 'Örn: Haftalık satış özeti, bütçe...',
+        olusturmadaOneCikar: false,
+      };
+    }
+  }
+
+  if (!bireyselMi && catiArketipi === 'zaman_kaynak' && alt === '') {
+    return {
+      baslik: 'Gündem Maddeleri',
+      placeholder: 'Örn: Haftalık satış özeti, bütçe...',
+      olusturmadaOneCikar: false,
+    };
+  }
+
+  return {
+    baslik: 'Ek Maddeler',
+    placeholder: 'Örn: Ek kalem veya adım...',
+    olusturmadaOneCikar: false,
+  };
+}

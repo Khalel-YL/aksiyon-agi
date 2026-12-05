@@ -26,6 +26,7 @@ import {
   PrivateCardTemplate,
   PrivateCardWithMembers,
 } from '../types';
+import { altMaddeKonfigurasyonuGetir } from '../utils/helpers';
 import { BottomSheetKapsayici } from './BottomSheetKapsayici';
 
 interface IzoleKartDetayModaliProps {
@@ -362,8 +363,16 @@ export function IzoleKartDetayModali({
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Ionicons name="checkbox-outline" size={15} color={tema.metin} />
               <Text style={{ fontSize: 13, fontWeight: '700', color: tema.metin }}>
-                Kontrol Listesi · {maddeler.filter((m) => m.tamamlandi).length}/
-                {maddeler.length}
+                {
+                  altMaddeKonfigurasyonuGetir(
+                    typeof kart.content?.tur === 'string'
+                      ? kart.content.tur
+                      : null,
+                    null,
+                    true
+                  ).baslik
+                }{' '}
+                · {maddeler.filter((m) => m.tamamlandi).length}/{maddeler.length}
               </Text>
             </View>
             {maddeler.map((madde, idx) => {
@@ -404,9 +413,7 @@ export function IzoleKartDetayModali({
                     >
                       <Ionicons
                         name={
-                          madde.tamamlandi
-                            ? 'checkmark-circle'
-                            : 'ellipse-outline'
+                          madde.tamamlandi ? 'checkbox' : 'square-outline'
                         }
                         size={20}
                         color={
@@ -440,15 +447,38 @@ export function IzoleKartDetayModali({
                             setMazeretGirdisi(madde.mazeret_notu ?? '');
                           }
                         }}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 4,
+                          paddingHorizontal: 8,
+                          paddingVertical: 4,
+                          borderRadius: 999,
+                          borderWidth: 1,
+                          borderColor: madde.mazeret_notu
+                            ? tema.vurgu
+                            : tema.sinir,
+                          backgroundColor: tema.ikincilYuzey,
+                        }}
                       >
                         <Ionicons
-                          name="chatbubble-ellipses-outline"
-                          size={17}
+                          name="create-outline"
+                          size={13}
                           color={
                             madde.mazeret_notu ? tema.vurgu : tema.solukMetin
                           }
                         />
+                        <Text
+                          style={{
+                            fontSize: 11,
+                            fontWeight: '600',
+                            color: madde.mazeret_notu
+                              ? tema.vurgu
+                              : tema.solukMetin,
+                          }}
+                        >
+                          Not
+                        </Text>
                       </TouchableOpacity>
                     ) : null}
                   </View>

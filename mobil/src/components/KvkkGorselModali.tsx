@@ -7,14 +7,17 @@ import {
   LayoutChangeEvent,
   Modal,
   PanResponder,
+  Platform,
   SafeAreaView,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Switch,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import Svg, { Defs, Pattern, Rect } from 'react-native-svg';
 import { Tema } from '../theme';
 import { HazirKartEki, KartEkTipi, SansurKutusu, SansurStili } from '../types';
 import { HazirlananGorsel, kaliciSansurUygula } from '../utils/kvkkGorsel';
@@ -175,7 +178,18 @@ export function KvkkGorselModali({
 
   return (
     <Modal visible={acikMi} animationType="slide" onRequestClose={onKapat}>
-      <SafeAreaView style={[stiller.kapsayici, { backgroundColor: tema.zemin }]}>
+      <SafeAreaView
+        style={[
+          stiller.kapsayici,
+          {
+            backgroundColor: tema.zemin,
+            paddingTop:
+              Platform.OS === 'android'
+                ? Math.max(16, (StatusBar.currentHeight ?? 24) + 8)
+                : 0,
+          },
+        ]}
+      >
         {/* Üst Başlık ve KVKK Bilgi Bandı */}
         <View style={[stiller.ustBar, { borderBottomColor: tema.sinir }]}>
           <TouchableOpacity onPress={onKapat} style={stiller.kapatBtn}>
@@ -231,15 +245,43 @@ export function KvkkGorselModali({
                     top: `${kutu.y * 100}%`,
                     width: `${kutu.width * 100}%`,
                     height: `${kutu.height * 100}%`,
-                    backgroundColor:
-                      stil === 'siyah' ? '#111111' : 'rgba(28, 32, 40, 0.78)',
+                    backgroundColor: stil === 'siyah' ? '#09090B' : '#18181B',
                     borderColor:
                       stil === 'siyah'
-                        ? 'rgba(255,255,255,0.28)'
+                        ? 'rgba(255,255,255,0.32)'
                         : 'rgba(255,255,255,0.55)',
+                    overflow: 'hidden',
                   },
                 ]}
               >
+                {stil === 'mozaik' ? (
+                  <Svg
+                    width="100%"
+                    height="100%"
+                    style={StyleSheet.absoluteFill}
+                  >
+                    <Defs>
+                      <Pattern
+                        id={`mozaikDama-${indeks}`}
+                        width="16"
+                        height="16"
+                        patternUnits="userSpaceOnUse"
+                      >
+                        <Rect x="0" y="0" width="8" height="8" fill="#27272A" />
+                        <Rect x="8" y="0" width="8" height="8" fill="#3F3F46" />
+                        <Rect x="0" y="8" width="8" height="8" fill="#3F3F46" />
+                        <Rect x="8" y="8" width="8" height="8" fill="#18181B" />
+                      </Pattern>
+                    </Defs>
+                    <Rect
+                      x="0"
+                      y="0"
+                      width="100%"
+                      height="100%"
+                      fill={`url(#mozaikDama-${indeks})`}
+                    />
+                  </Svg>
+                ) : null}
                 {stil === 'mozaik' && kutu.width > 0.06 && kutu.height > 0.04 ? (
                   <Text style={stiller.mozaikEtiket}>MOZAİK</Text>
                 ) : null}

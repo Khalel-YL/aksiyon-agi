@@ -45,6 +45,7 @@ import {
 import {
   MOD_ALT_TUR_MATRISI,
   agBaglantisiHatasiMi,
+  altMaddeKonfigurasyonuGetir,
   altTurDinamikFormAlanlari,
   birimEtiketiTemizle,
   ibanBicimle,
@@ -297,6 +298,11 @@ export function YeniKartModali({
     MOD_ALT_TUR_MATRISI[gorunumModu][standartArketip] ?? [];
   const seciliAltBolumObj =
     altBolumListesi.find((a) => a.kod === seciliAltTur) ?? altBolumListesi[0];
+  const altMaddeKonfig = altMaddeKonfigurasyonuGetir(
+    standartArketip,
+    seciliAltBolumObj?.kod ?? seciliAltTur,
+    bireyselMi
+  );
   const dinamikAlanlar = altTurDinamikFormAlanlari(
     gorunumModu,
     standartArketip,
@@ -928,7 +934,11 @@ export function YeniKartModali({
                 onPress={() => arketipSec(arkKod)}
               >
                 <Ionicons
-                  name={arkBilgi?.ikon ?? 'layers-outline'}
+                  name={
+                    bireyselMi && arkKod === 'varlik_dongu'
+                      ? 'notifications-outline'
+                      : arkBilgi?.ikon ?? 'layers-outline'
+                  }
                   size={15}
                   color={
                     aktifMi
@@ -1451,21 +1461,17 @@ export function YeniKartModali({
               </View>
             </View>
 
-            {seciliAltBolumObj?.listeUstte ? (
+            {altMaddeKonfig.olusturmadaOneCikar ? (
               <View style={{ gap: 8 }}>
                 <Text style={[styles.alanEtiketi, { marginBottom: 0 }]}>
-                  Alt Maddeler / Liste (İsteğe Bağlı)
+                  {altMaddeKonfig.baslik} (İsteğe Bağlı)
                 </Text>
                 <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
                   <TextInput
                     style={[styles.girdi, { flex: 1, marginBottom: 0, paddingVertical: 8 }]}
                     value={altMaddeGirdisi}
                     onChangeText={setAltMaddeGirdisi}
-                    placeholder={
-                      bireyselMi
-                        ? 'Örn: Süt, ekmek, meyve...'
-                        : 'Örn: Evrak kontrolü, sevkiyat onayı...'
-                    }
+                    placeholder={altMaddeKonfig.placeholder}
                     placeholderTextColor={tema.placeholder}
                     maxLength={140}
                     returnKeyType="done"
@@ -1961,21 +1967,17 @@ export function YeniKartModali({
             ) : null}
 
             {/* Alt Maddeler / Liste (İsteğe Bağlı) */}
-            {!seciliAltBolumObj?.listeUstte ? (
+            {!altMaddeKonfig.olusturmadaOneCikar ? (
               <View style={{ gap: 8 }}>
                 <Text style={[styles.alanEtiketi, { marginBottom: 0 }]}>
-                  Alt Maddeler / Liste (İsteğe Bağlı)
+                  {altMaddeKonfig.baslik} (İsteğe Bağlı)
                 </Text>
                 <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
                   <TextInput
                     style={[styles.girdi, { flex: 1, marginBottom: 0, paddingVertical: 8 }]}
                     value={altMaddeGirdisi}
                     onChangeText={setAltMaddeGirdisi}
-                    placeholder={
-                      bireyselMi
-                        ? 'Örn: Süt, ekmek, meyve...'
-                        : 'Örn: Evrak kontrolü, sevkiyat onayı...'
-                    }
+                    placeholder={altMaddeKonfig.placeholder}
                     placeholderTextColor={tema.placeholder}
                     maxLength={140}
                   returnKeyType="done"

@@ -1660,6 +1660,7 @@ function UygulamaKok() {
                   setAkisAramaAcik(false);
                   setAkisAramaMetni('');
                 }}
+                yukleniyor={yukleniyor}
               />
             )}
 

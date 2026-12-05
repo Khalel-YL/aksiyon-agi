@@ -12,6 +12,19 @@ interface GecmisSekmesiProps {
   styles: UygulamaStilleri;
 }
 
+function aciklamaMetniTemizle(
+  notMetni?: string | null,
+  aksiyonEtiketi?: string
+): string {
+  const ham = (notMetni ?? '').trim();
+  if (!ham) return aksiyonEtiketi ?? '';
+  const temiz = ham.replace(
+    /^(?:Kart oluşturuldu|Kart tamamlandı|İzole kart oluşturuldu|İzole kart tamamlandı|Başlangıç kartı oluşturuldu)\s*:\s*/i,
+    ''
+  );
+  return temiz.trim() || ham;
+}
+
 export function GecmisSekmesi({
   hareketler,
   tema,
@@ -70,7 +83,7 @@ export function GecmisSekmesi({
             </View>
 
             <Text style={styles.kartBaslik}>
-              {h.aciklama_notu || h.aksiyon_etiketi}
+              {aciklamaMetniTemizle(h.aciklama_notu, h.aksiyon_etiketi)}
             </Text>
 
             {h.karsi_onay_durumu && h.karsi_onay_durumu !== 'gerekmiyor' ? (

@@ -60,6 +60,7 @@ import {
 } from '../types';
 import {
   DINAMIK_OZEL_ALAN_ETIKETLERI,
+  altMaddeKonfigurasyonuGetir,
   ibanBicimle,
   ibanTemizle,
   kalipBilgisi,
@@ -433,9 +434,15 @@ export function KartDetayModali({
     }
   };
 
-  const odemeBilgisiVarMi =
+  const gercekMaliKartMi =
     finansAktifMi &&
-    (kart.kalip === 'tahsilat_odeme' || kart.arketip === 'transfer_deger') &&
+    (kart.arketip === 'transfer_deger' ||
+      (kart.tutar !== null &&
+        kart.tutar !== undefined &&
+        Number(kart.tutar) > 0) ||
+      (!kart.arketip && kart.kalip === 'tahsilat_odeme'));
+  const odemeBilgisiVarMi =
+    gercekMaliKartMi &&
     Boolean(
       kart.iban?.trim() ||
         kart.alici_adi?.trim() ||
@@ -443,9 +450,7 @@ export function KartDetayModali({
         kart.odeme_aciklamasi?.trim()
     );
   const vadeBilgisi =
-    finansAktifMi &&
-    (kart.kalip === 'tahsilat_odeme' || kart.arketip === 'transfer_deger') &&
-    kart.vade_tarihi
+    gercekMaliKartMi && kart.vade_tarihi
       ? vadeDurumuHesapla(kart.vade_tarihi)
       : null;
 
@@ -663,9 +668,91 @@ export function KartDetayModali({
       ]
     );
   };
-  const kalipRenk = tema.koyuMu ? gorsel.renkKoyu : gorsel.renkAcik;
+  const kalipRenk = gercekMaliKartMi
+    ? tema.koyuMu
+      ? KALIP_GORSELLERI.tahsilat_odeme.renkKoyu
+      : KALIP_GORSELLERI.tahsilat_odeme.renkAcik
+    : kart.arketip === 'zaman_kaynak'
+    ? tema.koyuMu
+      ? '#60A5FA'
+      : '#2563EB'
+    : kart.arketip === 'varlik_dongu'
+    ? tema.koyuMu
+      ? '#FBBF24'
+      : '#D97706'
+    : tema.koyuMu
+    ? gorsel.renkKoyu
+    : gorsel.renkAcik;
+  const ustRozetIkon: keyof typeof Ionicons.glyphMap = gercekMaliKartMi
+    ? 'wallet-outline'
+    : kart.arketip === 'zaman_kaynak'
+    ? 'calendar-outline'
+    : kart.arketip === 'varlik_dongu'
+    ? bireyselKartMi
+      ? 'notifications-outline'
+      : 'construct-outline'
+    : kart.arketip === 'surec_gorev'
+    ? 'checkmark-done-outline'
+    : gorsel.ikon;
+  const ustRozetMetni = gercekMaliKartMi
+    ? bireyselKartMi
+      ? 'Hesap / Paylaşım'
+      : 'Tahsilat / Ödeme'
+    : kart.arketip === 'zaman_kaynak'
+    ? bireyselKartMi
+      ? 'Buluşma / Plan'
+      : 'Randevu / Plan'
+    : kart.arketip === 'varlik_dongu'
+    ? bireyselKartMi
+      ? 'Hatırlatma'
+      : 'Bakım / Takip'
+    : kart.arketip === 'surec_gorev'
+    ? bireyselKartMi
+      ? 'Görev'
+      : 'İş / Görev'
+    : bilgi.etiket;
+
+  const insanDiliArketipEtiketi =
+    kart.arketip === 'transfer_deger'
+      ? bireyselKartMi
+        ? 'Hesap / Paylaşım'
+        : 'Tahsilat / Ödeme'
+      : kart.arketip === 'zaman_kaynak'
+      ? bireyselKartMi
+        ? 'Buluşma / Plan'
+        : 'Randevu / Plan'
+      : kart.arketip === 'varlik_dongu'
+      ? bireyselKartMi
+        ? 'Hatırlatma'
+        : 'Bakım / Takip'
+      : kart.arketip === 'surec_gorev'
+      ? bireyselKartMi
+        ? 'Görev'
+        : 'İş / Görev'
+      : kart.arketip
+      ? (bireyselKartMi
+          ? BIREYSEL_ARKETIP_ETIKETLERI[kart.arketip]
+          : ARKETIP_ETIKETLERI[kart.arketip]) ?? kart.arketip
+      : null;
+
+  const insanDiliKapanisEtiketi =
+    kart.kapanis === 'tekil'
+      ? 'Tekil'
+      : kart.kapanis === 'ikili_mutabakat'
+      ? bireyselKartMi
+        ? 'Ortak Katılım'
+        : 'Karşı Onaylı'
+      : kart.kapanis === 'pasif_onay'
+      ? 'Süreli Onay'
+      : kart.kapanis === 'cogunluk_onayi'
+      ? 'Çoğunluk Oyu'
+      : kart.kapanis
+      ? KAPANIS_ETIKETLERI[kart.kapanis] ?? kart.kapanis
+      : null;
+
   const tamamlandi = kart.durum === 'tamamlandi';
   const teyitBekliyor = kart.durum === 'teyit_bekliyor';
+  const ihtilafliMi = kart.durum === 'ihtilafli';
   const karsiOnayKilidi = karsiTarafOnayiBekleniyorMu(
     kart,
     kullanici.id,
@@ -675,11 +762,15 @@ export function KartDetayModali({
 
   const durumArkaPlan = tamamlandi
     ? tema.basariYumusak
+    : ihtilafliMi
+    ? 'rgba(239, 68, 68, 0.16)'
     : teyitBekliyor
     ? tema.uyariYumusak
     : tema.ikincilYuzey;
   const durumYaziRenk = tamamlandi
     ? tema.basari
+    : ihtilafliMi
+    ? '#F87171'
     : teyitBekliyor
     ? tema.uyari
     : tema.solukMetin;
@@ -695,14 +786,9 @@ export function KartDetayModali({
       >
       <View style={styles.modalUst}>
         <View style={styles.kategoriSatir}>
-          <Ionicons name={gorsel.ikon} size={17} color={kalipRenk} />
+          <Ionicons name={ustRozetIkon} size={17} color={kalipRenk} />
           <Text style={[styles.kalipRozet, { color: kalipRenk }]}>
-            {bireyselKartMi &&
-            (kart.kalip === 'onay_mutabakat' || kart.kalip === 'karar_katilim')
-              ? kart.ozel_alanlar?.alt_tur === 'karar'
-                ? 'Karar & Plan'
-                : 'Ortak Plan'
-              : bilgi.etiket}
+            {ustRozetMetni}
           </Text>
           <View style={[styles.durumRozet, { backgroundColor: durumArkaPlan }]}>
             <Text style={[styles.durumRozetYazi, { color: durumYaziRenk }]}>
@@ -743,7 +829,7 @@ export function KartDetayModali({
           {kart.baslik}
         </Text>
 
-        {kart.arketip || kart.kapanis ? (
+        {insanDiliArketipEtiketi || insanDiliKapanisEtiketi ? (
           <Text
             style={{
               fontSize: 12,
@@ -752,18 +838,7 @@ export function KartDetayModali({
               marginBottom: 8,
             }}
           >
-            {[
-              kart.arketip
-                ? (bireyselKartMi
-                    ? BIREYSEL_ARKETIP_ETIKETLERI[kart.arketip]
-                    : ARKETIP_ETIKETLERI[kart.arketip]) ?? kart.arketip
-                : null,
-              kart.kapanis
-                ? (bireyselKartMi && kart.kapanis === 'ikili_mutabakat'
-                    ? 'Ortak Katılım'
-                    : KAPANIS_ETIKETLERI[kart.kapanis]) ?? kart.kapanis
-                : null,
-            ]
+            {[insanDiliArketipEtiketi, insanDiliKapanisEtiketi]
               .filter(Boolean)
               .join(' · ')}
           </Text>
@@ -1188,13 +1263,49 @@ export function KartDetayModali({
         ) : null}
 
         {(() => {
-          const altMaddeEkleyebilirMi =
+          const altTurKod =
+            typeof kart.ozel_alanlar?.alt_tur === 'string'
+              ? kart.ozel_alanlar.alt_tur
+              : null;
+          const altMaddeKonfig = altMaddeKonfigurasyonuGetir(
+            kart.arketip,
+            altTurKod,
+            bireyselKartMi
+          );
+          const kapaliVeyaIhtilafli =
+            tamamlandi ||
+            kart.durum === 'gecersiz_kilindi' ||
+            kart.durum === 'arsivlendi' ||
+            kart.durum === 'ihtilafli' ||
+            kart.durum === 'teyit_bekliyor';
+          const mutabakatKilitli =
+            kart.kapanis === 'ikili_mutabakat' ||
+            kart.kapanis === 'cogunluk_onayi' ||
+            kart.kapanis === 'kademeli_onay';
+          const sonradanMaddeEklenebilirMi =
             !denetciMi &&
-            !tamamlandi &&
-            kart.durum !== 'gecersiz_kilindi' &&
-            kart.durum !== 'arsivlendi' &&
+            !kapaliVeyaIhtilafli &&
+            !mutabakatKilitli &&
+            !gercekMaliKartMi &&
             (kart.gonderen_kullanici_id === kullanici.id || yoneticiMi);
-          if (altMaddeler.length === 0 && !altMaddeEkleyebilirMi) {
+          const listeOdakliAltTurler = new Set([
+            'alisveris_liste',
+            'yapilacak',
+            'rica_istek',
+            'gunluk_plan',
+            'talep_istek',
+            'teslim_kontrol',
+            'gorev_atama',
+            'is_plani_program',
+            'periyodik_bakim',
+            'envanter_zimmet',
+            'ev_esya_bakimi',
+          ]);
+          const bosListeyiGizle =
+            altMaddeler.length === 0 &&
+            (!sonradanMaddeEklenebilirMi ||
+              (Boolean(altTurKod) && !listeOdakliAltTurler.has(altTurKod!)));
+          if (bosListeyiGizle) {
             return null;
           }
           const tamamlananSayi = altMaddeler.filter((m) => m.tamamlandi).length;
@@ -1299,11 +1410,11 @@ export function KartDetayModali({
                   <Ionicons name="checkbox-outline" size={15} color={tema.metin} />
                   <Text style={{ fontSize: 13, fontWeight: '700', color: tema.metin }}>
                     {altMaddeler.length > 0
-                      ? `Kontrol Listesi · ${tamamlananSayi}/${altMaddeler.length}`
-                      : 'Kontrol Listesi'}
+                      ? `${altMaddeKonfig.baslik} · ${tamamlananSayi}/${altMaddeler.length}`
+                      : altMaddeKonfig.baslik}
                   </Text>
                 </View>
-                {altMaddeEkleyebilirMi ? (
+                {sonradanMaddeEklenebilirMi ? (
                   <TouchableOpacity
                     onPress={() => setYeniMaddeAcik((o) => !o)}
                     style={{
@@ -1368,9 +1479,7 @@ export function KartDetayModali({
                       >
                         <Ionicons
                           name={
-                            madde.tamamlandi
-                              ? 'checkmark-circle'
-                              : 'ellipse-outline'
+                            madde.tamamlandi ? 'checkbox' : 'square-outline'
                           }
                           size={20}
                           color={
@@ -1404,17 +1513,40 @@ export function KartDetayModali({
                               setMazeretGirdisi(madde.mazeret_notu ?? '');
                             }
                           }}
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 4,
+                            paddingHorizontal: 8,
+                            paddingVertical: 4,
+                            borderRadius: 999,
+                            borderWidth: 1,
+                            borderColor: madde.mazeret_notu
+                              ? tema.vurgu
+                              : tema.sinir,
+                            backgroundColor: tema.ikincilYuzey,
+                          }}
                         >
                           <Ionicons
-                            name="chatbubble-ellipses-outline"
-                            size={17}
+                            name="create-outline"
+                            size={13}
                             color={
                               madde.mazeret_notu
                                 ? tema.vurgu
                                 : tema.solukMetin
                             }
                           />
+                          <Text
+                            style={{
+                              fontSize: 11,
+                              fontWeight: '600',
+                              color: madde.mazeret_notu
+                                ? tema.vurgu
+                                : tema.solukMetin,
+                            }}
+                          >
+                            Not
+                          </Text>
                         </TouchableOpacity>
                       ) : null}
                     </View>
@@ -1480,7 +1612,7 @@ export function KartDetayModali({
                 );
               })}
 
-              {yeniMaddeAcik && altMaddeEkleyebilirMi ? (
+              {yeniMaddeAcik && sonradanMaddeEklenebilirMi ? (
                 <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
                   <TextInput
                     style={[
@@ -2331,7 +2463,7 @@ export function KartDetayModali({
                   <Text style={{ fontSize: 11.5, fontWeight: '600', color: tema.metin }}>
                     {bireyselKartMi
                       ? 'Fotoğraf Çek'
-                      : kart.kalip === 'tahsilat_odeme'
+                      : gercekMaliKartMi
                       ? 'Dekont Çek'
                       : 'Kamera'}
                   </Text>
@@ -2355,7 +2487,7 @@ export function KartDetayModali({
                     <Text style={{ fontSize: 11.5, fontWeight: '600', color: tema.metin }}>
                       {bireyselKartMi
                         ? 'Fotoğraf Ekle'
-                        : kart.kalip === 'tahsilat_odeme'
+                        : gercekMaliKartMi
                         ? 'Dekont Ekle'
                         : 'Galeri'}
                     </Text>
@@ -2381,7 +2513,7 @@ export function KartDetayModali({
               <Text style={styles.panelEtiket}>
                 {bireyselKartMi
                   ? 'Henüz fotoğraf veya belge eklenmemiş.'
-                  : kart.kalip === 'tahsilat_odeme'
+                  : gercekMaliKartMi
                   ? 'Henüz dekont eklenmemiş. Ödeme sonrası KVKK korumalı dekont ekleyebilirsiniz.'
                   : 'Bu karta eklenmiş fotoğraf veya belge bulunmuyor.'}
               </Text>
@@ -2607,7 +2739,7 @@ export function KartDetayModali({
       <KvkkGorselModali
         acikMi={Boolean(duzenlenecekGorsel)}
         gorsel={duzenlenecekGorsel}
-        ekTipi={kart.kalip === 'tahsilat_odeme' ? 'dekont' : 'foto'}
+        ekTipi={gercekMaliKartMi ? 'dekont' : 'foto'}
         varsayilanSaklamaGun={90}
         tema={tema}
         onKapat={() => setDuzenlenecekGorsel(null)}
