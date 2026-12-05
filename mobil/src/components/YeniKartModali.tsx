@@ -1463,7 +1463,7 @@ export function YeniKartModali({
                     onChangeText={setAltMaddeGirdisi}
                     placeholder={
                       bireyselMi
-                        ? 'Örn: Süt, ekmek veya alışveriş kalemi...'
+                        ? 'Örn: Süt, ekmek, meyve...'
                         : 'Örn: Evrak kontrolü, sevkiyat onayı...'
                     }
                     placeholderTextColor={tema.placeholder}
@@ -1973,7 +1973,7 @@ export function YeniKartModali({
                     onChangeText={setAltMaddeGirdisi}
                     placeholder={
                       bireyselMi
-                        ? 'Örn: Süt, ekmek veya alışveriş kalemi...'
+                        ? 'Örn: Süt, ekmek, meyve...'
                         : 'Örn: Evrak kontrolü, sevkiyat onayı...'
                     }
                     placeholderTextColor={tema.placeholder}

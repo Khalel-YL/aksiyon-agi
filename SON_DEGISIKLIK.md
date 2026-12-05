@@ -1,23 +1,22 @@
 # Son Değişiklik Kaydı
 
 ## Tarih ve Özet
-- **Tarih:** 2026-12-05 (Paket 7E)
-- Bireysel ve Kurumsal modlar için alt-tür matrisi (`MOD_ALT_TUR_MATRISI`), türe özgü dinamik form alanları (`altTurDinamikFormAlanlari`), akıllı akış kuralı varsayılanı ve 2×2 koyu tema kontrast/çift sembol iyileştirmeleri `helpers.ts`, `YeniKartModali.tsx` ve `KartDetayModali.tsx` içine eklendi.
-- `App.tsx` ve `YeniKartModali.tsx` içine kurumsal üye açık iş sayısı rozeti ve 5+ açık iş uyarısı (yumuşak iş yükü freni) eklendi; `KartlarSekmesi.tsx` içine arama kutusu, `Acil` / `Teyit Bekleyen` hızlı süzgeçleri ve segment/yön/arama uyumlu izole kart hizalaması getirildi.
-- `KisiselOzetSekmesi.tsx` içine aktif izole kartlar ile tek satırlık `Açık Hesaplaşmalar` özeti eklendi; `KurumsalOzetSekmesi.tsx` içindeki `Nakit Akışı Öngörüsü` dönem haplarının koyu tema kontrastı düzeltildi.
-- `App.tsx` içinde `Geçmiş` sekmesi için kronolojik olay birleştirmesi (`kayit_hareketleri` + mevcut `kartlar` / `private_cards`) ve `PanellerSekmesi.tsx` içinde çok satırlı okunaklı panel kartı düzeni uygulandı.
+- **Tarih:** 2026-12-05 (Paket 7F)
+- `App.tsx` üst barına Akış için açılır/kapanır Arama ikonu ve bireysel mod için Çember & Gizlilik ikonu (bekleyen davet noktalı) taşındı; üst bar ayırıcı çizgisi, liste üst/alt boşlukları (`paddingBottom: 160`) ve yatay çip sağ boşluğu (`paddingRight: 28`) güncellendi.
+- `KartlarSekmesi.tsx` içinde `İzole Kartlarım` ayrı bölümü kaldırılarak normal ve izole kartlar aynı sakin kart yüzeyinde, ince sol pembe şeritli (`#FF4D8D`) tek birleşik kronolojik akışta birleştirildi; kendi oluşturulan izole kartlarda paylaşım hedefi ve `izoleTarihBicimle` ile okunaklı Türkçe tarih gösterildi.
+- `KurumsalOzetSekmesi.tsx` içinde `Gelir / Gider Kaydet` butonu dönem filtrelerinden ayrı tam genişlikli vurgu butonuna alındı, `Gerçekleşen:` / `Önümüzdeki Dönem:` etiketleri ayrıştırıldı ve `0 ₺` değerlerindeki gereksiz `+`/`-` işaretleri kaldırıldı.
+- `YeniKartModali.tsx` bireysel alt madde placeholder'ı `"Örn: Süt, ekmek, meyve..."` olarak kısaltıldı ve `styles.ts` kart iç dolgusu sıkılaştırıldı.
 
 ## Doğrulama
 - `cd mobil; npx tsc --noEmit`: **0 hata** ile geçti (komut çıkış kodu: 0).
 
-## Değişen Dosyalar
+## Değişen Dosalar
 - `mobil/App.tsx`
+- `mobil/src/styles.ts`
 - `mobil/src/utils/helpers.ts`
-- `mobil/src/components/YeniKartModali.tsx`
-- `mobil/src/components/KartDetayModali.tsx`
 - `mobil/src/components/KartlarSekmesi.tsx`
 - `mobil/src/components/KisiselOzetSekmesi.tsx`
 - `mobil/src/components/KurumsalOzetSekmesi.tsx`
-- `mobil/src/components/PanellerSekmesi.tsx`
+- `mobil/src/components/YeniKartModali.tsx`
 - `ortak/PROJE_DURUMU.md`
 - `SON_DEGISIKLIK.md`

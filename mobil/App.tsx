@@ -196,6 +196,8 @@ function UygulamaKok() {
     Record<string, number>
   >({});
   const [akisSegmenti, setAkisSegmenti] = useState<'aktif' | 'tamamlanan'>('aktif');
+  const [akisAramaAcik, setAkisAramaAcik] = useState(false);
+  const [akisAramaMetni, setAkisAramaMetni] = useState('');
   const [panelYasamModalPaneli, setPanelYasamModalPaneli] =
     useState<PanelGorunumu | null>(null);
   const [panelYasamKontrolSonucu, setPanelYasamKontrolSonucu] =
@@ -1433,6 +1435,58 @@ function UygulamaKok() {
 
           {kullanici ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              {aktifSekme === 'gelenler' ? (
+                <TouchableOpacity
+                  style={[
+                    styles.avatarButon,
+                    (akisAramaAcik || akisAramaMetni.trim().length > 0) && {
+                      borderColor: tema.vurgu,
+                    },
+                  ]}
+                  activeOpacity={0.8}
+                  onPress={() => setAkisAramaAcik((o) => !o)}
+                >
+                  <Ionicons
+                    name="search-outline"
+                    size={18}
+                    color={
+                      akisAramaAcik || akisAramaMetni.trim().length > 0
+                        ? tema.vurgu
+                        : tema.metin
+                    }
+                  />
+                </TouchableOpacity>
+              ) : null}
+
+              {gorunumModu === 'bireysel' ? (
+                <TouchableOpacity
+                  style={[styles.avatarButon, { position: 'relative' }]}
+                  activeOpacity={0.8}
+                  onPress={() => setCemberModalAcik(true)}
+                >
+                  <Ionicons
+                    name="shield-checkmark-outline"
+                    size={18}
+                    color={tema.metin}
+                  />
+                  {bireyselBaglantilar.incomingPending.length > 0 ? (
+                    <View
+                      style={{
+                        position: 'absolute',
+                        top: 2,
+                        right: 2,
+                        width: 8,
+                        height: 8,
+                        borderRadius: 4,
+                        backgroundColor: '#FF385C',
+                        borderWidth: 1,
+                        borderColor: tema.zemin,
+                      }}
+                    />
+                  ) : null}
+                </TouchableOpacity>
+              ) : null}
+
               <TouchableOpacity
                 style={[
                   styles.avatarButon,
@@ -1594,6 +1648,18 @@ function UygulamaKok() {
                 onIzoleKartDetayAc={(izole) => setDetayIzoleKartId(izole.id)}
                 onCemberAc={() => setCemberModalAcik(true)}
                 aktifAuthUserId={kullanici.auth_user_id}
+                onayliEsAdi={
+                  bireyselBaglantilar.accepted.find(
+                    (c) => c.connection?.relation_type === 'spouse'
+                  )?.otherFullName ?? null
+                }
+                aramaAcik={akisAramaAcik}
+                aramaMetni={akisAramaMetni}
+                setAramaMetni={setAkisAramaMetni}
+                onAramaKapat={() => {
+                  setAkisAramaAcik(false);
+                  setAkisAramaMetni('');
+                }}
               />
             )}
 

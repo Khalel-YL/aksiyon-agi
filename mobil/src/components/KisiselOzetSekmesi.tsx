@@ -10,7 +10,12 @@ import {
   PanelGorunumu,
   PrivateCardWithMembers,
 } from '../types';
-import { panelAdiBul, tarihKisaBicimle, tutarBicimle } from '../utils/helpers';
+import {
+  izoleTarihBicimle,
+  panelAdiBul,
+  tarihKisaBicimle,
+  tutarBicimle,
+} from '../utils/helpers';
 
 interface KisiselOzetSekmesiProps {
   paneller: PanelGorunumu[];
@@ -341,7 +346,7 @@ export function KisiselOzetSekmesi({
                     İzole Paylaşım
                     {typeof izole.content?.tarih === 'string' &&
                     izole.content.tarih.trim()
-                      ? ` • ${izole.content.tarih.trim()}`
+                      ? ` • ${izoleTarihBicimle(izole.content.tarih)}`
                       : ''}
                   </Text>
                 </View>

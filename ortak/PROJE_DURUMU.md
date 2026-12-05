@@ -107,7 +107,7 @@
   - `GirisEkrani.tsx`: Tek kimlik giriş/kayıt ekranı.
   - `HataSiniri.tsx`: Uygulama kökünü saran global React ErrorBoundary ve güvenli yeniden deneme ekranı.
   - `IzoleKartDetayModali.tsx`: İzole kartlar için katılımcı yanıt notları (`private_card_notes` + Realtime), tamamlama/tekrar açma ve silme bottom sheet modalı.
-  - `KartlarSekmesi.tsx`: Sadeleştirilmiş aksiyon akışı, filtre çipleri ve boş mod karşılama kartları.
+  - `KartlarSekmesi.tsx`: Tek birleşik kronolojik akış (izole + normal kartlar aynı sakin kart yüzeyinde), üst bar arama/çember kısayollarıyla sadeleştirilmiş filtre çipleri ve boş mod karşılama kartları.
   - `KartDetayModali.tsx`: Karta dokununca açılan detay, bireysel samimi dil, katılımcı yanıt notları (`kart_katilim_notlari`) ve hareket geçmişi bottom sheet penceresi.
   - `PanellerSekmesi.tsx`: "Panellerim" sekmesi, bağ tipi/rol/etiket rozetleri, yönetici IBAN butonu ve tıklanabilir panel kartları.
   - `PanelIbanModali.tsx`: Yönetici/sahip için varsayılan panel IBAN ayarları ve toplu tahsilat takip özeti modalı.

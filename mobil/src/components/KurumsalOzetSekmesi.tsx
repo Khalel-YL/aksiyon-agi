@@ -395,44 +395,56 @@ export function KurumsalOzetSekmesi({
         })}
       </ScrollView>
 
-      {/* Dönem Seçici + Hızlı Hareket Ekle */}
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8,
-        }}
-      >
-        <View style={{ flexDirection: 'row', gap: 6 }}>
-          {([30, 60, 90] as const).map((gun) => {
-            const aktifMi = donemGun === gun;
-            return (
-              <TouchableOpacity
-                key={gun}
-                style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
-                onPress={() => setDonemGun(gun)}
-              >
-                <Text
-                  style={[styles.filtreYazi, aktifMi && styles.aktifFiltreYazi]}
+      {/* Gerçekleşen Dönem Seçici + Ayrılmış Aksiyon Butonu */}
+      <View style={{ gap: 10 }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
+          <Text style={[styles.panelEtiket, { fontWeight: '700' }]}>
+            Gerçekleşen:
+          </Text>
+          <View style={{ flexDirection: 'row', gap: 6, flex: 1 }}>
+            {([30, 60, 90] as const).map((gun) => {
+              const aktifMi = donemGun === gun;
+              return (
+                <TouchableOpacity
+                  key={gun}
+                  style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
+                  onPress={() => setDonemGun(gun)}
                 >
-                  {gun} Gün
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+                  <Text
+                    style={[
+                      styles.filtreYazi,
+                      aktifMi && styles.aktifFiltreYazi,
+                    ]}
+                  >
+                    {gun} Gün
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         </View>
 
         {!saltOkunurDenetimMi && yazmaYetkiliPaneller.length > 0 ? (
           <TouchableOpacity
             onPress={hareketModaliniAc}
+            activeOpacity={0.85}
             style={[
-              styles.monokromHapButon,
-              { paddingHorizontal: 13, paddingVertical: 8 },
+              styles.anaButon,
+              {
+                marginTop: 0,
+                paddingVertical: 11,
+                backgroundColor: tema.vurgu,
+              },
             ]}
           >
-            <Ionicons name="add" size={15} color={tema.monokromButonYazi} />
-            <Text style={[styles.monokromHapButonYazi, { fontSize: 12 }]}>
+            <Ionicons name="add-circle-outline" size={17} color="#FFFFFF" />
+            <Text style={[styles.anaButonYazi, { color: '#FFFFFF', fontSize: 13.5 }]}>
               Gelir / Gider Kaydet
             </Text>
           </TouchableOpacity>
@@ -536,12 +548,16 @@ export function KurumsalOzetSekmesi({
               <Text
                 style={{ fontSize: 13.5, fontWeight: '700', color: tema.basari }}
               >
-                +{tlBicimle(ozet.donem_gelir)}
+                {ozet.donem_gelir > 0
+                  ? `+${tlBicimle(ozet.donem_gelir)}`
+                  : tlBicimle(0)}
               </Text>
               <Text
                 style={{ fontSize: 13.5, fontWeight: '700', color: tema.hata }}
               >
-                -{tlBicimle(ozet.donem_gider)}
+                {ozet.donem_gider > 0
+                  ? `-${tlBicimle(ozet.donem_gider)}`
+                  : tlBicimle(0)}
               </Text>
             </View>
 
@@ -609,6 +625,9 @@ export function KurumsalOzetSekmesi({
               </View>
             </View>
 
+            <Text style={[styles.panelEtiket, { fontWeight: '700' }]}>
+              Önümüzdeki Dönem:
+            </Text>
             <View style={{ flexDirection: 'row', gap: 6 }}>
               {([30, 60, 90] as const).map((g) => {
                 const aktifMi = ongoruSekmesi === g;
