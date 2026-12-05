@@ -709,10 +709,103 @@ function UygulamaKok() {
     return kartlar.filter((k) => panelIdKumesi.has(k.panel_id));
   }, [kartlar, modPanelleri]);
 
+  useEffect(() => {
+    if (!kullanici || aktifSekme !== 'gecmis') return;
+    void verileriYukle(kullanici);
+  }, [aktifSekme, kullanici, verileriYukle]);
+
+  const uyeAcikIsSayilari = useMemo(() => {
+    const harita: Record<string, number> = {};
+    for (const k of kartlar) {
+      if (
+        k.durum === 'tamamlandi' ||
+        k.durum === 'gecersiz_kilindi' ||
+        k.durum === 'arsivlendi'
+      ) {
+        continue;
+      }
+      if (!k.panel_id || !k.hedef_kullanici_id) continue;
+      const anahtar = `${k.panel_id}:${k.hedef_kullanici_id}`;
+      harita[anahtar] = (harita[anahtar] ?? 0) + 1;
+    }
+    return harita;
+  }, [kartlar]);
+
   const modHareketleri = useMemo(() => {
     const kartIdKumesi = new Set(modKartlari.map((k) => k.id));
-    return hareketler.filter((h) => kartIdKumesi.has(h.kart_id));
-  }, [hareketler, modKartlari]);
+    const mevcutHareketler = hareketler.filter((h) =>
+      kartIdKumesi.has(h.kart_id)
+    );
+
+    const olusturmaHareketiVar = new Set(
+      mevcutHareketler
+        .filter((h) => h.aksiyon_etiketi === 'kart_olusturuldu')
+        .map((h) => h.kart_id)
+    );
+    const tamamlanmaHareketiVar = new Set(
+      mevcutHareketler
+        .filter((h) => h.aksiyon_etiketi === 'tamamlandi')
+        .map((h) => h.kart_id)
+    );
+
+    const birlesik: HareketKaydi[] = [...mevcutHareketler];
+
+    for (const k of modKartlari) {
+      if (!olusturmaHareketiVar.has(k.id)) {
+        birlesik.push({
+          id: `kart-olusturma-${k.id}`,
+          kart_id: k.id,
+          yapan_kullanici_id: k.gonderen_kullanici_id,
+          aksiyon_etiketi: 'kart_olusturuldu',
+          aciklama_notu: `Kart oluşturuldu: ${k.baslik}`,
+          karsi_onay_durumu: 'gerekmiyor',
+          olusturulma_tarihi: k.olusturulma_tarihi,
+        });
+      }
+      if (k.durum === 'tamamlandi' && !tamamlanmaHareketiVar.has(k.id)) {
+        birlesik.push({
+          id: `kart-tamamlanma-${k.id}`,
+          kart_id: k.id,
+          yapan_kullanici_id: k.hedef_kullanici_id ?? k.gonderen_kullanici_id,
+          aksiyon_etiketi: 'tamamlandi',
+          aciklama_notu: `Kart tamamlandı: ${k.baslik}`,
+          karsi_onay_durumu: 'gerekmiyor',
+          olusturulma_tarihi: k.olusturulma_tarihi,
+        });
+      }
+    }
+
+    if (gorunumModu === 'bireysel') {
+      for (const izole of izoleKartlar) {
+        birlesik.push({
+          id: `izole-olusturma-${izole.id}`,
+          kart_id: izole.id,
+          yapan_kullanici_id: null,
+          aksiyon_etiketi: 'kart_olusturuldu',
+          aciklama_notu: `İzole kart oluşturuldu: ${izole.title}`,
+          karsi_onay_durumu: 'gerekmiyor',
+          olusturulma_tarihi: izole.created_at,
+        });
+        if (izole.status === 'completed' && izole.completed_at) {
+          birlesik.push({
+            id: `izole-tamamlanma-${izole.id}`,
+            kart_id: izole.id,
+            yapan_kullanici_id: null,
+            aksiyon_etiketi: 'tamamlandi',
+            aciklama_notu: `İzole kart tamamlandı: ${izole.title}`,
+            karsi_onay_durumu: 'gerekmiyor',
+            olusturulma_tarihi: izole.completed_at,
+          });
+        }
+      }
+    }
+
+    return birlesik.sort(
+      (a, b) =>
+        new Date(b.olusturulma_tarihi).getTime() -
+        new Date(a.olusturulma_tarihi).getTime()
+    );
+  }, [hareketler, modKartlari, gorunumModu, izoleKartlar]);
 
   const {
     bireyselBekleyenSayisi,
@@ -1500,6 +1593,7 @@ function UygulamaKok() {
                 onTekrarDene={() => void yenile()}
                 onIzoleKartDetayAc={(izole) => setDetayIzoleKartId(izole.id)}
                 onCemberAc={() => setCemberModalAcik(true)}
+                aktifAuthUserId={kullanici.auth_user_id}
               />
             )}
 
@@ -1560,6 +1654,7 @@ function UygulamaKok() {
                   tema={tema}
                   styles={styles}
                   onKartDetayAc={(kart) => setDetayKartId(kart.id)}
+                  onIzoleKartDetayAc={(izole) => setDetayIzoleKartId(izole.id)}
                   onYeniKartAc={yeniKartModaliniAc}
                   onCemberAc={() => setCemberModalAcik(true)}
                   onAktifKartlarAc={() => {
@@ -1639,6 +1734,7 @@ function UygulamaKok() {
         styles={styles}
         blurTargetRef={blurTargetRef}
         acceptedConnections={bireyselBaglantilar.accepted}
+        uyeAcikIsSayilari={uyeAcikIsSayilari}
         onKapat={() => setYeniKartAcikMi(false)}
         onKaydet={yeniKartKaydet}
         onTopluTahsilatOlustur={topluTahsilatKaydet}

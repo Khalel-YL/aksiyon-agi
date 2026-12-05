@@ -59,6 +59,7 @@ import {
   PanelGorunumu,
 } from '../types';
 import {
+  DINAMIK_OZEL_ALAN_ETIKETLERI,
   ibanBicimle,
   ibanTemizle,
   kalipBilgisi,
@@ -104,6 +105,7 @@ const GIZLI_OZEL_ALANLAR = new Set([
 ]);
 
 const OZEL_ALAN_ETIKETLERI: Record<string, string> = {
+  ...DINAMIK_OZEL_ALAN_ETIKETLERI,
   oncelik: 'Öncelik',
   hedef_tarih: 'Tarih',
   saat: 'Saat',

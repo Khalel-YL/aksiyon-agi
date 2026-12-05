@@ -618,14 +618,32 @@ export function KurumsalOzetSekmesi({
                     style={[
                       styles.filtreHap,
                       { flex: 1, justifyContent: 'center' },
-                      aktifMi && styles.aktifFiltreHap,
+                      !aktifMi &&
+                        tema.koyuMu && {
+                          backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                          borderColor: 'rgba(255, 255, 255, 0.16)',
+                        },
+                      aktifMi && {
+                        backgroundColor: tema.koyuMu
+                          ? '#FFFFFF'
+                          : tema.monokromButonZemin,
+                        borderColor: tema.koyuMu
+                          ? '#FFFFFF'
+                          : tema.monokromButonZemin,
+                      },
                     ]}
                     onPress={() => setOngoruSekmesi(g)}
                   >
                     <Text
                       style={[
                         styles.filtreYazi,
-                        aktifMi && styles.aktifFiltreYazi,
+                        !aktifMi && tema.koyuMu && { color: '#E2E8F0' },
+                        aktifMi && {
+                          color: tema.koyuMu
+                            ? '#0F172A'
+                            : tema.monokromButonYazi,
+                          fontWeight: '700',
+                        },
                       ]}
                     >
                       {g} Gün

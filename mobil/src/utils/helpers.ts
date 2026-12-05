@@ -1,7 +1,10 @@
 import * as Linking from 'expo-linking';
 import {
+  ArketipTipi,
+  GorunumModu,
   HareketKaydi,
   KALIP_SECENEKLERI,
+  KapanisKurali,
   KartKalibi,
   KartKaydi,
   KullaniciKaydi,
@@ -442,4 +445,539 @@ export const kullaniciDostuHataMesaji = (
       : String(err ?? '');
   const temiz = ham.trim();
   return temiz || varsayilan;
+};
+
+export interface DinamikAltTurTanimi {
+  kod: string;
+  etiket: string;
+  ornekPlaceholder: string;
+  tarihEtiketi?: string;
+  tutarEtiketi?: string;
+  ibanOpsiyonel?: boolean;
+  listeUstte?: boolean;
+}
+
+export interface DinamikFormAlani {
+  anahtar: string;
+  etiket: string;
+  tip: 'metin' | 'sayi' | 'tarih' | 'cipler';
+  placeholder?: string;
+  secenekler?: string[];
+}
+
+export const MOD_ALT_TUR_MATRISI: Record<
+  GorunumModu,
+  Record<ArketipTipi, DinamikAltTurTanimi[]>
+> = {
+  kurumsal: {
+    surec_gorev: [
+      {
+        kod: 'gorev_atama',
+        etiket: 'Görev Atama',
+        ornekPlaceholder: 'Örn: Haftalık depo kontrolünü tamamla',
+        tarihEtiketi: 'Hedef Tarih',
+      },
+      {
+        kod: 'talep_istek',
+        etiket: 'Talep / İstek',
+        ornekPlaceholder: 'Örn: Malzeme veya izin talebi',
+        tarihEtiketi: 'Hedef Tarih',
+      },
+      {
+        kod: 'onay_karar',
+        etiket: 'Onay / Karar',
+        ornekPlaceholder: 'Örn: Teklif veya bütçe onayı',
+        tarihEtiketi: 'Son Karar Tarihi',
+      },
+      {
+        kod: 'teslim_kontrol',
+        etiket: 'Teslim / Kontrol',
+        ornekPlaceholder: 'Örn: Sevkiyat teslim ve kalite kontrolü',
+        tarihEtiketi: 'Teslim Tarihi',
+        listeUstte: true,
+      },
+    ],
+    transfer_deger: [
+      {
+        kod: 'alacak_tahsilat',
+        etiket: 'Alacak / Tahsilat',
+        ornekPlaceholder: 'Örn: Mart ayı fatura tahsilatı',
+        tarihEtiketi: 'Son Ödeme Tarihi',
+      },
+      {
+        kod: 'odeme_gider',
+        etiket: 'Ödeme / Gider',
+        ornekPlaceholder: 'Örn: Tedarikçi veya hizmet ödemesi',
+        tarihEtiketi: 'Son Ödeme Tarihi',
+      },
+      {
+        kod: 'teklif_hakedis',
+        etiket: 'Teklif / Hakediş',
+        ornekPlaceholder: 'Örn: Aylık taşeron hakedişi',
+        tarihEtiketi: 'Geçerlilik Tarihi',
+        tutarEtiketi: 'Teklif / Hakediş Tutarı (₺)',
+        ibanOpsiyonel: true,
+      },
+      {
+        kod: 'aidat_toplu_dagitim',
+        etiket: 'Aidat / Toplu Dağıtım',
+        ornekPlaceholder: 'Örn: Nisan ayı site aidatı',
+        tarihEtiketi: 'Son Ödeme Tarihi',
+      },
+    ],
+    varlik_dongu: [
+      {
+        kod: 'periyodik_bakim',
+        etiket: 'Periyodik Bakım',
+        ornekPlaceholder: 'Örn: Klima veya jeneratör bakımı',
+        tarihEtiketi: 'Sonraki Bakım Tarihi',
+      },
+      {
+        kod: 'sayac_esik',
+        etiket: 'Sayaç / Eşik',
+        ornekPlaceholder: 'Örn: Şirket aracı veya makine sayaç takibi',
+      },
+      {
+        kod: 'sozlesme_yenileme',
+        etiket: 'Sözleşme / Yenileme',
+        ornekPlaceholder: 'Örn: Ofis kira sözleşmesi yenileme',
+        tarihEtiketi: 'Yenileme / Bitiş Tarihi',
+      },
+      {
+        kod: 'envanter_zimmet',
+        etiket: 'Envanter / Zimmet',
+        ornekPlaceholder: 'Örn: Dizüstü bilgisayar zimmet teslimi',
+        tarihEtiketi: 'Teslim Tarihi',
+      },
+    ],
+    zaman_kaynak: [
+      {
+        kod: 'randevu_toplanti',
+        etiket: 'Randevu / Toplantı',
+        ornekPlaceholder: 'Örn: Müşteri durum değerlendirme toplantısı',
+        tarihEtiketi: 'Randevu Tarihi',
+      },
+      {
+        kod: 'vardiya_nobet',
+        etiket: 'Vardiya / Nöbet',
+        ornekPlaceholder: 'Örn: Hafta sonu saha nöbet çizelgesi',
+        tarihEtiketi: 'Vardiya Tarihi',
+      },
+      {
+        kod: 'kaynak_rezervasyon',
+        etiket: 'Kaynak / Rezervasyon',
+        ornekPlaceholder: 'Örn: Toplantı salonu veya araç rezervasyonu',
+        tarihEtiketi: 'Tarih',
+      },
+      {
+        kod: 'is_plani_program',
+        etiket: 'İş Planı / Program',
+        ornekPlaceholder: 'Örn: Haftalık operasyon iş programı',
+        tarihEtiketi: 'Plan Tarihi',
+        listeUstte: true,
+      },
+    ],
+  },
+  bireysel: {
+    surec_gorev: [
+      {
+        kod: 'yapilacak',
+        etiket: 'Yapılacak',
+        ornekPlaceholder: 'Örn: Kargoyu teslim al',
+        tarihEtiketi: 'Hedef Tarih',
+      },
+      {
+        kod: 'alisveris_liste',
+        etiket: 'Alışveriş / Liste',
+        ornekPlaceholder: 'Örn: Haftalık market alışverişi',
+        tarihEtiketi: 'Hedef Tarih',
+        listeUstte: true,
+      },
+      {
+        kod: 'rica_istek',
+        etiket: 'Rica / İstek',
+        ornekPlaceholder: 'Örn: Akşam gelirken ekmek alır mısın?',
+        tarihEtiketi: 'Hedef Tarih',
+      },
+      {
+        kod: 'karar_fikir',
+        etiket: 'Karar / Fikir',
+        ornekPlaceholder: 'Örn: Yaz tatili rotası seçimi',
+        tarihEtiketi: 'Son Karar Tarihi',
+      },
+    ],
+    zaman_kaynak: [
+      {
+        kod: 'bulusma',
+        etiket: 'Buluşma',
+        ornekPlaceholder: 'Örn: Cumartesi akşam kahvesi',
+        tarihEtiketi: 'Buluşma Tarihi',
+      },
+      {
+        kod: 'etkinlik_gezi',
+        etiket: 'Etkinlik / Gezi',
+        ornekPlaceholder: 'Örn: Pazar doğa yürüyüşü',
+        tarihEtiketi: 'Etkinlik Tarihi',
+      },
+      {
+        kod: 'randevu_bireysel',
+        etiket: 'Randevu',
+        ornekPlaceholder: 'Örn: Diş hekimi kontrol randevusu',
+        tarihEtiketi: 'Randevu Tarihi',
+      },
+      {
+        kod: 'gunluk_plan',
+        etiket: 'Günlük Plan',
+        ornekPlaceholder: 'Örn: Bugünkü ev işleri akışı',
+        tarihEtiketi: 'Plan Tarihi',
+      },
+    ],
+    varlik_dongu: [
+      {
+        kod: 'tek_seferlik',
+        etiket: 'Tek Seferlik',
+        ornekPlaceholder: 'Örn: Fatura son gününü unutma',
+        tarihEtiketi: 'Hatırlatma Tarihi',
+      },
+      {
+        kod: 'duzenli_takip',
+        etiket: 'Düzenli Takip',
+        ornekPlaceholder: 'Örn: Bitki sulama veya vitamin takibi',
+        tarihEtiketi: 'Sonraki Tarih',
+      },
+      {
+        kod: 'ev_esya_bakimi',
+        etiket: 'Ev / Eşya Bakımı',
+        ornekPlaceholder: 'Örn: Kombi bakımı veya filtre değişimi',
+        tarihEtiketi: 'Hedef Tarih',
+      },
+      {
+        kod: 'belge_onemli_tarih',
+        etiket: 'Belge / Önemli Tarih',
+        ornekPlaceholder: 'Örn: Pasaport veya kira sözleşmesi yenileme',
+        tarihEtiketi: 'Son Tarih',
+      },
+    ],
+    transfer_deger: [
+      {
+        kod: 'ortak_hesap',
+        etiket: 'Ortak Hesap',
+        ornekPlaceholder: 'Örn: Akşam yemeği hesap paylaşımı',
+        tarihEtiketi: 'Son Ödeme Tarihi',
+      },
+      {
+        kod: 'borc_alacak',
+        etiket: 'Borç / Alacak',
+        ornekPlaceholder: 'Örn: Emanet ödeme iadesi',
+        tarihEtiketi: 'Son Ödeme Tarihi',
+      },
+      {
+        kod: 'fatura_odeme',
+        etiket: 'Fatura / Ödeme',
+        ornekPlaceholder: 'Örn: Elektrik ve internet faturası',
+        tarihEtiketi: 'Son Ödeme Tarihi',
+      },
+      {
+        kod: 'ev_grup_payi',
+        etiket: 'Ev / Grup Payı',
+        ornekPlaceholder: 'Örn: Ortak hediye veya ev masrafı',
+        tarihEtiketi: 'Son Ödeme Tarihi',
+      },
+    ],
+  },
+};
+
+export function altTurDinamikFormAlanlari(
+  mod: GorunumModu,
+  arketip: ArketipTipi,
+  altTurKod: string
+): DinamikFormAlani[] {
+  if (mod === 'kurumsal') {
+    switch (altTurKod) {
+      case 'periyodik_bakim':
+        return [
+          {
+            anahtar: 'ekipman_alan',
+            etiket: 'Ekipman / Alan',
+            tip: 'metin',
+            placeholder: 'Örn: Kombi, jeneratör, klima, üretim hattı',
+          },
+          {
+            anahtar: 'bakim_dongusu',
+            etiket: 'Bakım Döngüsü',
+            tip: 'cipler',
+            secenekler: ['Aylık', '3 Aylık', '6 Aylık', 'Yıllık'],
+          },
+          {
+            anahtar: 'hedef_tarih',
+            etiket: 'Sonraki Bakım Tarihi',
+            tip: 'tarih',
+          },
+        ];
+      case 'sayac_esik':
+        return [
+          {
+            anahtar: 'takip_edilen_oge',
+            etiket: 'Takip Edilen Öğe',
+            tip: 'metin',
+            placeholder: 'Örn: Şirket aracı, baskı makinesi, su deposu',
+          },
+          {
+            anahtar: 'mevcut_deger',
+            etiket: 'Mevcut Değer & Birim',
+            tip: 'metin',
+            placeholder: 'Örn: 145.000 km, 500 saat, 10.000 adet',
+          },
+          {
+            anahtar: 'uyari_esigi',
+            etiket: 'Uyarı Eşiği',
+            tip: 'metin',
+            placeholder: 'Örn: 150.000 km',
+          },
+        ];
+      case 'sozlesme_yenileme':
+        return [
+          {
+            anahtar: 'sozlesme_taraf',
+            etiket: 'Sözleşme / Taraf',
+            tip: 'metin',
+            placeholder:
+              'Örn: Ofis kira sözleşmesi, sigorta poliçesi, yazılım lisansı',
+          },
+          {
+            anahtar: 'hedef_tarih',
+            etiket: 'Yenileme / Bitiş Tarihi',
+            tip: 'tarih',
+          },
+        ];
+      case 'envanter_zimmet':
+        return [
+          {
+            anahtar: 'urun_demirbas',
+            etiket: 'Ürün / Demirbaş',
+            tip: 'metin',
+            placeholder: 'Örn: Dizüstü bilgisayar, el terminali, kasa anahtarı',
+          },
+          {
+            anahtar: 'seri_no_kod',
+            etiket: 'Seri No / Kod (İsteğe Bağlı)',
+            tip: 'metin',
+            placeholder: 'Örn: SN-2026-041',
+          },
+          {
+            anahtar: 'hedef_tarih',
+            etiket: 'Teslim Tarihi',
+            tip: 'tarih',
+          },
+        ];
+      case 'randevu_toplanti':
+        return [
+          {
+            anahtar: 'hedef_tarih',
+            etiket: 'Randevu Tarihi',
+            tip: 'tarih',
+          },
+          {
+            anahtar: 'saat_sure',
+            etiket: 'Saat & Süre',
+            tip: 'metin',
+            placeholder: 'Örn: 14:30 · 45 dk',
+          },
+          {
+            anahtar: 'konum_baglanti',
+            etiket: 'Konum / Bağlantı',
+            tip: 'metin',
+            placeholder: 'Örn: Toplantı odası veya adres',
+          },
+        ];
+      case 'vardiya_nobet':
+        return [
+          {
+            anahtar: 'hedef_tarih',
+            etiket: 'Vardiya Tarihi',
+            tip: 'tarih',
+          },
+          {
+            anahtar: 'saat_araligi',
+            etiket: 'Saat Aralığı',
+            tip: 'metin',
+            placeholder: 'Örn: 08:00 - 16:00',
+          },
+          {
+            anahtar: 'gorev_yeri',
+            etiket: 'Görev Yeri (İsteğe Bağlı)',
+            tip: 'metin',
+            placeholder: 'Örn: Merkez depo, B blok',
+          },
+        ];
+      case 'kaynak_rezervasyon':
+        return [
+          {
+            anahtar: 'ayrilan_kaynak',
+            etiket: 'Ayırılan Kaynak',
+            tip: 'metin',
+            placeholder: 'Örn: Toplantı salonu, şirket aracı, teknik ekipman',
+          },
+          {
+            anahtar: 'hedef_tarih',
+            etiket: 'Tarih',
+            tip: 'tarih',
+          },
+          {
+            anahtar: 'saat_araligi',
+            etiket: 'Saat Aralığı',
+            tip: 'metin',
+            placeholder: 'Örn: 10:00 - 12:00',
+          },
+        ];
+      default:
+        break;
+    }
+  } else {
+    switch (altTurKod) {
+      case 'bulusma':
+      case 'randevu_bireysel':
+      case 'etkinlik_gezi':
+        return [
+          {
+            anahtar: 'hedef_tarih',
+            etiket:
+              altTurKod === 'bulusma'
+                ? 'Buluşma Tarihi'
+                : altTurKod === 'randevu_bireysel'
+                ? 'Randevu Tarihi'
+                : 'Etkinlik Tarihi',
+            tip: 'tarih',
+          },
+          {
+            anahtar: 'saat',
+            etiket: 'Saat',
+            tip: 'metin',
+            placeholder: 'Örn: 19:30',
+          },
+          {
+            anahtar: 'yer_mekan',
+            etiket: 'Yer / Mekan',
+            tip: 'metin',
+            placeholder: 'Örn: Sahil kafe, diş kliniği...',
+          },
+        ];
+      case 'duzenli_takip':
+        return [
+          {
+            anahtar: 'takip_dongusu',
+            etiket: 'Döngü',
+            tip: 'cipler',
+            secenekler: ['Haftalık', 'Aylık', 'Yıllık'],
+          },
+          {
+            anahtar: 'hedef_tarih',
+            etiket: 'Sonraki Tarih',
+            tip: 'tarih',
+          },
+        ];
+      case 'ev_esya_bakimi':
+        return [
+          {
+            anahtar: 'bakim_konusu',
+            etiket: 'Konu',
+            tip: 'metin',
+            placeholder: 'Örn: Kombi bakımı, filtre değişimi, araç muayenesi',
+          },
+          {
+            anahtar: 'hedef_tarih',
+            etiket: 'Hedef Tarih',
+            tip: 'tarih',
+          },
+        ];
+      case 'belge_onemli_tarih':
+        return [
+          {
+            anahtar: 'belge_konu',
+            etiket: 'Belge / Konu',
+            tip: 'metin',
+            placeholder: 'Örn: Kira yenileme, pasaport, garanti bitişi',
+          },
+          {
+            anahtar: 'hedef_tarih',
+            etiket: 'Son Tarih',
+            tip: 'tarih',
+          },
+        ];
+      default:
+        break;
+    }
+  }
+
+  const altTurBilgi = MOD_ALT_TUR_MATRISI[mod][arketip]?.find(
+    (x) => x.kod === altTurKod
+  );
+  const varsayilanTarihEtiketi = altTurBilgi?.tarihEtiketi ?? 'Hedef Tarih';
+
+  if (arketip === 'zaman_kaynak') {
+    return [
+      { anahtar: 'hedef_tarih', etiket: varsayilanTarihEtiketi, tip: 'tarih' },
+      {
+        anahtar: 'saat_sure',
+        etiket: 'Saat / Süre',
+        tip: 'metin',
+        placeholder: 'Örn: 14:00 · 1 saat',
+      },
+    ];
+  }
+  if (arketip === 'transfer_deger') {
+    return [
+      {
+        anahtar: 'referans_no',
+        etiket: 'Referans / Belge No',
+        tip: 'metin',
+        placeholder: 'Örn: Fatura veya dekont no (isteğe bağlı)',
+      },
+    ];
+  }
+  return [{ anahtar: 'hedef_tarih', etiket: varsayilanTarihEtiketi, tip: 'tarih' }];
+}
+
+export function varsayilanAkisKuraliSec(
+  altTurKod: string,
+  yoneticiMi: boolean,
+  bireyselMi: boolean
+): KapanisKurali {
+  if (altTurKod === 'aidat_toplu_dagitim' && yoneticiMi && !bireyselMi) {
+    return 'toplu_dagitim';
+  }
+  const karsiOnayliAltTurler = new Set([
+    'onay_karar',
+    'teslim_kontrol',
+    'alacak_tahsilat',
+    'odeme_gider',
+    'envanter_zimmet',
+    'karar_fikir',
+    'borc_alacak',
+  ]);
+  if (karsiOnayliAltTurler.has(altTurKod)) {
+    return 'ikili_mutabakat';
+  }
+  return 'tekil';
+}
+
+export const DINAMIK_OZEL_ALAN_ETIKETLERI: Record<string, string> = {
+  ekipman_alan: 'Ekipman / Alan',
+  bakim_dongusu: 'Bakım Döngüsü',
+  takip_edilen_oge: 'Takip Edilen Öğe',
+  mevcut_deger: 'Mevcut Değer & Birim',
+  uyari_esigi: 'Uyarı Eşiği',
+  sozlesme_taraf: 'Sözleşme / Taraf',
+  urun_demirbas: 'Ürün / Demirbaş',
+  seri_no_kod: 'Seri No / Kod',
+  saat_sure: 'Saat & Süre',
+  konum_baglanti: 'Konum / Bağlantı',
+  saat_araligi: 'Saat Aralığı',
+  gorev_yeri: 'Görev Yeri',
+  ayrilan_kaynak: 'Ayırılan Kaynak',
+  yer_mekan: 'Yer / Mekan',
+  takip_dongusu: 'Döngü',
+  bakim_konusu: 'Konu',
+  belge_konu: 'Belge / Konu',
+  referans_no: 'Referans / Belge No',
 };

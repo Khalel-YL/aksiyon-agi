@@ -10,7 +10,7 @@ import {
   PanelGorunumu,
   PrivateCardWithMembers,
 } from '../types';
-import { panelAdiBul, tarihKisaBicimle } from '../utils/helpers';
+import { panelAdiBul, tarihKisaBicimle, tutarBicimle } from '../utils/helpers';
 
 interface KisiselOzetSekmesiProps {
   paneller: PanelGorunumu[];
@@ -21,6 +21,7 @@ interface KisiselOzetSekmesiProps {
   tema: Tema;
   styles: UygulamaStilleri;
   onKartDetayAc: (kart: KartKaydi) => void;
+  onIzoleKartDetayAc?: (kart: PrivateCardWithMembers) => void;
   onYeniKartAc?: () => void;
   onIzoleKartAc?: () => void;
   onCemberAc: () => void;
@@ -38,6 +39,7 @@ export function KisiselOzetSekmesi({
   tema,
   styles,
   onKartDetayAc,
+  onIzoleKartDetayAc,
   onYeniKartAc,
   onIzoleKartAc,
   onCemberAc,
@@ -45,9 +47,17 @@ export function KisiselOzetSekmesi({
   onTamamlananKartlarAc,
   onKisiselAlanlarAc,
 }: KisiselOzetSekmesiProps) {
-  const { aktifKartlar, aktifIzoleSayisi, tamamlananSayisi } = useMemo(() => {
+  const {
+    aktifKartlar,
+    aktifIzoleKartlar,
+    aktifIzoleSayisi,
+    tamamlananSayisi,
+    hesaplasmaOzeti,
+  } = useMemo(() => {
     const aktif: KartKaydi[] = [];
     let tamamlanan = 0;
+    let hesapAdet = 0;
+    let hesapToplam = 0;
     for (const k of kartlar) {
       if (
         k.durum === 'tamamlandi' ||
@@ -57,20 +67,28 @@ export function KisiselOzetSekmesi({
         tamamlanan += 1;
       } else {
         aktif.push(k);
+        if (k.arketip === 'transfer_deger' || k.kalip === 'tahsilat_odeme') {
+          hesapAdet += 1;
+          if (typeof k.tutar === 'number' && Number.isFinite(k.tutar)) {
+            hesapToplam += k.tutar;
+          }
+        }
       }
     }
-    let izoleAktif = 0;
+    const izoleAktifListe: PrivateCardWithMembers[] = [];
     for (const izole of izoleKartlar) {
       if (izole.status === 'completed') {
         tamamlanan += 1;
       } else {
-        izoleAktif += 1;
+        izoleAktifListe.push(izole);
       }
     }
     return {
       aktifKartlar: aktif,
-      aktifIzoleSayisi: izoleAktif,
+      aktifIzoleKartlar: izoleAktifListe,
+      aktifIzoleSayisi: izoleAktifListe.length,
       tamamlananSayisi: tamamlanan,
+      hesaplasmaOzeti: { adet: hesapAdet, toplamTutar: hesapToplam },
     };
   }, [kartlar, izoleKartlar]);
 
@@ -244,21 +262,102 @@ export function KisiselOzetSekmesi({
         </View>
       </View>
 
+      {/* Tek Satırlık Hesaplaşma Özeti (Yalnızca aktif Hesap/Paylaşım kartı varsa) */}
+      {hesaplasmaOzeti.adet > 0 ? (
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={onAktifKartlarAc}
+          style={[
+            styles.kart,
+            {
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingVertical: 12,
+              paddingHorizontal: 14,
+              marginBottom: 0,
+              gap: 10,
+            },
+          ]}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+            <Ionicons name="wallet-outline" size={17} color={tema.vurgu} />
+            <Text
+              style={{ fontSize: 13, fontWeight: '700', color: tema.metin, flex: 1 }}
+              numberOfLines={1}
+            >
+              Açık Hesaplaşmalar · {hesaplasmaOzeti.adet} kart
+              {hesaplasmaOzeti.toplamTutar > 0
+                ? ` · ${tutarBicimle(hesaplasmaOzeti.toplamTutar, 'TRY')}`
+                : ''}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={15} color={tema.solukMetin} />
+        </TouchableOpacity>
+      ) : null}
+
       {/* Aktif Kişisel Hatırlatmalar ve Görevler */}
       <View style={[styles.kart, { gap: 10 }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Ionicons name="calendar-outline" size={18} color={tema.metin} />
           <Text style={styles.kartBaslik}>
-            Aktif Kişisel Hatırlatmalar ({aktifKartlar.length})
+            Aktif Kişisel Hatırlatmalar (
+            {aktifKartlar.length + aktifIzoleKartlar.length})
           </Text>
         </View>
 
-        {aktifKartlar.length === 0 ? (
+        {aktifKartlar.length === 0 && aktifIzoleKartlar.length === 0 ? (
           <Text style={styles.panelEtiket}>
             Bekleyen kişisel kart veya hatırlatma bulunmuyor.
           </Text>
         ) : (
-          aktifKartlar.slice(0, 5).map((kart) => (
+          <>
+            {aktifIzoleKartlar.slice(0, 3).map((izole) => (
+              <TouchableOpacity
+                key={`izole-${izole.id}`}
+                activeOpacity={0.85}
+                onPress={() => onIzoleKartDetayAc?.(izole)}
+                style={{
+                  paddingTop: 10,
+                  borderTopWidth: 1,
+                  borderTopColor: tema.sinir,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <View style={{ flex: 1, gap: 2 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                    <Ionicons name="lock-closed" size={12} color="#FF385C" />
+                    <Text
+                      style={{ fontSize: 13.5, fontWeight: '700', color: tema.metin, flex: 1 }}
+                      numberOfLines={1}
+                    >
+                      {izole.title}
+                    </Text>
+                  </View>
+                  <Text style={styles.panelEtiket} numberOfLines={1}>
+                    İzole Paylaşım
+                    {typeof izole.content?.tarih === 'string' &&
+                    izole.content.tarih.trim()
+                      ? ` • ${izole.content.tarih.trim()}`
+                      : ''}
+                  </Text>
+                </View>
+                <View
+                  style={[
+                    styles.durumRozet,
+                    { backgroundColor: 'rgba(255, 56, 92, 0.12)' },
+                  ]}
+                >
+                  <Text style={[styles.durumRozetYazi, { color: '#FF385C' }]}>
+                    İzole
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+            {aktifKartlar.slice(0, 5).map((kart) => (
             <TouchableOpacity
               key={kart.id}
               activeOpacity={0.85}
@@ -303,7 +402,8 @@ export function KisiselOzetSekmesi({
                 </Text>
               </View>
             </TouchableOpacity>
-          ))
+          ))}
+          </>
         )}
       </View>
     </View>

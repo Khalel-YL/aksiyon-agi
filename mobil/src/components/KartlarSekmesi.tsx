@@ -1,6 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import {
+  ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { UygulamaStilleri } from '../styles';
 import { Tema } from '../theme';
 import {
@@ -50,6 +56,7 @@ interface KartlarSekmesiProps {
   onTekrarDene?: () => void;
   onIzoleKartDetayAc?: (kart: PrivateCardWithMembers) => void;
   onCemberAc?: () => void;
+  aktifAuthUserId?: string;
 }
 
 type AkisSegmenti = 'aktif' | 'tamamlanan';
@@ -94,12 +101,28 @@ export function KartlarSekmesi({
   onTekrarDene,
   onIzoleKartDetayAc,
   onCemberAc,
+  aktifAuthUserId,
 }: KartlarSekmesiProps) {
   const [icAkisSegmenti, setIcAkisSegmenti] = useState<AkisSegmenti>('aktif');
   const akisSegmenti = disAkisSegmenti ?? icAkisSegmenti;
   const setAkisSegmenti = disSetAkisSegmenti ?? setIcAkisSegmenti;
   const [sessizBekletilenleriGoster, setSessizBekletilenleriGoster] =
     useState(false);
+  const [aramaMetni, setAramaMetni] = useState('');
+  const [hizliSuzgec, setHizliSuzgec] = useState<'yok' | 'acil' | 'teyit'>('yok');
+
+  const temizArama = aramaMetni.trim().toLocaleLowerCase('tr-TR');
+
+  const { acilVarMi, teyitBekleyenVarMi } = useMemo(() => {
+    let acil = false;
+    let teyit = false;
+    for (const k of kartlar) {
+      if (kapananKartMi(k.durum)) continue;
+      if (k.acil_mi) acil = true;
+      if (k.durum === 'teyit_bekliyor') teyit = true;
+    }
+    return { acilVarMi: acil, teyitBekleyenVarMi: teyit };
+  }, [kartlar]);
 
   const panelVeYonFiltreliKartlar = useMemo(() => {
     let liste = kartlar;
@@ -115,8 +138,33 @@ export function KartlarSekmesi({
           k.hedef_kullanici_id !== kullanici.id
       );
     }
+    if (hizliSuzgec === 'acil') {
+      liste = liste.filter((k) => Boolean(k.acil_mi) && !kapananKartMi(k.durum));
+    } else if (hizliSuzgec === 'teyit') {
+      liste = liste.filter((k) => k.durum === 'teyit_bekliyor');
+    }
+    if (temizArama) {
+      liste = liste.filter((k) => {
+        const panelAdi = panelAdiBul(k.panel_id, paneller).toLocaleLowerCase('tr-TR');
+        const baslik = (k.baslik ?? '').toLocaleLowerCase('tr-TR');
+        const aciklama = (k.aciklama ?? '').toLocaleLowerCase('tr-TR');
+        return (
+          baslik.includes(temizArama) ||
+          panelAdi.includes(temizArama) ||
+          aciklama.includes(temizArama)
+        );
+      });
+    }
     return liste;
-  }, [kartlar, seciliPanelFiltresi, kartYonFiltresi, kullanici.id]);
+  }, [
+    kartlar,
+    paneller,
+    seciliPanelFiltresi,
+    kartYonFiltresi,
+    kullanici.id,
+    hizliSuzgec,
+    temizArama,
+  ]);
 
   const { aktifIzoleKartlar, tamamlananIzoleKartlar, segmentIzoleKartlari } =
     useMemo(() => {
@@ -130,6 +178,24 @@ export function KartlarSekmesi({
       const aktif: PrivateCardWithMembers[] = [];
       const tamamlanan: PrivateCardWithMembers[] = [];
       for (const izole of izoleKartlar) {
+        if (hizliSuzgec === 'acil' || hizliSuzgec === 'teyit') {
+          continue;
+        }
+        if (kartYonFiltresi === 'gonderdiklerim') {
+          if (!aktifAuthUserId || izole.creator_id !== aktifAuthUserId) continue;
+        } else if (kartYonFiltresi === 'bana_gelenler') {
+          if (aktifAuthUserId && izole.creator_id === aktifAuthUserId) continue;
+        }
+        if (temizArama) {
+          const baslik = (izole.title ?? '').toLocaleLowerCase('tr-TR');
+          const notMetni =
+            typeof izole.content?.not === 'string'
+              ? izole.content.not.toLocaleLowerCase('tr-TR')
+              : '';
+          if (!baslik.includes(temizArama) && !notMetni.includes(temizArama)) {
+            continue;
+          }
+        }
         if (izole.status === 'completed') {
           tamamlanan.push(izole);
         } else {
@@ -141,7 +207,15 @@ export function KartlarSekmesi({
         tamamlananIzoleKartlar: tamamlanan,
         segmentIzoleKartlari: akisSegmenti === 'aktif' ? aktif : tamamlanan,
       };
-    }, [gorunumModu, izoleKartlar, akisSegmenti]);
+    }, [
+      gorunumModu,
+      izoleKartlar,
+      akisSegmenti,
+      kartYonFiltresi,
+      aktifAuthUserId,
+      hizliSuzgec,
+      temizArama,
+    ]);
 
   const { aktifSayisi, tamamlananSayisi, segmentKartlari } = useMemo(() => {
     const aktifListe: KartKaydi[] = [];
@@ -425,10 +499,12 @@ export function KartlarSekmesi({
     );
   }
 
+  const toplamAkisKayitSayisi =
+    kartlar.length + (gorunumModu === 'bireysel' ? izoleKartlar.length : 0);
+
   return (
     <>
       {bireyselUstCubuk}
-      {izoleKartlarBolumu}
       {seciliPanelFiltresi ? (
         <View style={styles.filtreSatir}>
           <TouchableOpacity
@@ -491,7 +567,44 @@ export function KartlarSekmesi({
         })}
       </View>
 
-      {/* Sade Yön Filtresi */}
+      {/* Sade Tek Satırlık Arama Kutusu (3+ kart varsa) */}
+      {toplamAkisKayitSayisi >= 3 ? (
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+            paddingHorizontal: 12,
+            paddingVertical: 7,
+            borderRadius: 14,
+            backgroundColor: tema.ikincilYuzey,
+            borderWidth: 1,
+            borderColor: tema.sinir,
+            marginBottom: 10,
+          }}
+        >
+          <Ionicons name="search-outline" size={16} color={tema.solukMetin} />
+          <TextInput
+            style={{
+              flex: 1,
+              fontSize: 13,
+              color: tema.metin,
+              paddingVertical: 2,
+            }}
+            value={aramaMetni}
+            onChangeText={setAramaMetni}
+            placeholder="Başlık, panel veya not ara..."
+            placeholderTextColor={tema.placeholder}
+          />
+          {aramaMetni ? (
+            <TouchableOpacity onPress={() => setAramaMetni('')}>
+              <Ionicons name="close-circle" size={16} color={tema.solukMetin} />
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      ) : null}
+
+      {/* Sade Yön Filtresi + Hızlı Süzgeç Çipleri */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -523,6 +636,56 @@ export function KartlarSekmesi({
             </TouchableOpacity>
           );
         })}
+
+        {acilVarMi ? (
+          <TouchableOpacity
+            style={[
+              styles.filtreHap,
+              hizliSuzgec === 'acil' && {
+                backgroundColor: '#FF385C',
+                borderColor: '#FF385C',
+              },
+            ]}
+            onPress={() =>
+              setHizliSuzgec((o) => (o === 'acil' ? 'yok' : 'acil'))
+            }
+          >
+            <Ionicons
+              name="alert-circle-outline"
+              size={13}
+              color={hizliSuzgec === 'acil' ? '#FFFFFF' : '#FF385C'}
+            />
+            <Text
+              style={[
+                styles.filtreYazi,
+                hizliSuzgec === 'acil' && { color: '#FFFFFF', fontWeight: '700' },
+              ]}
+            >
+              Acil
+            </Text>
+          </TouchableOpacity>
+        ) : null}
+
+        {teyitBekleyenVarMi ? (
+          <TouchableOpacity
+            style={[
+              styles.filtreHap,
+              hizliSuzgec === 'teyit' && styles.aktifFiltreHap,
+            ]}
+            onPress={() =>
+              setHizliSuzgec((o) => (o === 'teyit' ? 'yok' : 'teyit'))
+            }
+          >
+            <Text
+              style={[
+                styles.filtreYazi,
+                hizliSuzgec === 'teyit' && styles.aktifFiltreYazi,
+              ]}
+            >
+              Teyit Bekleyen
+            </Text>
+          </TouchableOpacity>
+        ) : null}
       </ScrollView>
 
       {bekletilenSayisi > 0 ? (
@@ -616,7 +779,7 @@ export function KartlarSekmesi({
             </TouchableOpacity>
           ) : null}
         </View>
-      ) : gorunenKartlar.length === 0 ? (
+      ) : gorunenKartlar.length === 0 && segmentIzoleKartlari.length === 0 ? (
         <View
           style={{
             paddingVertical: 34,
@@ -658,6 +821,8 @@ export function KartlarSekmesi({
           </Text>
         </View>
       ) : null}
+
+      {izoleKartlarBolumu}
 
       {/* Sadeleştirilmiş 3 Katmanlı Kart Satırları */}
       {gorunenKartlar.map((kart) => {

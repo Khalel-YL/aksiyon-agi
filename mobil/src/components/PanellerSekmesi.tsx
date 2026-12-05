@@ -299,138 +299,164 @@ export function PanellerSekmesi({
       {filtrelenmisPaneller.map((panel) => {
         const sapkaVeyaBirim = sapkaVeyaBirimEtiketiGoster(panel.sapka_etiketi);
         const acikSayi = panelAcikKartSayisi(panel.id);
+        const bagTipiEtiketi =
+          panel.bag_tipi === 'yildiz_panel'
+            ? 'Gizli Üyelik (Yıldız)'
+            : gorunumModu === 'bireysel'
+            ? 'Açık Alan'
+            : 'Açık Ekip';
 
         return (
           <TouchableOpacity
             key={panel.id}
-            style={[styles.kart, { gap: 8 }]}
+            style={[styles.kart, { gap: 10 }]}
             activeOpacity={0.86}
             onPress={() => onPanelSec(panel.id)}
           >
-            <View style={styles.kartUst}>
-              <Text style={[styles.kartBaslik, { flex: 1 }]} numberOfLines={1}>
+            {/* Üst Satır: Tam okunaklı Panel Adı + Durum Rozeti */}
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
+                gap: 10,
+              }}
+            >
+              <Text style={[styles.kartBaslik, { flex: 1 }]} numberOfLines={2}>
                 {panel.ad}
               </Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                {onPanelKopruleriAc &&
-                panel.tip !== 'kisisel' &&
-                panelYoneticiMi(panel.rol) ? (
-                  (() => {
-                    const bekleyenSayi = bekleyenKopruSayilari?.[panel.id] ?? 0;
-                    return (
-                      <TouchableOpacity
-                        onPress={(e) => {
-                          e.stopPropagation?.();
-                          onPanelKopruleriAc(panel);
-                        }}
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 4,
-                          paddingHorizontal: 10,
-                          paddingVertical: 6,
-                          borderRadius: 999,
-                          borderWidth: 1,
-                          borderColor: tema.sinir,
-                          backgroundColor: tema.ikincilYuzey,
-                        }}
-                      >
-                        <Ionicons
-                          name="git-network-outline"
-                          size={14}
-                          color={tema.vurgu}
-                        />
-                        <Text
-                          style={{
-                            fontSize: 11.5,
-                            fontWeight: '700',
-                            color: tema.metin,
-                          }}
-                        >
-                          Bağlı Paneller
-                        </Text>
-                        {bekleyenSayi > 0 ? (
-                          <View
-                            style={{
-                              minWidth: 18,
-                              height: 18,
-                              paddingHorizontal: 5,
-                              borderRadius: 9,
-                              backgroundColor: tema.uyari,
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              marginLeft: 2,
-                            }}
-                          >
-                            <Text
-                              style={{
-                                fontSize: 10.5,
-                                fontWeight: '800',
-                                color: '#FFFFFF',
-                              }}
-                            >
-                              {bekleyenSayi}
-                            </Text>
-                          </View>
-                        ) : null}
-                      </TouchableOpacity>
-                    );
-                  })()
-                ) : null}
-                <TouchableOpacity
-                  onPress={(e) => {
-                    e.stopPropagation?.();
-                    setYonetilenPanel(panel);
-                  }}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 5,
-                    paddingHorizontal: 11,
-                    paddingVertical: 6,
-                    borderRadius: 999,
-                    borderWidth: 1,
-                    borderColor: tema.sinir,
-                    backgroundColor: tema.ikincilYuzey,
-                  }}
+              <View
+                style={[
+                  styles.durumRozet,
+                  {
+                    backgroundColor:
+                      acikSayi > 0 ? tema.vurguYumusak : tema.ikincilYuzey,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.durumRozetYazi,
+                    { color: acikSayi > 0 ? tema.vurgu : tema.solukMetin },
+                  ]}
                 >
-                  <Ionicons
-                    name="ellipsis-horizontal"
-                    size={15}
-                    color={tema.metin}
-                  />
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      fontWeight: '700',
-                      color: tema.metin,
-                    }}
-                  >
-                    Yönet
-                  </Text>
-                </TouchableOpacity>
+                  {acikSayi > 0 ? `${acikSayi} açık` : 'Güncel'}
+                </Text>
               </View>
             </View>
 
+            {/* Orta Bilgi Satırı */}
+            <Text style={[styles.kisiSatiri, { marginTop: 0 }]} numberOfLines={1}>
+              {bagTipiEtiketi} • {rolEtiketiBul(panel.rol)}
+              {sapkaVeyaBirim ? ` • ${sapkaVeyaBirim}` : ''}
+            </Text>
+
+            {/* Alt Aksiyon Satırı */}
             <View
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
-                justifyContent: 'space-between',
+                justifyContent: 'flex-end',
                 gap: 8,
               }}
             >
-              <Text
-                style={[styles.kisiSatiri, { flex: 1, marginTop: 0 }]}
-                numberOfLines={1}
+              {onPanelKopruleriAc &&
+              panel.tip !== 'kisisel' &&
+              panelYoneticiMi(panel.rol) ? (
+                (() => {
+                  const bekleyenSayi = bekleyenKopruSayilari?.[panel.id] ?? 0;
+                  return (
+                    <TouchableOpacity
+                      onPress={(e) => {
+                        e.stopPropagation?.();
+                        onPanelKopruleriAc(panel);
+                      }}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 4,
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        borderColor: tema.sinir,
+                        backgroundColor: tema.ikincilYuzey,
+                      }}
+                    >
+                      <Ionicons
+                        name="git-network-outline"
+                        size={14}
+                        color={tema.vurgu}
+                      />
+                      <Text
+                        style={{
+                          fontSize: 11.5,
+                          fontWeight: '700',
+                          color: tema.metin,
+                        }}
+                      >
+                        Bağlı Paneller
+                      </Text>
+                      {bekleyenSayi > 0 ? (
+                        <View
+                          style={{
+                            minWidth: 18,
+                            height: 18,
+                            paddingHorizontal: 5,
+                            borderRadius: 9,
+                            backgroundColor: tema.uyari,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            marginLeft: 2,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 10.5,
+                              fontWeight: '800',
+                              color: '#FFFFFF',
+                            }}
+                          >
+                            {bekleyenSayi}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </TouchableOpacity>
+                  );
+                })()
+              ) : null}
+              <TouchableOpacity
+                onPress={(e) => {
+                  e.stopPropagation?.();
+                  setYonetilenPanel(panel);
+                }}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 5,
+                  paddingHorizontal: 11,
+                  paddingVertical: 6,
+                  borderRadius: 999,
+                  borderWidth: 1,
+                  borderColor: tema.sinir,
+                  backgroundColor: tema.ikincilYuzey,
+                }}
               >
-                {BAG_TIPI_ETIKETLERI[panel.bag_tipi] ?? panel.bag_tipi} •{' '}
-                {rolEtiketiBul(panel.rol)}
-                {sapkaVeyaBirim ? ` • ${sapkaVeyaBirim}` : ''}
-              </Text>
-              <Text style={styles.panelEtiket}>
-                {acikSayi > 0 ? `${acikSayi} açık` : 'Güncel'}
-              </Text>
+                <Ionicons
+                  name="ellipsis-horizontal"
+                  size={15}
+                  color={tema.metin}
+                />
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: '700',
+                    color: tema.metin,
+                  }}
+                >
+                  Yönet
+                </Text>
+              </TouchableOpacity>
             </View>
           </TouchableOpacity>
         );

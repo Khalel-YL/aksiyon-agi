@@ -95,7 +95,7 @@
 - `mobil/src/theme.ts`: `useColorScheme()` tabanlı açık/koyu tema tokenları, mod ve kart kalıbı renk/ikon tanımları.
 - `mobil/src/types.ts`: Ortak TypeScript tipleri, arayüzler ve kalıp/şapka/bağ tipi/durum sabitleri.
 - `mobil/src/styles.ts`: `createStyles(tema)` ile çalışan dinamik açık/koyu `StyleSheet` fabrikası.
-- `mobil/src/utils/helpers.ts`: Saf yardımcı fonksiyonlar (`telefonToDevEmail`, etiket/rol/tutar/tarih/baş harf biçimleme, karşılıklı teyit kontrolü).
+- `mobil/src/utils/helpers.ts`: Saf yardımcı fonksiyonlar (`telefonToDevEmail`, etiket/rol/tutar/tarih/baş harf biçimleme, karşılıklı teyit kontrolü, Bireysel/Kurumsal dinamik alt-tür matrisi ve akıllı akış kuralı yardımcıları).
 - `mobil/src/utils/kvkkGorsel.ts`: `expo-image-picker`, `expo-image-manipulator`, `jpeg-js` ve `buffer` ile cihaz içi EXIF temizleme ve kalıcı piksel sansürleme yardımcıları.
 - `mobil/src/services/veriServisi.ts`: Supabase Auth, tablo sorguları, RPC çağrıları ve başlangıç verisi işlemleri.
 - `mobil/src/services/offlineKuyrukServisi.ts`: `@react-native-async-storage/async-storage` tabanlı çevrimdışı idempotent RPC kuyruğu ve saf TypeScript UUID v4 üreticisi.
@@ -118,7 +118,7 @@
   - `QrTarayiciModali.tsx`: `expo-camera` (`CameraView`) tabanlı tam ekran QR kod tarama modalı.
   - `ToastBildirim.tsx`: Safe-area altında ortalanmış, koyu cam pill formunda `Animated` yüzen toast bildirimi.
   - `GecmisSekmesi.tsx`: Hareket ve düzeltme kayıtları sekmesi.
-  - `YeniKartModali.tsx`: Etiketli üye seçicili yeni aksiyon kartı oluşturma modalı.
+  - `YeniKartModali.tsx`: Bireysel/Kurumsal dinamik alt-tür matrisi, türe özgü form alanları, kurumsal iş yükü rozeti/freni ve etiketli üye seçicili yeni aksiyon kartı oluşturma modalı.
   - `YeniPanelModali.tsx`: Görünüm moduna duyarlı bağ tipi ve `etiket_basligi` destekli panel oluşturma modalı.
   - `KodaGoreKatilModali.tsx`: `panel_kod_onizle` önizlemeli ve dinamik etiketli panele katılma modalı.
   - `KvkkGorselModali.tsx`: Parmakla çizilebilir mozaik/siyah bant sansür editörü, saklama süresi seçimi ve zorunlu KVKK onay modalı.
