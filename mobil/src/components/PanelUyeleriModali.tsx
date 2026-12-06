@@ -734,7 +734,7 @@ export function PanelUyeleriModali({
                         {gonderiliyor
                           ? 'Gönderiliyor...'
                           : davetEdildi
-                          ? 'Davet Edildi'
+                          ? 'Davet Gönderildi ✓'
                           : 'Davet Et'}
                       </Text>
                     </TouchableOpacity>

@@ -1537,20 +1537,89 @@ function UygulamaKok() {
 
       <BlurTargetView ref={blurTargetRef} style={styles.blurHedefKapsayici}>
         <View style={styles.ustBar}>
-          <View style={styles.ustSol}>
-            <Text style={styles.ekranBaslik} numberOfLines={1}>
-              {sekmeBasligi}
-            </Text>
-            <View style={styles.modAltSatir}>
-              <View style={styles.modNokta} />
-              <Text style={styles.modAltYazi} numberOfLines={1}>
-                {altBaslikMetni}
+          <View
+            style={[
+              styles.ustSol,
+              { flexDirection: 'row', alignItems: 'center', gap: 10 },
+            ]}
+          >
+            {kullanici && aktifSekme === 'gecmis' ? (
+              <TouchableOpacity
+                style={styles.avatarButon}
+                activeOpacity={0.8}
+                onPress={() => setAktifSekme('gelenler')}
+              >
+                <Ionicons name="chevron-back" size={18} color={tema.metin} />
+              </TouchableOpacity>
+            ) : null}
+            <View style={{ flex: 1 }}>
+              <Text style={styles.ekranBaslik} numberOfLines={1}>
+                {sekmeBasligi}
               </Text>
+              <View style={styles.modAltSatir}>
+                <View style={styles.modNokta} />
+                <Text style={styles.modAltYazi} numberOfLines={1}>
+                  {altBaslikMetni}
+                </Text>
+              </View>
             </View>
           </View>
 
           {kullanici ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+              {aktifSekme !== 'gecmis' ? (
+                <TouchableOpacity
+                  style={styles.avatarButon}
+                  activeOpacity={0.8}
+                  onPress={() => {
+                    if (gorunumModu === 'bireysel') {
+                      if (bireyselBaglantilar.incomingPending.length > 0) {
+                        setAktifSekme('paneller');
+                      } else {
+                        setKisiselDavetSekme('olustur');
+                        setKisiselDavetModalAcik(true);
+                      }
+                    } else {
+                      const yoneticiPanel =
+                        (seciliPanelFiltresi
+                          ? modPanelleri.find(
+                              (p) =>
+                                p.id === seciliPanelFiltresi &&
+                                panelYoneticiMi(p.rol)
+                            )
+                          : null) ??
+                        modPanelleri.find((p) => panelYoneticiMi(p.rol));
+                      if (yoneticiPanel) {
+                        setDavetModaliPaneli(yoneticiPanel);
+                      } else {
+                        setKatilModalAcik(true);
+                      }
+                    }
+                  }}
+                >
+                  <Ionicons
+                    name="person-add-outline"
+                    size={17}
+                    color={tema.metin}
+                  />
+                  {gorunumModu === 'bireysel' &&
+                  bireyselBaglantilar.incomingPending.length > 0 ? (
+                    <View
+                      pointerEvents="none"
+                      style={{
+                        position: 'absolute',
+                        top: 5,
+                        right: 5,
+                        width: 7,
+                        height: 7,
+                        borderRadius: 3.5,
+                        backgroundColor: '#FF3B6B',
+                      }}
+                    />
+                  ) : null}
+                </TouchableOpacity>
+              ) : null}
+
               {aktifSekme === 'gelenler' ? (
                 <TouchableOpacity
                   style={[
@@ -1564,7 +1633,7 @@ function UygulamaKok() {
                 >
                   <Ionicons
                     name="search-outline"
-                    size={18}
+                    size={17}
                     color={
                       akisAramaAcik || akisAramaMetni.trim().length > 0
                         ? tema.vurgu
@@ -1574,30 +1643,28 @@ function UygulamaKok() {
                 </TouchableOpacity>
               ) : null}
 
+              {aktifSekme !== 'gecmis' ? (
+                <TouchableOpacity
+                  style={styles.avatarButon}
+                  activeOpacity={0.8}
+                  onPress={() => setAktifSekme('gecmis')}
+                >
+                  <Ionicons name="time-outline" size={17} color={tema.metin} />
+                </TouchableOpacity>
+              ) : null}
+
               <TouchableOpacity
                 style={[
                   styles.avatarButon,
-                  aktifSekme === 'gecmis' && { borderColor: tema.vurgu },
+                  {
+                    backgroundColor: tema.vurguYumusak,
+                    borderColor: tema.vurgu,
+                  },
                 ]}
-                activeOpacity={0.8}
-                onPress={() =>
-                  setAktifSekme((onceki) =>
-                    onceki === 'gecmis' ? 'gelenler' : 'gecmis'
-                  )
-                }
-              >
-                <Ionicons
-                  name={aktifSekme === 'gecmis' ? 'time' : 'time-outline'}
-                  size={18}
-                  color={aktifSekme === 'gecmis' ? tema.vurgu : tema.metin}
-                />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.avatarButon}
                 activeOpacity={0.8}
                 onPress={() => setHesapModaliAcik(true)}
               >
-                <Text style={styles.avatarYazi}>
+                <Text style={[styles.avatarYazi, { color: tema.metin }]}>
                   {basHarfleriBul(kullanici.ad_soyad)}
                 </Text>
               </TouchableOpacity>

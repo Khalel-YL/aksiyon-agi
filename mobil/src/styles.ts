@@ -18,8 +18,9 @@ export function createStyles(tema: Tema) {
       backgroundColor: tema.zemin,
     },
     ustBar: {
-      paddingHorizontal: 20,
-      paddingBottom: 14,
+      paddingHorizontal: 18,
+      paddingTop: 4,
+      paddingBottom: 12,
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
@@ -29,18 +30,18 @@ export function createStyles(tema: Tema) {
     },
     ustSol: {
       flex: 1,
-      paddingRight: 12,
+      paddingRight: 10,
     },
     ekranBaslik: {
       color: tema.metin,
-      fontSize: 28,
+      fontSize: 26,
       fontWeight: '800',
-      letterSpacing: -0.6,
+      letterSpacing: -0.5,
     },
     modAltSatir: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
+      gap: 5,
       marginTop: 2,
     },
     modNokta: {
@@ -55,9 +56,9 @@ export function createStyles(tema: Tema) {
       fontWeight: '600',
     },
     avatarButon: {
-      width: 38,
-      height: 38,
-      borderRadius: 19,
+      width: 36,
+      height: 36,
+      borderRadius: 18,
       backgroundColor: tema.ikincilYuzey,
       borderWidth: 1,
       borderColor: tema.sinir,

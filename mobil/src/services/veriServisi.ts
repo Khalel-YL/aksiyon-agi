@@ -1679,10 +1679,7 @@ export async function panelDavetineYanitVerRpc(params: {
   talepId: string;
   karar: 'kabul' | 'red';
 }): Promise<{
-  talep_id: string;
-  panel_id: string;
   panel_adi: string;
-  karar: string;
 }> {
   const { data, error } = await supabase.rpc('panel_davetine_yanit_ver', {
     p_talep_id: params.talepId,
@@ -1694,11 +1691,14 @@ export async function panelDavetineYanitVerRpc(params: {
     throw new Error(error.message);
   }
 
+  if (typeof data === 'string') {
+    return { panel_adi: data };
+  }
   const satir = Array.isArray(data) ? data[0] : data;
-  return satir as {
-    talep_id: string;
-    panel_id: string;
-    panel_adi: string;
-    karar: string;
+  return {
+    panel_adi:
+      typeof satir === 'string'
+        ? satir
+        : (satir as { panel_adi?: string } | null)?.panel_adi ?? 'Panel',
   };
 }
