@@ -1,10 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import React, { ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   LayoutAnimation,
-  NativeScrollEvent,
-  NativeSyntheticEvent,
   Platform,
   ScrollView,
   Text,
@@ -21,6 +19,8 @@ if (
 ) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
+
+export type SaatModu = 'yok' | 'tek_saat' | 'saat_araligi';
 
 const AYLAR_TR = [
   'Ocak',
@@ -52,27 +52,35 @@ const AYLAR_KISA_TR = [
   'Ara',
 ];
 
-const GUNLER_KISA_TR = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+const GUNLER_PAZAR_BAZLI_TR = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
+const GUNLER_PAZARTESI_BAZLI_TR = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 
-const TEKER_SATIR_YUKSEKLIGI = 38;
-const SAATLER = Array.from({ length: 24 }, (_, i) =>
+const TEK_SAATLER = Array.from({ length: 16 }, (_, i) =>
+  String(i + 8).padStart(2, '0')
+); // 08..23
+const TUM_SAATLER = Array.from({ length: 24 }, (_, i) =>
   String(i).padStart(2, '0')
-);
-const DAKIKALAR = Array.from({ length: 60 }, (_, i) =>
-  String(i).padStart(2, '0')
-);
+); // 00..23
+const DAKIKA_SECENEKLERI = ['00', '15', '30', '45'] as const;
+const HIZLI_ARALIKLAR: Array<{ etiket: string; bas: string; bit: string }> = [
+  { etiket: '08:00–16:00', bas: '08:00', bit: '16:00' },
+  { etiket: '09:00–18:00', bas: '09:00', bit: '18:00' },
+  { etiket: '16:00–00:00', bas: '16:00', bit: '00:00' },
+];
 
 interface PremiumTarihSaatSeciciProps {
   etiket: string;
   tarihIso: string;
+  saatModu?: SaatModu;
   saatStr?: string;
+  saatBaslangic?: string;
+  saatBitis?: string;
   sureDk?: string;
-  saatGoster?: boolean;
   sureGerekliMi?: boolean;
-  placeholder?: string;
   tema: Tema;
   onTarihDegisti: (yeniIso: string) => void;
   onSaatDegisti?: (yeniSaat: string) => void;
+  onSaatAraligiDegisti?: (baslangic: string, bitis: string) => void;
   onSureDegisti?: (yeniSure: string) => void;
 }
 
@@ -93,28 +101,38 @@ function isoUret(yil: number, ay: number, gun: number): string {
 function tarihOzetMetni(iso: string): string {
   const p = isoParcala(iso);
   if (!p) return '';
-  return `${p.gun} ${AYLAR_KISA_TR[p.ay]} ${p.yil}`;
+  return `${p.gun} ${AYLAR_KISA_TR[p.ay]}`;
 }
 
-function saatParcala(saat?: string): { saatIdx: number; dkIdx: number } {
-  const m = (saat ?? '').trim().match(/^(\d{1,2}):(\d{2})$/);
-  if (!m) return { saatIdx: 9, dkIdx: 0 };
-  const s = Math.min(23, Math.max(0, Number(m[1])));
-  const d = Math.min(59, Math.max(0, Number(m[2])));
-  return { saatIdx: s, dkIdx: d };
+function saatParcala(saat?: string, varsayilanSaat = '09', varsayilanDk = '00'): {
+  saat: string;
+  dakika: string;
+} {
+  const m = (saat ?? '').trim().match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
+  if (!m) return { saat: varsayilanSaat, dakika: varsayilanDk };
+  return {
+    saat: m[1].padStart(2, '0'),
+    dakika: m[2],
+  };
+}
+
+function gecerliSaatMi(deger: string): boolean {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(deger.trim());
 }
 
 export const PremiumTarihSaatSecici: React.FC<PremiumTarihSaatSeciciProps> = ({
   etiket,
   tarihIso,
+  saatModu = 'yok',
   saatStr = '',
+  saatBaslangic = '',
+  saatBitis = '',
   sureDk = '',
-  saatGoster = false,
   sureGerekliMi = false,
-  placeholder = 'Tarih seçin',
   tema,
   onTarihDegisti,
   onSaatDegisti,
+  onSaatAraligiDegisti,
   onSureDegisti,
 }) => {
   const bugun = useMemo(() => new Date(), []);
@@ -123,7 +141,7 @@ export const PremiumTarihSaatSecici: React.FC<PremiumTarihSaatSeciciProps> = ({
     [bugun]
   );
 
-  const [acikMi, setAcikMi] = useState(false);
+  const [tumAyAcik, setTumAyAcik] = useState(false);
   const [gorunenYil, setGorunenYil] = useState(() => {
     const p = isoParcala(tarihIso);
     return p ? p.yil : bugun.getFullYear();
@@ -132,42 +150,74 @@ export const PremiumTarihSaatSecici: React.FC<PremiumTarihSaatSeciciProps> = ({
     const p = isoParcala(tarihIso);
     return p ? p.ay : bugun.getMonth();
   });
-
-  const [taslakTarih, setTaslakTarih] = useState(tarihIso);
-  const initialSaat = saatParcala(saatStr);
-  const [taslakSaatIdx, setTaslakSaatIdx] = useState(initialSaat.saatIdx);
-  const [taslakDkIdx, setTaslakDkIdx] = useState(initialSaat.dkIdx);
-
-  const saatScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  const dkScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [ozelSaatGirdisi, setOzelSaatGirdisi] = useState(saatStr);
+  const [ozelSureAcik, setOzelSureAcik] = useState(false);
+  const [aktifAralikUcu, setAktifAralikUcu] = useState<'baslangic' | 'bitis'>(
+    'baslangic'
+  );
 
   useEffect(() => {
-    if (acikMi) {
-      const p = isoParcala(tarihIso);
-      setGorunenYil(p ? p.yil : bugun.getFullYear());
-      setGorunenAy(p ? p.ay : bugun.getMonth());
-      setTaslakTarih(tarihIso || bugunIso);
-      const sp = saatParcala(saatStr);
-      setTaslakSaatIdx(sp.saatIdx);
-      setTaslakDkIdx(sp.dkIdx);
-      if (saatGoster) {
-        setTimeout(() => {
-          saatScrollRef.current?.scrollTo({
-            y: sp.saatIdx * TEKER_SATIR_YUKSEKLIGI,
-            animated: false,
-          });
-          dkScrollRef.current?.scrollTo({
-            y: sp.dkIdx * TEKER_SATIR_YUKSEKLIGI,
-            animated: false,
-          });
-        }, 40);
-      }
+    setTumAyAcik(false);
+    setOzelSureAcik(false);
+    setAktifAralikUcu('baslangic');
+  }, [saatModu]);
+
+  useEffect(() => {
+    setOzelSaatGirdisi(saatStr);
+  }, [saatStr]);
+
+  useEffect(() => {
+    const p = isoParcala(tarihIso);
+    if (p) {
+      setGorunenYil(p.yil);
+      setGorunenAy(p.ay);
     }
-  }, [acikMi, tarihIso, saatStr, saatGoster, bugun, bugunIso]);
+  }, [tarihIso]);
+
+  const onDortGun = useMemo(() => {
+    const liste: Array<{
+      iso: string;
+      gunAdi: string;
+      gunSayi: number;
+      bugunMu: boolean;
+      uzakSecimMi?: boolean;
+    }> = [];
+    for (let i = 0; i < 14; i += 1) {
+      const t = new Date(
+        bugun.getFullYear(),
+        bugun.getMonth(),
+        bugun.getDate() + i
+      );
+      const iso = isoUret(t.getFullYear(), t.getMonth(), t.getDate());
+      liste.push({
+        iso,
+        gunAdi: GUNLER_PAZAR_BAZLI_TR[t.getDay()],
+        gunSayi: t.getDate(),
+        bugunMu: i === 0,
+      });
+    }
+    const temizSecili = tarihIso.trim();
+    if (
+      temizSecili &&
+      isoParcala(temizSecili) &&
+      !liste.some((g) => g.iso === temizSecili)
+    ) {
+      const p = isoParcala(temizSecili)!;
+      const uzak = new Date(p.yil, p.ay, p.gun);
+      liste.unshift({
+        iso: temizSecili,
+        gunAdi: AYLAR_KISA_TR[p.ay],
+        gunSayi: p.gun,
+        bugunMu: uzak.toDateString() === bugun.toDateString(),
+        uzakSecimMi: true,
+      });
+    }
+    return liste;
+  }, [bugun, tarihIso]);
 
   const takvimHucreleri = useMemo(() => {
     const ilkGun = new Date(gorunenYil, gorunenAy, 1);
-    const ilkHaftaGunu = (ilkGun.getDay() + 6) % 7; // Pzt=0 .. Paz=6
+    const ilkHaftaGunu = (ilkGun.getDay() + 6) % 7;
     const aydakiGunSayisi = new Date(gorunenYil, gorunenAy + 1, 0).getDate();
     const hucreler: Array<{ gun: number | null; iso: string | null }> = [];
     for (let i = 0; i < ilkHaftaGunu; i += 1) {
@@ -200,118 +250,189 @@ export const PremiumTarihSaatSecici: React.FC<PremiumTarihSaatSeciciProps> = ({
     setGorunenYil(yeniYil);
   };
 
-  const tekerKaydiBitti = (
-    e: NativeSyntheticEvent<NativeScrollEvent>,
-    maks: number,
-    guncelle: (idx: number) => void
-  ) => {
-    const y = e.nativeEvent.contentOffset.y;
-    const idx = Math.min(maks, Math.max(0, Math.round(y / TEKER_SATIR_YUKSEKLIGI)));
-    guncelle(idx);
-  };
+  const tekSaat = saatParcala(saatStr, '09', '00');
+  const basSaatParca = saatParcala(saatBaslangic || '08:00', '08', '00');
+  const bitSaatParca = saatParcala(saatBitis || '16:00', '16', '00');
+  const aktifAralikSaat =
+    aktifAralikUcu === 'baslangic' ? basSaatParca : bitSaatParca;
 
-  const kapat = () => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setAcikMi(false);
-  };
-
-  const temizle = () => {
+  const gunSec = (iso: string, kapatTakvim = false) => {
     void Haptics.selectionAsync();
-    onTarihDegisti('');
-    if (saatGoster && onSaatDegisti) {
-      onSaatDegisti('');
+    onTarihDegisti(iso);
+    if (kapatTakvim) {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      setTumAyAcik(false);
     }
-    kapat();
   };
 
-  const onayla = () => {
+  const aralikGuncelle = (yeniBas: string, yeniBit: string) => {
     void Haptics.selectionAsync();
-    onTarihDegisti(taslakTarih || bugunIso);
-    if (saatGoster && onSaatDegisti) {
-      const s = SAATLER[taslakSaatIdx] ?? '09';
-      const d = DAKIKALAR[taslakDkIdx] ?? '00';
-      onSaatDegisti(`${s}:${d}`);
-    }
-    kapat();
+    onSaatAraligiDegisti?.(yeniBas, yeniBit);
   };
 
-  const ozetParcalari: string[] = [];
-  const tarihGosterim = tarihOzetMetni(tarihIso);
-  if (tarihGosterim) ozetParcalari.push(tarihGosterim);
-  if (saatGoster && saatStr.trim()) ozetParcalari.push(saatStr.trim());
-  if (sureGerekliMi && sureDk.trim()) ozetParcalari.push(`${sureDk.trim()} dk`);
+  const tarihOzet = tarihOzetMetni(tarihIso);
 
   return (
-    <View style={{ marginBottom: 10 }}>
-      <Text
-        style={{
-          fontSize: 12,
-          fontWeight: '600',
-          color: tema.ikincilMetin,
-          marginBottom: 6,
-          marginTop: 4,
-        }}
-      >
-        {etiket}
-      </Text>
-
-      <TouchableOpacity
-        activeOpacity={0.8}
-        onPress={() => {
-          void Haptics.selectionAsync();
-          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-          setAcikMi((v) => !v);
-        }}
+    <View style={{ marginBottom: 10, gap: 8 }}>
+      {/* Üst Başlık + Küçük Tüm Ay Linki */}
+      <View
         style={{
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
-          backgroundColor: tema.girdiZemin,
-          borderWidth: 1,
-          borderColor: acikMi ? tema.vurgu : tema.sinir,
-          borderRadius: 12,
-          paddingHorizontal: 14,
-          paddingVertical: 12,
-          gap: 10,
+          gap: 8,
         }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-          <Ionicons
-            name="calendar-outline"
-            size={17}
-            color={tarihGosterim ? tema.vurgu : tema.solukMetin}
-          />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
           <Text
-            numberOfLines={1}
             style={{
-              fontSize: 14,
-              fontWeight: tarihGosterim ? '600' : '400',
-              color: tarihGosterim ? tema.metin : tema.placeholder,
+              fontSize: 12,
+              fontWeight: '600',
+              color: tema.ikincilMetin,
             }}
           >
-            {ozetParcalari.length > 0 ? ozetParcalari.join(' · ') : placeholder}
+            {etiket}
           </Text>
+          {tarihOzet ? (
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={() => {
+                void Haptics.selectionAsync();
+                onTarihDegisti('');
+              }}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                paddingHorizontal: 8,
+                paddingVertical: 2.5,
+                borderRadius: 999,
+                backgroundColor: tema.vurguYumusak,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 11,
+                  fontWeight: '700',
+                  color: tema.vurgu,
+                }}
+              >
+                {tarihOzet}
+              </Text>
+              <Ionicons name="close" size={12} color={tema.vurgu} />
+            </TouchableOpacity>
+          ) : null}
         </View>
-        <Ionicons
-          name={acikMi ? 'chevron-up' : 'chevron-down'}
-          size={16}
-          color={tema.solukMetin}
-        />
-      </TouchableOpacity>
 
-      {acikMi ? (
+        <TouchableOpacity
+          activeOpacity={0.75}
+          onPress={() => {
+            void Haptics.selectionAsync();
+            LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+            setTumAyAcik((v) => !v);
+          }}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 4,
+            paddingHorizontal: 8,
+            paddingVertical: 4,
+            borderRadius: 999,
+            backgroundColor: tumAyAcik ? tema.vurguYumusak : tema.ikincilYuzey,
+            borderWidth: 1,
+            borderColor: tumAyAcik ? tema.vurgu : tema.sinir,
+          }}
+        >
+          <Ionicons
+            name="calendar-outline"
+            size={12}
+            color={tumAyAcik ? tema.vurgu : tema.ikincilMetin}
+          />
+          <Text
+            style={{
+              fontSize: 11.5,
+              fontWeight: '700',
+              color: tumAyAcik ? tema.vurgu : tema.ikincilMetin,
+            }}
+          >
+            {tumAyAcik ? 'Şeride Dön' : 'Tüm Ay'}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* 14 Günlük Yatay Kayan Kapsül Şeridi (Sıfır Onayla) */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        overScrollMode="never"
+        contentContainerStyle={{ gap: 7, paddingVertical: 1 }}
+      >
+        {onDortGun.map((gun) => {
+          const seciliMi = tarihIso === gun.iso;
+          return (
+            <TouchableOpacity
+              key={gun.iso}
+              activeOpacity={0.82}
+              onPress={() => gunSec(gun.iso, false)}
+              style={{
+                width: 48,
+                height: 54,
+                borderRadius: 14,
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 2,
+                backgroundColor: seciliMi
+                  ? tema.vurgu
+                  : gun.bugunMu
+                  ? tema.vurguYumusak
+                  : tema.girdiZemin,
+                borderWidth: seciliMi || gun.bugunMu ? 1.2 : 1,
+                borderColor: seciliMi
+                  ? tema.vurgu
+                  : gun.bugunMu
+                  ? tema.aktifOdakSinir
+                  : tema.sinir,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 10.5,
+                  fontWeight: '600',
+                  color: seciliMi
+                    ? 'rgba(255,255,255,0.86)'
+                    : gun.uzakSecimMi
+                    ? tema.vurgu
+                    : tema.solukMetin,
+                }}
+              >
+                {gun.gunAdi}
+              </Text>
+              <Text
+                style={{
+                  fontSize: 15,
+                  fontWeight: '800',
+                  color: seciliMi ? '#FFFFFF' : tema.metin,
+                }}
+              >
+                {gun.gunSayi}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      {/* İsteğe Bağlı Kompakt Aylık Takvim (Gün Seçildiği An Otomatik Kapanır) */}
+      {tumAyAcik ? (
         <View
           style={{
-            marginTop: 8,
             backgroundColor: tema.kart,
             borderWidth: 1,
             borderColor: tema.sinir,
-            borderRadius: 16,
-            padding: 12,
-            gap: 12,
+            borderRadius: 14,
+            padding: 10,
+            gap: 8,
           }}
         >
-          {/* Ay Üst Barı */}
           <View
             style={{
               flexDirection: 'row',
@@ -323,50 +444,43 @@ export const PremiumTarihSaatSecici: React.FC<PremiumTarihSaatSeciciProps> = ({
               onPress={() => ayDegistir(-1)}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               style={{
-                width: 32,
-                height: 32,
-                borderRadius: 10,
+                width: 28,
+                height: 28,
+                borderRadius: 9,
                 backgroundColor: tema.ikincilYuzey,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <Ionicons name="chevron-back" size={16} color={tema.metin} />
+              <Ionicons name="chevron-back" size={15} color={tema.metin} />
             </TouchableOpacity>
-            <Text
-              style={{
-                fontSize: 14,
-                fontWeight: '700',
-                color: tema.metin,
-              }}
-            >
+            <Text style={{ fontSize: 13, fontWeight: '700', color: tema.metin }}>
               {AYLAR_TR[gorunenAy]} {gorunenYil}
             </Text>
             <TouchableOpacity
               onPress={() => ayDegistir(1)}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               style={{
-                width: 32,
-                height: 32,
-                borderRadius: 10,
+                width: 28,
+                height: 28,
+                borderRadius: 9,
                 backgroundColor: tema.ikincilYuzey,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <Ionicons name="chevron-forward" size={16} color={tema.metin} />
+              <Ionicons name="chevron-forward" size={15} color={tema.metin} />
             </TouchableOpacity>
           </View>
 
-          {/* Haftanın Günleri */}
           <View style={{ flexDirection: 'row' }}>
-            {GUNLER_KISA_TR.map((gunAdi) => (
+            {GUNLER_PAZARTESI_BAZLI_TR.map((gunAdi) => (
               <Text
                 key={gunAdi}
                 style={{
                   flex: 1,
                   textAlign: 'center',
-                  fontSize: 11,
+                  fontSize: 10.5,
                   fontWeight: '600',
                   color: tema.solukMetin,
                 }}
@@ -376,39 +490,35 @@ export const PremiumTarihSaatSecici: React.FC<PremiumTarihSaatSeciciProps> = ({
             ))}
           </View>
 
-          {/* Takvim Izgarası */}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
             {takvimHucreleri.map((hucre, idx) => {
               if (!hucre.gun || !hucre.iso) {
                 return (
                   <View
                     key={`bos-${idx}`}
-                    style={{ width: '14.2857%', height: 36 }}
+                    style={{ width: '14.2857%', height: 32 }}
                   />
                 );
               }
-              const seciliMi = taslakTarih === hucre.iso;
+              const seciliMi = tarihIso === hucre.iso;
               const bugunMu = bugunIso === hucre.iso;
               return (
                 <TouchableOpacity
                   key={hucre.iso}
                   activeOpacity={0.75}
-                  onPress={() => {
-                    void Haptics.selectionAsync();
-                    setTaslakTarih(hucre.iso!);
-                  }}
+                  onPress={() => gunSec(hucre.iso!, true)}
                   style={{
                     width: '14.2857%',
-                    height: 36,
+                    height: 32,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
                   <View
                     style={{
-                      width: 32,
-                      height: 32,
-                      borderRadius: 16,
+                      width: 28,
+                      height: 28,
+                      borderRadius: 14,
                       alignItems: 'center',
                       justifyContent: 'center',
                       backgroundColor: seciliMi ? tema.vurgu : 'transparent',
@@ -418,7 +528,7 @@ export const PremiumTarihSaatSecici: React.FC<PremiumTarihSaatSeciciProps> = ({
                   >
                     <Text
                       style={{
-                        fontSize: 13,
+                        fontSize: 12,
                         fontWeight: seciliMi || bugunMu ? '700' : '500',
                         color: seciliMi ? '#FFFFFF' : tema.metin,
                       }}
@@ -430,282 +540,416 @@ export const PremiumTarihSaatSecici: React.FC<PremiumTarihSaatSeciciProps> = ({
               );
             })}
           </View>
+        </View>
+      ) : null}
 
-          {/* Saat : Dakika Tekerleği */}
-          {saatGoster ? (
-            <View
-              style={{
-                borderTopWidth: 1,
-                borderTopColor: tema.sinir,
-                paddingTop: 10,
-                gap: 10,
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: 12,
-                  fontWeight: '600',
-                  color: tema.ikincilMetin,
-                  textAlign: 'center',
-                }}
-              >
-                Saat Seçimi
-              </Text>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 12,
-                  height: TEKER_SATIR_YUKSEKLIGI * 3,
-                }}
-              >
-                <View
-                  style={{
-                    width: 68,
-                    height: TEKER_SATIR_YUKSEKLIGI * 3,
-                    borderRadius: 12,
-                    backgroundColor: tema.ikincilYuzey,
-                    overflow: 'hidden',
+      {/* Tek Saat Modu */}
+      {saatModu === 'tek_saat' ? (
+        <View style={{ gap: 7, paddingTop: 2 }}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            overScrollMode="never"
+            contentContainerStyle={{ gap: 6 }}
+          >
+            {TEK_SAATLER.map((s) => {
+              const aktifMi = Boolean(saatStr.trim()) && tekSaat.saat === s;
+              return (
+                <TouchableOpacity
+                  key={s}
+                  activeOpacity={0.8}
+                  onPress={() => {
+                    void Haptics.selectionAsync();
+                    onSaatDegisti?.(`${s}:${tekSaat.dakika}`);
                   }}
-                >
-                  <View
-                    pointerEvents="none"
-                    style={{
-                      position: 'absolute',
-                      left: 4,
-                      right: 4,
-                      top: TEKER_SATIR_YUKSEKLIGI,
-                      height: TEKER_SATIR_YUKSEKLIGI,
-                      borderRadius: 8,
-                      backgroundColor: tema.vurguYumusak,
-                      borderWidth: 1,
-                      borderColor: tema.vurgu,
-                    }}
-                  />
-                  <ScrollView
-                    ref={saatScrollRef}
-                    nestedScrollEnabled
-                    showsVerticalScrollIndicator={false}
-                    snapToInterval={TEKER_SATIR_YUKSEKLIGI}
-                    decelerationRate="fast"
-                    contentContainerStyle={{
-                      paddingVertical: TEKER_SATIR_YUKSEKLIGI,
-                    }}
-                    onMomentumScrollEnd={(e) =>
-                      tekerKaydiBitti(e, SAATLER.length - 1, setTaslakSaatIdx)
-                    }
-                    onScrollEndDrag={(e) =>
-                      tekerKaydiBitti(e, SAATLER.length - 1, setTaslakSaatIdx)
-                    }
-                  >
-                    {SAATLER.map((s, idx) => {
-                      const aktif = idx === taslakSaatIdx;
-                      return (
-                        <TouchableOpacity
-                          key={s}
-                          activeOpacity={0.7}
-                          onPress={() => {
-                            void Haptics.selectionAsync();
-                            setTaslakSaatIdx(idx);
-                            saatScrollRef.current?.scrollTo({
-                              y: idx * TEKER_SATIR_YUKSEKLIGI,
-                              animated: true,
-                            });
-                          }}
-                          style={{
-                            height: TEKER_SATIR_YUKSEKLIGI,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}
-                        >
-                          <Text
-                            style={{
-                              fontSize: aktif ? 17 : 14,
-                              fontWeight: aktif ? '700' : '500',
-                              color: aktif ? tema.vurgu : tema.solukMetin,
-                            }}
-                          >
-                            {s}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
-                </View>
-
-                <Text
                   style={{
-                    fontSize: 18,
-                    fontWeight: '700',
-                    color: tema.metin,
-                  }}
-                >
-                  :
-                </Text>
-
-                <View
-                  style={{
-                    width: 68,
-                    height: TEKER_SATIR_YUKSEKLIGI * 3,
-                    borderRadius: 12,
-                    backgroundColor: tema.ikincilYuzey,
-                    overflow: 'hidden',
-                  }}
-                >
-                  <View
-                    pointerEvents="none"
-                    style={{
-                      position: 'absolute',
-                      left: 4,
-                      right: 4,
-                      top: TEKER_SATIR_YUKSEKLIGI,
-                      height: TEKER_SATIR_YUKSEKLIGI,
-                      borderRadius: 8,
-                      backgroundColor: tema.vurguYumusak,
-                      borderWidth: 1,
-                      borderColor: tema.vurgu,
-                    }}
-                  />
-                  <ScrollView
-                    ref={dkScrollRef}
-                    nestedScrollEnabled
-                    showsVerticalScrollIndicator={false}
-                    snapToInterval={TEKER_SATIR_YUKSEKLIGI}
-                    decelerationRate="fast"
-                    contentContainerStyle={{
-                      paddingVertical: TEKER_SATIR_YUKSEKLIGI,
-                    }}
-                    onMomentumScrollEnd={(e) =>
-                      tekerKaydiBitti(e, DAKIKALAR.length - 1, setTaslakDkIdx)
-                    }
-                    onScrollEndDrag={(e) =>
-                      tekerKaydiBitti(e, DAKIKALAR.length - 1, setTaslakDkIdx)
-                    }
-                  >
-                    {DAKIKALAR.map((d, idx) => {
-                      const aktif = idx === taslakDkIdx;
-                      return (
-                        <TouchableOpacity
-                          key={d}
-                          activeOpacity={0.7}
-                          onPress={() => {
-                            void Haptics.selectionAsync();
-                            setTaslakDkIdx(idx);
-                            dkScrollRef.current?.scrollTo({
-                              y: idx * TEKER_SATIR_YUKSEKLIGI,
-                              animated: true,
-                            });
-                          }}
-                          style={{
-                            height: TEKER_SATIR_YUKSEKLIGI,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}
-                        >
-                          <Text
-                            style={{
-                              fontSize: aktif ? 17 : 14,
-                              fontWeight: aktif ? '700' : '500',
-                              color: aktif ? tema.vurgu : tema.solukMetin,
-                            }}
-                          >
-                            {d}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
-                </View>
-              </View>
-
-              {sureGerekliMi && onSureDegisti ? (
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    backgroundColor: tema.ikincilYuzey,
-                    borderRadius: 12,
-                    paddingHorizontal: 12,
-                    paddingVertical: 8,
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    borderRadius: 10,
                     borderWidth: 1,
-                    borderColor: tema.sinir,
+                    borderColor: aktifMi ? tema.vurgu : tema.sinir,
+                    backgroundColor: aktifMi ? tema.vurgu : tema.girdiZemin,
                   }}
                 >
                   <Text
                     style={{
-                      fontSize: 13,
-                      fontWeight: '600',
-                      color: tema.ikincilMetin,
+                      fontSize: 12.5,
+                      fontWeight: '700',
+                      color: aktifMi ? '#FFFFFF' : tema.metin,
                     }}
                   >
-                    Süre (dk)
+                    {s}
                   </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            {DAKIKA_SECENEKLERI.map((dk) => {
+              const aktifMi = Boolean(saatStr.trim()) && tekSaat.dakika === dk;
+              return (
+                <TouchableOpacity
+                  key={dk}
+                  activeOpacity={0.8}
+                  onPress={() => {
+                    void Haptics.selectionAsync();
+                    onSaatDegisti?.(`${tekSaat.saat}:${dk}`);
+                  }}
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    borderColor: aktifMi ? tema.vurgu : tema.sinir,
+                    backgroundColor: aktifMi
+                      ? tema.vurguYumusak
+                      : tema.ikincilYuzey,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: '700',
+                      color: aktifMi ? tema.vurgu : tema.ikincilMetin,
+                    }}
+                  >
+                    :{dk}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+
+            <TextInput
+              value={ozelSaatGirdisi}
+              onChangeText={(ham) => {
+                const temiz = ham.replace(/[^0-9:]/g, '').slice(0, 5);
+                setOzelSaatGirdisi(temiz);
+                if (gecerliSaatMi(temiz)) {
+                  onSaatDegisti?.(temiz);
+                } else if (temiz === '') {
+                  onSaatDegisti?.('');
+                }
+              }}
+              placeholder="SS:DD"
+              placeholderTextColor={tema.placeholder}
+              keyboardType="numbers-and-punctuation"
+              maxLength={5}
+              style={{
+                flex: 1,
+                minWidth: 68,
+                paddingHorizontal: 10,
+                paddingVertical: 5,
+                borderRadius: 10,
+                borderWidth: 1,
+                borderColor: gecerliSaatMi(ozelSaatGirdisi)
+                  ? tema.aktifOdakSinir
+                  : tema.sinir,
+                backgroundColor: tema.girdiZemin,
+                fontSize: 12.5,
+                fontWeight: '700',
+                color: tema.metin,
+                textAlign: 'center',
+              }}
+            />
+          </View>
+
+          {sureGerekliMi && onSureDegisti ? (
+            <View style={{ gap: 6 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                {(
+                  [
+                    ['30', '30 dk'],
+                    ['45', '45 dk'],
+                    ['60', '1 sa'],
+                  ] as const
+                ).map(([deger, baslik]) => {
+                  const aktifMi = !ozelSureAcik && sureDk.trim() === deger;
+                  return (
+                    <TouchableOpacity
+                      key={deger}
+                      activeOpacity={0.8}
+                      onPress={() => {
+                        void Haptics.selectionAsync();
+                        setOzelSureAcik(false);
+                        onSureDegisti(aktifMi ? '' : deger);
+                      }}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 5,
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        borderColor: aktifMi ? tema.vurgu : tema.sinir,
+                        backgroundColor: aktifMi
+                          ? tema.vurguYumusak
+                          : tema.ikincilYuzey,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 11.5,
+                          fontWeight: '700',
+                          color: aktifMi ? tema.vurgu : tema.ikincilMetin,
+                        }}
+                      >
+                        {baslik}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() => {
+                    void Haptics.selectionAsync();
+                    setOzelSureAcik((v) => !v);
+                  }}
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 5,
+                    borderRadius: 999,
+                    borderWidth: 1,
+                    borderColor:
+                      ozelSureAcik ||
+                      (Boolean(sureDk.trim()) &&
+                        !['30', '45', '60'].includes(sureDk.trim()))
+                        ? tema.vurgu
+                        : tema.sinir,
+                    backgroundColor:
+                      ozelSureAcik ||
+                      (Boolean(sureDk.trim()) &&
+                        !['30', '45', '60'].includes(sureDk.trim()))
+                        ? tema.vurguYumusak
+                        : tema.ikincilYuzey,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 11.5,
+                      fontWeight: '700',
+                      color:
+                        ozelSureAcik ||
+                        (Boolean(sureDk.trim()) &&
+                          !['30', '45', '60'].includes(sureDk.trim()))
+                          ? tema.vurgu
+                          : tema.ikincilMetin,
+                    }}
+                  >
+                    Özel
+                  </Text>
+                </TouchableOpacity>
+                {ozelSureAcik ? (
                   <TextInput
                     value={sureDk}
-                    onChangeText={(m) => onSureDegisti(m.replace(/\D/g, '').slice(0, 4))}
-                    placeholder="Örn: 45"
+                    onChangeText={(m) =>
+                      onSureDegisti(m.replace(/\D/g, '').slice(0, 4))
+                    }
+                    placeholder="dk"
                     placeholderTextColor={tema.placeholder}
                     keyboardType="numeric"
                     style={{
-                      minWidth: 76,
-                      textAlign: 'right',
-                      fontSize: 14,
+                      width: 62,
+                      paddingHorizontal: 8,
+                      paddingVertical: 4,
+                      borderRadius: 9,
+                      borderWidth: 1,
+                      borderColor: tema.sinir,
+                      backgroundColor: tema.girdiZemin,
+                      fontSize: 12,
                       fontWeight: '700',
                       color: tema.metin,
-                      paddingVertical: 2,
+                      textAlign: 'center',
                     }}
                   />
-                </View>
-              ) : null}
+                ) : null}
+              </View>
             </View>
           ) : null}
+        </View>
+      ) : null}
 
-          {/* Alt Aksiyonlar */}
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 2 }}>
+      {/* Saat Aralığı Modu (Vardiya / Rezervasyon) */}
+      {saatModu === 'saat_araligi' ? (
+        <View style={{ gap: 7, paddingTop: 2 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <TouchableOpacity
-              onPress={temizle}
+              activeOpacity={0.82}
+              onPress={() => {
+                void Haptics.selectionAsync();
+                setAktifAralikUcu('baslangic');
+              }}
               style={{
                 flex: 1,
-                paddingVertical: 10,
-                borderRadius: 12,
-                borderWidth: 1,
-                borderColor: tema.sinir,
-                backgroundColor: tema.ikincilYuzey,
+                flexDirection: 'row',
                 alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingHorizontal: 11,
+                paddingVertical: 8,
+                borderRadius: 12,
+                borderWidth: 1.2,
+                borderColor:
+                  aktifAralikUcu === 'baslangic' ? tema.vurgu : tema.sinir,
+                backgroundColor:
+                  aktifAralikUcu === 'baslangic'
+                    ? tema.vurguYumusak
+                    : tema.girdiZemin,
               }}
             >
-              <Text
-                style={{
-                  fontSize: 13,
-                  fontWeight: '600',
-                  color: tema.ikincilMetin,
-                }}
-              >
-                Temizle
+              <Text style={{ fontSize: 11, fontWeight: '600', color: tema.solukMetin }}>
+                Başlangıç
+              </Text>
+              <Text style={{ fontSize: 13.5, fontWeight: '800', color: tema.metin }}>
+                {saatBaslangic || '08:00'}
               </Text>
             </TouchableOpacity>
+
+            <Text style={{ fontSize: 13, fontWeight: '700', color: tema.solukMetin }}>
+              —
+            </Text>
+
             <TouchableOpacity
-              onPress={onayla}
+              activeOpacity={0.82}
+              onPress={() => {
+                void Haptics.selectionAsync();
+                setAktifAralikUcu('bitis');
+              }}
               style={{
                 flex: 1,
-                paddingVertical: 10,
-                borderRadius: 12,
-                backgroundColor: tema.monokromButonZemin,
+                flexDirection: 'row',
                 alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingHorizontal: 11,
+                paddingVertical: 8,
+                borderRadius: 12,
+                borderWidth: 1.2,
+                borderColor:
+                  aktifAralikUcu === 'bitis' ? tema.vurgu : tema.sinir,
+                backgroundColor:
+                  aktifAralikUcu === 'bitis'
+                    ? tema.vurguYumusak
+                    : tema.girdiZemin,
               }}
             >
-              <Text
-                style={{
-                  fontSize: 13,
-                  fontWeight: '700',
-                  color: tema.monokromButonYazi,
-                }}
-              >
-                Onayla
+              <Text style={{ fontSize: 11, fontWeight: '600', color: tema.solukMetin }}>
+                Bitiş
+              </Text>
+              <Text style={{ fontSize: 13.5, fontWeight: '800', color: tema.metin }}>
+                {saatBitis || '16:00'}
               </Text>
             </TouchableOpacity>
+          </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            overScrollMode="never"
+            contentContainerStyle={{ gap: 6 }}
+          >
+            {TUM_SAATLER.map((s) => {
+              const aktifMi = aktifAralikSaat.saat === s;
+              return (
+                <TouchableOpacity
+                  key={s}
+                  activeOpacity={0.8}
+                  onPress={() => {
+                    const yeniSaat = `${s}:${aktifAralikSaat.dakika}`;
+                    if (aktifAralikUcu === 'baslangic') {
+                      aralikGuncelle(yeniSaat, saatBitis || '16:00');
+                    } else {
+                      aralikGuncelle(saatBaslangic || '08:00', yeniSaat);
+                    }
+                  }}
+                  style={{
+                    paddingHorizontal: 9,
+                    paddingVertical: 5,
+                    borderRadius: 9,
+                    borderWidth: 1,
+                    borderColor: aktifMi ? tema.vurgu : tema.sinir,
+                    backgroundColor: aktifMi ? tema.vurgu : tema.girdiZemin,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: '700',
+                      color: aktifMi ? '#FFFFFF' : tema.metin,
+                    }}
+                  >
+                    {s}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+            {DAKIKA_SECENEKLERI.map((dk) => {
+              const aktifMi = aktifAralikSaat.dakika === dk;
+              return (
+                <TouchableOpacity
+                  key={dk}
+                  activeOpacity={0.8}
+                  onPress={() => {
+                    const yeniSaat = `${aktifAralikSaat.saat}:${dk}`;
+                    if (aktifAralikUcu === 'baslangic') {
+                      aralikGuncelle(yeniSaat, saatBitis || '16:00');
+                    } else {
+                      aralikGuncelle(saatBaslangic || '08:00', yeniSaat);
+                    }
+                  }}
+                  style={{
+                    paddingHorizontal: 9,
+                    paddingVertical: 5,
+                    borderRadius: 9,
+                    borderWidth: 1,
+                    borderColor: aktifMi ? tema.vurgu : tema.sinir,
+                    backgroundColor: aktifMi
+                      ? tema.vurguYumusak
+                      : tema.ikincilYuzey,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 11.5,
+                      fontWeight: '700',
+                      color: aktifMi ? tema.vurgu : tema.ikincilMetin,
+                    }}
+                  >
+                    :{dk}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+            {HIZLI_ARALIKLAR.map((aralik) => {
+              const seciliMi =
+                saatBaslangic === aralik.bas && saatBitis === aralik.bit;
+              return (
+                <TouchableOpacity
+                  key={aralik.etiket}
+                  activeOpacity={0.8}
+                  onPress={() => aralikGuncelle(aralik.bas, aralik.bit)}
+                  style={{
+                    paddingHorizontal: 8,
+                    paddingVertical: 5,
+                    borderRadius: 999,
+                    borderWidth: 1,
+                    borderColor: seciliMi ? tema.vurgu : tema.sinir,
+                    backgroundColor: seciliMi
+                      ? tema.vurguYumusak
+                      : tema.ikincilYuzey,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontWeight: '700',
+                      color: seciliMi ? tema.vurgu : tema.solukMetin,
+                    }}
+                  >
+                    {aralik.etiket}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
         </View>
       ) : null}

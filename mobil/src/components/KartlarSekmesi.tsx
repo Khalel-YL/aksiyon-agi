@@ -28,9 +28,30 @@ import {
   panelAdiBul,
   rolEtiketiBul,
   sessizSaatteMi,
+  tarihSaatBicimle,
   tutarBicimle,
 } from '../utils/helpers';
 import { TepkiliKart } from './TepkiliKart';
+
+const ARKETIP_MIKRO_IKON: Record<
+  'surec_gorev' | 'zaman_kaynak' | 'varlik_dongu' | 'transfer_deger',
+  keyof typeof Ionicons.glyphMap
+> = {
+  surec_gorev: 'checkmark-done-outline',
+  zaman_kaynak: 'calendar-outline',
+  varlik_dongu: 'construct-outline',
+  transfer_deger: 'wallet-outline',
+};
+
+const ARKETIP_KISA_ETIKET: Record<
+  'surec_gorev' | 'zaman_kaynak' | 'varlik_dongu' | 'transfer_deger',
+  string
+> = {
+  surec_gorev: 'Görev',
+  zaman_kaynak: 'Plan',
+  varlik_dongu: 'Takip',
+  transfer_deger: 'Finans',
+};
 
 interface KartlarSekmesiProps {
   kullanici: KullaniciKaydi;
@@ -347,11 +368,13 @@ export function KartlarSekmesi({
         style={[
           styles.kart,
           {
-            borderLeftWidth: 3,
-            borderLeftColor: '#FF4D8D',
+            borderColor: tema.koyuMu
+              ? 'rgba(244, 106, 132, 0.24)'
+              : 'rgba(225, 29, 72, 0.18)',
           },
         ]}
       >
+        {/* Üst Satır: Mikro-Renkli Kategori Kapsülü + Durum Rozeti */}
         <View
           style={{
             flexDirection: 'row',
@@ -366,17 +389,17 @@ export function KartlarSekmesi({
               alignItems: 'center',
               gap: 5,
               paddingHorizontal: 8,
-              paddingVertical: 3,
+              paddingVertical: 3.5,
               borderRadius: 999,
-              backgroundColor: 'rgba(255, 77, 141, 0.12)',
+              backgroundColor: tema.vurguYumusak,
             }}
           >
-            <Ionicons name="lock-closed" size={11} color="#FF4D8D" />
+            <Ionicons name="lock-closed" size={11} color={tema.vurgu} />
             <Text
               style={{
                 fontSize: 10.5,
                 fontWeight: '700',
-                color: '#FF4D8D',
+                color: tema.vurgu,
               }}
             >
               {IZOLE_SABLON_ETIKETI[izole.template] ?? izole.template}
@@ -389,7 +412,7 @@ export function KartlarSekmesi({
                 backgroundColor: tamamlandi
                   ? tema.basariYumusak
                   : izole.status === 'disputed'
-                  ? 'rgba(239, 68, 68, 0.14)'
+                  ? tema.hataYumusak
                   : izole.status === 'pending_confirm'
                   ? tema.uyariYumusak
                   : tema.ikincilYuzey,
@@ -421,30 +444,41 @@ export function KartlarSekmesi({
           </View>
         </View>
 
-        <Text style={styles.kartBaslik} numberOfLines={2}>
+        <Text
+          style={[styles.kartBaslik, { fontSize: 15.5, lineHeight: 21 }]}
+          numberOfLines={2}
+        >
           {izole.title}
         </Text>
 
         {notMetni ? (
-          <Text style={styles.kartOzet} numberOfLines={2}>
+          <Text
+            style={[styles.kartOzet, { fontSize: 13, lineHeight: 18 }]}
+            numberOfLines={2}
+          >
             {notMetni}
           </Text>
         ) : null}
 
+        {/* Alt İmza Satırı: İnce Ayırıcıyla Kişi + Zaman */}
         <View
           style={{
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 8,
+            paddingTop: 7,
+            marginTop: 1,
+            borderTopWidth: 1,
+            borderTopColor: tema.sinir,
           }}
         >
           <Text style={[styles.kisiSatiri, { flex: 1 }]} numberOfLines={1}>
             {paylasimMetni}
           </Text>
-          {tarihMetni ? (
-            <Text style={styles.panelEtiket}>{tarihMetni}</Text>
-          ) : null}
+          <Text style={styles.panelEtiket}>
+            {tarihMetni || tarihSaatBicimle(izole.created_at)}
+          </Text>
         </View>
       </TepkiliKart>
     );
@@ -984,13 +1018,27 @@ export function KartlarSekmesi({
           ? `Sen → ${karsiTarafMetni}`
           : `${karsiTarafMetni} → Sen`;
 
+        const kartArketip = kart.arketip ?? 'surec_gorev';
+        const mikroRenk =
+          tema.arketipRenkleri[kartArketip] ?? tema.arketipRenkleri.surec_gorev;
+        const kategoriEtiketi =
+          altTurEtiket ?? ARKETIP_KISA_ETIKET[kartArketip] ?? 'Kart';
+        const kategoriIkonu =
+          ARKETIP_MIKRO_IKON[kartArketip] ?? 'layers-outline';
+
         return (
           <TepkiliKart
             key={kart.id}
-            style={[styles.kart, { gap: 8 }]}
+            style={[
+              styles.kart,
+              kart.acil_mi &&
+                !tamamlandi && {
+                  borderColor: 'rgba(255, 56, 92, 0.42)',
+                },
+            ]}
             onPress={() => onKartDetayAc(kart)}
           >
-            {/* Üst Satır: Zarif Yön Rozeti + Alt Tür Etiketi */}
+            {/* Üst Satır: Mikro-Renkli Kategori Kapsülü + Durum Rozeti */}
             <View
               style={{
                 flexDirection: 'row',
@@ -1004,21 +1052,100 @@ export function KartlarSekmesi({
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: 5,
-                  paddingHorizontal: 9,
-                  paddingVertical: 4,
+                  paddingHorizontal: 8,
+                  paddingVertical: 3.5,
                   borderRadius: 999,
-                  backgroundColor: gidenMi
-                    ? tema.vurguYumusak
-                    : gelenMi
-                    ? tema.ikincilYuzey
-                    : tema.ikincilYuzey,
-                  borderWidth: 1,
-                  borderColor: gelenMi
-                    ? tema.vurgu
-                    : gidenMi
-                    ? 'transparent'
-                    : tema.sinir,
-                  maxWidth: '72%',
+                  backgroundColor: mikroRenk.zemin,
+                  maxWidth: '64%',
+                }}
+              >
+                <Ionicons name={kategoriIkonu} size={11.5} color={mikroRenk.ana} />
+                <Text
+                  style={{
+                    fontSize: 10.5,
+                    fontWeight: '700',
+                    color: mikroRenk.ana,
+                  }}
+                  numberOfLines={1}
+                >
+                  {kategoriEtiketi}
+                </Text>
+              </View>
+
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                {kart.acil_mi && !tamamlandi ? (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 3,
+                      paddingHorizontal: 7,
+                      paddingVertical: 3,
+                      borderRadius: 999,
+                      backgroundColor: 'rgba(255, 56, 92, 0.14)',
+                    }}
+                  >
+                    <Ionicons name="alert-circle" size={11} color="#FF385C" />
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        fontWeight: '800',
+                        color: '#FF385C',
+                      }}
+                    >
+                      Acil
+                    </Text>
+                  </View>
+                ) : null}
+                <View
+                  style={[styles.durumRozet, { backgroundColor: durumArkaPlan }]}
+                >
+                  <Text style={[styles.durumRozetYazi, { color: durumYaziRenk }]}>
+                    {gorunumModu === 'bireysel' && kart.durum === 'teyit_bekliyor'
+                      ? 'Yanıt Bekliyor'
+                      : KART_DURUM_ETIKETLERI[kart.durum] ?? kart.durum}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Orta Katman: Güçlü Başlık + Tutar */}
+            <View style={styles.modernKartOrta}>
+              <Text
+                style={[styles.kartBaslik, { fontSize: 15.5, lineHeight: 21 }]}
+                numberOfLines={2}
+              >
+                {kart.baslik}
+              </Text>
+              {kart.tutar !== null &&
+              kart.tutar !== undefined &&
+              paneller.find((p) => p.id === kart.panel_id)
+                ?.finans_katmani_aktif !== false ? (
+                <Text style={[styles.tutarVurgu, { fontSize: 15 }]}>
+                  {tutarBicimle(kart.tutar, kart.para_birimi)}
+                </Text>
+              ) : null}
+            </View>
+
+            {/* Alt İmza Satırı: İnce Ayırıcıyla Kişi + Panel + Zaman */}
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                paddingTop: 7,
+                marginTop: 1,
+                borderTopWidth: 1,
+                borderTopColor: tema.sinir,
+              }}
+            >
+              <View
+                style={{
+                  flex: 1,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 5,
                 }}
               >
                 <Ionicons
@@ -1033,72 +1160,15 @@ export function KartlarSekmesi({
                   color={gidenMi || gelenMi ? tema.vurgu : tema.solukMetin}
                 />
                 <Text
-                  style={{
-                    fontSize: 11,
-                    fontWeight: '700',
-                    color: gidenMi || gelenMi ? tema.metin : tema.solukMetin,
-                  }}
+                  style={[styles.kisiSatiri, { flex: 1, marginTop: 0 }]}
                   numberOfLines={1}
                 >
-                  {yonRozetMetni}
+                  {yonRozetMetni} · {panelAdiBul(kart.panel_id, paneller)}
                 </Text>
               </View>
-
-              {altTurEtiket ? (
-                <Text
-                  style={{
-                    fontSize: 11,
-                    fontWeight: '600',
-                    color: tema.solukMetin,
-                  }}
-                  numberOfLines={1}
-                >
-                  {altTurEtiket}
-                </Text>
-              ) : null}
-            </View>
-
-            {/* 1. Katman: Başlık + Tutar / Acil Vurgusu */}
-            <View style={styles.modernKartOrta}>
-              <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                {kart.acil_mi && !tamamlandi ? (
-                  <Ionicons name="alert-circle" size={16} color="#FF385C" />
-                ) : null}
-                <Text style={[styles.kartBaslik, { flex: 1 }]} numberOfLines={2}>
-                  {kart.baslik}
-                </Text>
-              </View>
-              {kart.tutar !== null &&
-              kart.tutar !== undefined &&
-              paneller.find((p) => p.id === kart.panel_id)
-                ?.finans_katmani_aktif !== false ? (
-                <Text style={styles.tutarVurgu}>
-                  {tutarBicimle(kart.tutar, kart.para_birimi)}
-                </Text>
-              ) : null}
-            </View>
-
-            {/* 2. Katman & 3. Katman: Panel Adı + Tek Sade Durum Rozeti */}
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 10,
-              }}
-            >
-              <Text style={[styles.kisiSatiri, { flex: 1, marginTop: 0 }]} numberOfLines={1}>
-                {panelAdiBul(kart.panel_id, paneller)}
+              <Text style={styles.panelEtiket}>
+                {tarihSaatBicimle(kart.olusturulma_tarihi)}
               </Text>
-              <View
-                style={[styles.durumRozet, { backgroundColor: durumArkaPlan }]}
-              >
-                <Text style={[styles.durumRozetYazi, { color: durumYaziRenk }]}>
-                  {gorunumModu === 'bireysel' && kart.durum === 'teyit_bekliyor'
-                    ? 'Yanıt Bekliyor'
-                    : KART_DURUM_ETIKETLERI[kart.durum] ?? kart.durum}
-                </Text>
-              </View>
             </View>
           </TepkiliKart>
         );

@@ -31,7 +31,6 @@ interface PanellerSekmesiProps {
   onPanelSec: (panelId: string) => void;
   onPanelUyeleriAc: (panel: PanelGorunumu) => void;
   onPanelIbanAc: (panel: PanelGorunumu) => void;
-  onPanelSessizSaatAc: (panel: PanelGorunumu) => void;
   onPanelDavetAc: (panel: PanelGorunumu) => void;
   onPanelKoduPaylas: (panel: PanelGorunumu) => void;
   onPanelKopruleriAc?: (panel: PanelGorunumu) => void;
@@ -58,7 +57,6 @@ export function PanellerSekmesi({
   onPanelSec,
   onPanelUyeleriAc,
   onPanelIbanAc,
-  onPanelSessizSaatAc,
   onPanelDavetAc,
   onPanelKoduPaylas,
   onPanelKopruleriAc,
@@ -150,127 +148,140 @@ export function PanellerSekmesi({
         k.durum !== 'arsivlendi'
     ).length;
 
-  const yonetMenuAksiyonlari = useMemo(() => {
-    if (!yonetilenPanel) return [];
+  const { hizliAksiyonlar, kompaktSatirlar } = useMemo(() => {
+    if (!yonetilenPanel) {
+      return {
+        hizliAksiyonlar: [] as Array<{
+          anahtar: string;
+          etiket: string;
+          ikon: keyof typeof Ionicons.glyphMap;
+          onPress: () => void;
+        }>,
+        kompaktSatirlar: [] as Array<{
+          anahtar: string;
+          etiket: string;
+          altEtiket: string;
+          ikon: keyof typeof Ionicons.glyphMap;
+          ikonRenk?: string;
+          rozetSayi?: number;
+          tehlikeli?: boolean;
+          onPress: () => void;
+        }>,
+      };
+    }
+
     const yoneticiMi = panelYoneticiMi(yonetilenPanel.rol);
+    const sahipMi =
+      yonetilenPanel.rol === 'sahip' || yonetilenPanel.rol === 'yedek_sahip';
     const ibanKayitliMi = Boolean(yonetilenPanel.varsayilan_iban?.trim());
     const sessizAcikMi = Boolean(yonetilenPanel.sessiz_saat_aktif);
+    const bekleyenKopru = bekleyenKopruSayilari?.[yonetilenPanel.id] ?? 0;
 
-    const liste: {
+    // Üstte 3 yatay hızlı aksiyon kutusu
+    const ust3 = [
+      {
+        anahtar: 'akis',
+        etiket: 'Kartları Gör',
+        ikon: 'layers-outline' as const,
+        onPress: () => onPanelSec(yonetilenPanel.id),
+      },
+      yoneticiMi
+        ? {
+            anahtar: 'davet',
+            etiket: 'Davet / QR',
+            ikon: 'qr-code-outline' as const,
+            onPress: () => onPanelDavetAc(yonetilenPanel),
+          }
+        : {
+            anahtar: 'paylas',
+            etiket: 'Kodu Paylaş',
+            ikon: 'share-social-outline' as const,
+            onPress: () => onPanelKoduPaylas(yonetilenPanel),
+          },
+      {
+        anahtar: 'uyeler',
+        etiket: 'Üyeler',
+        ikon: 'people-outline' as const,
+        onPress: () => onPanelUyeleriAc(yonetilenPanel),
+      },
+    ];
+
+    // Altta tek gruplu cam kart içinde en fazla 4 kompakt satır
+    const alt4: Array<{
       anahtar: string;
       etiket: string;
       altEtiket: string;
       ikon: keyof typeof Ionicons.glyphMap;
       ikonRenk?: string;
+      rozetSayi?: number;
+      tehlikeli?: boolean;
       onPress: () => void;
-    }[] = [
-      {
-        anahtar: 'akis',
-        etiket: 'Panel Kartlarını Gör',
-        altEtiket: 'Ana akışı bu panele göre filtrele',
-        ikon: 'layers-outline',
-        onPress: () => onPanelSec(yonetilenPanel.id),
-      },
-    ];
+    }> = [];
 
     if (yoneticiMi) {
-      liste.push(
-        {
-          anahtar: 'davet',
-          etiket: 'QR / Süreli Davet Oluştur',
-          altEtiket: 'Katılım bağlantısı ve QR kod yönet',
-          ikon: 'qr-code-outline',
-          onPress: () => onPanelDavetAc(yonetilenPanel),
-        },
-        {
-          anahtar: 'iban',
-          etiket: 'Tahsilat & IBAN Ayarları',
-          altEtiket: ibanKayitliMi
-            ? 'Varsayılan IBAN kayıtlı · Toplu özet'
-            : 'Varsayılan IBAN ve alıcı tanımla',
-          ikon: 'wallet-outline',
-          ikonRenk: ibanKayitliMi ? tema.basari : undefined,
-          onPress: () => onPanelIbanAc(yonetilenPanel),
-        },
-        {
-          anahtar: 'sessiz',
-          etiket: 'Panel Sessiz Saatleri',
-          altEtiket: sessizAcikMi
-            ? `Aktif (${saatMetniFormatla(
-                yonetilenPanel.sessiz_baslangic
-              )}–${saatMetniFormatla(yonetilenPanel.sessiz_bitis)})`
-            : 'Panel geneli sessiz saat kuralı belirle',
-          ikon: sessizAcikMi ? 'moon' : 'moon-outline',
-          ikonRenk: sessizAcikMi ? tema.uyari : undefined,
-          onPress: () => onPanelSessizSaatAc(yonetilenPanel),
-        }
-      );
-      if (onPanelKopruleriAc) {
-        liste.push({
-          anahtar: 'kopruler',
-          etiket: 'Bağlı Paneller',
-          altEtiket: 'Paneller arası köprü ve talepleri yönet',
-          ikon: 'git-network-outline',
-          onPress: () => onPanelKopruleriAc(yonetilenPanel),
-        });
-      }
       if (onPanelAyarlariAc) {
-        liste.push({
-          anahtar: 'ayarlar',
-          etiket: 'Panel Ayarları',
-          altEtiket: 'Panel adı, modüller, finans ve ek bilgi ayarları',
-          ikon: 'settings-outline',
+        alt4.push({
+          anahtar: 'ayarlar_sessiz',
+          etiket: 'Panel & Sessiz Saatler',
+          altEtiket: sessizAcikMi
+            ? `Sessiz: ${saatMetniFormatla(
+                yonetilenPanel.sessiz_baslangic
+              )}–${saatMetniFormatla(yonetilenPanel.sessiz_bitis)} · Modül & Finans`
+            : 'Panel adı, modüller, finans ve sessiz saatler',
+          ikon: sessizAcikMi ? 'moon' : 'settings-outline',
+          ikonRenk: sessizAcikMi ? tema.uyari : tema.vurgu,
           onPress: () => onPanelAyarlariAc(yonetilenPanel),
         });
       }
-    }
 
-    liste.push({
-      anahtar: 'uyeler',
-      etiket: 'Panel Üyeleri',
-      altEtiket: yoneticiMi
-        ? 'Üye listesi ve özel unvan rozetlerini yönet'
-        : yonetilenPanel.bag_tipi === 'yildiz_panel'
-        ? 'Yıldız Panel mahremiyeti korumalı'
-        : 'Ortak havuz üyelerini görüntüle',
-      ikon: 'people-outline',
-      onPress: () => onPanelUyeleriAc(yonetilenPanel),
-    });
-
-    if (!yoneticiMi) {
-      liste.push({
-        anahtar: 'paylas',
-        etiket: 'Panel Kodunu Paylaş',
-        altEtiket: `Kod: ${yonetilenPanel.panel_kodu}`,
-        ikon: 'share-social-outline',
-        onPress: () => onPanelKoduPaylas(yonetilenPanel),
+      alt4.push({
+        anahtar: 'iban',
+        etiket: 'Finans & IBAN',
+        altEtiket: ibanKayitliMi
+          ? 'Varsayılan IBAN kayıtlı · Toplu tahsilat özeti'
+          : 'Varsayılan IBAN ve alıcı tanımla',
+        ikon: 'wallet-outline',
+        ikonRenk: ibanKayitliMi ? tema.basari : tema.metin,
+        onPress: () => onPanelIbanAc(yonetilenPanel),
       });
+
+      if (onPanelKopruleriAc) {
+        alt4.push({
+          anahtar: 'kopruler',
+          etiket: 'Bağlı Paneller',
+          altEtiket: 'Paneller arası köprü ve gelen talepler',
+          ikon: 'git-network-outline',
+          ikonRenk: tema.vurgu,
+          rozetSayi: bekleyenKopru,
+          onPress: () => onPanelKopruleriAc(yonetilenPanel),
+        });
+      }
+
+      if (onPanelKaldirVeyaArsivle && sahipMi) {
+        alt4.push({
+          anahtar: 'kaldir_arsivle',
+          etiket: 'Paneli Kaldır / Arşivle',
+          altEtiket: 'Kayıtsızsa kalıcı silinir, kayıt varsa arşive alınır',
+          ikon: 'trash-outline',
+          ikonRenk: tema.hata,
+          tehlikeli: true,
+          onPress: () => onPanelKaldirVeyaArsivle(yonetilenPanel),
+        });
+      }
     }
 
-    if (
-      onPanelKaldirVeyaArsivle &&
-      (yonetilenPanel.rol === 'sahip' || yonetilenPanel.rol === 'yedek_sahip')
-    ) {
-      liste.push({
-        anahtar: 'kaldir_arsivle',
-        etiket: 'Paneli Kaldır / Arşivle',
-        altEtiket: 'Kayıtsızsa kalıcı silinir, kayıt varsa arşive alınır',
-        ikon: 'trash-outline',
-        ikonRenk: tema.hata,
-        onPress: () => onPanelKaldirVeyaArsivle(yonetilenPanel),
-      });
-    }
-
-    return liste;
+    return { hizliAksiyonlar: ust3, kompaktSatirlar: alt4 };
   }, [
     yonetilenPanel,
+    bekleyenKopruSayilari,
     tema.basari,
     tema.uyari,
     tema.hata,
+    tema.vurgu,
+    tema.metin,
     onPanelSec,
     onPanelDavetAc,
     onPanelIbanAc,
-    onPanelSessizSaatAc,
     onPanelUyeleriAc,
     onPanelKoduPaylas,
     onPanelKopruleriAc,
@@ -280,58 +291,60 @@ export function PanellerSekmesi({
 
   if (paneller.length === 0) {
     return (
-      <>
+      <View style={{ paddingBottom: 130 }}>
         {gelenDavetlerKarti}
         <View style={styles.bosModKart}>
-        <View style={styles.bosModIkonDaire}>
-          <Ionicons
-            name={
-              gorunumModu === 'kurumsal'
-                ? 'shield-checkmark-outline'
-                : 'people-outline'
-            }
-            size={26}
-            color={tema.vurgu}
-          />
-        </View>
-        <Text style={styles.bosModBaslik}>
-          {gorunumModu === 'kurumsal'
-            ? 'Kurumsal Panelin Henüz Yok'
-            : 'Kişisel Alanın Henüz Yok'}
-        </Text>
-        <Text style={styles.bosModAciklama}>
-          {gorunumModu === 'kurumsal'
-            ? 'Kurumsal operasyon ve ekip takibi için ilk panelini kurabilir veya davet koduyla katılabilirsin.'
-            : 'Kişisel işlerini ve günlük takiplerini yönetmek için ilk kişisel alanını hemen açabilirsin.'}
-        </Text>
-        <View style={styles.bosModButonSatir}>
-          <TouchableOpacity style={styles.anaButon} onPress={onYeniPanelAc}>
+          <View style={styles.bosModIkonDaire}>
             <Ionicons
-              name="add-circle-outline"
-              size={18}
-              color={tema.monokromButonYazi}
+              name={
+                gorunumModu === 'kurumsal'
+                  ? 'shield-checkmark-outline'
+                  : 'people-outline'
+              }
+              size={26}
+              color={tema.vurgu}
             />
-            <Text style={styles.anaButonYazi}>
-              {gorunumModu === 'kurumsal' ? 'Kurumsal Panel Kur' : 'Kişisel Alan Kur'}
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.ikincilButon} onPress={onKodIleKatilAc}>
-            <Ionicons name="qr-code-outline" size={16} color={tema.metin} />
-            <Text style={styles.ikincilButonYazi}>QR / Kod ile Katıl</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.ikincilButon} onPress={onModSifirla}>
-            <Text style={styles.ikincilButonYazi}>
-              {gorunumModu === 'kurumsal' ? 'Bireysele Geç' : 'Kurumsala Geç'}
-            </Text>
-          </TouchableOpacity>
+          </View>
+          <Text style={styles.bosModBaslik}>
+            {gorunumModu === 'kurumsal'
+              ? 'Kurumsal Panelin Henüz Yok'
+              : 'Kişisel Alanın Henüz Yok'}
+          </Text>
+          <Text style={styles.bosModAciklama}>
+            {gorunumModu === 'kurumsal'
+              ? 'Kurumsal operasyon ve ekip takibi için ilk panelini kurabilir veya davet koduyla katılabilirsin.'
+              : 'Kişisel işlerini ve günlük takiplerini yönetmek için ilk kişisel alanını hemen açabilirsin.'}
+          </Text>
+          <View style={styles.bosModButonSatir}>
+            <TouchableOpacity style={styles.anaButon} onPress={onYeniPanelAc}>
+              <Ionicons
+                name="add-circle-outline"
+                size={18}
+                color={tema.monokromButonYazi}
+              />
+              <Text style={styles.anaButonYazi}>
+                {gorunumModu === 'kurumsal'
+                  ? 'Kurumsal Panel Kur'
+                  : 'Kişisel Alan Kur'}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.ikincilButon} onPress={onKodIleKatilAc}>
+              <Ionicons name="qr-code-outline" size={16} color={tema.metin} />
+              <Text style={styles.ikincilButonYazi}>QR / Kod ile Katıl</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.ikincilButon} onPress={onModSifirla}>
+              <Text style={styles.ikincilButonYazi}>
+                {gorunumModu === 'kurumsal' ? 'Bireysele Geç' : 'Kurumsala Geç'}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
-      </>
     );
   }
 
   return (
-    <>
+    <View style={{ gap: 10, paddingBottom: 130 }}>
       {gelenDavetlerKarti}
       <View style={styles.panelAksiyonSatir}>
         <TouchableOpacity
@@ -370,15 +383,29 @@ export function PanellerSekmesi({
           }}
         >
           <Ionicons name="alert-circle-outline" size={26} color={tema.hata} />
-          <Text style={{ fontSize: 13.5, fontWeight: '600', color: tema.metin, textAlign: 'center' }}>
+          <Text
+            style={{
+              fontSize: 13.5,
+              fontWeight: '600',
+              color: tema.metin,
+              textAlign: 'center',
+            }}
+          >
             {hata}
           </Text>
           {onTekrarDene ? (
             <TouchableOpacity
               onPress={onTekrarDene}
-              style={[styles.monokromHapButon, { paddingHorizontal: 16, paddingVertical: 9 }]}
+              style={[
+                styles.monokromHapButon,
+                { paddingHorizontal: 16, paddingVertical: 9 },
+              ]}
             >
-              <Ionicons name="refresh-outline" size={15} color={tema.monokromButonYazi} />
+              <Ionicons
+                name="refresh-outline"
+                size={15}
+                color={tema.monokromButonYazi}
+              />
               <Text style={styles.monokromHapButonYazi}>Tekrar Dene</Text>
             </TouchableOpacity>
           ) : null}
@@ -402,7 +429,6 @@ export function PanellerSekmesi({
             activeOpacity={0.86}
             onPress={() => onPanelSec(panel.id)}
           >
-            {/* Üst Satır: Tam okunaklı Panel Adı + Durum Rozeti */}
             <View
               style={{
                 flexDirection: 'row',
@@ -434,13 +460,11 @@ export function PanellerSekmesi({
               </View>
             </View>
 
-            {/* Orta Bilgi Satırı */}
             <Text style={[styles.kisiSatiri, { marginTop: 0 }]} numberOfLines={1}>
               {bagTipiEtiketi} • {rolEtiketiBul(panel.rol)}
               {sapkaVeyaBirim ? ` • ${sapkaVeyaBirim}` : ''}
             </Text>
 
-            {/* Alt Aksiyon Satırı */}
             <View
               style={{
                 flexDirection: 'row',
@@ -551,7 +575,7 @@ export function PanellerSekmesi({
         );
       })}
 
-      {/* Tek Düzenli Panel Yönetim Bottom Sheet Menüsü */}
+      {/* Kompakt 3 + 4 Panel Yönetim Bottom Sheet Menüsü */}
       <BottomSheetKapsayici
         acikMi={Boolean(yonetilenPanel)}
         onKapat={() => setYonetilenPanel(null)}
@@ -579,73 +603,158 @@ export function PanellerSekmesi({
           </TouchableOpacity>
         </View>
 
-        <View style={{ gap: 8 }}>
-          {yonetMenuAksiyonlari.map((aksiyon) => (
-            <TouchableOpacity
-              key={aksiyon.anahtar}
-              activeOpacity={0.85}
-              onPress={() => {
-                setYonetilenPanel(null);
-                aksiyon.onPress();
-              }}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 12,
-                paddingHorizontal: 14,
-                paddingVertical: 12,
-                borderRadius: 14,
-                borderWidth: 1,
-                borderColor: tema.sinir,
-                backgroundColor: tema.ikincilYuzey,
-              }}
-            >
-              <View
+        <View style={{ gap: 14, paddingBottom: 16 }}>
+          {/* Üstte 3 Yatay Hızlı Aksiyon Kutusu */}
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {hizliAksiyonlar.map((hizli) => (
+              <TouchableOpacity
+                key={hizli.anahtar}
+                activeOpacity={0.85}
+                onPress={() => {
+                  setYonetilenPanel(null);
+                  hizli.onPress();
+                }}
                 style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: 17,
+                  flex: 1,
+                  paddingVertical: 13,
+                  paddingHorizontal: 8,
+                  borderRadius: 15,
+                  borderWidth: 1,
+                  borderColor: tema.sinir,
+                  backgroundColor: tema.ikincilYuzey,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  backgroundColor: tema.kart,
+                  gap: 6,
                 }}
               >
-                <Ionicons
-                  name={aksiyon.ikon}
-                  size={18}
-                  color={aksiyon.ikonRenk ?? tema.metin}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text
+                <View
                   style={{
-                    fontSize: 13.5,
+                    width: 34,
+                    height: 34,
+                    borderRadius: 11,
+                    backgroundColor: tema.vurguYumusak,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Ionicons name={hizli.ikon} size={17} color={tema.vurgu} />
+                </View>
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    fontSize: 12,
                     fontWeight: '700',
                     color: tema.metin,
                   }}
                 >
-                  {aksiyon.etiket}
+                  {hizli.etiket}
                 </Text>
-                <Text
-                  style={{
-                    fontSize: 11.5,
-                    color: tema.ikincilMetin,
-                    marginTop: 1,
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {/* Altta Tek Gruplu Cam Kart İçinde 4 Kompakt Satır */}
+          {kompaktSatirlar.length > 0 ? (
+            <View
+              style={{
+                borderRadius: 16,
+                borderWidth: 1,
+                borderColor: tema.sinir,
+                backgroundColor: tema.ikincilYuzey,
+                overflow: 'hidden',
+              }}
+            >
+              {kompaktSatirlar.map((satir, idx) => (
+                <TouchableOpacity
+                  key={satir.anahtar}
+                  activeOpacity={0.82}
+                  onPress={() => {
+                    setYonetilenPanel(null);
+                    satir.onPress();
                   }}
-                  numberOfLines={1}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 11,
+                    paddingHorizontal: 14,
+                    paddingVertical: 12,
+                    borderTopWidth: idx === 0 ? 0 : 1,
+                    borderTopColor: tema.sinir,
+                  }}
                 >
-                  {aksiyon.altEtiket}
-                </Text>
-              </View>
-              <Ionicons
-                name="chevron-forward"
-                size={16}
-                color={tema.ikincilMetin}
-              />
-            </TouchableOpacity>
-          ))}
+                  <View
+                    style={{
+                      width: 32,
+                      height: 32,
+                      borderRadius: 10,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: satir.tehlikeli
+                        ? tema.hataYumusak
+                        : tema.kart,
+                    }}
+                  >
+                    <Ionicons
+                      name={satir.ikon}
+                      size={16}
+                      color={satir.ikonRenk ?? tema.metin}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={{
+                        fontSize: 13.5,
+                        fontWeight: '700',
+                        color: satir.tehlikeli ? tema.hata : tema.metin,
+                      }}
+                    >
+                      {satir.etiket}
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 11.5,
+                        color: tema.ikincilMetin,
+                        marginTop: 1,
+                      }}
+                      numberOfLines={1}
+                    >
+                      {satir.altEtiket}
+                    </Text>
+                  </View>
+                  {satir.rozetSayi && satir.rozetSayi > 0 ? (
+                    <View
+                      style={{
+                        minWidth: 20,
+                        height: 20,
+                        paddingHorizontal: 6,
+                        borderRadius: 10,
+                        backgroundColor: tema.uyari,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          fontWeight: '800',
+                          color: '#FFFFFF',
+                        }}
+                      >
+                        {satir.rozetSayi}
+                      </Text>
+                    </View>
+                  ) : null}
+                  <Ionicons
+                    name="chevron-forward"
+                    size={16}
+                    color={tema.solukMetin}
+                  />
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : null}
         </View>
       </BottomSheetKapsayici>
-    </>
+    </View>
   );
 }

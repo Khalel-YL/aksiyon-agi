@@ -145,7 +145,7 @@ baslik('3. IS MANTIGI, TEMA, CEMBERIM & MODEL A DENETIMI');
 
 // 3a. Obsidyen & 4 Mikro-Renk Temasi
 const themeKod = dosyaOku(path.join(srcKok, 'theme.ts'));
-if (themeKod.includes('arketipRenkleri') && /#090A0F/i.test(themeKod)) {
+if (themeKod.includes('arketipRenkleri') && /#0C080D|#070B14|#090A0F/i.test(themeKod)) {
   gecti('Obsidyen & 4 Mikro-Renk Tema Sistemi', 'theme.ts icinde tanimli');
 } else {
   kaldi('Obsidyen & 4 Mikro-Renk Tema Sistemi', 'theme.ts icinde #090A0F veya arketipRenkleri henuz yok');
@@ -203,6 +203,27 @@ if (turSeciciKod && /Değiştir/.test(turSeciciKod) && /›|chevron-forward/.tes
 // ==================================================================
 // 4. CANLI 2 KULLANICILI SUPABASE, RLS & LOG SISTEMI TESTI
 // ==================================================================
+// FAZ A KONTROLLERI
+const fazaYollar = [
+  ['Yasayan Atmosfer Arka Plan', path.join(srcKok, 'components', 'YasayanAtmosferArkaPlan.tsx')],
+  ['Etkiye Tepki (TepkiliKart)', path.join(srcKok, 'components', 'TepkiliKart.tsx')],
+  ['Paket 11A ENUM Onarim SQL', path.join(sqlKok, '27_paket11_kart_enum_ve_yetki_onarim.sql')],
+];
+for (const [ad, yol] of fazaYollar) {
+  if (fs.existsSync(yol)) gecti(`Faz A modulu: ${ad}`, 'Hazir');
+  else kaldi(`Faz A modulu: ${ad}`, 'Dosya bulunamadi');
+}
+const ykIcerik = dosyaOku(path.join(srcKok, 'components', 'YeniKartModali.tsx'));
+if (ykIcerik.includes('zole Gönder')) kaldi('Buton dili kontrolu', 'YeniKartModali icinde halen "zole Gönder" yaziyor');
+else gecti('Buton dili kontrolu', '"zole Gönder" temizlendi');
+
+const temaIcerik = dosyaOku(path.join(srcKok, 'theme.ts'));
+if (temaIcerik.includes('ortamIsik1') && temaIcerik.includes('FAF5F6') && temaIcerik.includes('F2F6FC')) {
+  gecti('Moda duyarli Acik/Koyu yasayan tema paleti', 'Bireysel (Porselen/Mercan) & Kurumsal (Buz/Safir) aktif');
+} else {
+  kaldi('Moda duyarli Acik/Koyu yasayan tema paleti', 'theme.ts icinde ortamIsik1 veya yeni acik tema zeminleri eksik');
+}
+
 baslik('4. CANLI 2 KULLANICILI SUPABASE, RLS & LOG SISTEMI TESTI');
 const anaEnv = envOku(path.join(mobilKok, '.env'));
 const testEnv = envOku(path.join(mobilKok, '.env.test'));

@@ -108,14 +108,14 @@ export function KisiselOzetSekmesi({
 
   return (
     <View style={{ gap: 12, paddingBottom: 20 }}>
-      {/* 4'lü Tıklanabilir Kişisel Özet Izgarası */}
+      {/* 4'lü Tıklanabilir Kişisel Özet Izgarası (Mikro-Renkli İkon Kapsüllü) */}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         <TepkiliKart
-          kapsayiciStyle={{ width: '48%' }}
+          kapsayiciStyle={{ width: '48.2%' }}
           onPress={onAktifKartlarAc}
           style={[
             styles.kart,
-            { padding: 14, gap: 4, marginBottom: 0 },
+            { padding: 14, gap: 8, marginBottom: 0 },
           ]}
         >
           <View
@@ -125,24 +125,51 @@ export function KisiselOzetSekmesi({
               justifyContent: 'space-between',
             }}
           >
-            <Text style={styles.panelEtiket}>Aktif Kartlar</Text>
+            <View
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 10,
+                backgroundColor: tema.arketipRenkleri.zaman_kaynak.zemin,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons
+                name="layers-outline"
+                size={16}
+                color={tema.arketipRenkleri.zaman_kaynak.ana}
+              />
+            </View>
             <Ionicons
               name="chevron-forward"
               size={14}
               color={tema.solukMetin}
             />
           </View>
-          <Text style={{ fontSize: 22, fontWeight: '800', color: tema.metin }}>
-            {aktifKartlar.length + aktifIzoleSayisi}
-          </Text>
+          <View style={{ gap: 2 }}>
+            <Text
+              style={{
+                fontSize: 24,
+                fontWeight: '800',
+                letterSpacing: -0.5,
+                color: tema.metin,
+              }}
+            >
+              {aktifKartlar.length + aktifIzoleSayisi}
+            </Text>
+            <Text style={[styles.panelEtiket, { fontWeight: '600' }]}>
+              Aktif Kartlar
+            </Text>
+          </View>
         </TepkiliKart>
 
         <TepkiliKart
-          kapsayiciStyle={{ width: '48%' }}
+          kapsayiciStyle={{ width: '48.2%' }}
           onPress={onTamamlananKartlarAc}
           style={[
             styles.kart,
-            { padding: 14, gap: 4, marginBottom: 0 },
+            { padding: 14, gap: 8, marginBottom: 0 },
           ]}
         >
           <View
@@ -152,24 +179,51 @@ export function KisiselOzetSekmesi({
               justifyContent: 'space-between',
             }}
           >
-            <Text style={styles.panelEtiket}>Tamamlanan</Text>
+            <View
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 10,
+                backgroundColor: tema.arketipRenkleri.surec_gorev.zemin,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons
+                name="checkmark-done-outline"
+                size={16}
+                color={tema.arketipRenkleri.surec_gorev.ana}
+              />
+            </View>
             <Ionicons
               name="chevron-forward"
               size={14}
               color={tema.solukMetin}
             />
           </View>
-          <Text style={{ fontSize: 22, fontWeight: '800', color: tema.basari }}>
-            {tamamlananSayisi}
-          </Text>
+          <View style={{ gap: 2 }}>
+            <Text
+              style={{
+                fontSize: 24,
+                fontWeight: '800',
+                letterSpacing: -0.5,
+                color: tema.basari,
+              }}
+            >
+              {tamamlananSayisi}
+            </Text>
+            <Text style={[styles.panelEtiket, { fontWeight: '600' }]}>
+              Tamamlanan
+            </Text>
+          </View>
         </TepkiliKart>
 
         <TepkiliKart
-          kapsayiciStyle={{ width: '48%' }}
+          kapsayiciStyle={{ width: '48.2%' }}
           onPress={onAktifKartlarAc}
           style={[
             styles.kart,
-            { padding: 14, gap: 4, marginBottom: 0 },
+            { padding: 14, gap: 8, marginBottom: 0 },
           ]}
         >
           <View
@@ -179,24 +233,51 @@ export function KisiselOzetSekmesi({
               justifyContent: 'space-between',
             }}
           >
-            <Text style={styles.panelEtiket}>Bana Özel</Text>
+            <View
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 10,
+                backgroundColor: tema.arketipRenkleri.varlik_dongu.zemin,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons
+                name="lock-closed-outline"
+                size={16}
+                color={tema.arketipRenkleri.varlik_dongu.ana}
+              />
+            </View>
             <Ionicons
               name="chevron-forward"
               size={14}
               color={tema.solukMetin}
             />
           </View>
-          <Text style={{ fontSize: 22, fontWeight: '800', color: tema.metin }}>
-            {banaOzelSayisi}
-          </Text>
+          <View style={{ gap: 2 }}>
+            <Text
+              style={{
+                fontSize: 24,
+                fontWeight: '800',
+                letterSpacing: -0.5,
+                color: tema.metin,
+              }}
+            >
+              {banaOzelSayisi}
+            </Text>
+            <Text style={[styles.panelEtiket, { fontWeight: '600' }]}>
+              Bana Özel
+            </Text>
+          </View>
         </TepkiliKart>
 
         <TepkiliKart
-          kapsayiciStyle={{ width: '48%' }}
+          kapsayiciStyle={{ width: '48.2%' }}
           onPress={onCemberAc}
           style={[
             styles.kart,
-            { padding: 14, gap: 4, marginBottom: 0 },
+            { padding: 14, gap: 8, marginBottom: 0 },
           ]}
         >
           <View
@@ -206,24 +287,22 @@ export function KisiselOzetSekmesi({
               justifyContent: 'space-between',
             }}
           >
-            <Text style={styles.panelEtiket}>Bağlantılarım</Text>
-            <Ionicons
-              name="chevron-forward"
-              size={14}
-              color={tema.solukMetin}
-            />
-          </View>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 6,
-            }}
-          >
-            <Text style={{ fontSize: 22, fontWeight: '800', color: tema.vurgu }}>
-              {kabulEdilenBaglantiSayisi}
-            </Text>
+            <View
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 10,
+                backgroundColor: tema.arketipRenkleri.transfer_deger.zemin,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons
+                name="people-outline"
+                size={16}
+                color={tema.arketipRenkleri.transfer_deger.ana}
+              />
+            </View>
             {bekleyenDavetSayisi > 0 ? (
               <View
                 style={{
@@ -239,7 +318,28 @@ export function KisiselOzetSekmesi({
                   +{bekleyenDavetSayisi} davet
                 </Text>
               </View>
-            ) : null}
+            ) : (
+              <Ionicons
+                name="chevron-forward"
+                size={14}
+                color={tema.solukMetin}
+              />
+            )}
+          </View>
+          <View style={{ gap: 2 }}>
+            <Text
+              style={{
+                fontSize: 24,
+                fontWeight: '800',
+                letterSpacing: -0.5,
+                color: tema.vurgu,
+              }}
+            >
+              {kabulEdilenBaglantiSayisi}
+            </Text>
+            <Text style={[styles.panelEtiket, { fontWeight: '600' }]}>
+              Bağlantılarım
+            </Text>
           </View>
         </TepkiliKart>
       </View>

@@ -37,7 +37,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "test:senaryo": "node testler/senaryo-testi.mjs",
-    "test:tam": "node testler/tam-denetim.mjs"
+    "test:tam": "node testler/tam-denetim.mjs",
+    "test:aksiyon": "node testler/aksiyon-testi.mjs"
   },
   "private": true
 }

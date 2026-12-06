@@ -142,8 +142,10 @@
 - `mobil/src/utils/akisKurallariMotoru.ts`: Bireysel ve Kurumsal tüm alt türler için `aliciTipi` (`kendime` | `tek_kisi` | `coklu`) eksenli akıllı akış kuralı motoru (`uygunAkisKurallariniGetir`).
 - `supabase/26_paket10_cember_katmanlari.sql`: Paket 10 — 4 katmanlı Çemberim (`Çekirdek Aile`, `Geniş Aile`, `Arkadaşlar`, `Özel Gruplarım`) için idempotent `relation_type` veri eşlemesi ve şema yenilemesi.
 - `supabase/27_paket11_kart_enum_ve_yetki_onarim.sql`: Paket 11A — `evrensel_kart_olustur` içinde `arketip` ve `kapanis` sütunlarının `jsonb_populate_record(NULL::public.kartlar, ...)` ile ENUM-güvenli yazımı ve `NOTIFY pgrst, 'reload schema'`.
-- `mobil/src/components/YasayanAtmosferArkaPlan.tsx`: Saf React Native `Animated` (`useNativeDriver: true`) tabanlı 3 katmanlı yaşayan ortam ışığı arka planı.
+- `supabase/28_paket11b_acil_ve_finans_onarim.sql`: Paket 11B — `evrensel_kart_olustur` `bildirim_kademesi` dinamik ENUM çözümü (`acil`/`kirmizi` güvenli eşleme), `finans_hareketi_ekle` `v_kart` korumalı onarımı + `kategori`/`muhatap`/`belge_yolu`/`kaydeden_kullanici_id` genişletmesi, `kurumsal_finans_detay_getir` (kanal kırılımı ve kaydeden kişi), `finans/<panel_id>/...` Storage politikaları, `e2e_test_kaydi_temizle` (FK temizlikli test temizleyici), `panel_uyelerini_getir` (`ozel_unvan`/`unvan_rengi` dahil) ve `create_isolated_card_v2` (kendine-özel boş hedef) onarımları.
+- `mobil/src/components/YasayanAtmosferArkaPlan.tsx`: `LinearGradient` ve `Animated` (`useNativeDriver: true`) tabanlı keskin kenarsız moda özel (Bireysel Gül Altını/Şampanya, Kurumsal Safir/Buz Gümüşü) yaşayan atmosfer arka planı.
 - `mobil/src/components/TepkiliKart.tsx`: Yaylı dokunsal ölçek (`0.975`) ve isteğe bağlı haptik geri bildirim sağlayan ortak kart sarmalayıcısı.
+- `mobil/testler/aksiyon-testi.mjs` (`npm run test:aksiyon`): Normal/Acil kart, Manuel Gelir/Gider, İzole kart gizliliği ve üye unvan/rozet güncellemesini canlıda yazıp temizleyen otomatik E2E aksiyon testi.
 
 ## 5. Aşama Durumu (6/6 Tamamlandı ve Mühürlü)
 - **Aşama 1–6 + Ağ Omurgası & Köprü Protokolü:** Tamamlandı ve mühürlendi.

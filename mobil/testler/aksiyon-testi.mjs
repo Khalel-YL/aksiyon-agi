@@ -1,0 +1,461 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { createClient } from '@supabase/supabase-js';
+
+function envOku(dosyaYolu) {
+  if (!fs.existsSync(dosyaYolu)) return {};
+  const sonuc = {};
+  for (const ham of fs.readFileSync(dosyaYolu, 'utf8').split(/\r?\n/)) {
+    const satir = ham.trim();
+    if (!satir || satir.startsWith('#')) continue;
+    const eq = satir.indexOf('=');
+    if (eq === -1) continue;
+    sonuc[satir.slice(0, eq).trim()] = satir
+      .slice(eq + 1)
+      .trim()
+      .replace(/^["']|["']$/g, '');
+  }
+  return sonuc;
+}
+
+const kok = process.cwd();
+const anaEnv = envOku(path.join(kok, '.env'));
+const testEnv = envOku(path.join(kok, '.env.test'));
+
+const SUPABASE_URL = anaEnv.EXPO_PUBLIC_SUPABASE_URL;
+const SUPABASE_KEY = anaEnv.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+
+if (!SUPABASE_URL || !SUPABASE_KEY) {
+  console.error('❌ mobil/.env icinde EXPO_PUBLIC_SUPABASE_URL veya ANON_KEY bulunamadi.');
+  process.exit(1);
+}
+
+const KULLANICI_A = testEnv.TEST_KULLANICI_A;
+const SIFRE_A = testEnv.TEST_SIFRE_A;
+const KULLANICI_B = testEnv.TEST_KULLANICI_B;
+const SIFRE_B = testEnv.TEST_SIFRE_B;
+
+if (!KULLANICI_A || !SIFRE_A || !KULLANICI_B || !SIFRE_B || SIFRE_A.includes('BURAYA_')) {
+  console.error('⚠️  mobil/.env.test icindeki TEST_KULLANICI_A/B ve sifreler eksik.');
+  process.exit(1);
+}
+
+const istemciA = createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
+const istemciB = createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
+
+function hamHataMetni(err) {
+  if (!err) return 'Bilinmeyen hata';
+  if (typeof err === 'string') return err;
+  const parcalar = [];
+  if (err.code) parcalar.push(`code=${err.code}`);
+  if (err.message) parcalar.push(err.message);
+  if (err.details) parcalar.push(`details=${err.details}`);
+  if (err.hint) parcalar.push(`hint=${err.hint}`);
+  return parcalar.join(' | ') || String(err);
+}
+
+function hataFirlat(baglam, err) {
+  const detay = hamHataMetni(err);
+  const yeni = new Error(`${baglam}: ${detay}`);
+  throw yeni;
+}
+
+async function girisYap(istemci, kimlik, sifre) {
+  let eposta = kimlik.trim();
+  if (!eposta.includes('@')) {
+    const rakamlar = eposta.replace(/\D/g, '');
+    const tamNumara = rakamlar.startsWith('90')
+      ? rakamlar
+      : `90${rakamlar.replace(/^0/, '')}`;
+    eposta = `aksiyon.${tamNumara}@gmail.com`;
+  }
+  const { data, error } = await istemci.auth.signInWithPassword({
+    email: eposta,
+    password: sifre,
+  });
+  if (error) hataFirlat('Oturum acilamadi', error);
+  if (!data?.user?.id) throw new Error('Kullanici auth ID donmedi.');
+  return data.user;
+}
+
+let gecen = 0;
+let kalan = 0;
+
+async function adim(ad, fn) {
+  const t0 = Date.now();
+  try {
+    const not = await fn();
+    const ms = Date.now() - t0;
+    gecen++;
+    console.log(`✅ [GECTI] ${ad} (${ms} ms)${not ? ' — ' + not : ''}`);
+  } catch (err) {
+    const ms = Date.now() - t0;
+    kalan++;
+    console.error(`❌ [KALDI] ${ad} (${ms} ms)`);
+    console.error(`   Ham Sebep: ${hamHataMetni(err)}`);
+  }
+}
+
+async function testKaydiTemizle(tablo, kayitId) {
+  if (!kayitId) return;
+  const { data, error } = await istemciA.rpc('e2e_test_kaydi_temizle', {
+    p_tablo: tablo,
+    p_kayit_id: kayitId,
+  });
+  if (error) {
+    throw new Error(`Temizlik RPC hatasi (${tablo}/${kayitId}): ${hamHataMetni(error)}`);
+  }
+  if (!data) {
+    throw new Error(`Temizlik RPC kaydi silemedi (${tablo}/${kayitId})`);
+  }
+}
+
+console.log('\n=============================================================');
+console.log('  AKSIYON AGI — GERCEK UCTAN UCA YAZMA / AKSIYON TESTI');
+console.log('=============================================================\n');
+
+let userA = null;
+let userB = null;
+let profilA = null;
+let testPaneli = null;
+
+try {
+  userA = await girisYap(istemciA, KULLANICI_A, SIFRE_A);
+  userB = await girisYap(istemciB, KULLANICI_B, SIFRE_B);
+  console.log(`🔑 Oturum acildi: A=${userA.id.slice(0, 8)} | B=${userB.id.slice(0, 8)}`);
+
+  const { data: kullaniciSatiri, error: kulErr } = await istemciA
+    .from('kullanicilar')
+    .select('id, ad_soyad')
+    .eq('auth_user_id', userA.id)
+    .eq('aktif_mi', true)
+    .limit(1)
+    .single();
+  if (kulErr || !kullaniciSatiri) {
+    hataFirlat('A kullanici profili alinamadi', kulErr || 'Bos sonuc');
+  }
+  profilA = kullaniciSatiri;
+
+  const { data: baglamlar, error: bagErr } = await istemciA.rpc('aktif_baglamlarimi_getir');
+  if (bagErr) hataFirlat('aktif_baglamlarimi_getir hatasi', bagErr);
+
+  const liste = Array.isArray(baglamlar) ? baglamlar : [];
+  testPaneli =
+    liste.find(
+      (p) =>
+        p.panel_tipi !== 'kisisel' &&
+        p.finans_katmani_aktif !== false &&
+        (p.rol === 'sahip' || p.rol === 'yedek_sahip' || p.rol === 'yonetici')
+    ) ||
+    liste.find((p) => p.rol === 'sahip' || p.rol === 'yedek_sahip' || p.rol === 'yonetici') ||
+    liste[0];
+
+  if (!testPaneli?.panel_id) {
+    throw new Error('A hesabi icin test yapilabilecek uygun bir panel bulunamadi.');
+  }
+
+  console.log(
+    `📦 Test paneli: "${testPaneli.panel_adi}" (${testPaneli.panel_id.slice(0, 8)} | rol=${testPaneli.rol})\n`
+  );
+} catch (err) {
+  console.error(`❌ On hazirlik basarisiz: ${hamHataMetni(err)}`);
+  process.exit(1);
+}
+
+// 1) Normal kart (p_acil_mi: false)
+await adim('1. Normal kart olustur -> oku -> temizle', async () => {
+  let kartId = null;
+  const baslik = `[E2E-TEST] Normal Kart ${Date.now()}`;
+  try {
+    const { data, error } = await istemciA.rpc('evrensel_kart_olustur', {
+      p_panel_id: testPaneli.panel_id,
+      p_baslik: baslik,
+      p_arketip: 'surec_gorev',
+      p_kapanis: 'tekil',
+      p_mali_kritik: false,
+      p_aciklama: 'E2E normal kart yazma testi',
+      p_acil_mi: false,
+      p_istemci_islem_id: crypto.randomUUID(),
+    });
+    if (error) hataFirlat('evrensel_kart_olustur (normal)', error);
+    kartId = typeof data === 'string' ? data : data?.id ?? data?.kart_id;
+    if (!kartId) throw new Error('kartId donmedi.');
+
+    const { data: okunan, error: okuErr } = await istemciA
+      .from('kartlar')
+      .select('id, baslik, acil_mi, bildirim_kademesi')
+      .eq('id', kartId)
+      .single();
+    if (okuErr || !okunan) hataFirlat('Kart okuma dogrulamasi', okuErr || 'Bulunamadi');
+    if (okunan.baslik !== baslik) throw new Error('Okunan kart basligi eslesmedi.');
+
+    return `kart=${kartId.slice(0, 8)}, kademe=${okunan.bildirim_kademesi}`;
+  } finally {
+    if (kartId) {
+      await testKaydiTemizle('kartlar', kartId);
+      const { data: kalanSatir } = await istemciA
+        .from('kartlar')
+        .select('id')
+        .eq('id', kartId);
+      if (kalanSatir && kalanSatir.length > 0) {
+        throw new Error(`Normal test karti temizlik sonrasi hala duruyor (${kartId})`);
+      }
+    }
+  }
+});
+
+// 2) ACIL kart (p_acil_mi: true)
+await adim('2. ACIL kart olustur -> dogrula -> temizle', async () => {
+  let kartId = null;
+  const baslik = `[E2E-TEST] Acil Kart ${Date.now()}`;
+  try {
+    const { data, error } = await istemciA.rpc('evrensel_kart_olustur', {
+      p_panel_id: testPaneli.panel_id,
+      p_baslik: baslik,
+      p_arketip: 'surec_gorev',
+      p_kapanis: 'tekil',
+      p_mali_kritik: false,
+      p_aciklama: 'E2E acil kart yazma testi',
+      p_acil_mi: true,
+      p_istemci_islem_id: crypto.randomUUID(),
+    });
+    if (error) hataFirlat('evrensel_kart_olustur (acil)', error);
+    kartId = typeof data === 'string' ? data : data?.id ?? data?.kart_id;
+    if (!kartId) throw new Error('kartId donmedi.');
+
+    const { data: okunan, error: okuErr } = await istemciA
+      .from('kartlar')
+      .select('id, baslik, acil_mi, bildirim_kademesi')
+      .eq('id', kartId)
+      .single();
+    if (okuErr || !okunan) hataFirlat('Acil kart okuma dogrulamasi', okuErr || 'Bulunamadi');
+    if (okunan.acil_mi !== true) throw new Error('acil_mi true olarak kaydedilmedi.');
+
+    return `kart=${kartId.slice(0, 8)}, kademe=${okunan.bildirim_kademesi}`;
+  } finally {
+    if (kartId) {
+      await testKaydiTemizle('kartlar', kartId);
+      const { data: kalanSatir } = await istemciA
+        .from('kartlar')
+        .select('id')
+        .eq('id', kartId);
+      if (kalanSatir && kalanSatir.length > 0) {
+        throw new Error(`Acil test karti temizlik sonrasi hala duruyor (${kartId})`);
+      }
+    }
+  }
+});
+
+// 3) Manuel Gelir ve Manuel Gider (kategori + muhatap dahil)
+await adim('3. Manuel Gelir & Gider ekle -> finans ozetinde dogrula -> temizle', async () => {
+  let gelirId = null;
+  let giderId = null;
+  const etiket = `[E2E-TEST] ${Date.now()}`;
+
+  try {
+    const { data: gelirSonuc, error: gelirErr } = await istemciA.rpc('finans_hareketi_ekle', {
+      p_panel_id: testPaneli.panel_id,
+      p_yon: 'gelir',
+      p_tutar: 1234.5,
+      p_kategori: 'Satış / Tahsilat',
+      p_odeme_kanali: 'havale_eft',
+      p_kart_id: null,
+      p_aciklama: `${etiket} Gelir`,
+      p_para_birimi: 'TRY',
+      p_istemci_islem_id: crypto.randomUUID(),
+      p_muhatap: 'E2E Test Musteri',
+      p_belge_yolu: null,
+    });
+    if (gelirErr) hataFirlat('finans_hareketi_ekle (gelir)', gelirErr);
+    gelirId = gelirSonuc?.id ?? null;
+    if (!gelirId) throw new Error('Gelir hareket ID donmedi.');
+
+    const { data: giderSonuc, error: giderErr } = await istemciA.rpc('finans_hareketi_ekle', {
+      p_panel_id: testPaneli.panel_id,
+      p_yon: 'gider',
+      p_tutar: 234.5,
+      p_kategori: 'Malzeme / Tedarik',
+      p_odeme_kanali: 'nakit',
+      p_kart_id: null,
+      p_aciklama: `${etiket} Gider`,
+      p_para_birimi: 'TRY',
+      p_istemci_islem_id: crypto.randomUUID(),
+      p_muhatap: 'E2E Test Tedarikci',
+      p_belge_yolu: null,
+    });
+    if (giderErr) hataFirlat('finans_hareketi_ekle (gider)', giderErr);
+    giderId = giderSonuc?.id ?? null;
+    if (!giderId) throw new Error('Gider hareket ID donmedi.');
+
+    const { data: ozet, error: ozetErr } = await istemciA.rpc('kurumsal_finans_ozeti_getir', {
+      p_panel_id: testPaneli.panel_id,
+      p_donem_gun: 30,
+    });
+    if (ozetErr) hataFirlat('kurumsal_finans_ozeti_getir', ozetErr);
+
+    const ozetObj = Array.isArray(ozet) ? ozet[0] : ozet;
+    const hareketler = Array.isArray(ozetObj?.son_hareketler) ? ozetObj.son_hareketler : [];
+    const gelirVar = hareketler.some((h) => h.id === gelirId);
+    const giderVar = hareketler.some((h) => h.id === giderId);
+    if (!gelirVar || !giderVar) {
+      throw new Error(`Kaydedilen hareketler finans ozetinde gorunmedi (gelir=${gelirVar}, gider=${giderVar})`);
+    }
+
+    const { data: detay, error: detayErr } = await istemciA.rpc('kurumsal_finans_detay_getir', {
+      p_panel_id: testPaneli.panel_id,
+      p_donem_gun: 30,
+    });
+    if (detayErr) hataFirlat('kurumsal_finans_detay_getir', detayErr);
+    const detayListe = Array.isArray(detay?.hareket_detaylari) ? detay.hareket_detaylari : [];
+    const gelirDetay = detayListe.find((d) => d.id === gelirId);
+    if (!gelirDetay || gelirDetay.muhatap !== 'E2E Test Musteri' || gelirDetay.kategori !== 'Satış / Tahsilat') {
+      throw new Error('Kategori/muhatap detayi beklenen degerle eslesmedi.');
+    }
+
+    return `gelir=${gelirId.slice(0, 8)}, gider=${giderId.slice(0, 8)}, cari=${gelirDetay.muhatap}`;
+  } finally {
+    if (gelirId) await testKaydiTemizle('finans_hareketleri', gelirId);
+    if (giderId) await testKaydiTemizle('finans_hareketleri', giderId);
+
+    const { data: temizOzet } = await istemciA.rpc('kurumsal_finans_ozeti_getir', {
+      p_panel_id: testPaneli.panel_id,
+      p_donem_gun: 30,
+    });
+    const temizObj = Array.isArray(temizOzet) ? temizOzet[0] : temizOzet;
+    const kalanHareketler = Array.isArray(temizObj?.son_hareketler) ? temizObj.son_hareketler : [];
+    if (kalanHareketler.some((h) => h.id === gelirId || h.id === giderId)) {
+      throw new Error('Test finans hareketleri temizlik sonrasi ozette kaldi!');
+    }
+  }
+});
+
+// 4) Ozel (izole) kart (create_isolated_card_v2) -> B'den gizli -> temizle
+await adim('4. Ozel (izole) kart olustur -> B gizliligi dogrula -> temizle', async () => {
+  let cardId = null;
+  const title = `[E2E-TEST] Izole Kart ${Date.now()}`;
+
+  const { data: baglar, error: bagErr } = await istemciA
+    .from('personal_connections')
+    .select('requester_id, addressee_id, relation_type, status')
+    .eq('status', 'accepted');
+  if (bagErr) hataFirlat('personal_connections okunamadi', bagErr);
+
+  const digerHedefler = (baglar || [])
+    .map((b) => (b.requester_id === userA.id ? b.addressee_id : b.requester_id))
+    .filter((id) => id && id !== userA.id && id !== userB.id);
+
+  const hedefListe = digerHedefler.length > 0 ? [digerHedefler[0]] : [];
+
+  try {
+    const { data, error } = await istemciA.rpc('create_isolated_card_v2', {
+      p_template: 'custom_group',
+      p_title: title,
+      p_content: { not: 'E2E izole gizlilik testi' },
+      p_target_member_ids: hedefListe,
+      p_kapanis: 'tekil',
+      p_tutar: null,
+      p_acil_mi: false,
+    });
+    if (error) hataFirlat('create_isolated_card_v2', error);
+    cardId = typeof data === 'string' ? data : data?.id ?? data?.card_id;
+    if (!cardId) throw new Error('Izole kart ID donmedi.');
+
+    const { data: aSatir, error: aErr } = await istemciA
+      .from('private_cards')
+      .select('id, title')
+      .eq('id', cardId)
+      .single();
+    if (aErr || !aSatir) hataFirlat('A hesabi izole karti okuyamadi', aErr || 'Bulunamadi');
+
+    const { data: bSatir, error: bErr } = await istemciB
+      .from('private_cards')
+      .select('id')
+      .eq('id', cardId);
+    if (bErr) hataFirlat('B gizlilik sorgusu hatasi', bErr);
+    if (bSatir && bSatir.length > 0) {
+      throw new Error(`GIZLILIK IHLALI: B hesabi yetkisiz izole karti (${cardId}) gorebildi!`);
+    }
+
+    return `izole=${cardId.slice(0, 8)}, B=0 satir`;
+  } finally {
+    if (cardId) {
+      const { error: silErr } = await istemciA.rpc('delete_private_card', {
+        p_card_id: cardId,
+      });
+      if (silErr) hataFirlat('delete_private_card', silErr);
+      const { data: kalanSatir } = await istemciA
+        .from('private_cards')
+        .select('id')
+        .eq('id', cardId);
+      if (kalanSatir && kalanSatir.length > 0) {
+        throw new Error(`Izole test karti silinemedi (${cardId})`);
+      }
+    }
+  }
+});
+
+// 5) Panel uyesi unvan/rozet guncelle -> eski haline dondur
+await adim('5. Panel uyesi unvan/rozet guncelle -> eski haline dondur', async () => {
+  const { data: uyeler, error: uyeErr } = await istemciA.rpc('panel_uyelerini_getir', {
+    p_panel_id: testPaneli.panel_id,
+  });
+  if (uyeErr) hataFirlat('panel_uyelerini_getir', uyeErr);
+  const ben = (Array.isArray(uyeler) ? uyeler : []).find(
+    (u) => u.ben_mi || u.kullanici_id === profilA.id
+  );
+  if (!ben) throw new Error('Panelde A uyesi bulunamadi.');
+
+  const eskiUnvan = ben.ozel_unvan ?? null;
+  const eskiRenk = ben.unvan_rengi || 'slate';
+  const geciciUnvan = 'E2E Test Unvan';
+  const geciciRenk = eskiRenk === 'emerald' ? 'violet' : 'emerald';
+
+  try {
+    const { error: guncErr } = await istemciA.rpc('uye_unvan_guncelle', {
+      p_panel_id: testPaneli.panel_id,
+      p_hedef_kullanici_id: ben.kullanici_id,
+      p_ozel_unvan: geciciUnvan,
+      p_unvan_rengi: geciciRenk,
+    });
+    if (guncErr) hataFirlat('uye_unvan_guncelle (gecici)', guncErr);
+
+    const { data: guncelUyeler, error: okuErr } = await istemciA.rpc('panel_uyelerini_getir', {
+      p_panel_id: testPaneli.panel_id,
+    });
+    if (okuErr) hataFirlat('panel_uyelerini_getir (dogrulama)', okuErr);
+    const guncelBen = (Array.isArray(guncelUyeler) ? guncelUyeler : []).find(
+      (u) => u.kullanici_id === ben.kullanici_id
+    );
+    if (guncelBen?.ozel_unvan !== geciciUnvan || guncelBen?.unvan_rengi !== geciciRenk) {
+      throw new Error(
+        `Gecici unvan/renk eslesmedi (beklenen=${geciciUnvan}/${geciciRenk}, gelen=${guncelBen?.ozel_unvan ?? 'null'}/${guncelBen?.unvan_rengi ?? 'null'}).`
+      );
+    }
+
+    return `${geciciUnvan} (${geciciRenk}) -> eski haline donduruldu`;
+  } finally {
+    const { error: geriErr } = await istemciA.rpc('uye_unvan_guncelle', {
+      p_panel_id: testPaneli.panel_id,
+      p_hedef_kullanici_id: ben.kullanici_id,
+      p_ozel_unvan: eskiUnvan,
+      p_unvan_rengi: eskiRenk,
+    });
+    if (geriErr) {
+      throw new Error(`Unvan eski haline dondurulemedi: ${hamHataMetni(geriErr)}`);
+    }
+  }
+});
+
+await istemciA.auth.signOut();
+await istemciB.auth.signOut();
+
+console.log('\n=============================================================');
+console.log(`  AKSIYON TESTI SONUCU:  ${gecen} GECTI  |  ${kalan} KALDI`);
+console.log('=============================================================\n');
+
+process.exit(kalan > 0 ? 1 : 0);

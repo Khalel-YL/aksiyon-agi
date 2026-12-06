@@ -1881,7 +1881,6 @@ function UygulamaKok() {
                     void panelDavetYanitla(talepId, karar);
                   }}
                   onPanelIbanAc={(panel) => setIbanModaliPaneli(panel)}
-                  onPanelSessizSaatAc={(panel) => setSessizModaliPaneli(panel)}
                   onPanelDavetAc={(panel) => setDavetModaliPaneli(panel)}
                   onPanelKoduPaylas={panelKoduPaylas}
                   onPanelKaldirVeyaArsivle={(panel) => {
@@ -2224,6 +2223,10 @@ function UygulamaKok() {
         styles={styles}
         blurTargetRef={blurTargetRef}
         onKapat={() => setAyarlarModaliPaneli(null)}
+        onSessizSaatAc={(panel) => {
+          setAyarlarModaliPaneli(null);
+          setSessizModaliPaneli(panel);
+        }}
         onKaydedildi={async (bilgiMesaji) => {
           if (bilgiMesaji) setDurumNotu(bilgiMesaji);
           if (kullanici) {

@@ -1,0 +1,731 @@
+=== 1. EVRENSEL_KART_OLUSTUR INSERT/VALUES KISMI ===
+  INSERT INTO public.kartlar (
+    panel_id,
+    gonderen_kullanici_id,
+    hedef_kullanici_id,
+    dis_baglanti_id,
+    sablon_id,
+    ust_kart_id,
+    bagimli_kart_id,
+    kalip,
+    arketip,
+    kapanis,
+    mali_kritik,
+    durum,
+    baslik,
+    aciklama,
+    ozel_alanlar,
+    tutar,
+    para_birimi,
+    hedef_miktar,
+    birim,
+    onay_esik_yuzde,
+    ortak_vitrin,
+    acil_mi,
+    bildirim_kademesi
+  )
+  VALUES (
+    p_panel_id,
+    v_uid,
+    COALESCE(p_hedef_kullanici_id, CASE WHEN p_dis_baglanti_id IS NULL THEN v_uid ELSE NULL END),
+    p_dis_baglanti_id,
+    p_sablon_id,
+    p_ust_kart_id,
+    p_bagimli_kart_id,
+    v_kart_rec.kalip,
+    v_arketip,
+    v_kapanis,
+    v_mali_kritik,
+    v_kart_rec.durum,
+    btrim(p_baslik),
+    NULLIF(btrim(COALESCE(p_aciklama, '')), ''),
+    COALESCE(p_ozel_alanlar, '{}'::jsonb),
+    p_tutar,
+    COALESCE(NULLIF(btrim(p_para_birimi), ''), 'TRY'),
+    p_hedef_miktar,
+    NULLIF(btrim(COALESCE(p_birim, '')), ''),
+    p_onay_esik_yuzde,
+    COALESCE(p_ortak_vitrin, false),
+    COALESCE(p_acil_mi, false),
+    v_kart_rec.bildirim_kademesi
+  )
+  RETURNING id INTO v_kart_id;
+
+  IF p_katilimcilar IS NOT NULL AND jsonb_array_length(p_katilimcilar) > 0 THEN
+    FOR v_eleman IN SELECT * FROM jsonb_array_elements(p_katilimcilar) LOOP
+      v_sira := v_sira + 1;
+      INSERT INTO public.kart_katilimcilari (
+        kart_id,
+        kullanici_id,
+        dis_baglanti_id,
+        katilim_tipi,
+        sira_no,
+        karar
+      )
+      VALUES (
+        v_kart_id,
+        NULLIF(v_eleman->>'kullanici_id', '')::uuid,
+        NULLIF(v_eleman->>'dis_baglanti_id', '')::uuid,
+        COALESCE(NULLIF(v_eleman->>'katilim_tipi', ''), 'onayci'),
+        COALESCE(NULLIF(v_eleman->>'sira_no', '')::integer, v_sira),
+        'bekliyor'
+      );
+    END LOOP;
+  ELSIF v_kapanis = 'ikili_mutabakat' AND v_mali_kritik AND v_baskasina_mi THEN
+    INSERT INTO public.kart_katilimcilari (
+      kart_id, kullanici_id, dis_baglanti_id, katilim_tipi, sira_no, karar
+    )
+    VALUES
+      (v_kart_id, p_hedef_kullanici_id, p_dis_baglanti_id, 'onayci', 1, 'bekliyor'),
+      (v_kart_id, v_uid, NULL, 'onayci', 2, 'bekliyor');
+  ELSIF v_kapanis IN ('ikili_mutabakat', 'kademeli_onay', 'cogunluk_onayi', 'pasif_onay') AND v_baskasina_mi THEN
+    INSERT INTO public.kart_katilimcilari (
+      kart_id, kullanici_id, dis_baglanti_id, katilim_tipi, sira_no, karar
+    )
+    VALUES (
+      v_kart_id, p_hedef_kullanici_id, p_dis_baglanti_id, 'onayci', 1, 'bekliyor'
+    );
+  END IF;
+
+  BEGIN
+    INSERT INTO public.kayit_hareketleri (
+      kart_id,
+      yapan_kullanici_id,
+      kanal,
+      aksiyon_etiketi,
+      aciklama_notu,
+      onay_gerektirir_mi,
+      karsi_onay_durumu
+    )
+    VALUES (
+      v_kart_id,
+      v_uid,
+      'mobil',
+
+=== 2. THEME.TS (TAMAMI) ===
+import { useMemo } from 'react';
+import { useColorScheme } from 'react-native';
+import { ArketipTipi, GorunumModu, KartKalibi } from './types';
+
+export interface ArketipMikroRenk {
+  ana: string;
+  zemin: string;
+}
+
+export interface ModStilBilgisi {
+  anaKoyu: string;
+  anaAcik: string;
+  gradientKoyu: [string, string];
+  gradientAcik: [string, string];
+  ikonRenkKoyu: string;
+  ikonRenkAcik: string;
+  hedefRadius: number;
+  yumusakAcik: string;
+  yumusakKoyu: string;
+  kisaEtiket: string;
+  baslikEtiket: string;
+  ikon: 'person-outline' | 'briefcase-outline';
+}
+
+export const MOD_BILGILERI: Record<GorunumModu, ModStilBilgisi> = {
+  bireysel: {
+    anaKoyu: '#F46A84',
+    anaAcik: '#E11D48',
+    gradientKoyu: ['#F46A84', '#C084FC'],
+    gradientAcik: ['#F46A84', '#A855F7'],
+    ikonRenkKoyu: '#FFFFFF',
+    ikonRenkAcik: '#FFFFFF',
+    hedefRadius: 29,
+    yumusakAcik: 'rgba(244, 106, 132, 0.12)',
+    yumusakKoyu: 'rgba(244, 106, 132, 0.14)',
+    kisaEtiket: 'Bireysel',
+    baslikEtiket: 'Bireysel',
+    ikon: 'person-outline',
+  },
+  kurumsal: {
+    anaKoyu: '#5B7CFA',
+    anaAcik: '#3B5BDB',
+    gradientKoyu: ['#5B7CFA', '#38BDF8'],
+    gradientAcik: ['#5B7CFA', '#06B6D4'],
+    ikonRenkKoyu: '#DCE6FF',
+    ikonRenkAcik: '#FFFFFF',
+    hedefRadius: 29,
+    yumusakAcik: 'rgba(91, 124, 250, 0.12)',
+    yumusakKoyu: 'rgba(91, 124, 250, 0.16)',
+    kisaEtiket: 'Kurumsal',
+    baslikEtiket: 'Kurumsal',
+    ikon: 'briefcase-outline',
+  },
+};
+
+export const KALIP_GORSELLERI: Record<
+  KartKalibi,
+  {
+    renkAcik: string;
+    renkKoyu: string;
+    ikon:
+      | 'megaphone-outline'
+      | 'checkbox-outline'
+      | 'shield-checkmark-outline'
+      | 'wallet-outline'
+      | 'people-outline';
+  }
+> = {
+  bilgi_duyuru: {
+    renkAcik: '#3E6AE1',
+    renkKoyu: '#6B8FF0',
+    ikon: 'megaphone-outline',
+  },
+  gorev_havuz: {
+    renkAcik: '#5C5F6A',
+    renkKoyu: '#A5A9B5',
+    ikon: 'checkbox-outline',
+  },
+  onay_mutabakat: {
+    renkAcik: '#D97706',
+    renkKoyu: '#F59E0B',
+    ikon: 'shield-checkmark-outline',
+  },
+  tahsilat_odeme: {
+    renkAcik: '#059669',
+    renkKoyu: '#34D399',
+    ikon: 'wallet-outline',
+  },
+  karar_katilim: {
+    renkAcik: '#FF385C',
+    renkKoyu: '#FF5A78',
+    ikon: 'people-outline',
+  },
+};
+
+export interface Tema {
+  koyuMu: boolean;
+  mod: GorunumModu;
+  zemin: string;
+  kart: string;
+  ikincilYuzey: string;
+  girdiZemin: string;
+  sinir: string;
+  aktifOdakSinir: string;
+  metin: string;
+  ikincilMetin: string;
+  solukMetin: string;
+  placeholder: string;
+  overlay: string;
+  camZemin: string;
+  camKenarlik: string;
+  dockPasif: string;
+  dockNoktaPasif: string;
+  monokromButonZemin: string;
+  monokromButonYazi: string;
+  golgeRenk: string;
+  golgeOpaklik: number;
+  vurgu: string;
+  vurguGradient: [string, string];
+  cekirdekIkonRenk: string;
+  vurguYumusak: string;
+  basari: string;
+  basariYumusak: string;
+  uyari: string;
+  uyariYumusak: string;
+  hata: string;
+  hataYumusak: string;
+  arketipRenkleri: Record<ArketipTipi, ArketipMikroRenk>;
+}
+
+export function temaOlustur(koyuMu: boolean, mod: GorunumModu = 'bireysel'): Tema {
+  const modBilgi = MOD_BILGILERI[mod];
+  if (koyuMu) {
+    return {
+      koyuMu: true,
+      mod,
+      zemin: '#090A0F',
+      kart: '#13151E',
+      ikincilYuzey: '#1A1D29',
+      girdiZemin: '#10121B',
+      sinir: 'rgba(255, 255, 255, 0.08)',
+      aktifOdakSinir: 'rgba(255, 255, 255, 0.16)',
+      metin: '#FFFFFF',
+      ikincilMetin: '#D1D5DB',
+      solukMetin: '#8E929B',
+      placeholder: '#5B606B',
+      overlay: 'rgba(4, 5, 8, 0.62)',
+      camZemin: 'rgba(13, 15, 22, 0.84)',
+      camKenarlik: 'rgba(255, 255, 255, 0.12)',
+      dockPasif: 'rgba(255, 255, 255, 0.68)',
+      dockNoktaPasif: 'rgba(255, 255, 255, 0.40)',
+      monokromButonZemin: '#FFFFFF',
+      monokromButonYazi: '#090A0F',
+      golgeRenk: '#000000',
+      golgeOpaklik: 0.48,
+      vurgu: modBilgi.anaKoyu,
+      vurguGradient: modBilgi.gradientKoyu,
+      cekirdekIkonRenk: modBilgi.ikonRenkKoyu,
+      vurguYumusak: modBilgi.yumusakKoyu,
+      basari: '#10B981',
+      basariYumusak: 'rgba(16, 185, 129, 0.14)',
+      uyari: '#F59E0B',
+      uyariYumusak: 'rgba(245, 158, 11, 0.14)',
+      hata: '#F46A84',
+      hataYumusak: 'rgba(244, 106, 132, 0.16)',
+      arketipRenkleri: {
+        surec_gorev: { ana: '#10B981', zemin: 'rgba(16, 185, 129, 0.12)' },
+        zaman_kaynak: { ana: '#818CF8', zemin: 'rgba(129, 140, 248, 0.12)' },
+        varlik_dongu: { ana: '#F59E0B', zemin: 'rgba(245, 158, 11, 0.12)' },
+        transfer_deger: { ana: '#F46A84', zemin: 'rgba(244, 106, 132, 0.12)' },
+      },
+    };
+  }
+
+  return {
+    koyuMu: false,
+    mod,
+    zemin: '#FFFFFF',
+    kart: '#FFFFFF',
+    ikincilYuzey: '#F7F7F9',
+    girdiZemin: '#F7F7F9',
+    sinir: '#E5E7EB',
+    aktifOdakSinir: '#CBD5E1',
+    metin: '#171A20',
+    ikincilMetin: '#484C54',
+    solukMetin: '#6B7280',
+    placeholder: '#9CA3AF',
+    overlay: 'rgba(23, 26, 32, 0.34)',
+    camZemin: 'rgba(255, 255, 255, 0.88)',
+    camKenarlik: 'rgba(23, 26, 32, 0.10)',
+    dockPasif: 'rgba(23, 26, 32, 0.58)',
+    dockNoktaPasif: 'rgba(23, 26, 32, 0.32)',
+    monokromButonZemin: '#171A20',
+    monokromButonYazi: '#FFFFFF',
+    golgeRenk: '#000000',
+    golgeOpaklik: 0.06,
+    vurgu: modBilgi.anaAcik,
+    vurguGradient: modBilgi.gradientAcik,
+    cekirdekIkonRenk: modBilgi.ikonRenkAcik,
+    vurguYumusak: modBilgi.yumusakAcik,
+    basari: '#059669',
+    basariYumusak: 'rgba(5, 150, 105, 0.10)',
+    uyari: '#D97706',
+    uyariYumusak: 'rgba(217, 119, 6, 0.11)',
+    hata: '#E11D48',
+    hataYumusak: 'rgba(225, 29, 72, 0.10)',
+    arketipRenkleri: {
+      surec_gorev: { ana: '#059669', zemin: 'rgba(5, 150, 105, 0.10)' },
+      zaman_kaynak: { ana: '#4F46E5', zemin: 'rgba(79, 70, 229, 0.10)' },
+      varlik_dongu: { ana: '#D97706', zemin: 'rgba(217, 119, 6, 0.11)' },
+      transfer_deger: { ana: '#E11D48', zemin: 'rgba(225, 29, 72, 0.10)' },
+    },
+  };
+}
+
+export function useUygulamaTemasi(mod: GorunumModu = 'bireysel'): Tema {
+  const sistemSemasi = useColorScheme();
+  const koyuMu = sistemSemasi === 'dark';
+  return useMemo(() => temaOlustur(koyuMu, mod), [koyuMu, mod]);
+}
+
+
+=== 3. TOASTBILDIRIM.TSX (TAMAMI) ===
+import { Ionicons } from '@expo/vector-icons';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Platform, Text, View } from 'react-native';
+import { Tema } from '../theme';
+
+interface ToastBildirimProps {
+  mesaj: string;
+  tema: Tema;
+  onKapat: () => void;
+}
+
+export function ToastBildirim({ mesaj, tema, onKapat }: ToastBildirimProps) {
+  const gorunurluk = useRef(new Animated.Value(0)).current;
+  const kaymaY = useRef(new Animated.Value(20)).current;
+  const zamanlayiciRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const kapaniyorRef = useRef(false);
+
+  const kapatAnimasyonlu = () => {
+    if (kapaniyorRef.current) return;
+    kapaniyorRef.current = true;
+    if (zamanlayiciRef.current) {
+      clearTimeout(zamanlayiciRef.current);
+      zamanlayiciRef.current = null;
+    }
+    Animated.parallel([
+      Animated.timing(gorunurluk, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+      Animated.timing(kaymaY, {
+        toValue: 20,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+    ]).start(({ finished }) => {
+      if (finished) onKapat();
+    });
+  };
+
+  useEffect(() => {
+    if (!mesaj) return;
+    kapaniyorRef.current = false;
+    gorunurluk.setValue(0);
+    kaymaY.setValue(20);
+
+    Animated.parallel([
+      Animated.spring(kaymaY, {
+        toValue: 0,
+        tension: 75,
+        friction: 11,
+        useNativeDriver: true,
+      }),
+      Animated.timing(gorunurluk, {
+        toValue: 1,
+        duration: 220,
+        useNativeDriver: true,
+      }),
+    ]).start();
+
+    zamanlayiciRef.current = setTimeout(() => {
+      kapatAnimasyonlu();
+    }, 2200);
+
+    return () => {
+      if (zamanlayiciRef.current) {
+        clearTimeout(zamanlayiciRef.current);
+        zamanlayiciRef.current = null;
+      }
+    };
+  }, [mesaj]);
+
+  if (!mesaj) return null;
+
+  const hataMi =
+    /hata|olamadı|edilemedi|alınamadı|bulunamadı|silinemedi|reddedildi|geçersiz|iptal|yetki|eksik|uyarı|bekleniyor|yok|gir/i.test(
+      mesaj
+    );
+  const ikonAdi: keyof typeof Ionicons.glyphMap = hataMi
+    ? 'alert-circle-outline'
+    : 'checkmark-circle-outline';
+  const ikonRengi = hataMi ? tema.uyari : tema.vurgu;
+
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        bottom: Platform.OS === 'ios' ? 124 : 108,
+        left: 16,
+        right: 16,
+        alignItems: 'center',
+        zIndex: 9999,
+      }}
+    >
+      <Animated.View
+        pointerEvents="none"
+        style={{
+          opacity: gorunurluk,
+          transform: [{ translateY: kaymaY }],
+          maxWidth: '94%',
+        }}
+      >
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 9,
+            paddingHorizontal: 16,
+            paddingVertical: 11,
+            borderRadius: 999,
+            borderWidth: 1,
+            borderColor: tema.koyuMu
+              ? 'rgba(255, 255, 255, 0.16)'
+              : 'rgba(23, 26, 32, 0.12)',
+            backgroundColor: tema.koyuMu
+              ? 'rgba(19, 21, 30, 0.96)'
+              : 'rgba(23, 26, 32, 0.95)',
+            shadowColor: '#000000',
+            shadowOffset: { width: 0, height: 8 },
+            shadowOpacity: 0.3,
+            shadowRadius: 16,
+            elevation: 10,
+          }}
+        >
+          <Ionicons name={ikonAdi} size={17} color={ikonRengi} />
+          <Text
+            style={{
+              color: '#F8FAFC',
+              fontSize: 13,
+              fontWeight: '600',
+              lineHeight: 18,
+              flexShrink: 1,
+            }}
+            numberOfLines={2}
+          >
+            {mesaj}
+          </Text>
+        </View>
+      </Animated.View>
+    </View>
+  );
+}
+
+
+=== 4. YENIKARTMODALI — KAYDETME VE TARIH CAGIRIMLARI ===
+--- Kaydet / Gonder Fonksiyonu ---
+import {
+  ActivityIndicator,
+  Image,
+  ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import {
+  izoleKartBildirimiTetikle,
+  olayBildirimiTetikle,
+} from '../services/bildirimServisi';
+import {
+  createIsolatedCardV2,
+  uploadPrivateCardAttachment,
+} from '../services/personalPrivacyService';
+import {
+  disBaglantilariGetir,
+  evrenselKartOlusturRpc,
+  kartAltMaddeleriEkleRpc,
+  kartEkiYukle,
+  kartOdemeDetayiGuncelleRpc,
+  panelUyeleriniGetirRpc,
+  topluKartDagitRpc,
+} from '../services/veriServisi';
+import { UygulamaStilleri } from '../styles';
+import { Tema } from '../theme';
+import {
+  ArketipTipi,
+  DisBaglanti,
+  EnrichedConnection,
+  GorunumModu,
+  HazirKartEki,
+  KapanisKurali,
+  KartKalibi,
+  KullaniciKaydi,
+  PersonalGroupRow,
+  PanelGorunumu,
+  PanelUyesi,
+} from '../types';
+import {
+  AKIS_KURALI_SOZLUGU,
+  AliciTipi,
+  uygunAkisKurallariniGetir,
+} from '../utils/akisKurallariMotoru';
+import {
+  MOD_ALT_TUR_MATRISI,
+  agBaglantisiHatasiMi,
+  altMaddeKonfigurasyonuGetir,
+  altTurDinamikFormAlanlari,
+  birimEtiketiTemizle,
+  CEMBER_KATMAN_ETIKETLERI,
+  cemberKatmaniBul,
+  ibanBicimle,
+  ibanTemizle,
+  kullaniciDostuHataMesaji,
+  panelKisiEtiketiBul,
+  panelYoneticiMi,
+  trIbanGecerliMi,
+} from '../utils/helpers';
+import {
+  HazirlananGorsel,
+  kameraVeyaGaleridenGorselSec,
+} from '../utils/kvkkGorsel';
+import { AkilliTurSecici } from './AkilliTurSecici';
+import { BottomSheetKapsayici } from './BottomSheetKapsayici';
+import { KvkkGorselModali } from './KvkkGorselModali';
+import { PremiumTarihSaatSecici } from './PremiumTarihSaatSecici';
+
+const SAAT_GOSTERILECEK_ALT_TURLER = new Set([
+  'randevu_toplanti',
+  'bulusma',
+  'randevu_bireysel',
+  'etkinlik_gezi',
+  'kaynak_rezervasyon',
+  'vardiya_nobet',
+  'is_plani_program',
+]);
+
+const SURE_GEREKTIREN_ALT_TURLER = new Set([
+  'randevu_toplanti',
+  'bulusma',
+  'randevu_bireysel',
+  'etkinlik_gezi',
+  'kaynak_rezervasyon',
+]);
+
+const ZAMAN_ODAKLI_ANA_FORM_TURLER = new Set([
+  'bulusma',
+  'randevu_bireysel',
+  'etkinlik_gezi',
+  'randevu_toplanti',
+]);
+
+type OncelikSeviyesi = 'Normal' | 'Yüksek' | 'Acil';
+
+const INSAN_DILI_TUR_ETIKETLERI: Record<
+  GorunumModu,
+  Record<ArketipTipi, string>
+> = {
+  bireysel: {
+    surec_gorev: 'Görev',
+    zaman_kaynak: 'Buluşma / Plan',
+    varlik_dongu: 'Hatırlatma',
+    transfer_deger: 'Hesap / Paylaşım',
+  },
+  kurumsal: {
+    surec_gorev: 'İş / Görev',
+    zaman_kaynak: 'Randevu / Plan',
+    varlik_dongu: 'Bakım / Takip',
+    transfer_deger: 'Tahsilat / Ödeme',
+  },
+};
+
+const INSAN_DILI_ORNEK_BASLIK: Record<
+  GorunumModu,
+  Record<ArketipTipi, string>
+> = {
+  bireysel: {
+    surec_gorev: 'Örn: Marketten çay ve meyve al',
+    zaman_kaynak: 'Örn: Cumartesi 19:00 akşam yemeği',
+    varlik_dongu: 'Örn: Araç muayene hatırlatması',
+    transfer_deger: 'Örn: Ortak ev alışverişi paylaşımı',
+  },
+  kurumsal: {
+    surec_gorev: 'Örn: Haftalık depo kontrolü',
+    zaman_kaynak: 'Örn: Salı 10:30 müşteri toplantısı',
+    varlik_dongu: 'Örn: Klima periyodik bakımı',
+    transfer_deger: 'Örn: Mart ayı aidat / fatura tahsilatı',
+  },
+};
+
+export interface YeniKartGirdisi {
+  panelId: string;
+  hedefKullaniciId: string;
+  kalip: KartKalibi;
+  baslik: string;
+  aciklama: string | null;
+  tutar: number | null;
+  iban?: string | null;
+  aliciAdi?: string | null;
+  bankaAdi?: string | null;
+  vadeTarihi?: string | null;
+  odemeAciklamasi?: string | null;
+  acilMi?: boolean;
+  hazirEkler?: HazirKartEki[];
+}
+
+interface YeniKartModaliProps {
+  acikMi: boolean;
+  kullanici: KullaniciKaydi | null;
+  gorunumModu: GorunumModu;
+  paneller: PanelGorunumu[];
+  panelEtiketleri: Record<string, string>;
+  yeniPanelId: string;
+  setYeniPanelId: (panelId: string) => void;
+  yukleniyor: boolean;
+  tema: Tema;
+  styles: UygulamaStilleri;
+  blurTargetRef?: RefObject<ComponentRef<typeof View> | null>;
+
+--- PremiumTarihSaatSecici Cagirildigi Yerler ---
+
+    HazirlananGorsel,
+    kameraVeyaGaleridenGorselSec,
+  } from '../utils/kvkkGorsel';
+  import { AkilliTurSecici } from './AkilliTurSecici';
+  import { BottomSheetKapsayici } from './BottomSheetKapsayici';
+  import { KvkkGorselModali } from './KvkkGorselModali';
+> import { PremiumTarihSaatSecici } from './PremiumTarihSaatSecici';
+  
+  const SAAT_GOSTERILECEK_ALT_TURLER = new Set([
+    'randevu_toplanti',
+    'bulusma',
+    'randevu_bireysel',
+    'etkinlik_gezi',
+    'kaynak_rezervasyon',
+    'vardiya_nobet',
+    'is_plani_program',
+  ]);
+  
+  const SURE_GEREKTIREN_ALT_TURLER = new Set([
+    'randevu_toplanti',
+    'bulusma',
+    'randevu_bireysel',
+    'etkinlik_gezi',
+  
+          {zamanOdakliAnaFormMu
+            ? dinamikAlanlar
+                .filter((a) => a.tip === 'tarih')
+                .map((alan) => (
+                  <View key={`ana-${alan.anahtar}`} style={{ marginBottom: 12 }}>
+>                   <PremiumTarihSaatSecici
+                      etiket={alan.etiket}
+                      tarihIso={String(ozelAlanDegerleri[alan.anahtar] ?? '')}
+                      saatStr={String(ozelAlanDegerleri.saat ?? '')}
+                      sureDk={String(ozelAlanDegerleri.sure_dk ?? '')}
+                      saatGoster={SAAT_GOSTERILECEK_ALT_TURLER.has(aktifAltTurKodu)}
+                      sureGerekliMi={SURE_GEREKTIREN_ALT_TURLER.has(aktifAltTurKodu)}
+                      placeholder="Tarih seçin"
+                      tema={tema}
+                      onTarihDegisti={(yeniIso) => {
+                        setOzelAlanDegerleri((o) => ({
+                          ...o,
+                          [alan.anahtar]: yeniIso,
+                        }));
+                        if (formHatasi) setFormHatasi('');
+                      }}
+                      onSaatDegisti={(yeniSaat) => {
+                  ) : null}
+                </View>
+              ) : null}
+  
+              {/* Tarih / Dinamik Alanlar */}
+              {tahsilatMi ? (
+>               <PremiumTarihSaatSecici
+                  etiket={seciliAltBolumObj?.tarihEtiketi ?? 'Son Ödeme Tarihi'}
+                  tarihIso={vadeTarihi}
+                  placeholder="Vade tarihi seçin (isteğe bağlı)"
+                  tema={tema}
+                  onTarihDegisti={(yeniIso) => {
+                    setVadeTarihi(yeniIso);
+                    if (formHatasi) setFormHatasi('');
+                  }}
+                />
+              ) : (
+                dinamikAlanlar
+                  .filter((alan) => !(zamanOdakliAnaFormMu && alan.tip === 'tarih'))
+                  .map((alan) => {
+                  const deger = String(ozelAlanDegerleri[alan.anahtar] ?? '');
+                  const aktifAltKod = seciliAltBolumObj?.kod ?? seciliAltTur;
+                  const saatGoster = SAAT_GOSTERILECEK_ALT_TURLER.has(aktifAltKod);
+                  const sureGerekliMi = SURE_GEREKTIREN_ALT_TURLER.has(aktifAltKod);
+                  return (
+                    <View key={alan.anahtar}>
+                      {alan.tip === 'tarih' ? (
+>                       <PremiumTarihSaatSecici
+                          etiket={alan.etiket}
+                          tarihIso={deger}
+                          saatStr={String(ozelAlanDegerleri.saat ?? '')}
+                          sureDk={String(ozelAlanDegerleri.sure_dk ?? '')}
+                          saatGoster={saatGoster}
+                          sureGerekliMi={sureGerekliMi}
+                          placeholder="Tarih seçin"
+                          tema={tema}
+                          onTarihDegisti={(yeniIso) => {
+                            setOzelAlanDegerleri((o) => ({
+                              ...o,
+                              [alan.anahtar]: yeniIso,
+                            }));
+                            if (formHatasi) setFormHatasi('');
+                          }}
+                          onSaatDegisti={(yeniSaat) => {
+
+

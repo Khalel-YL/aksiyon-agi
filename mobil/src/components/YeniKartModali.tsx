@@ -75,24 +75,33 @@ import {
 import { AkilliTurSecici } from './AkilliTurSecici';
 import { BottomSheetKapsayici } from './BottomSheetKapsayici';
 import { KvkkGorselModali } from './KvkkGorselModali';
-import { PremiumTarihSaatSecici } from './PremiumTarihSaatSecici';
+import { PremiumTarihSaatSecici, SaatModu } from './PremiumTarihSaatSecici';
 
-const SAAT_GOSTERILECEK_ALT_TURLER = new Set([
+const SAAT_ARALIGI_ALT_TURLER = new Set([
+  'vardiya_nobet',
+  'kaynak_rezervasyon',
+]);
+
+const TEK_SAAT_ALT_TURLER = new Set([
   'randevu_toplanti',
   'bulusma',
   'randevu_bireysel',
   'etkinlik_gezi',
-  'kaynak_rezervasyon',
-  'vardiya_nobet',
   'is_plani_program',
+  'gunluk_plan',
 ]);
+
+function altTurSaatModuBul(altTurKod: string): SaatModu {
+  if (SAAT_ARALIGI_ALT_TURLER.has(altTurKod)) return 'saat_araligi';
+  if (TEK_SAAT_ALT_TURLER.has(altTurKod)) return 'tek_saat';
+  return 'yok';
+}
 
 const SURE_GEREKTIREN_ALT_TURLER = new Set([
   'randevu_toplanti',
   'bulusma',
   'randevu_bireysel',
   'etkinlik_gezi',
-  'kaynak_rezervasyon',
 ]);
 
 const ZAMAN_ODAKLI_ANA_FORM_TURLER = new Set([
@@ -100,6 +109,8 @@ const ZAMAN_ODAKLI_ANA_FORM_TURLER = new Set([
   'randevu_bireysel',
   'etkinlik_gezi',
   'randevu_toplanti',
+  'vardiya_nobet',
+  'kaynak_rezervasyon',
 ]);
 
 type OncelikSeviyesi = 'Normal' | 'Yüksek' | 'Acil';
@@ -597,6 +608,15 @@ export function YeniKartModali({
     setStandartArketip(arkKod);
     const ilkAlt = MOD_ALT_TUR_MATRISI[gorunumModu][arkKod][0];
     setSeciliAltTur(ilkAlt.kod);
+    setOzelAlanDegerleri((o) => {
+      const temiz = { ...o };
+      delete temiz.saat;
+      delete temiz.sure_dk;
+      delete temiz.saat_baslangic;
+      delete temiz.saat_bitis;
+      delete temiz.saat_araligi;
+      return temiz;
+    });
     if (!baslikElleDuzenlendi) {
       setYeniBaslik('');
     }
@@ -615,6 +635,15 @@ export function YeniKartModali({
 
   const altBolumSec = (kod: string) => {
     setSeciliAltTur(kod);
+    setOzelAlanDegerleri((o) => {
+      const temiz = { ...o };
+      delete temiz.saat;
+      delete temiz.sure_dk;
+      delete temiz.saat_baslangic;
+      delete temiz.saat_bitis;
+      delete temiz.saat_araligi;
+      return temiz;
+    });
     if (!baslikElleDuzenlendi) {
       setYeniBaslik('');
     }
@@ -721,14 +750,28 @@ export function YeniKartModali({
               : String(ham).trim();
         }
       }
-      const seciliSaat = String(ozelAlanDegerleri.saat ?? '').trim();
-      const seciliSure = String(ozelAlanDegerleri.sure_dk ?? '').trim();
-      if (seciliSaat) izoleOzelAlanlar.saat = seciliSaat;
-      if (seciliSure) izoleOzelAlanlar.sure_dk = seciliSure;
-      if (seciliSaat || seciliSure) {
-        izoleOzelAlanlar.saat_sure = [seciliSaat, seciliSure ? `${seciliSure} dk` : '']
-          .filter(Boolean)
-          .join(' · ');
+      const aktifSaatModu = altTurSaatModuBul(seciliAltBolumObj?.kod ?? seciliAltTur);
+      if (aktifSaatModu === 'tek_saat') {
+        const seciliSaat = String(ozelAlanDegerleri.saat ?? '').trim();
+        const seciliSure = String(ozelAlanDegerleri.sure_dk ?? '').trim();
+        if (seciliSaat) izoleOzelAlanlar.saat = seciliSaat;
+        if (seciliSure && SURE_GEREKTIREN_ALT_TURLER.has(seciliAltBolumObj?.kod ?? seciliAltTur)) {
+          izoleOzelAlanlar.sure_dk = seciliSure;
+        }
+        if (seciliSaat || izoleOzelAlanlar.sure_dk) {
+          izoleOzelAlanlar.saat_sure = [
+            seciliSaat,
+            izoleOzelAlanlar.sure_dk ? `${izoleOzelAlanlar.sure_dk} dk` : '',
+          ]
+            .filter(Boolean)
+            .join(' · ');
+        }
+      } else if (aktifSaatModu === 'saat_araligi') {
+        const bas = String(ozelAlanDegerleri.saat_baslangic ?? '').trim();
+        const bit = String(ozelAlanDegerleri.saat_bitis ?? '').trim();
+        if (bas && bit) {
+          izoleOzelAlanlar.saat_araligi = `${bas} - ${bit}`;
+        }
       }
 
       const content: Record<string, unknown> = {
@@ -855,14 +898,28 @@ export function YeniKartModali({
             : String(ham).trim();
       }
     }
-    const seciliSaat = String(ozelAlanDegerleri.saat ?? '').trim();
-    const seciliSure = String(ozelAlanDegerleri.sure_dk ?? '').trim();
-    if (seciliSaat) temizOzelAlanlar.saat = seciliSaat;
-    if (seciliSure) temizOzelAlanlar.sure_dk = seciliSure;
-    if (seciliSaat || seciliSure) {
-      temizOzelAlanlar.saat_sure = [seciliSaat, seciliSure ? `${seciliSure} dk` : '']
-        .filter(Boolean)
-        .join(' · ');
+    const aktifSaatModu = altTurSaatModuBul(seciliAltBolumObj?.kod ?? seciliAltTur);
+    if (aktifSaatModu === 'tek_saat') {
+      const seciliSaat = String(ozelAlanDegerleri.saat ?? '').trim();
+      const seciliSure = String(ozelAlanDegerleri.sure_dk ?? '').trim();
+      if (seciliSaat) temizOzelAlanlar.saat = seciliSaat;
+      if (seciliSure && SURE_GEREKTIREN_ALT_TURLER.has(seciliAltBolumObj?.kod ?? seciliAltTur)) {
+        temizOzelAlanlar.sure_dk = seciliSure;
+      }
+      if (seciliSaat || temizOzelAlanlar.sure_dk) {
+        temizOzelAlanlar.saat_sure = [
+          seciliSaat,
+          temizOzelAlanlar.sure_dk ? `${temizOzelAlanlar.sure_dk} dk` : '',
+        ]
+          .filter(Boolean)
+          .join(' · ');
+      }
+    } else if (aktifSaatModu === 'saat_araligi') {
+      const bas = String(ozelAlanDegerleri.saat_baslangic ?? '').trim();
+      const bit = String(ozelAlanDegerleri.saat_bitis ?? '').trim();
+      if (bas && bit) {
+        temizOzelAlanlar.saat_araligi = `${bas} - ${bit}`;
+      }
     }
 
     try {
@@ -1116,7 +1173,17 @@ export function YeniKartModali({
         ) : null
       }
     >
-      <View style={styles.modalUst}>
+      <View
+        style={[
+          styles.modalUst,
+          {
+            marginBottom: 0,
+            paddingBottom: 12,
+            borderBottomWidth: 1,
+            borderBottomColor: tema.sinir,
+          },
+        ]}
+      >
         <Text style={styles.modalBaslik}>
           {bireyselMi ? 'Yeni Kişisel Kart' : 'Yeni İşlem Kartı'}
         </Text>
@@ -1126,8 +1193,8 @@ export function YeniKartModali({
       </View>
 
       <ScrollView
-        style={{ flexShrink: 1 }}
-        contentContainerStyle={{ paddingBottom: 24 }}
+        style={{ flexShrink: 1, overflow: 'hidden' }}
+        contentContainerStyle={{ paddingTop: 12, paddingBottom: 24 }}
         showsVerticalScrollIndicator={false}
       >
         {/* 1) Model A Akıllı Tür Seçici */}
@@ -1189,11 +1256,12 @@ export function YeniKartModali({
                   <PremiumTarihSaatSecici
                     etiket={alan.etiket}
                     tarihIso={String(ozelAlanDegerleri[alan.anahtar] ?? '')}
+                    saatModu={altTurSaatModuBul(aktifAltTurKodu)}
                     saatStr={String(ozelAlanDegerleri.saat ?? '')}
+                    saatBaslangic={String(ozelAlanDegerleri.saat_baslangic ?? '')}
+                    saatBitis={String(ozelAlanDegerleri.saat_bitis ?? '')}
                     sureDk={String(ozelAlanDegerleri.sure_dk ?? '')}
-                    saatGoster={SAAT_GOSTERILECEK_ALT_TURLER.has(aktifAltTurKodu)}
                     sureGerekliMi={SURE_GEREKTIREN_ALT_TURLER.has(aktifAltTurKodu)}
-                    placeholder="Tarih seçin"
                     tema={tema}
                     onTarihDegisti={(yeniIso) => {
                       setOzelAlanDegerleri((o) => ({
@@ -1206,6 +1274,14 @@ export function YeniKartModali({
                       setOzelAlanDegerleri((o) => ({
                         ...o,
                         saat: yeniSaat,
+                      }));
+                    }}
+                    onSaatAraligiDegisti={(bas, bit) => {
+                      setOzelAlanDegerleri((o) => ({
+                        ...o,
+                        saat_baslangic: bas,
+                        saat_bitis: bit,
+                        saat_araligi: `${bas} - ${bit}`,
                       }));
                     }}
                     onSureDegisti={(yeniSure) => {
@@ -1865,7 +1941,7 @@ export function YeniKartModali({
               <PremiumTarihSaatSecici
                 etiket={seciliAltBolumObj?.tarihEtiketi ?? 'Son Ödeme Tarihi'}
                 tarihIso={vadeTarihi}
-                placeholder="Vade tarihi seçin (isteğe bağlı)"
+                saatModu="yok"
                 tema={tema}
                 onTarihDegisti={(yeniIso) => {
                   setVadeTarihi(yeniIso);
@@ -1878,7 +1954,7 @@ export function YeniKartModali({
                 .map((alan) => {
                 const deger = String(ozelAlanDegerleri[alan.anahtar] ?? '');
                 const aktifAltKod = seciliAltBolumObj?.kod ?? seciliAltTur;
-                const saatGoster = SAAT_GOSTERILECEK_ALT_TURLER.has(aktifAltKod);
+                const saatModu = altTurSaatModuBul(aktifAltKod);
                 const sureGerekliMi = SURE_GEREKTIREN_ALT_TURLER.has(aktifAltKod);
                 return (
                   <View key={alan.anahtar}>
@@ -1886,11 +1962,12 @@ export function YeniKartModali({
                       <PremiumTarihSaatSecici
                         etiket={alan.etiket}
                         tarihIso={deger}
+                        saatModu={saatModu}
                         saatStr={String(ozelAlanDegerleri.saat ?? '')}
+                        saatBaslangic={String(ozelAlanDegerleri.saat_baslangic ?? '')}
+                        saatBitis={String(ozelAlanDegerleri.saat_bitis ?? '')}
                         sureDk={String(ozelAlanDegerleri.sure_dk ?? '')}
-                        saatGoster={saatGoster}
                         sureGerekliMi={sureGerekliMi}
-                        placeholder="Tarih seçin"
                         tema={tema}
                         onTarihDegisti={(yeniIso) => {
                           setOzelAlanDegerleri((o) => ({
@@ -1903,6 +1980,14 @@ export function YeniKartModali({
                           setOzelAlanDegerleri((o) => ({
                             ...o,
                             saat: yeniSaat,
+                          }));
+                        }}
+                        onSaatAraligiDegisti={(bas, bit) => {
+                          setOzelAlanDegerleri((o) => ({
+                            ...o,
+                            saat_baslangic: bas,
+                            saat_bitis: bit,
+                            saat_araligi: `${bas} - ${bit}`,
                           }));
                         }}
                         onSureDegisti={(yeniSure) => {

@@ -25,7 +25,7 @@ const KURUMSAL_ARKETIP_ETIKETLERI: Record<ArketipTipi, string> = {
   varlik_dongu: 'Bakım / Takip',
   transfer_deger: 'Tahsilat / Ödeme',
 };
-import { kullaniciDostuHataMesaji } from '../utils/helpers';
+import { kullaniciDostuHataMesaji, saatMetniFormatla } from '../utils/helpers';
 import { BottomSheetKapsayici } from './BottomSheetKapsayici';
 
 interface PanelAyarlariModaliProps {
@@ -35,6 +35,7 @@ interface PanelAyarlariModaliProps {
   blurTargetRef?: RefObject<ComponentRef<typeof View> | null>;
   onKapat: () => void;
   onKaydedildi: (bilgiMesaji?: string) => Promise<void> | void;
+  onSessizSaatAc?: (panel: PanelGorunumu) => void;
 }
 
 const VARSAYILAN_EK_BILGI = 'Sadece Ad Soyad';
@@ -46,6 +47,7 @@ export function PanelAyarlariModali({
   blurTargetRef,
   onKapat,
   onKaydedildi,
+  onSessizSaatAc,
 }: PanelAyarlariModaliProps) {
   const [ad, setAd] = useState('');
   const [seciliArketipler, setSeciliArketipler] = useState<ArketipTipi[]>([
@@ -344,6 +346,58 @@ export function PanelAyarlariModali({
             placeholder="Örn: Plaka, Öğrenci No, Müşteri Kodu"
             placeholderTextColor={tema.solukMetin}
           />
+        ) : null}
+
+        {panel && onSessizSaatAc ? (
+          <TouchableOpacity
+            activeOpacity={0.82}
+            onPress={() => onSessizSaatAc(panel)}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingHorizontal: 13,
+              paddingVertical: 11,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: tema.sinir,
+              backgroundColor: tema.ikincilYuzey,
+              marginTop: 12,
+              gap: 10,
+            }}
+          >
+            <View
+              style={{
+                width: 30,
+                height: 30,
+                borderRadius: 9,
+                backgroundColor: panel.sessiz_saat_aktif
+                  ? tema.uyariYumusak
+                  : tema.kart,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons
+                name={panel.sessiz_saat_aktif ? 'moon' : 'moon-outline'}
+                size={15}
+                color={panel.sessiz_saat_aktif ? tema.uyari : tema.ikincilMetin}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 13, fontWeight: '700', color: tema.metin }}>
+                Panel Sessiz Saatleri
+              </Text>
+              <Text style={{ fontSize: 11, color: tema.ikincilMetin }}>
+                {panel.sessiz_saat_aktif
+                  ? `Aktif (${saatMetniFormatla(
+                      panel.sessiz_baslangic
+                    )}–${saatMetniFormatla(panel.sessiz_bitis)})`
+                  : 'Kapalı · Dokunarak düzenle'}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={tema.solukMetin} />
+          </TouchableOpacity>
         ) : null}
 
         {hataMesaji ? <Text style={styles.hataYazi}>{hataMesaji}</Text> : null}

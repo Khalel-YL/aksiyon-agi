@@ -1,115 +1,129 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { Tema } from '../theme';
+import { GorunumModu } from '../types';
 
 interface YasayanAtmosferArkaPlanProps {
   tema: Tema;
 }
 
-interface AuraPaleti {
-  renk1: string;
-  renk2: string;
-  renk3: string;
+interface AtmosferPaleti {
+  mod: GorunumModu;
   koyuMu: boolean;
+  ustKatman: [string, string, string];
+  caprazKatman: [string, string, string];
+}
+
+function paletOlustur(tema: Tema): AtmosferPaleti {
+  const bireyselMi = tema.mod === 'bireysel';
+  if (tema.koyuMu) {
+    return bireyselMi
+      ? {
+          mod: 'bireysel',
+          koyuMu: true,
+          ustKatman: [
+            'rgba(244, 106, 132, 0.14)',
+            'rgba(243, 198, 165, 0.05)',
+            'rgba(12, 8, 13, 0)',
+          ],
+          caprazKatman: [
+            'rgba(243, 198, 165, 0.08)',
+            'rgba(244, 106, 132, 0.04)',
+            'rgba(12, 8, 13, 0)',
+          ],
+        }
+      : {
+          mod: 'kurumsal',
+          koyuMu: true,
+          ustKatman: [
+            'rgba(91, 124, 250, 0.16)',
+            'rgba(148, 197, 255, 0.06)',
+            'rgba(7, 11, 20, 0)',
+          ],
+          caprazKatman: [
+            'rgba(148, 197, 255, 0.09)',
+            'rgba(59, 91, 219, 0.04)',
+            'rgba(7, 11, 20, 0)',
+          ],
+        };
+  }
+
+  return bireyselMi
+    ? {
+        mod: 'bireysel',
+        koyuMu: false,
+        ustKatman: [
+          'rgba(244, 106, 132, 0.11)',
+          'rgba(243, 198, 165, 0.07)',
+          'rgba(250, 245, 246, 0)',
+        ],
+        caprazKatman: [
+          'rgba(233, 184, 130, 0.10)',
+          'rgba(244, 106, 132, 0.04)',
+          'rgba(250, 245, 246, 0)',
+        ],
+      }
+    : {
+        mod: 'kurumsal',
+        koyuMu: false,
+        ustKatman: [
+          'rgba(59, 91, 219, 0.10)',
+          'rgba(148, 197, 255, 0.08)',
+          'rgba(242, 246, 252, 0)',
+        ],
+        caprazKatman: [
+          'rgba(203, 213, 225, 0.16)',
+          'rgba(91, 124, 250, 0.05)',
+          'rgba(242, 246, 252, 0)',
+        ],
+      };
 }
 
 /**
- * Ana ekranların en arkasına yerleşen, saf Animated (useNativeDriver: true)
- * tabanlı 3 katmanlı yaşayan ortam ışığı bileşeni.
+ * Ana ekranların arkasına keskin kenarsız LinearGradient ile ultra yumuşak
+ * moda özel (Bireysel: Gül Altını/Şampanya, Kurumsal: Safir/Buz Gümüşü)
+ * atmosfer ışığı yayan bileşen.
  */
 export function YasayanAtmosferArkaPlan({ tema }: YasayanAtmosferArkaPlanProps) {
-  const [aktifPalet, setAktifPalet] = useState<AuraPaleti>({
-    renk1: tema.ortamIsik1,
-    renk2: tema.ortamIsik2,
-    renk3: tema.ortamIsik3,
-    koyuMu: tema.koyuMu,
-  });
-  const [oncekiPalet, setOncekiPalet] = useState<AuraPaleti | null>(null);
+  const hedefPalet = paletOlustur(tema);
+  const [aktifPalet, setAktifPalet] = useState<AtmosferPaleti>(hedefPalet);
+  const [oncekiPalet, setOncekiPalet] = useState<AtmosferPaleti | null>(null);
   const gecisOpaklik = useRef(new Animated.Value(1)).current;
-
-  const aura1Faz = useRef(new Animated.Value(0)).current;
-  const aura2Faz = useRef(new Animated.Value(0)).current;
-  const aura3Faz = useRef(new Animated.Value(0)).current;
+  const nefesFaz = useRef(new Animated.Value(0.45)).current;
 
   useEffect(() => {
-    const dongu1 = Animated.loop(
+    const nefes = Animated.loop(
       Animated.sequence([
-        Animated.timing(aura1Faz, {
+        Animated.timing(nefesFaz, {
           toValue: 1,
-          duration: 9600,
+          duration: 6400,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
-        Animated.timing(aura1Faz, {
-          toValue: 0,
-          duration: 9600,
+        Animated.timing(nefesFaz, {
+          toValue: 0.45,
+          duration: 6400,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
       ])
     );
-
-    const dongu2 = Animated.loop(
-      Animated.sequence([
-        Animated.timing(aura2Faz, {
-          toValue: 1,
-          duration: 11800,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(aura2Faz, {
-          toValue: 0,
-          duration: 11800,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ])
-    );
-
-    const dongu3 = Animated.loop(
-      Animated.sequence([
-        Animated.timing(aura3Faz, {
-          toValue: 1,
-          duration: 13600,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(aura3Faz, {
-          toValue: 0,
-          duration: 13600,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ])
-    );
-
-    dongu1.start();
-    dongu2.start();
-    dongu3.start();
-
+    nefes.start();
     return () => {
-      dongu1.stop();
-      dongu2.stop();
-      dongu3.stop();
+      nefes.stop();
     };
-  }, [aura1Faz, aura2Faz, aura3Faz]);
+  }, [nefesFaz]);
 
   useEffect(() => {
     if (
-      aktifPalet.renk1 === tema.ortamIsik1 &&
-      aktifPalet.renk2 === tema.ortamIsik2 &&
-      aktifPalet.renk3 === tema.ortamIsik3 &&
+      aktifPalet.mod === tema.mod &&
       aktifPalet.koyuMu === tema.koyuMu
     ) {
       return;
     }
     setOncekiPalet(aktifPalet);
-    setAktifPalet({
-      renk1: tema.ortamIsik1,
-      renk2: tema.ortamIsik2,
-      renk3: tema.ortamIsik3,
-      koyuMu: tema.koyuMu,
-    });
+    setAktifPalet(paletOlustur(tema));
     gecisOpaklik.setValue(0);
     Animated.timing(gecisOpaklik, {
       toValue: 1,
@@ -121,114 +135,31 @@ export function YasayanAtmosferArkaPlan({ tema }: YasayanAtmosferArkaPlanProps) 
         setOncekiPalet(null);
       }
     });
-  }, [tema.ortamIsik1, tema.ortamIsik2, tema.ortamIsik3, tema.koyuMu]);
+  }, [tema.mod, tema.koyuMu]);
 
-  const aura1Transform = [
-    {
-      translateX: aura1Faz.interpolate({
-        inputRange: [0, 1],
-        outputRange: [-18, 22],
-      }),
-    },
-    {
-      translateY: aura1Faz.interpolate({
-        inputRange: [0, 1],
-        outputRange: [-12, 20],
-      }),
-    },
-    {
-      scale: aura1Faz.interpolate({
-        inputRange: [0, 0.5, 1],
-        outputRange: [0.96, 1.08, 0.98],
-      }),
-    },
-  ];
-
-  const aura2Transform = [
-    {
-      translateX: aura2Faz.interpolate({
-        inputRange: [0, 1],
-        outputRange: [20, -24],
-      }),
-    },
-    {
-      translateY: aura2Faz.interpolate({
-        inputRange: [0, 1],
-        outputRange: [14, -18],
-      }),
-    },
-    {
-      scale: aura2Faz.interpolate({
-        inputRange: [0, 0.5, 1],
-        outputRange: [1.04, 0.94, 1.06],
-      }),
-    },
-  ];
-
-  const aura3Transform = [
-    {
-      translateX: aura3Faz.interpolate({
-        inputRange: [0, 1],
-        outputRange: [-14, 18],
-      }),
-    },
-    {
-      translateY: aura3Faz.interpolate({
-        inputRange: [0, 1],
-        outputRange: [18, -16],
-      }),
-    },
-    {
-      scale: aura3Faz.interpolate({
-        inputRange: [0, 0.5, 1],
-        outputRange: [0.95, 1.09, 0.97],
-      }),
-    },
-  ];
-
-  const katmanRender = (palet: AuraPaleti) => {
-    const anaOpaklik = palet.koyuMu ? 0.13 : 0.11;
-    const ikincilOpaklik = palet.koyuMu ? 0.1 : 0.09;
-    const altOpaklik = palet.koyuMu ? 0.11 : 0.08;
-
-    return (
-      <View style={StyleSheet.absoluteFill} pointerEvents="none">
-        {/* Üst-Sağ Ana Aura */}
-        <Animated.View
-          style={[
-            stiller.kureAna,
-            {
-              backgroundColor: palet.renk1,
-              opacity: anaOpaklik,
-              transform: aura1Transform,
-            },
-          ]}
+  const katmanRender = (palet: AtmosferPaleti) => (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      <LinearGradient
+        colors={palet.ustKatman}
+        locations={[0, 0.46, 1]}
+        start={{ x: 0.15, y: 0 }}
+        end={{ x: 0.85, y: 0.92 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <Animated.View
+        style={[StyleSheet.absoluteFill, { opacity: nefesFaz }]}
+        pointerEvents="none"
+      >
+        <LinearGradient
+          colors={palet.caprazKatman}
+          locations={[0, 0.52, 1]}
+          start={{ x: 0.9, y: 0.08 }}
+          end={{ x: 0.1, y: 0.85 }}
+          style={StyleSheet.absoluteFill}
         />
-        {/* Orta-Sol Sıcak/Buz İkincil Aura */}
-        <Animated.View
-          style={[
-            stiller.kureIkincil,
-            {
-              backgroundColor: palet.renk2,
-              opacity: ikincilOpaklik,
-              transform: aura2Transform,
-            },
-          ]}
-        />
-        {/* Alt-Sağ Derinlik Aurası */}
-        <Animated.View
-          style={[
-            stiller.kureAlt,
-            {
-              backgroundColor: palet.renk3,
-              opacity: altOpaklik,
-              transform: aura3Transform,
-            },
-          ]}
-        />
-      </View>
-    );
-  };
+      </Animated.View>
+    </View>
+  );
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -242,30 +173,3 @@ export function YasayanAtmosferArkaPlan({ tema }: YasayanAtmosferArkaPlanProps) 
     </View>
   );
 }
-
-const stiller = StyleSheet.create({
-  kureAna: {
-    position: 'absolute',
-    top: -110,
-    right: -95,
-    width: 340,
-    height: 340,
-    borderRadius: 170,
-  },
-  kureIkincil: {
-    position: 'absolute',
-    top: '30%',
-    left: -130,
-    width: 320,
-    height: 320,
-    borderRadius: 160,
-  },
-  kureAlt: {
-    position: 'absolute',
-    bottom: -110,
-    right: -70,
-    width: 330,
-    height: 330,
-    borderRadius: 165,
-  },
-});

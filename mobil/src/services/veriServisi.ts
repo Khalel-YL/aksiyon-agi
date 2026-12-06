@@ -1193,15 +1193,80 @@ export async function kurumsalFinansOzetiGetir(
   panelId: string | null = null,
   donemGun = 30
 ): Promise<KurumsalFinansOzeti> {
-  const { data, error } = await supabase.rpc('kurumsal_finans_ozeti_getir', {
-    p_panel_id: panelId,
-    p_donem_gun: donemGun,
-  });
+  const [{ data, error }, detaySonuc] = await Promise.all([
+    supabase.rpc('kurumsal_finans_ozeti_getir', {
+      p_panel_id: panelId,
+      p_donem_gun: donemGun,
+    }),
+    supabase.rpc('kurumsal_finans_detay_getir', {
+      p_panel_id: panelId,
+      p_donem_gun: donemGun,
+    }),
+  ]);
   if (error) {
     console.warn('[veriServisi] kurumsal_finans_ozeti_getir hatası:', error.message);
     throw new Error(error.message);
   }
+  if (detaySonuc.error) {
+    console.warn(
+      '[veriServisi] kurumsal_finans_detay_getir uyarısı:',
+      detaySonuc.error.message
+    );
+  }
+
   const ham = (Array.isArray(data) ? data[0] : data) ?? {};
+  const detayHam = (detaySonuc.data ?? {}) as {
+    kanal_kirilimi?: Record<string, { gelir?: number; gider?: number; net?: number }>;
+    hareket_detaylari?: Array<{
+      id?: string;
+      kategori?: string | null;
+      muhatap?: string | null;
+      belge_yolu?: string | null;
+      kaydeden_ad_soyad?: string | null;
+    }>;
+  };
+  const detayHaritasi = new Map<
+    string,
+    {
+      kategori?: string | null;
+      muhatap?: string | null;
+      belge_yolu?: string | null;
+      kaydeden_ad_soyad?: string | null;
+    }
+  >();
+  if (Array.isArray(detayHam.hareket_detaylari)) {
+    for (const d of detayHam.hareket_detaylari) {
+      if (d?.id) {
+        detayHaritasi.set(String(d.id), d);
+      }
+    }
+  }
+
+  const hamHareketler = Array.isArray(ham.son_hareketler) ? ham.son_hareketler : [];
+  const zenginHareketler = hamHareketler.map((h: any) => {
+    const ekstra = h?.id ? detayHaritasi.get(String(h.id)) : undefined;
+    return {
+      ...h,
+      kategori: ekstra?.kategori || h?.kategori,
+      muhatap: ekstra?.muhatap ?? h?.muhatap ?? null,
+      belge_yolu: ekstra?.belge_yolu ?? h?.belge_yolu ?? null,
+      kaydeden_ad_soyad: ekstra?.kaydeden_ad_soyad ?? h?.kaydeden_ad_soyad ?? null,
+    };
+  });
+
+  const kanalKirilimi = detayHam.kanal_kirilimi
+    ? Object.fromEntries(
+        Object.entries(detayHam.kanal_kirilimi).map(([k, v]) => [
+          k,
+          {
+            gelir: Number(v?.gelir ?? 0),
+            gider: Number(v?.gider ?? 0),
+            net: Number(v?.net ?? 0),
+          },
+        ])
+      )
+    : undefined;
+
   return {
     aktif_finans_panel_sayisi: Number(ham.aktif_finans_panel_sayisi ?? 0),
     donem_gun: Number(ham.donem_gun ?? donemGun),
@@ -1232,8 +1297,9 @@ export async function kurumsalFinansOzetiGetir(
         tahmini_net: Number(ham.ongoru?.gun_90?.tahmini_net ?? 0),
       },
     },
+    kanal_kirilimi: kanalKirilimi,
     panel_kirilimi: Array.isArray(ham.panel_kirilimi) ? ham.panel_kirilimi : [],
-    son_hareketler: Array.isArray(ham.son_hareketler) ? ham.son_hareketler : [],
+    son_hareketler: zenginHareketler,
   };
 }
 
@@ -1242,6 +1308,8 @@ export interface FinansHareketiEkleGirdisi {
   yon: FinansYonu;
   tutar: number;
   kategori?: string | null;
+  muhatap?: string | null;
+  belgeYolu?: string | null;
   odemeKanali?: OdemeKanali;
   islemTarihi?: string | null;
   kartId?: string | null;
@@ -1262,7 +1330,47 @@ export async function finansHareketiEkle(girdi: FinansHareketiEkleGirdisi) {
     p_dis_baglanti_id: girdi.disBaglantiId ?? null,
     p_aciklama: girdi.aciklama?.trim() || null,
     p_para_birimi: girdi.paraBirimi ?? 'TRY',
+    p_muhatap: girdi.muhatap?.trim() || null,
+    p_belge_yolu: girdi.belgeYolu?.trim() || null,
   });
+}
+
+export async function finansBelgesiYukle(params: {
+  panelId: string;
+  ek: HazirKartEki;
+}): Promise<string> {
+  const { panelId, ek } = params;
+  if (!ek.kvkkOnayli) {
+    throw new Error('KVKK onayı olmadan fiş/dekont yüklenemez.');
+  }
+  const dosyaYolu = `finans/${panelId}/${rastgeleDosyaAdiUret()}`;
+  const arrayBuffer = ek.bytes.buffer.slice(
+    ek.bytes.byteOffset,
+    ek.bytes.byteOffset + ek.bytes.byteLength
+  );
+  const { error } = await supabase.storage
+    .from(KART_EKLERI_BUCKET)
+    .upload(dosyaYolu, arrayBuffer, {
+      contentType: ek.mimeTipi || 'image/jpeg',
+      upsert: false,
+    });
+  if (error) {
+    throw new Error('Fiş/dekont yüklenemedi: ' + error.message);
+  }
+  return dosyaYolu;
+}
+
+export async function finansBelgesiImzaliUrlGetir(
+  belgeYolu: string
+): Promise<string | null> {
+  const { data, error } = await supabase.storage
+    .from(KART_EKLERI_BUCKET)
+    .createSignedUrl(belgeYolu, 600);
+  if (error) {
+    console.warn('[veriServisi] Finans belgesi imzalı URL alınamadı:', error.message);
+    return null;
+  }
+  return data?.signedUrl ?? null;
 }
 
 export async function finansHareketiTersKayit(params: {

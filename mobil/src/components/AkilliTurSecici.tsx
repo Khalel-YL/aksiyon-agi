@@ -134,7 +134,7 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
           borderRadius: 14,
           paddingHorizontal: 12,
           paddingVertical: 10,
-          marginBottom: 14,
+          marginBottom: 12,
           gap: 10,
         }}
       >
@@ -148,9 +148,9 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
         >
           <View
             style={{
-              width: 26,
-              height: 26,
-              borderRadius: 8,
+              width: 28,
+              height: 28,
+              borderRadius: 9,
               backgroundColor: aktifMikroRenk.zemin,
               alignItems: 'center',
               justifyContent: 'center',
@@ -158,7 +158,7 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
           >
             <Ionicons
               name={anaTurIkonuBul(seciliArketip)}
-              size={14}
+              size={15}
               color={aktifMikroRenk.ana}
             />
           </View>
@@ -214,7 +214,7 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
 
   if (adim === 'alt_tur') {
     return (
-      <View style={{ marginBottom: 14 }}>
+      <View style={{ marginBottom: 12 }}>
         <TouchableOpacity
           activeOpacity={0.75}
           onPress={anaTureDon}
@@ -228,7 +228,7 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
             backgroundColor: tema.ikincilYuzey,
             borderWidth: 1,
             borderColor: tema.sinir,
-            marginBottom: 10,
+            marginBottom: 9,
           }}
         >
           <Ionicons name="arrow-back" size={16} color={tema.metin} />
@@ -269,7 +269,7 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
             flexDirection: 'row',
             flexWrap: 'wrap',
             justifyContent: 'space-between',
-            rowGap: 10,
+            rowGap: 8,
           }}
         >
           {altTurListesi.map((alt) => {
@@ -281,23 +281,40 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
                 onPress={() => altTurSecildi(alt.kod)}
                 style={{
                   width: '48.5%',
-                  minHeight: 54,
+                  height: 54,
                   borderRadius: 14,
-                  borderWidth: 1,
+                  borderWidth: aktifMi ? 1.5 : 1,
                   borderColor: aktifMi ? aktifMikroRenk.ana : tema.sinir,
                   backgroundColor: aktifMi ? aktifMikroRenk.zemin : tema.kart,
-                  paddingHorizontal: 12,
-                  paddingVertical: 11,
-                  justifyContent: 'center',
+                  paddingHorizontal: 10,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 8,
                 }}
               >
+                <View
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: 9,
+                    backgroundColor: aktifMikroRenk.zemin,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Ionicons
+                    name={anaTurIkonuBul(seciliArketip)}
+                    size={14}
+                    color={aktifMikroRenk.ana}
+                  />
+                </View>
                 <Text
                   numberOfLines={2}
                   style={{
-                    fontSize: 13,
+                    flex: 1,
+                    fontSize: 12.5,
                     fontWeight: aktifMi ? '700' : '600',
                     color: aktifMi ? aktifMikroRenk.ana : tema.metin,
-                    textAlign: 'center',
                   }}
                 >
                   {alt.etiket}
@@ -316,8 +333,8 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
         flexDirection: 'row',
         flexWrap: 'wrap',
         justifyContent: 'space-between',
-        rowGap: 10,
-        marginBottom: 14,
+        rowGap: 8,
+        marginBottom: 12,
       }}
     >
       {gosterilecekAnaTurler.map((arkKod) => {
@@ -331,24 +348,23 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
             onPress={() => anaTurSecildi(arkKod)}
             style={{
               width: '48.5%',
-              minHeight: 82,
-              borderRadius: 16,
-              borderWidth: 1,
-              borderColor: aktifMi ? tema.aktifOdakSinir : tema.sinir,
-              backgroundColor: aktifMi ? tema.ikincilYuzey : tema.kart,
-              paddingHorizontal: 12,
-              paddingVertical: 14,
+              height: 56,
+              borderRadius: 15,
+              borderWidth: aktifMi ? 1.5 : 1,
+              borderColor: aktifMi ? mikroRenk.ana : tema.sinir,
+              backgroundColor: aktifMi ? mikroRenk.zemin : tema.kart,
+              paddingHorizontal: 10,
+              flexDirection: 'row',
               alignItems: 'center',
-              justifyContent: 'center',
-              gap: 8,
+              gap: 9,
               opacity: paneldeAcikMi ? 1 : 0.6,
             }}
           >
             <View
               style={{
-                width: 36,
-                height: 36,
-                borderRadius: 11,
+                width: 32,
+                height: 32,
+                borderRadius: 10,
                 backgroundColor: mikroRenk.zemin,
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -356,17 +372,17 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
             >
               <Ionicons
                 name={anaTurIkonuBul(arkKod)}
-                size={19}
+                size={16}
                 color={mikroRenk.ana}
               />
             </View>
             <Text
-              numberOfLines={1}
+              numberOfLines={2}
               style={{
-                fontSize: 13.5,
+                flex: 1,
+                fontSize: 13,
                 fontWeight: '700',
                 color: tema.metin,
-                textAlign: 'center',
               }}
             >
               {anaTurEtiketleri[arkKod]}

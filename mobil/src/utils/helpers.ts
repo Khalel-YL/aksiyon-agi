@@ -828,12 +828,6 @@ export function altTurDinamikFormAlanlari(
             tip: 'tarih',
           },
           {
-            anahtar: 'saat_araligi',
-            etiket: 'Saat Aralığı',
-            tip: 'metin',
-            placeholder: 'Örn: 08:00 - 16:00',
-          },
-          {
             anahtar: 'gorev_yeri',
             etiket: 'Görev Yeri (İsteğe Bağlı)',
             tip: 'metin',
@@ -852,12 +846,6 @@ export function altTurDinamikFormAlanlari(
             anahtar: 'hedef_tarih',
             etiket: 'Tarih',
             tip: 'tarih',
-          },
-          {
-            anahtar: 'saat_araligi',
-            etiket: 'Saat Aralığı',
-            tip: 'metin',
-            placeholder: 'Örn: 10:00 - 12:00',
           },
         ];
       default:

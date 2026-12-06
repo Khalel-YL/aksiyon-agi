@@ -21,7 +21,6 @@ import {
 import { UygulamaStilleri } from '../styles';
 import { Tema } from '../theme';
 import {
-  BAG_TIPI_ETIKETLERI,
   PanelGorunumu,
   PanelUyesi,
   PersonalConnectionWithPrivacy,
@@ -64,6 +63,14 @@ function gecerliUnvanRengiBul(renk?: string | null): UnvanRengi {
     return renk as UnvanRengi;
   }
   return 'slate';
+}
+
+function panelTurEtiketiBul(panel: PanelGorunumu): string {
+  if (panel.bag_tipi === 'yildiz_panel') return 'Yıldız Panel';
+  if (panel.tip === 'departman') return 'Departman';
+  if (panel.tip === 'bagimsiz_birim') return 'Birim Paneli';
+  if (panel.tip === 'kisisel') return 'Kişisel Alan';
+  return 'Kurumsal Ekip';
 }
 
 export function PanelUyeleriModali({
@@ -235,7 +242,7 @@ export function PanelUyeleriModali({
           </Text>
           {panel ? (
             <Text style={styles.panelEtiket}>
-              {BAG_TIPI_ETIKETLERI[panel.bag_tipi] ?? panel.bag_tipi} • Kod:{' '}
+              {panelTurEtiketiBul(panel)} • {rolEtiketiBul(panel.rol)} • Kod:{' '}
               {panel.panel_kodu}
             </Text>
           ) : null}
@@ -270,6 +277,7 @@ export function PanelUyeleriModali({
         <ScrollView
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingBottom: 40 }}
         >
           {uyeler.length === 0 ? (
             <View style={styles.bilgiSeridi}>
@@ -559,7 +567,8 @@ export function PanelUyeleriModali({
                         style={{
                           flexDirection: 'row',
                           flexWrap: 'wrap',
-                          gap: 8,
+                          justifyContent: 'space-between',
+                          rowGap: 8,
                         }}
                       >
                         {RENK_ANAHTARLARI.map((renkKey) => {
@@ -571,11 +580,13 @@ export function PanelUyeleriModali({
                               onPress={() => setSeciliRenk(renkKey)}
                               activeOpacity={0.85}
                               style={{
+                                width: '31.5%',
                                 flexDirection: 'row',
                                 alignItems: 'center',
+                                justifyContent: 'center',
                                 gap: 5,
-                                paddingHorizontal: 10,
-                                paddingVertical: 6,
+                                paddingHorizontal: 8,
+                                paddingVertical: 7,
                                 borderRadius: 999,
                                 borderWidth: secili ? 1.5 : 1,
                                 borderColor: secili
@@ -593,6 +604,7 @@ export function PanelUyeleriModali({
                                 }}
                               />
                               <Text
+                                numberOfLines={1}
                                 style={{
                                   fontSize: 11.5,
                                   fontWeight: '700',
@@ -614,7 +626,8 @@ export function PanelUyeleriModali({
                         style={{
                           flexDirection: 'row',
                           gap: 8,
-                          marginTop: 4,
+                          marginTop: 8,
+                          marginBottom: 8,
                         }}
                       >
                         {uye.ozel_unvan ? (

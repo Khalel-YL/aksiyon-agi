@@ -531,6 +531,12 @@ export interface FinansPanelKirilimi {
   bekleyen_tahsilat: number;
 }
 
+export interface FinansKanalKirilimiKalemi {
+  gelir: number;
+  gider: number;
+  net: number;
+}
+
 export interface FinansHareketi {
   id: string;
   panel_id: string;
@@ -538,6 +544,9 @@ export interface FinansHareketi {
   kart_id: string | null;
   yon: FinansYonu;
   kategori: string;
+  muhatap?: string | null;
+  belge_yolu?: string | null;
+  kaydeden_ad_soyad?: string | null;
   tutar: number;
   para_birimi: string;
   odeme_kanali: OdemeKanali;
@@ -564,9 +573,19 @@ export interface KurumsalFinansOzeti {
     gun_60: FinansOngoruDonem;
     gun_90: FinansOngoruDonem;
   };
+  kanal_kirilimi?: Partial<Record<OdemeKanali, FinansKanalKirilimiKalemi>>;
   panel_kirilimi: FinansPanelKirilimi[];
   son_hareketler: FinansHareketi[];
 }
+
+export const FINANS_KATEGORI_SECENEKLERI = [
+  'Satış / Tahsilat',
+  'İşçilik',
+  'Malzeme / Tedarik',
+  'Personel / Avans',
+  'Kira / Sabit',
+  'Diğer',
+] as const;
 
 export const ODEME_KANALI_ETIKETLERI: Record<OdemeKanali, string> = {
   havale_eft: 'Havale/EFT',
