@@ -199,7 +199,7 @@ export function KvkkGorselModali({
               KVKK Görsel Editörü
             </Text>
             <Text style={[stiller.ustAltBaslik, { color: tema.ikincilMetin }]}>
-              {ekTipi === 'dekont' ? 'Dekont Eki' : 'Fotoğraf / Belge Eki'}
+              {ekTipi === 'dekont' ? 'Dekont / Görsel Eki' : 'Görsel Eki'}
             </Text>
           </View>
           <View style={[stiller.exifRozet, { backgroundColor: tema.ikincilYuzey, borderColor: tema.sinir }]}>

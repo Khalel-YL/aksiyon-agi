@@ -61,18 +61,16 @@ export function AltMenuDock({
 }: AltMenuDockProps) {
   const modBilgi = MOD_BILGILERI[gorunumModu];
   const aktifBireyselMi = gorunumModu === 'bireysel';
-  const aktifNabizRenk = aktifBireyselMi ? '#FF4D8D' : '#2563EB';
-  const aktifGolgeRenk = aktifBireyselMi ? '#C026D3' : '#2563EB';
+  const aktifNabizRenk = aktifBireyselMi ? '#FF2E63' : '#2563EB';
+  const aktifGolgeRenk = aktifBireyselMi ? '#E11D48' : '#2563EB';
   const orbRenkleri: [string, string, string, string] = aktifBireyselMi
-    ? ['#FF4D8D', '#C026D3', '#1E3A8A', '#1D4ED8']
-    : ['#831843', '#6B21A8', '#2563EB', '#06B6D4'];
-  const orbKonumlari: [number, number, number, number] = aktifBireyselMi
-    ? [0, 0.44, 0.68, 1]
-    : [0, 0.32, 0.56, 1];
+    ? ['#FF2E63', '#E11D48', '#172554', '#0F172A']
+    : ['#4C0519', '#1E1B4B', '#2563EB', '#0284C7'];
+  const orbKonumlari: [number, number, number, number] = [0, 0.46, 0.54, 1];
 
   const olcekAnim = useRef(new Animated.Value(1)).current;
   const nabizOlcek = useRef(new Animated.Value(1)).current;
-  const nabizOpaklik = useRef(new Animated.Value(0.42)).current;
+  const nabizOpaklik = useRef(new Animated.Value(0.56)).current;
   const ilkRenderMi = useRef(true);
 
   useEffect(() => {
@@ -92,12 +90,12 @@ export function AltMenuDock({
         ]),
         Animated.sequence([
           Animated.timing(nabizOpaklik, {
-            toValue: 0.16,
+            toValue: 0.24,
             duration: 2100,
             useNativeDriver: true,
           }),
           Animated.timing(nabizOpaklik, {
-            toValue: 0.44,
+            toValue: 0.56,
             duration: 2100,
             useNativeDriver: true,
           }),
@@ -267,20 +265,44 @@ export function AltMenuDock({
                       justifyContent: 'center',
                     }}
                   >
-                    {/* İnce iç cam kenarlık */}
+                    {/* Pasif kenarlık + Aktif taraf yüksek kontrastlı 1.5px cam halkası */}
                     <View
                       pointerEvents="none"
                       style={{
                         position: 'absolute',
-                        top: 1.5,
-                        left: 1.5,
-                        right: 1.5,
-                        bottom: 1.5,
+                        top: 1,
+                        left: 1,
+                        right: 1,
+                        bottom: 1,
                         borderRadius: 29,
-                        borderWidth: 1.2,
-                        borderColor: 'rgba(255, 255, 255, 0.30)',
+                        borderWidth: 1,
+                        borderColor: 'rgba(255, 255, 255, 0.16)',
                       }}
                     />
+                    <View
+                      pointerEvents="none"
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        bottom: 0,
+                        left: aktifBireyselMi ? 0 : 30,
+                        width: 30,
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <View
+                        style={{
+                          position: 'absolute',
+                          top: 0.75,
+                          left: aktifBireyselMi ? 0.75 : -29.25,
+                          width: 58.5,
+                          height: 58.5,
+                          borderRadius: 29.25,
+                          borderWidth: 1.5,
+                          borderColor: 'rgba(255, 255, 255, 0.48)',
+                        }}
+                      />
+                    </View>
 
                     {/* Üst cam parlaması */}
                     <LinearGradient
@@ -379,27 +401,9 @@ export function AltMenuDock({
                           x2="90%"
                           y2="100%"
                         >
-                          <Stop offset="0%" stopColor="#F8FAFC" />
-                          <Stop offset="45%" stopColor="#CBD5E1" />
-                          <Stop offset="100%" stopColor="#64748B" />
-                        </SvgLinearGradient>
-                        <SvgLinearGradient
-                          id="ceketSagPasif"
-                          x1="10%"
-                          y1="0%"
-                          x2="90%"
-                          y2="100%"
-                        >
-                          <Stop
-                            offset="0%"
-                            stopColor="#E2E8F0"
-                            stopOpacity="0.52"
-                          />
-                          <Stop
-                            offset="100%"
-                            stopColor="#475569"
-                            stopOpacity="0.22"
-                          />
+                          <Stop offset="0%" stopColor="#1E293B" />
+                          <Stop offset="52%" stopColor="#0F172A" />
+                          <Stop offset="100%" stopColor="#020617" />
                         </SvgLinearGradient>
                         <SvgLinearGradient
                           id="kravat3d"
@@ -408,9 +412,9 @@ export function AltMenuDock({
                           x2="100%"
                           y2="100%"
                         >
-                          <Stop offset="0%" stopColor="#BAE6FD" />
-                          <Stop offset="42%" stopColor="#3B82F6" />
-                          <Stop offset="100%" stopColor="#1E3A8A" />
+                          <Stop offset="0%" stopColor="#38BDF8" />
+                          <Stop offset="50%" stopColor="#0284C7" />
+                          <Stop offset="100%" stopColor="#1D4ED8" />
                         </SvgLinearGradient>
                         <SvgLinearGradient
                           id="camKubbe"
@@ -445,13 +449,16 @@ export function AltMenuDock({
                       />
 
                       {/* Katman 2 — Sol Yarım (Bireysel 3D Sade Profil) */}
-                      <G clipPath="url(#orbSolYari)">
+                      <G
+                        clipPath="url(#orbSolYari)"
+                        opacity={aktifBireyselMi ? 1 : 0.42}
+                      >
                         <Circle
                           cx="30"
                           cy="21"
                           r="8.8"
                           fill={
-                            gorunumModu === 'bireysel'
+                            aktifBireyselMi
                               ? 'url(#kafaAktif)'
                               : 'url(#kafaPasif)'
                           }
@@ -463,12 +470,12 @@ export function AltMenuDock({
                           ry="1.4"
                           transform="rotate(-26 26.6 17.2)"
                           fill="#FFFFFF"
-                          opacity={gorunumModu === 'bireysel' ? 0.82 : 0.32}
+                          opacity={aktifBireyselMi ? 0.86 : 0.45}
                         />
                         <Path
                           d="M 9 60 C 9 42.8 17.2 32.4 30 32.4 L 30 60 Z"
                           fill={
-                            gorunumModu === 'bireysel'
+                            aktifBireyselMi
                               ? 'url(#omuzSolAktif)'
                               : 'url(#omuzSolPasif)'
                           }
@@ -481,64 +488,69 @@ export function AltMenuDock({
                           d="M 10.6 58.5 C 11 43.6 18 33.7 29.8 33.3"
                           stroke="#FFFFFF"
                           strokeWidth="1.1"
-                          strokeOpacity={
-                            gorunumModu === 'bireysel' ? 0.78 : 0.28
-                          }
+                          strokeOpacity={aktifBireyselMi ? 0.82 : 0.45}
                           fill="none"
                         />
                       </G>
 
-                      {/* Katman 3 — Sağ Yarım (Kurumsal 3D Ceket + Katlı Yaka + Boyutlu Kravat) */}
-                      <G clipPath="url(#orbSagYari)">
+                      {/* Katman 3 — Sağ Yarım (Kurumsal Koyu Ceket + Çelik Katlı Yaka + Beyaz V-Gömlek + Safir Kravat) */}
+                      <G
+                        clipPath="url(#orbSagYari)"
+                        opacity={!aktifBireyselMi ? 1 : 0.42}
+                      >
                         <Circle
                           cx="30"
                           cy="21"
                           r="8.8"
                           fill={
-                            gorunumModu === 'kurumsal'
+                            !aktifBireyselMi
                               ? 'url(#kafaAktif)'
                               : 'url(#kafaPasif)'
                           }
                         />
+                        {/* V-şekilli temiz beyaz gömlek yakası içi */}
                         <Path
-                          d="M 30 32.4 L 39.2 32.4 L 30 56 Z"
-                          fill="#F8FAFC"
-                          opacity={gorunumModu === 'kurumsal' ? 0.94 : 0.44}
+                          d="M 30 32.4 L 39.2 32.4 L 30 55.2 Z"
+                          fill="#FFFFFF"
                         />
+                        {/* Koyu antrasit-lacivert kurumsal ceket gövdesi + ince açık mavi-beyaz omuz/yaka konturu */}
                         <Path
                           d="M 38.6 33.8 C 46.8 37.6 51 46.4 51 60 L 30 60 L 30 54.6 Z"
-                          fill={
-                            gorunumModu === 'kurumsal'
-                              ? 'url(#ceketSagAktif)'
-                              : 'url(#ceketSagPasif)'
-                          }
+                          fill="url(#ceketSagAktif)"
                         />
+                        <Path
+                          d="M 38.6 33.8 C 46.8 37.6 50.6 46.4 50.6 59.5"
+                          stroke="#BAE6FD"
+                          strokeWidth="0.9"
+                          fill="none"
+                        />
+                        {/* Katlı ceket yakası (lapel): orta-koyu çelik grisi + ince açık kenar çizgisi */}
                         <Path
                           d="M 37.8 33.3 L 41.6 35.6 L 35.6 47.4 L 33.2 47.0 L 30 54.6 Z"
-                          fill="#FFFFFF"
-                          opacity={gorunumModu === 'kurumsal' ? 0.88 : 0.34}
+                          fill="#334155"
+                          stroke="#E2E8F0"
+                          strokeWidth="0.75"
+                          strokeLinejoin="round"
                         />
+                        {/* Boyun gölgesi */}
                         <Path
                           d="M 30 32.4 L 36.8 33.2 C 34.8 35.8 32.4 36.8 30 36.8 Z"
-                          fill="rgba(15, 23, 42, 0.20)"
+                          fill="rgba(15, 23, 42, 0.22)"
                         />
+                        {/* Parlak kontrastlı safir/turkuaz kravat düğümü ve gövdesi */}
                         <Path
                           d="M 30 33.0 L 33.6 33.0 L 32.4 36.8 L 30 36.8 Z"
                           fill="url(#kravat3d)"
-                          opacity={gorunumModu === 'kurumsal' ? 1 : 0.55}
                         />
                         <Path
                           d="M 30 37.4 L 32.4 37.4 L 34.2 48.2 L 30 53.6 Z"
                           fill="url(#kravat3d)"
-                          opacity={gorunumModu === 'kurumsal' ? 1 : 0.55}
                         />
                         <Path
                           d="M 30.8 37.8 L 31.9 37.8 L 33.2 47.6"
-                          stroke="#FFFFFF"
+                          stroke="#BAE6FD"
                           strokeWidth="0.75"
-                          strokeOpacity={
-                            gorunumModu === 'kurumsal' ? 0.72 : 0.25
-                          }
+                          strokeOpacity="0.85"
                           fill="none"
                         />
                       </G>

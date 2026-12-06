@@ -2,9 +2,9 @@ import { Platform, StatusBar, StyleSheet } from 'react-native';
 import { Tema } from './theme';
 
 export const UST_BOSLUK =
-  Platform.OS === 'android' ? (StatusBar.currentHeight ?? 30) + 10 : 54;
+  Platform.OS === 'android' ? (StatusBar.currentHeight ?? 30) + 10 : 0;
 
-export const ALT_DOCK_BOSLUK = Platform.OS === 'ios' ? 24 : 14;
+export const ALT_DOCK_BOSLUK = Platform.OS === 'ios' ? 28 : 14;
 
 export function createStyles(tema: Tema) {
   return StyleSheet.create({
@@ -231,16 +231,17 @@ export function createStyles(tema: Tema) {
       paddingVertical: 7,
       paddingHorizontal: 14,
       borderRadius: 20,
-      backgroundColor: tema.ikincilYuzey,
-      borderWidth: 1,
-      borderColor: tema.sinir,
+      backgroundColor: tema.koyuMu ? tema.ikincilYuzey : '#F1F5F9',
+      borderWidth: tema.koyuMu ? 1 : 1.2,
+      borderColor: tema.koyuMu ? tema.sinir : '#CBD5E1',
     },
     aktifFiltreHap: {
       backgroundColor: tema.monokromButonZemin,
+      borderWidth: 1.5,
       borderColor: tema.monokromButonZemin,
     },
     filtreYazi: {
-      color: tema.solukMetin,
+      color: tema.koyuMu ? tema.solukMetin : '#1E293B',
       fontSize: 12.5,
       fontWeight: '600',
     },

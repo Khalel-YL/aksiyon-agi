@@ -10,6 +10,7 @@ import {
   AppState,
   BackHandler,
   RefreshControl,
+  SafeAreaView,
   ScrollView,
   Share,
   StatusBar,
@@ -21,7 +22,6 @@ import {
 } from 'react-native';
 import { AltMenuDock } from './src/components/AltMenuDock';
 import { BottomSheetKapsayici } from './src/components/BottomSheetKapsayici';
-import { CreateIsolatedCardModal } from './src/components/CreateIsolatedCardModal';
 import { GecmisSekmesi } from './src/components/GecmisSekmesi';
 import { GirisEkrani } from './src/components/GirisEkrani';
 import { HataSiniri } from './src/components/HataSiniri';
@@ -34,6 +34,10 @@ import {
   KodaGoreKatilModali,
   PaneleKatilGirdisi,
 } from './src/components/KodaGoreKatilModali';
+import {
+  ONBOARDING_TAMAM_ANAHTARI,
+  OnboardingModali,
+} from './src/components/OnboardingModali';
 import { PanelAyarlariModali } from './src/components/PanelAyarlariModali';
 import { PanelDavetModali } from './src/components/PanelDavetModali';
 import { PanelIbanModali } from './src/components/PanelIbanModali';
@@ -177,8 +181,8 @@ function UygulamaKok() {
   const [seciliKartKopruPanelleri, setSeciliKartKopruPanelleri] = useState<
     PanelGorunumu[]
   >([]);
-  const [izoleKartModalAcik, setIzoleKartModalAcik] = useState(false);
   const [cemberModalAcik, setCemberModalAcik] = useState(false);
+  const [onboardingAcik, setOnboardingAcik] = useState(false);
   const [kisiselDavetModalAcik, setKisiselDavetModalAcik] = useState(false);
   const [kisiselDavetSekme, setKisiselDavetSekme] = useState<'olustur' | 'kullan'>('olustur');
   const [bekleyenKisiselDavetKodu, setBekleyenKisiselDavetKodu] = useState<string | null>(null);
@@ -338,6 +342,24 @@ function UygulamaKok() {
   }, [kullanici, hesapModaliAcik]);
 
   useEffect(() => {
+    if (!kullanici?.id) return;
+    let iptal = false;
+    AsyncStorage.getItem(ONBOARDING_TAMAM_ANAHTARI)
+      .then((deger) => {
+        if (iptal) return;
+        if (deger !== '1') {
+          setOnboardingAcik(true);
+        }
+      })
+      .catch((err) => {
+        console.warn('[App] Onboarding tercihi okunamadı:', err);
+      });
+    return () => {
+      iptal = true;
+    };
+  }, [kullanici?.id]);
+
+  useEffect(() => {
     const abonelik = BackHandler.addEventListener('hardwareBackPress', () => {
       if (seciliGizlilikBaglanti) {
         setSeciliGizlilikBaglanti(null);
@@ -353,10 +375,6 @@ function UygulamaKok() {
       }
       if (cemberModalAcik) {
         setCemberModalAcik(false);
-        return true;
-      }
-      if (izoleKartModalAcik) {
-        setIzoleKartModalAcik(false);
         return true;
       }
       if (yeniKartAcikMi) {
@@ -404,6 +422,11 @@ function UygulamaKok() {
         setPanelYasamKontrolSonucu(null);
         return true;
       }
+      if (onboardingAcik) {
+        setOnboardingAcik(false);
+        void AsyncStorage.setItem(ONBOARDING_TAMAM_ANAHTARI, '1');
+        return true;
+      }
       if (hesapModaliAcik) {
         setHesapModaliAcik(false);
         return true;
@@ -435,7 +458,6 @@ function UygulamaKok() {
     kisiselQrTarayiciAcik,
     kisiselDavetModalAcik,
     cemberModalAcik,
-    izoleKartModalAcik,
     yeniKartAcikMi,
     yeniPanelModalAcik,
     katilModalAcik,
@@ -447,6 +469,7 @@ function UygulamaKok() {
     detayKartId,
     detayIzoleKartId,
     panelYasamModalPaneli,
+    onboardingAcik,
     hesapModaliAcik,
   ]);
 
@@ -1073,6 +1096,7 @@ function UygulamaKok() {
     setAkisAramaMetni('');
     await supabase.auth.signOut();
     setHesapModaliAcik(false);
+    setOnboardingAcik(false);
     setKullanici(null);
     setPaneller([]);
     setKartlar([]);
@@ -1104,7 +1128,6 @@ function UygulamaKok() {
     setIzoleKartlar([]);
     setPersonalGroups([]);
     setSeciliKartKopruPanelleri([]);
-    setIzoleKartModalAcik(false);
     setCemberModalAcik(false);
     setKisiselDavetModalAcik(false);
     setBekleyenKisiselDavetKodu(null);
@@ -1462,7 +1485,7 @@ function UygulamaKok() {
   }, [kullanici, seciliPanelFiltresi, paneller]);
 
   return (
-    <View style={styles.kapsayici}>
+    <SafeAreaView style={styles.kapsayici}>
       <StatusBar barStyle={tema.koyuMu ? 'light-content' : 'dark-content'} />
 
       <BlurTargetView ref={blurTargetRef} style={styles.blurHedefKapsayici}>
@@ -1761,7 +1784,6 @@ function UygulamaKok() {
                   styles={styles}
                   onKartDetayAc={(kart) => setDetayKartId(kart.id)}
                   onIzoleKartDetayAc={(izole) => setDetayIzoleKartId(izole.id)}
-                  onYeniKartAc={yeniKartModaliniAc}
                   onCemberAc={() => setAktifSekme('paneller')}
                   onAktifKartlarAc={() => {
                     setAkisSegmenti('aktif');
@@ -1771,7 +1793,6 @@ function UygulamaKok() {
                     setAkisSegmenti('tamamlanan');
                     setAktifSekme('gelenler');
                   }}
-                  onKisiselAlanlarAc={() => setAktifSekme('paneller')}
                 />
               ))}
 
@@ -1899,18 +1920,6 @@ function UygulamaKok() {
           if (bilgiMesaji) setDurumNotu(bilgiMesaji);
           await bireyselVerileriYukle();
         }}
-      />
-
-      <CreateIsolatedCardModal
-        visible={izoleKartModalAcik}
-        acceptedConnections={bireyselBaglantilar.accepted}
-        onClose={() => setIzoleKartModalAcik(false)}
-        onCreated={() => {
-          void bireyselVerileriYukle();
-        }}
-        tema={tema}
-        styles={styles}
-        blurTargetRef={blurTargetRef}
       />
 
       <BottomSheetKapsayici
@@ -2514,10 +2523,28 @@ function UygulamaKok() {
             <TouchableOpacity
               style={[
                 styles.ikincilButon,
+                { marginTop: 12 },
+              ]}
+              onPress={() => {
+                setHesapModaliAcik(false);
+                setTimeout(() => {
+                  setOnboardingAcik(true);
+                }, 150);
+              }}
+            >
+              <Ionicons name="help-circle-outline" size={18} color={tema.metin} />
+              <Text style={styles.ikincilButonYazi}>
+                Kullanım Rehberini Gör
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.ikincilButon,
                 {
                   backgroundColor: tema.hataYumusak,
                   borderColor: 'transparent',
-                  marginTop: 12,
+                  marginTop: 10,
                 },
               ]}
               onPress={cikisYap}
@@ -2610,6 +2637,14 @@ function UygulamaKok() {
         ) : null}
       </BottomSheetKapsayici>
 
+      <OnboardingModali
+        acikMi={onboardingAcik}
+        tema={tema}
+        styles={styles}
+        blurTargetRef={blurTargetRef}
+        onKapat={() => setOnboardingAcik(false)}
+      />
+
       {kullanici ? (
         <ToastBildirim
           mesaj={durumNotu}
@@ -2617,7 +2652,7 @@ function UygulamaKok() {
           onKapat={() => setDurumNotu('')}
         />
       ) : null}
-    </View>
+    </SafeAreaView>
   );
 }
 

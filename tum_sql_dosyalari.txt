@@ -1,0 +1,4510 @@
+﻿==================================================
+SQL DOSYA: .\supabase\05_tahsilat_iban_ve_toplu_dagitim.sql
+==================================================
+-- 05_tahsilat_iban_ve_toplu_dagitim.sql
+-- Toplu / Bireysel Tahsilat ve Panel IBAN Kartları (Idempotent)
+
+-- 1) paneller tablosuna varsayılan tahsilat / IBAN sütunları
+ALTER TABLE public.paneller
+  ADD COLUMN IF NOT EXISTS varsayilan_iban text,
+  ADD COLUMN IF NOT EXISTS varsayilan_alici_adi text,
+  ADD COLUMN IF NOT EXISTS varsayilan_banka_adi text;
+
+-- 2) kartlar tablosuna tahsilat / IBAN / vade / toplu dağıtım sütunları
+ALTER TABLE public.kartlar
+  ADD COLUMN IF NOT EXISTS iban text,
+  ADD COLUMN IF NOT EXISTS alici_adi text,
+  ADD COLUMN IF NOT EXISTS banka_adi text,
+  ADD COLUMN IF NOT EXISTS vade_tarihi date,
+  ADD COLUMN IF NOT EXISTS odeme_aciklamasi text,
+  ADD COLUMN IF NOT EXISTS toplu_dagitim_id uuid;
+
+CREATE INDEX IF NOT EXISTS idx_kartlar_toplu_dagitim_id
+  ON public.kartlar (panel_id, toplu_dagitim_id)
+  WHERE toplu_dagitim_id IS NOT NULL;
+
+-- 3a) Panel tahsilat / IBAN bilgisini güncelle (sadece sahip / yönetici)
+CREATE OR REPLACE FUNCTION public.panel_tahsilat_bilgisi_guncelle(
+  p_panel_id uuid,
+  p_iban text,
+  p_alici_adi text,
+  p_banka_adi text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_kullanici_id uuid;
+  v_rol text;
+  v_temiz_iban text;
+  v_temiz_alici text;
+  v_temiz_banka text;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Oturum bulunamadı.';
+  END IF;
+
+  SELECT k.id
+  INTO v_kullanici_id
+  FROM public.kullanicilar k
+  WHERE k.auth_user_id = auth.uid()
+    AND k.aktif_mi = true
+  LIMIT 1;
+
+  IF v_kullanici_id IS NULL THEN
+    RAISE EXCEPTION 'Aktif kullanıcı profili bulunamadı.';
+  END IF;
+
+  SELECT pu.rol
+  INTO v_rol
+  FROM public.panel_uyelikleri pu
+  WHERE pu.panel_id = p_panel_id
+    AND pu.kullanici_id = v_kullanici_id
+    AND pu.ayrilma_tarihi IS NULL
+  LIMIT 1;
+
+  IF v_rol IS NULL OR v_rol NOT IN ('sahip', 'yonetici') THEN
+    RAISE EXCEPTION 'Bu işlem için panel sahibi veya yöneticisi olmanız gerekir.';
+  END IF;
+
+  v_temiz_iban := NULLIF(upper(regexp_replace(coalesce(p_iban, ''), '\s+', '', 'g')), '');
+  v_temiz_alici := NULLIF(btrim(coalesce(p_alici_adi, '')), '');
+  v_temiz_banka := NULLIF(btrim(coalesce(p_banka_adi, '')), '');
+
+  UPDATE public.paneller
+  SET varsayilan_iban = v_temiz_iban,
+      varsayilan_alici_adi = v_temiz_alici,
+      varsayilan_banka_adi = v_temiz_banka
+  WHERE id = p_panel_id;
+
+  RETURN jsonb_build_object(
+    'panel_id', p_panel_id,
+    'varsayilan_iban', v_temiz_iban,
+    'varsayilan_alici_adi', v_temiz_alici,
+    'varsayilan_banka_adi', v_temiz_banka
+  );
+END;
+$$;
+
+-- 3b) Toplu tahsilat kartı oluştur (sadece sahip / yönetici)
+CREATE OR REPLACE FUNCTION public.toplu_tahsilat_karti_olustur(
+  p_panel_id uuid,
+  p_hedef_kullanici_idleri uuid[],
+  p_baslik text,
+  p_aciklama text,
+  p_tutar numeric,
+  p_para_birimi text DEFAULT 'TRY',
+  p_iban text DEFAULT NULL,
+  p_alici_adi text DEFAULT NULL,
+  p_banka_adi text DEFAULT NULL,
+  p_vade_tarihi date DEFAULT NULL
+)
+RETURNS TABLE(
+  olusturulan_adet integer,
+  toplu_dagitim_id uuid
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_kullanici_id uuid;
+  v_rol text;
+  v_dagitim_id uuid;
+  v_baslik text;
+  v_aciklama text;
+  v_para_birimi text;
+  v_iban text;
+  v_alici text;
+  v_banka text;
+  v_uye record;
+  v_kart_id uuid;
+  v_odeme_aciklamasi text;
+  v_adet integer := 0;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Oturum bulunamadı.';
+  END IF;
+
+  SELECT k.id
+  INTO v_kullanici_id
+  FROM public.kullanicilar k
+  WHERE k.auth_user_id = auth.uid()
+    AND k.aktif_mi = true
+  LIMIT 1;
+
+  IF v_kullanici_id IS NULL THEN
+    RAISE EXCEPTION 'Aktif kullanıcı profili bulunamadı.';
+  END IF;
+
+  SELECT pu.rol
+  INTO v_rol
+  FROM public.panel_uyelikleri pu
+  WHERE pu.panel_id = p_panel_id
+    AND pu.kullanici_id = v_kullanici_id
+    AND pu.ayrilma_tarihi IS NULL
+  LIMIT 1;
+
+  IF v_rol IS NULL OR v_rol NOT IN ('sahip', 'yonetici') THEN
+    RAISE EXCEPTION 'Toplu tahsilat göndermek için panel sahibi veya yöneticisi olmanız gerekir.';
+  END IF;
+
+  v_baslik := NULLIF(btrim(coalesce(p_baslik, '')), '');
+  IF v_baslik IS NULL THEN
+    RAISE EXCEPTION 'Tahsilat başlığı zorunludur.';
+  END IF;
+
+  IF p_tutar IS NULL OR p_tutar <= 0 THEN
+    RAISE EXCEPTION 'Geçerli bir tahsilat tutarı giriniz.';
+  END IF;
+
+  IF p_hedef_kullanici_idleri IS NULL OR coalesce(array_length(p_hedef_kullanici_idleri, 1), 0) = 0 THEN
+    RAISE EXCEPTION 'En az bir hedef üye seçilmelidir.';
+  END IF;
+
+  v_dagitim_id := gen_random_uuid();
+  v_aciklama := NULLIF(btrim(coalesce(p_aciklama, '')), '');
+  v_para_birimi := COALESCE(NULLIF(upper(btrim(coalesce(p_para_birimi, ''))), ''), 'TRY');
+  v_iban := NULLIF(upper(regexp_replace(coalesce(p_iban, ''), '\s+', '', 'g')), '');
+  v_alici := NULLIF(btrim(coalesce(p_alici_adi, '')), '');
+  v_banka := NULLIF(btrim(coalesce(p_banka_adi, '')), '');
+
+  FOR v_uye IN
+    SELECT DISTINCT pu.kullanici_id, pu.sapka_etiketi
+    FROM public.panel_uyelikleri pu
+    INNER JOIN public.kullanicilar ku ON ku.id = pu.kullanici_id AND ku.aktif_mi = true
+    WHERE pu.panel_id = p_panel_id
+      AND pu.ayrilma_tarihi IS NULL
+      AND coalesce(pu.engellendi_mi, false) = false
+      AND pu.kullanici_id = ANY(p_hedef_kullanici_idleri)
+  LOOP
+    IF v_uye.sapka_etiketi IS NOT NULL
+       AND btrim(v_uye.sapka_etiketi) <> ''
+       AND btrim(v_uye.sapka_etiketi) NOT IN ('ev_aile', 'is_mesai', 'gunluk_hayat') THEN
+      v_odeme_aciklamasi := btrim(v_uye.sapka_etiketi) || ' - ' || v_baslik;
+    ELSE
+      v_odeme_aciklamasi := v_baslik;
+    END IF;
+
+    INSERT INTO public.kartlar (
+      panel_id,
+      gonderen_kullanici_id,
+      hedef_kullanici_id,
+      kalip,
+      durum,
+      bildirim_kademesi,
+      baslik,
+      aciklama,
+      tutar,
+      para_birimi,
+      iban,
+      alici_adi,
+      banka_adi,
+      vade_tarihi,
+      odeme_aciklamasi,
+      toplu_dagitim_id,
+      suresi_dolunca_kilitle,
+      kismi_islem_acik_mi,
+      anonim_mi,
+      fiziksel_kod_zorunlu_mi
+    )
+    VALUES (
+      p_panel_id,
+      v_kullanici_id,
+      v_uye.kullanici_id,
+      'tahsilat_odeme',
+      'iletilen',
+      'standart',
+      v_baslik,
+      v_aciklama,
+      p_tutar,
+      v_para_birimi,
+      v_iban,
+      v_alici,
+      v_banka,
+      p_vade_tarihi,
+      v_odeme_aciklamasi,
+      v_dagitim_id,
+      false,
+      false,
+      false,
+      false
+    )
+    RETURNING id INTO v_kart_id;
+
+    INSERT INTO public.kayit_hareketleri (
+      kart_id,
+      yapan_kullanici_id,
+      kanal,
+      aksiyon_etiketi,
+      aciklama_notu,
+      onay_gerektirir_mi,
+      karsi_onay_durumu
+    )
+    VALUES (
+      v_kart_id,
+      v_kullanici_id,
+      'mobil',
+      'kart_olusturuldu',
+      'Toplu tahsilat kartı yayınlandı: ' || v_odeme_aciklamasi,
+      false,
+      'gerekmiyor'
+    );
+
+    v_adet := v_adet + 1;
+  END LOOP;
+
+  IF v_adet = 0 THEN
+    RAISE EXCEPTION 'Seçilen kullanıcılar arasında geçerli aktif panel üyesi bulunamadı.';
+  END IF;
+
+  RETURN QUERY SELECT v_adet, v_dagitim_id;
+END;
+$$;
+
+-- 3c) Panel toplu tahsilat özetini getir (sadece sahip / yönetici)
+CREATE OR REPLACE FUNCTION public.panel_tahsilat_ozeti_getir(
+  p_panel_id uuid
+)
+RETURNS TABLE(
+  toplu_dagitim_id uuid,
+  baslik text,
+  vade_tarihi date,
+  olusturma_tarihi timestamptz,
+  toplam_kisi integer,
+  tamamlanan_kisi integer,
+  teyit_bekleyen_kisi integer,
+  bekleyen_kisi integer,
+  toplam_tutar numeric,
+  tahsil_edilen_tutar numeric,
+  para_birimi text
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_kullanici_id uuid;
+  v_rol text;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Oturum bulunamadı.';
+  END IF;
+
+  SELECT k.id
+  INTO v_kullanici_id
+  FROM public.kullanicilar k
+  WHERE k.auth_user_id = auth.uid()
+    AND k.aktif_mi = true
+  LIMIT 1;
+
+  IF v_kullanici_id IS NULL THEN
+    RAISE EXCEPTION 'Aktif kullanıcı profili bulunamadı.';
+  END IF;
+
+  SELECT pu.rol
+  INTO v_rol
+  FROM public.panel_uyelikleri pu
+  WHERE pu.panel_id = p_panel_id
+    AND pu.kullanici_id = v_kullanici_id
+    AND pu.ayrilma_tarihi IS NULL
+  LIMIT 1;
+
+  IF v_rol IS NULL OR v_rol NOT IN ('sahip', 'yonetici') THEN
+    RAISE EXCEPTION 'Tahsilat özetini görüntülemek için panel sahibi veya yöneticisi olmanız gerekir.';
+  END IF;
+
+  RETURN QUERY
+  SELECT
+    k.toplu_dagitim_id,
+    MIN(k.baslik)::text AS baslik,
+    MIN(k.vade_tarihi) AS vade_tarihi,
+    MIN(k.olusturulma_tarihi) AS olusturma_tarihi,
+    COUNT(*)::integer AS toplam_kisi,
+    COUNT(*) FILTER (WHERE k.durum = 'tamamlandi')::integer AS tamamlanan_kisi,
+    COUNT(*) FILTER (WHERE k.durum = 'teyit_bekliyor')::integer AS teyit_bekleyen_kisi,
+    COUNT(*) FILTER (WHERE k.durum NOT IN ('tamamlandi', 'teyit_bekliyor', 'gecersiz_kilindi', 'arsivlendi'))::integer AS bekleyen_kisi,
+    COALESCE(SUM(k.tutar), 0)::numeric AS toplam_tutar,
+    COALESCE(SUM(k.tutar) FILTER (WHERE k.durum = 'tamamlandi'), 0)::numeric AS tahsil_edilen_tutar,
+    COALESCE(MIN(k.para_birimi), 'TRY')::text AS para_birimi
+  FROM public.kartlar k
+  WHERE k.panel_id = p_panel_id
+    AND k.kalip = 'tahsilat_odeme'
+    AND k.toplu_dagitim_id IS NOT NULL
+  GROUP BY k.toplu_dagitim_id
+  ORDER BY MIN(k.olusturulma_tarihi) DESC;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.panel_tahsilat_bilgisi_guncelle(uuid, text, text, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.toplu_tahsilat_karti_olustur(uuid, uuid[], text, text, numeric, text, text, text, text, date) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.panel_tahsilat_ozeti_getir(uuid) TO authenticated;
+
+==================================================
+SQL DOSYA: .\supabase\06_sureli_qr_ve_link_davetleri.sql
+==================================================
+-- 06_sureli_qr_ve_link_davetleri.sql
+-- Süreli QR Kod ve Link Davetleri (Idempotent)
+
+-- 1) public.panel_davetleri tablosu (yoksa oluştur)
+CREATE TABLE IF NOT EXISTS public.panel_davetleri (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  panel_id uuid NOT NULL REFERENCES public.paneller(id) ON DELETE CASCADE,
+  olusturan_id uuid REFERENCES auth.users(id) ON DELETE CASCADE,
+  davet_kodu text NOT NULL,
+  etiket text,
+  bitis_tarihi timestamptz NOT NULL,
+  maks_kullanim integer,
+  kullanim_sayisi integer NOT NULL DEFAULT 0,
+  aktif boolean NOT NULL DEFAULT true,
+  olusturma_tarihi timestamptz NOT NULL DEFAULT now()
+);
+
+-- Tablo daha önce farklı sütunlarla oluşturulmuşsa eksik tüm sütunları güvenle ekle
+ALTER TABLE public.panel_davetleri
+  ADD COLUMN IF NOT EXISTS panel_id uuid REFERENCES public.paneller(id) ON DELETE CASCADE,
+  ADD COLUMN IF NOT EXISTS olusturan_id uuid REFERENCES auth.users(id) ON DELETE CASCADE,
+  ADD COLUMN IF NOT EXISTS davet_kodu text,
+  ADD COLUMN IF NOT EXISTS etiket text,
+  ADD COLUMN IF NOT EXISTS bitis_tarihi timestamptz,
+  ADD COLUMN IF NOT EXISTS maks_kullanim integer,
+  ADD COLUMN IF NOT EXISTS kullanim_sayisi integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS aktif boolean NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS olusturma_tarihi timestamptz NOT NULL DEFAULT now();
+
+-- Eski tabloda olusturulma_tarihi veya created_at varsa olusturma_tarihi değerini eşitle
+-- ve eski şemadan kalma fazladan NOT NULL sütunların (ör. olusturan_kullanici_id) kısıtını kaldır
+DO $$
+DECLARE
+  v_col text;
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'panel_davetleri' AND column_name = 'olusturulma_tarihi'
+  ) THEN
+    EXECUTE 'UPDATE public.panel_davetleri SET olusturma_tarihi = COALESCE(olusturma_tarihi, olusturulma_tarihi, now())';
+  ELSIF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'panel_davetleri' AND column_name = 'created_at'
+  ) THEN
+    EXECUTE 'UPDATE public.panel_davetleri SET olusturma_tarihi = COALESCE(olusturma_tarihi, created_at, now())';
+  END IF;
+
+  FOR v_col IN
+    SELECT c.column_name
+    FROM information_schema.columns c
+    WHERE c.table_schema = 'public'
+      AND c.table_name = 'panel_davetleri'
+      AND c.is_nullable = 'NO'
+      AND c.column_name NOT IN (
+        'id', 'panel_id', 'davet_kodu', 'bitis_tarihi',
+        'kullanim_sayisi', 'aktif', 'olusturma_tarihi'
+      )
+  LOOP
+    EXECUTE format('ALTER TABLE public.panel_davetleri ALTER COLUMN %I DROP NOT NULL', v_col);
+  END LOOP;
+END $$;
+
+CREATE INDEX IF NOT EXISTS idx_panel_davetleri_panel_id
+  ON public.panel_davetleri (panel_id, olusturma_tarihi DESC);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_panel_davetleri_kod_uniq
+  ON public.panel_davetleri (davet_kodu);
+
+-- RLS etkinleştir (doğrudan erişimi kapat; tüm erişim SECURITY DEFINER RPC'lerle yapılır)
+ALTER TABLE public.panel_davetleri ENABLE ROW LEVEL SECURITY;
+
+-- Dönüş tipi değişikliklerinde hata almamak için önce kaldır
+DROP FUNCTION IF EXISTS public.sureli_davet_olustur(uuid, integer, integer, text);
+DROP FUNCTION IF EXISTS public.panel_davetlerini_listele(uuid);
+DROP FUNCTION IF EXISTS public.sureli_davet_iptal_et(uuid);
+DROP FUNCTION IF EXISTS public.davet_onizleme_getir(text);
+DROP FUNCTION IF EXISTS public.sureli_davet_ile_katil(text, text);
+
+-- 2a) Süreli davet oluştur (sadece sahip / yönetici)
+CREATE OR REPLACE FUNCTION public.sureli_davet_olustur(
+  p_panel_id uuid,
+  p_sure_dakika integer,
+  p_maks_kullanim integer DEFAULT NULL,
+  p_etiket text DEFAULT NULL
+)
+RETURNS TABLE(
+  id uuid,
+  panel_id uuid,
+  olusturan_id uuid,
+  davet_kodu text,
+  etiket text,
+  bitis_tarihi timestamptz,
+  maks_kullanim integer,
+  kullanim_sayisi integer,
+  aktif boolean,
+  olusturma_tarihi timestamptz
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_kullanici_id uuid;
+  v_rol text;
+  v_karakterler text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  v_kod text;
+  v_deneme integer := 0;
+  v_i integer;
+  v_yeni_id uuid;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Oturum bulunamadı.';
+  END IF;
+
+  IF p_sure_dakika IS NULL OR p_sure_dakika < 5 OR p_sure_dakika > 43200 THEN
+    RAISE EXCEPTION 'Davet süresi 5 dakika ile 30 gün (43200 dk) arasında olmalıdır.';
+  END IF;
+
+  IF p_maks_kullanim IS NOT NULL AND p_maks_kullanim < 1 THEN
+    RAISE EXCEPTION 'Maksimum kullanım sayısı en az 1 olmalıdır.';
+  END IF;
+
+  SELECT k.id
+  INTO v_kullanici_id
+  FROM public.kullanicilar k
+  WHERE k.auth_user_id = auth.uid()
+    AND k.aktif_mi = true
+  LIMIT 1;
+
+  IF v_kullanici_id IS NULL THEN
+    RAISE EXCEPTION 'Aktif kullanıcı profili bulunamadı.';
+  END IF;
+
+  SELECT pu.rol
+  INTO v_rol
+  FROM public.panel_uyelikleri pu
+  WHERE pu.panel_id = p_panel_id
+    AND pu.kullanici_id = v_kullanici_id
+    AND pu.ayrilma_tarihi IS NULL
+  LIMIT 1;
+
+  IF v_rol IS NULL OR v_rol NOT IN ('sahip', 'yonetici') THEN
+    RAISE EXCEPTION 'Davet oluşturmak için panel sahibi veya yöneticisi olmanız gerekir.';
+  END IF;
+
+  LOOP
+    v_deneme := v_deneme + 1;
+    v_kod := 'DVT-';
+    FOR v_i IN 1..6 LOOP
+      v_kod := v_kod || substr(v_karakterler, 1 + CAST(floor(random() * length(v_karakterler)) AS integer), 1);
+    END LOOP;
+
+    EXIT WHEN NOT EXISTS (
+      SELECT 1 FROM public.panel_davetleri pd WHERE pd.davet_kodu = v_kod
+    );
+
+    IF v_deneme > 25 THEN
+      RAISE EXCEPTION 'Benzersiz davet kodu üretilemedi, lütfen tekrar deneyin.';
+    END IF;
+  END LOOP;
+
+  INSERT INTO public.panel_davetleri (
+    panel_id,
+    olusturan_id,
+    davet_kodu,
+    etiket,
+    bitis_tarihi,
+    maks_kullanim,
+    kullanim_sayisi,
+    aktif
+  )
+  VALUES (
+    p_panel_id,
+    auth.uid(),
+    v_kod,
+    NULLIF(btrim(coalesce(p_etiket, '')), ''),
+    now() + make_interval(mins => p_sure_dakika),
+    p_maks_kullanim,
+    0,
+    true
+  )
+  RETURNING public.panel_davetleri.id INTO v_yeni_id;
+
+  RETURN QUERY
+  SELECT
+    pd.id,
+    pd.panel_id,
+    pd.olusturan_id,
+    pd.davet_kodu,
+    pd.etiket,
+    pd.bitis_tarihi,
+    pd.maks_kullanim,
+    pd.kullanim_sayisi,
+    pd.aktif,
+    pd.olusturma_tarihi
+  FROM public.panel_davetleri pd
+  WHERE pd.id = v_yeni_id;
+END;
+$$;
+
+-- 2b) Panel davetlerini listele (sadece sahip / yönetici)
+CREATE OR REPLACE FUNCTION public.panel_davetlerini_listele(
+  p_panel_id uuid
+)
+RETURNS TABLE(
+  id uuid,
+  panel_id uuid,
+  olusturan_id uuid,
+  davet_kodu text,
+  etiket text,
+  bitis_tarihi timestamptz,
+  maks_kullanim integer,
+  kullanim_sayisi integer,
+  aktif boolean,
+  olusturma_tarihi timestamptz
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_kullanici_id uuid;
+  v_rol text;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Oturum bulunamadı.';
+  END IF;
+
+  SELECT k.id
+  INTO v_kullanici_id
+  FROM public.kullanicilar k
+  WHERE k.auth_user_id = auth.uid()
+    AND k.aktif_mi = true
+  LIMIT 1;
+
+  IF v_kullanici_id IS NULL THEN
+    RAISE EXCEPTION 'Aktif kullanıcı profili bulunamadı.';
+  END IF;
+
+  SELECT pu.rol
+  INTO v_rol
+  FROM public.panel_uyelikleri pu
+  WHERE pu.panel_id = p_panel_id
+    AND pu.kullanici_id = v_kullanici_id
+    AND pu.ayrilma_tarihi IS NULL
+  LIMIT 1;
+
+  IF v_rol IS NULL OR v_rol NOT IN ('sahip', 'yonetici') THEN
+    RAISE EXCEPTION 'Panel davetlerini görüntülemek için panel sahibi veya yöneticisi olmanız gerekir.';
+  END IF;
+
+  RETURN QUERY
+  SELECT
+    pd.id,
+    pd.panel_id,
+    pd.olusturan_id,
+    pd.davet_kodu,
+    pd.etiket,
+    pd.bitis_tarihi,
+    pd.maks_kullanim,
+    pd.kullanim_sayisi,
+    pd.aktif,
+    pd.olusturma_tarihi
+  FROM public.panel_davetleri pd
+  WHERE pd.panel_id = p_panel_id
+  ORDER BY pd.olusturma_tarihi DESC;
+END;
+$$;
+
+-- 2c) Süreli daveti iptal et (sadece sahip / yönetici)
+CREATE OR REPLACE FUNCTION public.sureli_davet_iptal_et(
+  p_davet_id uuid
+)
+RETURNS TABLE(
+  id uuid,
+  panel_id uuid,
+  olusturan_id uuid,
+  davet_kodu text,
+  etiket text,
+  bitis_tarihi timestamptz,
+  maks_kullanim integer,
+  kullanim_sayisi integer,
+  aktif boolean,
+  olusturma_tarihi timestamptz
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_kullanici_id uuid;
+  v_panel_id uuid;
+  v_rol text;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Oturum bulunamadı.';
+  END IF;
+
+  SELECT k.id
+  INTO v_kullanici_id
+  FROM public.kullanicilar k
+  WHERE k.auth_user_id = auth.uid()
+    AND k.aktif_mi = true
+  LIMIT 1;
+
+  IF v_kullanici_id IS NULL THEN
+    RAISE EXCEPTION 'Aktif kullanıcı profili bulunamadı.';
+  END IF;
+
+  SELECT pd.panel_id
+  INTO v_panel_id
+  FROM public.panel_davetleri pd
+  WHERE pd.id = p_davet_id;
+
+  IF v_panel_id IS NULL THEN
+    RAISE EXCEPTION 'Davet kaydı bulunamadı.';
+  END IF;
+
+  SELECT pu.rol
+  INTO v_rol
+  FROM public.panel_uyelikleri pu
+  WHERE pu.panel_id = v_panel_id
+    AND pu.kullanici_id = v_kullanici_id
+    AND pu.ayrilma_tarihi IS NULL
+  LIMIT 1;
+
+  IF v_rol IS NULL OR v_rol NOT IN ('sahip', 'yonetici') THEN
+    RAISE EXCEPTION 'Daveti iptal etmek için panel sahibi veya yöneticisi olmanız gerekir.';
+  END IF;
+
+  UPDATE public.panel_davetleri pd
+  SET aktif = false
+  WHERE pd.id = p_davet_id;
+
+  RETURN QUERY
+  SELECT
+    pd.id,
+    pd.panel_id,
+    pd.olusturan_id,
+    pd.davet_kodu,
+    pd.etiket,
+    pd.bitis_tarihi,
+    pd.maks_kullanim,
+    pd.kullanim_sayisi,
+    pd.aktif,
+    pd.olusturma_tarihi
+  FROM public.panel_davetleri pd
+  WHERE pd.id = p_davet_id;
+END;
+$$;
+
+-- 2d) Davet önizlemesi getir (yalnızca güvenli özet alanlar)
+CREATE OR REPLACE FUNCTION public.davet_onizleme_getir(
+  p_davet_kodu text
+)
+RETURNS TABLE(
+  davet_kodu text,
+  panel_id uuid,
+  panel_adi text,
+  panel_tipi text,
+  etiket text,
+  bitis_tarihi timestamptz,
+  maks_kullanim integer,
+  kullanim_sayisi integer,
+  sapka_etiketi_zorunlu boolean,
+  sapka_etiketi_ornek text,
+  zaten_uye boolean
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_kullanici_id uuid;
+  v_temiz_kod text;
+  v_davet public.panel_davetleri;
+  v_panel public.paneller;
+  v_zorunlu boolean;
+  v_zaten_uye boolean;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Oturum bulunamadı.';
+  END IF;
+
+  SELECT k.id
+  INTO v_kullanici_id
+  FROM public.kullanicilar k
+  WHERE k.auth_user_id = auth.uid()
+    AND k.aktif_mi = true
+  LIMIT 1;
+
+  IF v_kullanici_id IS NULL THEN
+    RAISE EXCEPTION 'Aktif kullanıcı profili bulunamadı.';
+  END IF;
+
+  v_temiz_kod := upper(btrim(coalesce(p_davet_kodu, '')));
+  IF v_temiz_kod = '' THEN
+    RAISE EXCEPTION 'Davet kodu boş olamaz.';
+  END IF;
+
+  SELECT *
+  INTO v_davet
+  FROM public.panel_davetleri pd
+  WHERE pd.davet_kodu = v_temiz_kod
+  LIMIT 1;
+
+  IF v_davet.id IS NULL THEN
+    RAISE EXCEPTION 'Bu davet kodu bulunamadı veya geçersiz.';
+  END IF;
+
+  IF NOT v_davet.aktif THEN
+    RAISE EXCEPTION 'Bu davet bağlantısı yönetici tarafından iptal edilmiş.';
+  END IF;
+
+  IF v_davet.bitis_tarihi <= now() THEN
+    RAISE EXCEPTION 'Bu davet bağlantısının süresi dolmuş.';
+  END IF;
+
+  IF v_davet.maks_kullanim IS NOT NULL AND v_davet.kullanim_sayisi >= v_davet.maks_kullanim THEN
+    RAISE EXCEPTION 'Bu davet bağlantısının kullanım limiti dolmuş.';
+  END IF;
+
+  SELECT *
+  INTO v_panel
+  FROM public.paneller p
+  WHERE p.id = v_davet.panel_id
+    AND p.aktif_mi = true
+  LIMIT 1;
+
+  IF v_panel.id IS NULL THEN
+    RAISE EXCEPTION 'Davete ait panel artık aktif değil.';
+  END IF;
+
+  v_zorunlu := v_panel.etiket_basligi IS NOT NULL
+    AND btrim(v_panel.etiket_basligi) <> ''
+    AND lower(btrim(v_panel.etiket_basligi)) <> 'isteğe bağlı';
+
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.panel_uyelikleri pu
+    WHERE pu.panel_id = v_panel.id
+      AND pu.kullanici_id = v_kullanici_id
+      AND pu.ayrilma_tarihi IS NULL
+  )
+  INTO v_zaten_uye;
+
+  RETURN QUERY SELECT
+    CAST(v_davet.davet_kodu AS text),
+    CAST(v_panel.id AS uuid),
+    CAST(v_panel.ad AS text),
+    CAST(v_panel.bag_tipi AS text),
+    CAST(v_davet.etiket AS text),
+    CAST(v_davet.bitis_tarihi AS timestamptz),
+    CAST(v_davet.maks_kullanim AS integer),
+    CAST(v_davet.kullanim_sayisi AS integer),
+    CAST(v_zorunlu AS boolean),
+    CAST(v_panel.etiket_basligi AS text),
+    CAST(v_zaten_uye AS boolean);
+END;
+$$;
+
+-- 2e) Süreli davet ile panele katıl (FOR UPDATE kilidi + idempotent üyelik)
+CREATE OR REPLACE FUNCTION public.sureli_davet_ile_katil(
+  p_davet_kodu text,
+  p_sapka_etiketi text DEFAULT NULL
+)
+RETURNS TABLE(
+  panel_id uuid,
+  panel_adi text,
+  zaten_uyeydi boolean
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_kullanici_id uuid;
+  v_temiz_kod text;
+  v_temiz_etiket text;
+  v_davet public.panel_davetleri;
+  v_panel public.paneller;
+  v_zorunlu boolean;
+  v_mevcut_uyelik uuid;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Oturum bulunamadı.';
+  END IF;
+
+  SELECT k.id
+  INTO v_kullanici_id
+  FROM public.kullanicilar k
+  WHERE k.auth_user_id = auth.uid()
+    AND k.aktif_mi = true
+  LIMIT 1;
+
+  IF v_kullanici_id IS NULL THEN
+    RAISE EXCEPTION 'Aktif kullanıcı profili bulunamadı.';
+  END IF;
+
+  v_temiz_kod := upper(btrim(coalesce(p_davet_kodu, '')));
+  IF v_temiz_kod = '' THEN
+    RAISE EXCEPTION 'Davet kodu boş olamaz.';
+  END IF;
+
+  SELECT *
+  INTO v_davet
+  FROM public.panel_davetleri pd
+  WHERE pd.davet_kodu = v_temiz_kod
+  FOR UPDATE;
+
+  IF v_davet.id IS NULL THEN
+    RAISE EXCEPTION 'Bu davet kodu bulunamadı veya geçersiz.';
+  END IF;
+
+  IF NOT v_davet.aktif THEN
+    RAISE EXCEPTION 'Bu davet bağlantısı yönetici tarafından iptal edilmiş.';
+  END IF;
+
+  IF v_davet.bitis_tarihi <= now() THEN
+    RAISE EXCEPTION 'Bu davet bağlantısının süresi dolmuş.';
+  END IF;
+
+  IF v_davet.maks_kullanim IS NOT NULL AND v_davet.kullanim_sayisi >= v_davet.maks_kullanim THEN
+    RAISE EXCEPTION 'Bu davet bağlantısının kullanım limiti dolmuş.';
+  END IF;
+
+  SELECT *
+  INTO v_panel
+  FROM public.paneller p
+  WHERE p.id = v_davet.panel_id
+    AND p.aktif_mi = true
+  LIMIT 1;
+
+  IF v_panel.id IS NULL THEN
+    RAISE EXCEPTION 'Davete ait panel artık aktif değil.';
+  END IF;
+
+  SELECT pu.id
+  INTO v_mevcut_uyelik
+  FROM public.panel_uyelikleri pu
+  WHERE pu.panel_id = v_panel.id
+    AND pu.kullanici_id = v_kullanici_id
+    AND pu.ayrilma_tarihi IS NULL
+  LIMIT 1;
+
+  IF v_mevcut_uyelik IS NOT NULL THEN
+    RETURN QUERY SELECT CAST(v_panel.id AS uuid), CAST(v_panel.ad AS text), CAST(true AS boolean);
+    RETURN;
+  END IF;
+
+  v_temiz_etiket := NULLIF(btrim(coalesce(p_sapka_etiketi, '')), '');
+  v_zorunlu := v_panel.etiket_basligi IS NOT NULL
+    AND btrim(v_panel.etiket_basligi) <> ''
+    AND lower(btrim(v_panel.etiket_basligi)) <> 'isteğe bağlı';
+
+  IF v_zorunlu AND v_temiz_etiket IS NULL THEN
+    RAISE EXCEPTION 'Bu panel için "%" bilgisi zorunludur.', btrim(v_panel.etiket_basligi);
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.panel_uyelikleri pu
+    WHERE pu.panel_id = v_panel.id
+      AND pu.kullanici_id = v_kullanici_id
+  ) THEN
+    UPDATE public.panel_uyelikleri
+    SET rol = 'katilimci',
+        sapka_etiketi = COALESCE(v_temiz_etiket, sapka_etiketi),
+        ayrilma_tarihi = NULL,
+        engellendi_mi = false
+    WHERE public.panel_uyelikleri.panel_id = v_panel.id
+      AND public.panel_uyelikleri.kullanici_id = v_kullanici_id;
+  ELSE
+    INSERT INTO public.panel_uyelikleri (
+      panel_id,
+      kullanici_id,
+      rol,
+      sapka_etiketi,
+      telefon_maskeli_mi,
+      talep_yetkisi_acik_mi,
+      sessize_alindi_mi,
+      engellendi_mi
+    )
+    VALUES (
+      v_panel.id,
+      v_kullanici_id,
+      'katilimci',
+      v_temiz_etiket,
+      false,
+      true,
+      false,
+      false
+    );
+  END IF;
+
+  UPDATE public.panel_davetleri pd
+  SET kullanim_sayisi = kullanim_sayisi + 1
+  WHERE pd.id = v_davet.id;
+
+  RETURN QUERY SELECT CAST(v_panel.id AS uuid), CAST(v_panel.ad AS text), CAST(false AS boolean);
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.sureli_davet_olustur(uuid, integer, integer, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.panel_davetlerini_listele(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.sureli_davet_iptal_et(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.davet_onizleme_getir(text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.sureli_davet_ile_katil(text, text) TO authenticated;
+
+==================================================
+SQL DOSYA: .\supabase\07_sessiz_saatler_ve_acil_oncelik.sql
+==================================================
+-- 07_sessiz_saatler_ve_acil_oncelik.sql
+-- Sessiz Saatler (Quiet Hours) ve Acil Durum Önceliği (Idempotent)
+
+-- 1) kullanicilar tablosuna kişisel sessiz saat sütunları
+ALTER TABLE public.kullanicilar
+  ADD COLUMN IF NOT EXISTS sessiz_saat_aktif boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS sessiz_baslangic time NOT NULL DEFAULT '22:00',
+  ADD COLUMN IF NOT EXISTS sessiz_bitis time NOT NULL DEFAULT '08:00',
+  ADD COLUMN IF NOT EXISTS hafta_sonu_sessiz boolean NOT NULL DEFAULT false;
+
+-- 2) paneller tablosuna panel bazlı sessiz saat sütunları
+ALTER TABLE public.paneller
+  ADD COLUMN IF NOT EXISTS sessiz_saat_aktif boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS sessiz_baslangic time NOT NULL DEFAULT '22:00',
+  ADD COLUMN IF NOT EXISTS sessiz_bitis time NOT NULL DEFAULT '08:00';
+
+-- 3) kartlar tablosuna acil öncelik sütunu
+ALTER TABLE public.kartlar
+  ADD COLUMN IF NOT EXISTS acil_mi boolean NOT NULL DEFAULT false;
+
+CREATE INDEX IF NOT EXISTS idx_kartlar_acil_mi
+  ON public.kartlar (panel_id, acil_mi, olusturulma_tarihi DESC)
+  WHERE acil_mi = true;
+
+-- 4a) Kullanıcının kendi sessiz saat ayarını güncelle (SECURITY DEFINER)
+DROP FUNCTION IF EXISTS public.kullanici_sessiz_saat_guncelle(boolean, text, text, boolean);
+
+CREATE OR REPLACE FUNCTION public.kullanici_sessiz_saat_guncelle(
+  p_aktif boolean,
+  p_baslangic text,
+  p_bitis text,
+  p_hafta_sonu boolean
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_kullanici_id uuid;
+  v_baslangic_metin text;
+  v_bitis_metin text;
+  v_baslangic time;
+  v_bitis time;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Oturum bulunamadı.';
+  END IF;
+
+  SELECT k.id
+  INTO v_kullanici_id
+  FROM public.kullanicilar k
+  WHERE k.auth_user_id = auth.uid()
+    AND k.aktif_mi = true
+  LIMIT 1;
+
+  IF v_kullanici_id IS NULL THEN
+    RAISE EXCEPTION 'Aktif kullanıcı profili bulunamadı.';
+  END IF;
+
+  v_baslangic_metin := btrim(coalesce(p_baslangic, '22:00'));
+  v_bitis_metin := btrim(coalesce(p_bitis, '08:00'));
+
+  IF v_baslangic_metin !~ '^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$' THEN
+    RAISE EXCEPTION 'Geçersiz başlangıç saati formatı. HH:MM kullanınız.';
+  END IF;
+
+  IF v_bitis_metin !~ '^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$' THEN
+    RAISE EXCEPTION 'Geçersiz bitiş saati formatı. HH:MM kullanınız.';
+  END IF;
+
+  v_baslangic := v_baslangic_metin::time;
+  v_bitis := v_bitis_metin::time;
+
+  UPDATE public.kullanicilar
+  SET sessiz_saat_aktif = coalesce(p_aktif, false),
+      sessiz_baslangic = v_baslangic,
+      sessiz_bitis = v_bitis,
+      hafta_sonu_sessiz = coalesce(p_hafta_sonu, false)
+  WHERE id = v_kullanici_id;
+
+  RETURN jsonb_build_object(
+    'kullanici_id', v_kullanici_id,
+    'sessiz_saat_aktif', coalesce(p_aktif, false),
+    'sessiz_baslangic', to_char(v_baslangic, 'HH24:MI'),
+    'sessiz_bitis', to_char(v_bitis, 'HH24:MI'),
+    'hafta_sonu_sessiz', coalesce(p_hafta_sonu, false)
+  );
+END;
+$$;
+
+-- 4b) Panel bazlı sessiz saat ayarını güncelle (sadece sahip / yönetici)
+DROP FUNCTION IF EXISTS public.panel_sessiz_saat_guncelle(uuid, boolean, text, text);
+
+CREATE OR REPLACE FUNCTION public.panel_sessiz_saat_guncelle(
+  p_panel_id uuid,
+  p_aktif boolean,
+  p_baslangic text,
+  p_bitis text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_kullanici_id uuid;
+  v_rol text;
+  v_baslangic_metin text;
+  v_bitis_metin text;
+  v_baslangic time;
+  v_bitis time;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Oturum bulunamadı.';
+  END IF;
+
+  SELECT k.id
+  INTO v_kullanici_id
+  FROM public.kullanicilar k
+  WHERE k.auth_user_id = auth.uid()
+    AND k.aktif_mi = true
+  LIMIT 1;
+
+  IF v_kullanici_id IS NULL THEN
+    RAISE EXCEPTION 'Aktif kullanıcı profili bulunamadı.';
+  END IF;
+
+  SELECT pu.rol
+  INTO v_rol
+  FROM public.panel_uyelikleri pu
+  WHERE pu.panel_id = p_panel_id
+    AND pu.kullanici_id = v_kullanici_id
+    AND pu.ayrilma_tarihi IS NULL
+  LIMIT 1;
+
+  IF v_rol IS NULL OR v_rol NOT IN ('sahip', 'yonetici') THEN
+    RAISE EXCEPTION 'Panel sessiz saat ayarını değiştirmek için panel sahibi veya yöneticisi olmanız gerekir.';
+  END IF;
+
+  v_baslangic_metin := btrim(coalesce(p_baslangic, '22:00'));
+  v_bitis_metin := btrim(coalesce(p_bitis, '08:00'));
+
+  IF v_baslangic_metin !~ '^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$' THEN
+    RAISE EXCEPTION 'Geçersiz başlangıç saati formatı. HH:MM kullanınız.';
+  END IF;
+
+  IF v_bitis_metin !~ '^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$' THEN
+    RAISE EXCEPTION 'Geçersiz bitiş saati formatı. HH:MM kullanınız.';
+  END IF;
+
+  v_baslangic := v_baslangic_metin::time;
+  v_bitis := v_bitis_metin::time;
+
+  UPDATE public.paneller
+  SET sessiz_saat_aktif = coalesce(p_aktif, false),
+      sessiz_baslangic = v_baslangic,
+      sessiz_bitis = v_bitis
+  WHERE id = p_panel_id;
+
+  RETURN jsonb_build_object(
+    'panel_id', p_panel_id,
+    'sessiz_saat_aktif', coalesce(p_aktif, false),
+    'sessiz_baslangic', to_char(v_baslangic, 'HH24:MI'),
+    'sessiz_bitis', to_char(v_bitis, 'HH24:MI')
+  );
+END;
+$$;
+
+-- 4c) Toplu tahsilat kartı oluşturma fonksiyonuna acil_mi desteği ekle
+DROP FUNCTION IF EXISTS public.toplu_tahsilat_karti_olustur(uuid, uuid[], text, text, numeric, text, text, text, text, date);
+DROP FUNCTION IF EXISTS public.toplu_tahsilat_karti_olustur(uuid, uuid[], text, text, numeric, text, text, text, text, date, boolean);
+
+CREATE OR REPLACE FUNCTION public.toplu_tahsilat_karti_olustur(
+  p_panel_id uuid,
+  p_hedef_kullanici_idleri uuid[],
+  p_baslik text,
+  p_aciklama text,
+  p_tutar numeric,
+  p_para_birimi text DEFAULT 'TRY',
+  p_iban text DEFAULT NULL,
+  p_alici_adi text DEFAULT NULL,
+  p_banka_adi text DEFAULT NULL,
+  p_vade_tarihi date DEFAULT NULL,
+  p_acil_mi boolean DEFAULT false
+)
+RETURNS TABLE(
+  olusturulan_adet integer,
+  toplu_dagitim_id uuid
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_kullanici_id uuid;
+  v_rol text;
+  v_dagitim_id uuid;
+  v_baslik text;
+  v_aciklama text;
+  v_para_birimi text;
+  v_iban text;
+  v_alici text;
+  v_banka text;
+  v_uye record;
+  v_kart_id uuid;
+  v_odeme_aciklamasi text;
+  v_adet integer := 0;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Oturum bulunamadı.';
+  END IF;
+
+  SELECT k.id
+  INTO v_kullanici_id
+  FROM public.kullanicilar k
+  WHERE k.auth_user_id = auth.uid()
+    AND k.aktif_mi = true
+  LIMIT 1;
+
+  IF v_kullanici_id IS NULL THEN
+    RAISE EXCEPTION 'Aktif kullanıcı profili bulunamadı.';
+  END IF;
+
+  SELECT pu.rol
+  INTO v_rol
+  FROM public.panel_uyelikleri pu
+  WHERE pu.panel_id = p_panel_id
+    AND pu.kullanici_id = v_kullanici_id
+    AND pu.ayrilma_tarihi IS NULL
+  LIMIT 1;
+
+  IF v_rol IS NULL OR v_rol NOT IN ('sahip', 'yonetici') THEN
+    RAISE EXCEPTION 'Toplu tahsilat göndermek için panel sahibi veya yöneticisi olmanız gerekir.';
+  END IF;
+
+  v_baslik := NULLIF(btrim(coalesce(p_baslik, '')), '');
+  IF v_baslik IS NULL THEN
+    RAISE EXCEPTION 'Tahsilat başlığı zorunludur.';
+  END IF;
+
+  IF p_tutar IS NULL OR p_tutar <= 0 THEN
+    RAISE EXCEPTION 'Geçerli bir tahsilat tutarı giriniz.';
+  END IF;
+
+  IF p_hedef_kullanici_idleri IS NULL OR coalesce(array_length(p_hedef_kullanici_idleri, 1), 0) = 0 THEN
+    RAISE EXCEPTION 'En az bir hedef üye seçilmelidir.';
+  END IF;
+
+  v_dagitim_id := gen_random_uuid();
+  v_aciklama := NULLIF(btrim(coalesce(p_aciklama, '')), '');
+  v_para_birimi := COALESCE(NULLIF(upper(btrim(coalesce(p_para_birimi, ''))), ''), 'TRY');
+  v_iban := NULLIF(upper(regexp_replace(coalesce(p_iban, ''), '\s+', '', 'g')), '');
+  v_alici := NULLIF(btrim(coalesce(p_alici_adi, '')), '');
+  v_banka := NULLIF(btrim(coalesce(p_banka_adi, '')), '');
+
+  FOR v_uye IN
+    SELECT DISTINCT pu.kullanici_id, pu.sapka_etiketi
+    FROM public.panel_uyelikleri pu
+    INNER JOIN public.kullanicilar ku ON ku.id = pu.kullanici_id AND ku.aktif_mi = true
+    WHERE pu.panel_id = p_panel_id
+      AND pu.ayrilma_tarihi IS NULL
+      AND coalesce(pu.engellendi_mi, false) = false
+      AND pu.kullanici_id = ANY(p_hedef_kullanici_idleri)
+  LOOP
+    IF v_uye.sapka_etiketi IS NOT NULL
+       AND btrim(v_uye.sapka_etiketi) <> ''
+       AND btrim(v_uye.sapka_etiketi) NOT IN ('ev_aile', 'is_mesai', 'gunluk_hayat') THEN
+      v_odeme_aciklamasi := btrim(v_uye.sapka_etiketi) || ' - ' || v_baslik;
+    ELSE
+      v_odeme_aciklamasi := v_baslik;
+    END IF;
+
+    INSERT INTO public.kartlar (
+      panel_id,
+      gonderen_kullanici_id,
+      hedef_kullanici_id,
+      kalip,
+      durum,
+      bildirim_kademesi,
+      baslik,
+      aciklama,
+      tutar,
+      para_birimi,
+      iban,
+      alici_adi,
+      banka_adi,
+      vade_tarihi,
+      odeme_aciklamasi,
+      toplu_dagitim_id,
+      acil_mi,
+      suresi_dolunca_kilitle,
+      kismi_islem_acik_mi,
+      anonim_mi,
+      fiziksel_kod_zorunlu_mi
+    )
+    VALUES (
+      p_panel_id,
+      v_kullanici_id,
+      v_uye.kullanici_id,
+      'tahsilat_odeme',
+      'iletilen',
+      'standart',
+      v_baslik,
+      v_aciklama,
+      p_tutar,
+      v_para_birimi,
+      v_iban,
+      v_alici,
+      v_banka,
+      p_vade_tarihi,
+      v_odeme_aciklamasi,
+      v_dagitim_id,
+      coalesce(p_acil_mi, false),
+      false,
+      false,
+      false,
+      false
+    )
+    RETURNING id INTO v_kart_id;
+
+    INSERT INTO public.kayit_hareketleri (
+      kart_id,
+      yapan_kullanici_id,
+      kanal,
+      aksiyon_etiketi,
+      aciklama_notu,
+      onay_gerektirir_mi,
+      karsi_onay_durumu
+    )
+    VALUES (
+      v_kart_id,
+      v_kullanici_id,
+      'mobil',
+      'kart_olusturuldu',
+      'Toplu tahsilat kartı yayınlandı: ' || v_odeme_aciklamasi,
+      false,
+      'gerekmiyor'
+    );
+
+    v_adet := v_adet + 1;
+  END LOOP;
+
+  IF v_adet = 0 THEN
+    RAISE EXCEPTION 'Seçilen kullanıcılar arasında geçerli aktif panel üyesi bulunamadı.';
+  END IF;
+
+  RETURN QUERY SELECT v_adet, v_dagitim_id;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.kullanici_sessiz_saat_guncelle(boolean, text, text, boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.panel_sessiz_saat_guncelle(uuid, boolean, text, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.toplu_tahsilat_karti_olustur(uuid, uuid[], text, text, numeric, text, text, text, text, date, boolean) TO authenticated;
+
+==================================================
+SQL DOSYA: .\supabase\08_canli_push_bildirimleri.sql
+==================================================
+-- 08_canli_push_bildirimleri.sql
+-- Canlı Push Bildirimleri (expo-notifications) Altyapısı (Idempotent)
+
+-- 1) public.kullanici_push_tokenlari tablosu
+CREATE TABLE IF NOT EXISTS public.kullanici_push_tokenlari (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  kullanici_id uuid NOT NULL REFERENCES public.kullanicilar(id) ON DELETE CASCADE,
+  expo_push_token text NOT NULL,
+  platform text,
+  cihaz_etiketi text,
+  aktif boolean NOT NULL DEFAULT true,
+  guncellenme_tarihi timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.kullanici_push_tokenlari
+  ADD COLUMN IF NOT EXISTS kullanici_id uuid REFERENCES public.kullanicilar(id) ON DELETE CASCADE,
+  ADD COLUMN IF NOT EXISTS expo_push_token text,
+  ADD COLUMN IF NOT EXISTS platform text,
+  ADD COLUMN IF NOT EXISTS cihaz_etiketi text,
+  ADD COLUMN IF NOT EXISTS aktif boolean NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS guncellenme_tarihi timestamptz NOT NULL DEFAULT now();
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_kullanici_push_tokenlari_uniq
+  ON public.kullanici_push_tokenlari (kullanici_id, expo_push_token);
+
+CREATE INDEX IF NOT EXISTS idx_kullanici_push_tokenlari_aktif
+  ON public.kullanici_push_tokenlari (kullanici_id, aktif)
+  WHERE aktif = true;
+
+-- 2) RLS etkinleştir ve kullanıcıların yalnızca kendi kayıtlarına erişebileceği politikaları ekle
+ALTER TABLE public.kullanici_push_tokenlari ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "kullanici_kendi_push_tokenlarini_gorebilir" ON public.kullanici_push_tokenlari;
+CREATE POLICY "kullanici_kendi_push_tokenlarini_gorebilir"
+  ON public.kullanici_push_tokenlari
+  FOR SELECT
+  TO authenticated
+  USING (
+    kullanici_id IN (
+      SELECT k.id
+      FROM public.kullanicilar k
+      WHERE k.auth_user_id = auth.uid()
+        AND k.aktif_mi = true
+    )
+  );
+
+DROP POLICY IF EXISTS "kullanici_kendi_push_tokenini_ekleyebilir" ON public.kullanici_push_tokenlari;
+CREATE POLICY "kullanici_kendi_push_tokenini_ekleyebilir"
+  ON public.kullanici_push_tokenlari
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    kullanici_id IN (
+      SELECT k.id
+      FROM public.kullanicilar k
+      WHERE k.auth_user_id = auth.uid()
+        AND k.aktif_mi = true
+    )
+  );
+
+DROP POLICY IF EXISTS "kullanici_kendi_push_tokenini_guncelleyebilir" ON public.kullanici_push_tokenlari;
+CREATE POLICY "kullanici_kendi_push_tokenini_guncelleyebilir"
+  ON public.kullanici_push_tokenlari
+  FOR UPDATE
+  TO authenticated
+  USING (
+    kullanici_id IN (
+      SELECT k.id
+      FROM public.kullanicilar k
+      WHERE k.auth_user_id = auth.uid()
+        AND k.aktif_mi = true
+    )
+  )
+  WITH CHECK (
+    kullanici_id IN (
+      SELECT k.id
+      FROM public.kullanicilar k
+      WHERE k.auth_user_id = auth.uid()
+        AND k.aktif_mi = true
+    )
+  );
+
+DROP POLICY IF EXISTS "kullanici_kendi_push_tokenini_silebilir" ON public.kullanici_push_tokenlari;
+CREATE POLICY "kullanici_kendi_push_tokenini_silebilir"
+  ON public.kullanici_push_tokenlari
+  FOR DELETE
+  TO authenticated
+  USING (
+    kullanici_id IN (
+      SELECT k.id
+      FROM public.kullanicilar k
+      WHERE k.auth_user_id = auth.uid()
+        AND k.aktif_mi = true
+    )
+  );
+
+-- 3) SECURITY DEFINER RPC fonksiyonları
+DROP FUNCTION IF EXISTS public.push_token_kaydet(text, text, text);
+DROP FUNCTION IF EXISTS public.push_token_sil(text);
+DROP FUNCTION IF EXISTS public.hedef_push_tokenlarini_getir(uuid[], uuid, boolean);
+
+-- 3a) Giriş yapan kullanıcının push token'ını kaydet / güncelle
+CREATE OR REPLACE FUNCTION public.push_token_kaydet(
+  p_expo_push_token text,
+  p_platform text DEFAULT NULL,
+  p_cihaz_etiketi text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_kullanici_id uuid;
+  v_token text;
+  v_platform text;
+  v_etiket text;
+  v_kayit_id uuid;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Oturum bulunamadı.';
+  END IF;
+
+  SELECT k.id
+  INTO v_kullanici_id
+  FROM public.kullanicilar k
+  WHERE k.auth_user_id = auth.uid()
+    AND k.aktif_mi = true
+  LIMIT 1;
+
+  IF v_kullanici_id IS NULL THEN
+    RAISE EXCEPTION 'Aktif kullanıcı profili bulunamadı.';
+  END IF;
+
+  v_token := NULLIF(btrim(coalesce(p_expo_push_token, '')), '');
+  IF v_token IS NULL THEN
+    RAISE EXCEPTION 'Geçerli bir Expo push token giriniz.';
+  END IF;
+
+  v_platform := NULLIF(lower(btrim(coalesce(p_platform, ''))), '');
+  v_etiket := NULLIF(btrim(coalesce(p_cihaz_etiketi, '')), '');
+
+  INSERT INTO public.kullanici_push_tokenlari (
+    kullanici_id,
+    expo_push_token,
+    platform,
+    cihaz_etiketi,
+    aktif,
+    guncellenme_tarihi
+  )
+  VALUES (
+    v_kullanici_id,
+    v_token,
+    v_platform,
+    v_etiket,
+    true,
+    now()
+  )
+  ON CONFLICT (kullanici_id, expo_push_token)
+  DO UPDATE SET
+    platform = COALESCE(EXCLUDED.platform, public.kullanici_push_tokenlari.platform),
+    cihaz_etiketi = COALESCE(EXCLUDED.cihaz_etiketi, public.kullanici_push_tokenlari.cihaz_etiketi),
+    aktif = true,
+    guncellenme_tarihi = now()
+  RETURNING id INTO v_kayit_id;
+
+  RETURN jsonb_build_object(
+    'id', v_kayit_id,
+    'kullanici_id', v_kullanici_id,
+    'expo_push_token', v_token,
+    'platform', v_platform,
+    'aktif', true
+  );
+END;
+$$;
+
+-- 3b) Çıkış yaparken veya devre dışı bırakırken kullanıcının push token'ını pasife çek
+CREATE OR REPLACE FUNCTION public.push_token_sil(
+  p_expo_push_token text DEFAULT NULL
+)
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_kullanici_id uuid;
+  v_token text;
+  v_guncellenen integer := 0;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Oturum bulunamadı.';
+  END IF;
+
+  SELECT k.id
+  INTO v_kullanici_id
+  FROM public.kullanicilar k
+  WHERE k.auth_user_id = auth.uid()
+    AND k.aktif_mi = true
+  LIMIT 1;
+
+  IF v_kullanici_id IS NULL THEN
+    RETURN 0;
+  END IF;
+
+  v_token := NULLIF(btrim(coalesce(p_expo_push_token, '')), '');
+
+  IF v_token IS NOT NULL THEN
+    UPDATE public.kullanici_push_tokenlari
+    SET aktif = false,
+        guncellenme_tarihi = now()
+    WHERE kullanici_id = v_kullanici_id
+      AND expo_push_token = v_token
+      AND aktif = true;
+  ELSE
+    UPDATE public.kullanici_push_tokenlari
+    SET aktif = false,
+        guncellenme_tarihi = now()
+    WHERE kullanici_id = v_kullanici_id
+      AND aktif = true;
+  END IF;
+
+  GET DIAGNOSTICS v_guncellenen = ROW_COUNT;
+  RETURN v_guncellenen;
+END;
+$$;
+
+-- 3c) Hedef alıcıların aktif push token'larını sessiz saat bilgisiyle getir
+CREATE OR REPLACE FUNCTION public.hedef_push_tokenlarini_getir(
+  p_hedef_kullanici_idleri uuid[] DEFAULT NULL,
+  p_panel_id uuid DEFAULT NULL,
+  p_acil_mi boolean DEFAULT false
+)
+RETURNS TABLE(
+  kullanici_id uuid,
+  expo_push_token text,
+  platform text,
+  sessiz_saat_engelli boolean,
+  sessiz_saat_aktif boolean,
+  sessiz_baslangic text,
+  sessiz_bitis text,
+  hafta_sonu_sessiz boolean
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_gonderen_id uuid;
+  v_su_an_tr timestamp;
+  v_su_an_saat time;
+  v_hafta_sonu_mu boolean;
+  v_panel_sessiz_aktif boolean := false;
+  v_panel_sessiz_baslangic time := '22:00'::time;
+  v_panel_sessiz_bitis time := '08:00'::time;
+  v_panel_sessizde_mi boolean := false;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Oturum bulunamadı.';
+  END IF;
+
+  SELECT k.id
+  INTO v_gonderen_id
+  FROM public.kullanicilar k
+  WHERE k.auth_user_id = auth.uid()
+    AND k.aktif_mi = true
+  LIMIT 1;
+
+  IF v_gonderen_id IS NULL THEN
+    RAISE EXCEPTION 'Aktif kullanıcı profili bulunamadı.';
+  END IF;
+
+  -- Panel belirtilmişse gönderenin aktif panel üyesi olduğunu doğrula ve panel sessiz saatini oku
+  IF p_panel_id IS NOT NULL THEN
+    IF NOT EXISTS (
+      SELECT 1
+      FROM public.panel_uyelikleri pu
+      WHERE pu.panel_id = p_panel_id
+        AND pu.kullanici_id = v_gonderen_id
+        AND pu.ayrilma_tarihi IS NULL
+        AND coalesce(pu.engellendi_mi, false) = false
+    ) THEN
+      RAISE EXCEPTION 'Bu panel için bildirim alıcısı sorgulama yetkiniz yok.';
+    END IF;
+
+    SELECT
+      coalesce(p.sessiz_saat_aktif, false),
+      coalesce(p.sessiz_baslangic, '22:00'::time),
+      coalesce(p.sessiz_bitis, '08:00'::time)
+    INTO v_panel_sessiz_aktif, v_panel_sessiz_baslangic, v_panel_sessiz_bitis
+    FROM public.paneller p
+    WHERE p.id = p_panel_id
+      AND p.aktif_mi = true
+    LIMIT 1;
+  END IF;
+
+  v_su_an_tr := now() AT TIME ZONE 'Europe/Istanbul';
+  v_su_an_saat := v_su_an_tr::time;
+  v_hafta_sonu_mu := EXTRACT(ISODOW FROM v_su_an_tr) IN (6, 7);
+
+  IF v_panel_sessiz_aktif AND v_panel_sessiz_baslangic <> v_panel_sessiz_bitis THEN
+    IF v_panel_sessiz_baslangic < v_panel_sessiz_bitis THEN
+      v_panel_sessizde_mi := v_su_an_saat >= v_panel_sessiz_baslangic AND v_su_an_saat < v_panel_sessiz_bitis;
+    ELSE
+      v_panel_sessizde_mi := v_su_an_saat >= v_panel_sessiz_baslangic OR v_su_an_saat < v_panel_sessiz_bitis;
+    END IF;
+  END IF;
+
+  RETURN QUERY
+  WITH hedef_kullanicilar AS (
+    -- 1. Durum: Açıkça hedef kullanıcı ID dizisi verilmişse
+    SELECT DISTINCT ku.id
+    FROM public.kullanicilar ku
+    WHERE p_hedef_kullanici_idleri IS NOT NULL
+      AND coalesce(array_length(p_hedef_kullanici_idleri, 1), 0) > 0
+      AND ku.id = ANY(p_hedef_kullanici_idleri)
+      AND ku.id <> v_gonderen_id
+      AND ku.aktif_mi = true
+      AND (
+        p_panel_id IS NULL
+        OR EXISTS (
+          SELECT 1
+          FROM public.panel_uyelikleri pu
+          WHERE pu.panel_id = p_panel_id
+            AND pu.kullanici_id = ku.id
+            AND pu.ayrilma_tarihi IS NULL
+            AND coalesce(pu.engellendi_mi, false) = false
+        )
+      )
+    UNION
+    -- 2. Durum: Hedef kullanıcı belirtilmemişse ve panel verilmişse paneldeki diğer aktif üyeler
+    SELECT DISTINCT pu.kullanici_id
+    FROM public.panel_uyelikleri pu
+    INNER JOIN public.kullanicilar ku ON ku.id = pu.kullanici_id AND ku.aktif_mi = true
+    WHERE (p_hedef_kullanici_idleri IS NULL OR coalesce(array_length(p_hedef_kullanici_idleri, 1), 0) = 0)
+      AND p_panel_id IS NOT NULL
+      AND pu.panel_id = p_panel_id
+      AND pu.kullanici_id <> v_gonderen_id
+      AND pu.ayrilma_tarihi IS NULL
+      AND coalesce(pu.engellendi_mi, false) = false
+  )
+  SELECT
+    t.kullanici_id,
+    t.expo_push_token,
+    t.platform,
+    CASE
+      WHEN coalesce(p_acil_mi, false) = true THEN false
+      WHEN v_panel_sessizde_mi THEN true
+      WHEN coalesce(ku.sessiz_saat_aktif, false) = true AND (
+        (coalesce(ku.hafta_sonu_sessiz, false) = true AND v_hafta_sonu_mu)
+        OR (
+          coalesce(ku.sessiz_baslangic, '22:00'::time) <> coalesce(ku.sessiz_bitis, '08:00'::time)
+          AND (
+            CASE
+              WHEN coalesce(ku.sessiz_baslangic, '22:00'::time) < coalesce(ku.sessiz_bitis, '08:00'::time) THEN
+                v_su_an_saat >= coalesce(ku.sessiz_baslangic, '22:00'::time)
+                AND v_su_an_saat < coalesce(ku.sessiz_bitis, '08:00'::time)
+              ELSE
+                v_su_an_saat >= coalesce(ku.sessiz_baslangic, '22:00'::time)
+                OR v_su_an_saat < coalesce(ku.sessiz_bitis, '08:00'::time)
+            END
+          )
+        )
+      ) THEN true
+      ELSE false
+    END AS sessiz_saat_engelli,
+    coalesce(ku.sessiz_saat_aktif, false) AS sessiz_saat_aktif,
+    to_char(coalesce(ku.sessiz_baslangic, '22:00'::time), 'HH24:MI') AS sessiz_baslangic,
+    to_char(coalesce(ku.sessiz_bitis, '08:00'::time), 'HH24:MI') AS sessiz_bitis,
+    coalesce(ku.hafta_sonu_sessiz, false) AS hafta_sonu_sessiz
+  FROM hedef_kullanicilar hk
+  INNER JOIN public.kullanicilar ku ON ku.id = hk.id
+  INNER JOIN public.kullanici_push_tokenlari t ON t.kullanici_id = ku.id
+  WHERE t.aktif = true;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.push_token_kaydet(text, text, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.push_token_sil(text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.hedef_push_tokenlarini_getir(uuid[], uuid, boolean) TO authenticated;
+
+==================================================
+SQL DOSYA: .\supabase\09_ekler_ve_kvkk_gizlilik.sql
+==================================================
+-- 09_ekler_ve_kvkk_gizlilik.sql
+-- KVKK Korumalı Dekont & Fotoğraf Ekleri ve Gizli Storage Altyapısı (Idempotent)
+
+-- 1) paneller tablosuna KVKK saklama ayarı sütunları
+ALTER TABLE public.paneller
+  ADD COLUMN IF NOT EXISTS kvkk_sansur_uyarisi_aktif boolean NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS ek_saklama_gun integer NOT NULL DEFAULT 90;
+
+-- 2) public.kart_ekleri tablosu
+CREATE TABLE IF NOT EXISTS public.kart_ekleri (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  kart_id uuid NOT NULL REFERENCES public.kartlar(id) ON DELETE CASCADE,
+  panel_id uuid NOT NULL REFERENCES public.paneller(id) ON DELETE CASCADE,
+  yukleyen_id uuid NOT NULL REFERENCES public.kullanicilar(id) ON DELETE CASCADE,
+  ek_tipi text NOT NULL DEFAULT 'foto' CHECK (ek_tipi IN ('dekont', 'foto', 'belge')),
+  dosya_yolu text NOT NULL UNIQUE,
+  dosya_boyutu integer,
+  mime_tipi text NOT NULL DEFAULT 'image/jpeg',
+  kvkk_onayli boolean NOT NULL DEFAULT true,
+  sansur_uygulandi boolean NOT NULL DEFAULT false,
+  exif_temizlendi boolean NOT NULL DEFAULT true,
+  saklama_bitis_tarihi timestamptz,
+  olusturma_tarihi timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.kart_ekleri
+  ADD COLUMN IF NOT EXISTS kart_id uuid REFERENCES public.kartlar(id) ON DELETE CASCADE,
+  ADD COLUMN IF NOT EXISTS panel_id uuid REFERENCES public.paneller(id) ON DELETE CASCADE,
+  ADD COLUMN IF NOT EXISTS yukleyen_id uuid REFERENCES public.kullanicilar(id) ON DELETE CASCADE,
+  ADD COLUMN IF NOT EXISTS ek_tipi text NOT NULL DEFAULT 'foto',
+  ADD COLUMN IF NOT EXISTS dosya_yolu text,
+  ADD COLUMN IF NOT EXISTS dosya_boyutu integer,
+  ADD COLUMN IF NOT EXISTS mime_tipi text NOT NULL DEFAULT 'image/jpeg',
+  ADD COLUMN IF NOT EXISTS kvkk_onayli boolean NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS sansur_uygulandi boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS exif_temizlendi boolean NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS saklama_bitis_tarihi timestamptz,
+  ADD COLUMN IF NOT EXISTS olusturma_tarihi timestamptz NOT NULL DEFAULT now();
+
+CREATE INDEX IF NOT EXISTS idx_kart_ekleri_kart_id
+  ON public.kart_ekleri (kart_id, olusturma_tarihi DESC);
+
+CREATE INDEX IF NOT EXISTS idx_kart_ekleri_panel_id
+  ON public.kart_ekleri (panel_id, olusturma_tarihi DESC);
+
+-- 3) Gizli Supabase Storage bucket'ı ('kart-ekleri')
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'kart-ekleri',
+  'kart-ekleri',
+  false,
+  10485760,
+  ARRAY['image/jpeg', 'image/png', 'image/webp']
+)
+ON CONFLICT (id) DO NOTHING;
+
+-- 4) public.kart_ekleri RLS politikaları
+ALTER TABLE public.kart_ekleri ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "kart_ekleri_yetkili_secim" ON public.kart_ekleri;
+CREATE POLICY "kart_ekleri_yetkili_secim"
+  ON public.kart_ekleri
+  FOR SELECT
+  TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1
+      FROM public.kullanicilar ku
+      INNER JOIN public.kartlar ka ON ka.id = public.kart_ekleri.kart_id
+      WHERE ku.auth_user_id = auth.uid()
+        AND ku.aktif_mi = true
+        AND (
+          ka.gonderen_kullanici_id = ku.id
+          OR ka.hedef_kullanici_id = ku.id
+          OR EXISTS (
+            SELECT 1
+            FROM public.panel_uyelikleri pu
+            WHERE pu.panel_id = ka.panel_id
+              AND pu.kullanici_id = ku.id
+              AND pu.ayrilma_tarihi IS NULL
+              AND coalesce(pu.engellendi_mi, false) = false
+              AND pu.rol::text IN ('sahip', 'yonetici')
+          )
+        )
+    )
+  );
+
+DROP POLICY IF EXISTS "kart_ekleri_yetkili_ekleme" ON public.kart_ekleri;
+CREATE POLICY "kart_ekleri_yetkili_ekleme"
+  ON public.kart_ekleri
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    kvkk_onayli = true
+    AND EXISTS (
+      SELECT 1
+      FROM public.kullanicilar ku
+      INNER JOIN public.kartlar ka ON ka.id = public.kart_ekleri.kart_id
+      WHERE ku.auth_user_id = auth.uid()
+        AND ku.aktif_mi = true
+        AND ku.id = public.kart_ekleri.yukleyen_id
+        AND ka.panel_id = public.kart_ekleri.panel_id
+        AND (
+          ka.gonderen_kullanici_id = ku.id
+          OR ka.hedef_kullanici_id = ku.id
+          OR EXISTS (
+            SELECT 1
+            FROM public.panel_uyelikleri pu
+            WHERE pu.panel_id = ka.panel_id
+              AND pu.kullanici_id = ku.id
+              AND pu.ayrilma_tarihi IS NULL
+              AND coalesce(pu.engellendi_mi, false) = false
+              AND pu.rol::text IN ('sahip', 'yonetici')
+          )
+        )
+    )
+  );
+
+DROP POLICY IF EXISTS "kart_ekleri_yetkili_silme" ON public.kart_ekleri;
+CREATE POLICY "kart_ekleri_yetkili_silme"
+  ON public.kart_ekleri
+  FOR DELETE
+  TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1
+      FROM public.kullanicilar ku
+      WHERE ku.auth_user_id = auth.uid()
+        AND ku.aktif_mi = true
+        AND (
+          public.kart_ekleri.yukleyen_id = ku.id
+          OR EXISTS (
+            SELECT 1
+            FROM public.panel_uyelikleri pu
+            WHERE pu.panel_id = public.kart_ekleri.panel_id
+              AND pu.kullanici_id = ku.id
+              AND pu.ayrilma_tarihi IS NULL
+              AND coalesce(pu.engellendi_mi, false) = false
+              AND pu.rol::text IN ('sahip', 'yonetici')
+          )
+        )
+    )
+  );
+
+-- 5) storage.objects RLS politikaları (kart-ekleri gizli bucket)
+DROP POLICY IF EXISTS "kart_ekleri_storage_yukle" ON storage.objects;
+CREATE POLICY "kart_ekleri_storage_yukle"
+  ON storage.objects
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    bucket_id = 'kart-ekleri'
+    AND split_part(name, '/', 1) ~* '^[0-9a-f-]{36}$'
+    AND split_part(name, '/', 2) ~* '^[0-9a-f-]{36}$'
+    AND EXISTS (
+      SELECT 1
+      FROM public.kullanicilar ku
+      INNER JOIN public.kartlar ka ON ka.id = split_part(name, '/', 2)::uuid
+      WHERE ku.auth_user_id = auth.uid()
+        AND ku.aktif_mi = true
+        AND ka.panel_id = split_part(name, '/', 1)::uuid
+        AND (
+          ka.gonderen_kullanici_id = ku.id
+          OR ka.hedef_kullanici_id = ku.id
+          OR EXISTS (
+            SELECT 1
+            FROM public.panel_uyelikleri pu
+            WHERE pu.panel_id = ka.panel_id
+              AND pu.kullanici_id = ku.id
+              AND pu.ayrilma_tarihi IS NULL
+              AND coalesce(pu.engellendi_mi, false) = false
+              AND pu.rol::text IN ('sahip', 'yonetici')
+          )
+        )
+    )
+  );
+
+DROP POLICY IF EXISTS "kart_ekleri_storage_oku" ON storage.objects;
+CREATE POLICY "kart_ekleri_storage_oku"
+  ON storage.objects
+  FOR SELECT
+  TO authenticated
+  USING (
+    bucket_id = 'kart-ekleri'
+    AND split_part(name, '/', 1) ~* '^[0-9a-f-]{36}$'
+    AND split_part(name, '/', 2) ~* '^[0-9a-f-]{36}$'
+    AND EXISTS (
+      SELECT 1
+      FROM public.kullanicilar ku
+      INNER JOIN public.kartlar ka ON ka.id = split_part(name, '/', 2)::uuid
+      WHERE ku.auth_user_id = auth.uid()
+        AND ku.aktif_mi = true
+        AND ka.panel_id = split_part(name, '/', 1)::uuid
+        AND (
+          ka.gonderen_kullanici_id = ku.id
+          OR ka.hedef_kullanici_id = ku.id
+          OR EXISTS (
+            SELECT 1
+            FROM public.panel_uyelikleri pu
+            WHERE pu.panel_id = ka.panel_id
+              AND pu.kullanici_id = ku.id
+              AND pu.ayrilma_tarihi IS NULL
+              AND coalesce(pu.engellendi_mi, false) = false
+              AND pu.rol::text IN ('sahip', 'yonetici')
+          )
+        )
+    )
+  );
+
+DROP POLICY IF EXISTS "kart_ekleri_storage_sil" ON storage.objects;
+CREATE POLICY "kart_ekleri_storage_sil"
+  ON storage.objects
+  FOR DELETE
+  TO authenticated
+  USING (
+    bucket_id = 'kart-ekleri'
+    AND (
+      owner = auth.uid()
+      OR (
+        split_part(name, '/', 1) ~* '^[0-9a-f-]{36}$'
+        AND EXISTS (
+          SELECT 1
+          FROM public.kullanicilar ku
+          INNER JOIN public.panel_uyelikleri pu ON pu.kullanici_id = ku.id
+          WHERE ku.auth_user_id = auth.uid()
+            AND ku.aktif_mi = true
+            AND pu.panel_id = split_part(name, '/', 1)::uuid
+            AND pu.ayrilma_tarihi IS NULL
+            AND coalesce(pu.engellendi_mi, false) = false
+            AND pu.rol::text IN ('sahip', 'yonetici')
+        )
+      )
+    )
+  );
+
+-- 6) SECURITY DEFINER RPC fonksiyonları
+DROP FUNCTION IF EXISTS public.kart_eki_kaydet(uuid, text, text, integer, text, boolean, boolean, integer);
+DROP FUNCTION IF EXISTS public.kart_eklerini_listele(uuid);
+DROP FUNCTION IF EXISTS public.kart_eki_sil(uuid);
+
+-- 6a) Kart eki kaydı oluştur
+CREATE OR REPLACE FUNCTION public.kart_eki_kaydet(
+  p_kart_id uuid,
+  p_ek_tipi text,
+  p_dosya_yolu text,
+  p_dosya_boyutu integer,
+  p_mime_tipi text,
+  p_kvkk_onayli boolean,
+  p_sansur_uygulandi boolean,
+  p_saklama_gun integer DEFAULT NULL
+)
+RETURNS TABLE(
+  id uuid,
+  kart_id uuid,
+  panel_id uuid,
+  yukleyen_id uuid,
+  ek_tipi text,
+  dosya_yolu text,
+  dosya_boyutu integer,
+  mime_tipi text,
+  kvkk_onayli boolean,
+  sansur_uygulandi boolean,
+  exif_temizlendi boolean,
+  saklama_bitis_tarihi timestamptz,
+  olusturma_tarihi timestamptz
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_kullanici_id uuid;
+  v_panel_id uuid;
+  v_gonderen_id uuid;
+  v_hedef_id uuid;
+  v_rol text;
+  v_panel_saklama_gun integer;
+  v_hedef_saklama_gun integer;
+  v_saklama_bitis timestamptz;
+  v_ek_tipi text;
+  v_dosya_yolu text;
+  v_mime_tipi text;
+  v_yeni_id uuid;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Oturum bulunamadı.';
+  END IF;
+
+  IF coalesce(p_kvkk_onayli, false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'KVKK onayı işaretlenmeden görsel veya belge eklenemez.';
+  END IF;
+
+  SELECT k.id
+  INTO v_kullanici_id
+  FROM public.kullanicilar k
+  WHERE k.auth_user_id = auth.uid()
+    AND k.aktif_mi = true
+  LIMIT 1;
+
+  IF v_kullanici_id IS NULL THEN
+    RAISE EXCEPTION 'Aktif kullanıcı profili bulunamadı.';
+  END IF;
+
+  SELECT ka.panel_id, ka.gonderen_kullanici_id, ka.hedef_kullanici_id, p.ek_saklama_gun
+  INTO v_panel_id, v_gonderen_id, v_hedef_id, v_panel_saklama_gun
+  FROM public.kartlar ka
+  INNER JOIN public.paneller p ON p.id = ka.panel_id
+  WHERE ka.id = p_kart_id
+  LIMIT 1;
+
+  IF v_panel_id IS NULL THEN
+    RAISE EXCEPTION 'İlgili aksiyon kartı bulunamadı.';
+  END IF;
+
+  SELECT pu.rol::text
+  INTO v_rol
+  FROM public.panel_uyelikleri pu
+  WHERE pu.panel_id = v_panel_id
+    AND pu.kullanici_id = v_kullanici_id
+    AND pu.ayrilma_tarihi IS NULL
+    AND coalesce(pu.engellendi_mi, false) = false
+  LIMIT 1;
+
+  IF v_gonderen_id <> v_kullanici_id
+     AND v_hedef_id <> v_kullanici_id
+     AND coalesce(v_rol, '') NOT IN ('sahip', 'yonetici') THEN
+    RAISE EXCEPTION 'Bu karta dosya ekleme yetkiniz bulunmuyor.';
+  END IF;
+
+  v_ek_tipi := lower(btrim(coalesce(p_ek_tipi, 'foto')));
+  IF v_ek_tipi NOT IN ('dekont', 'foto', 'belge') THEN
+    RAISE EXCEPTION 'Geçersiz ek tipi. dekont, foto veya belge seçiniz.';
+  END IF;
+
+  v_dosya_yolu := NULLIF(btrim(coalesce(p_dosya_yolu, '')), '');
+  IF v_dosya_yolu IS NULL THEN
+    RAISE EXCEPTION 'Dosya yolu boş olamaz.';
+  END IF;
+
+  v_mime_tipi := COALESCE(NULLIF(lower(btrim(coalesce(p_mime_tipi, ''))), ''), 'image/jpeg');
+  v_hedef_saklama_gun := COALESCE(p_saklama_gun, v_panel_saklama_gun, 90);
+
+  IF v_hedef_saklama_gun > 0 THEN
+    v_saklama_bitis := now() + make_interval(days => v_hedef_saklama_gun);
+  ELSE
+    v_saklama_bitis := NULL;
+  END IF;
+
+  INSERT INTO public.kart_ekleri (
+    kart_id,
+    panel_id,
+    yukleyen_id,
+    ek_tipi,
+    dosya_yolu,
+    dosya_boyutu,
+    mime_tipi,
+    kvkk_onayli,
+    sansur_uygulandi,
+    exif_temizlendi,
+    saklama_bitis_tarihi
+  )
+  VALUES (
+    p_kart_id,
+    v_panel_id,
+    v_kullanici_id,
+    v_ek_tipi,
+    v_dosya_yolu,
+    p_dosya_boyutu,
+    v_mime_tipi,
+    true,
+    coalesce(p_sansur_uygulandi, false),
+    true,
+    v_saklama_bitis
+  )
+  RETURNING public.kart_ekleri.id INTO v_yeni_id;
+
+  RETURN QUERY
+  SELECT
+    ke.id,
+    ke.kart_id,
+    ke.panel_id,
+    ke.yukleyen_id,
+    CAST(ke.ek_tipi AS text),
+    CAST(ke.dosya_yolu AS text),
+    ke.dosya_boyutu,
+    CAST(ke.mime_tipi AS text),
+    ke.kvkk_onayli,
+    ke.sansur_uygulandi,
+    ke.exif_temizlendi,
+    ke.saklama_bitis_tarihi,
+    ke.olusturma_tarihi
+  FROM public.kart_ekleri ke
+  WHERE ke.id = v_yeni_id;
+END;
+$$;
+
+-- 6b) Kart eklerini güvenli listele (Yıldız Panel mahremiyeti korunur)
+CREATE OR REPLACE FUNCTION public.kart_eklerini_listele(
+  p_kart_id uuid
+)
+RETURNS TABLE(
+  id uuid,
+  kart_id uuid,
+  panel_id uuid,
+  yukleyen_id uuid,
+  yukleyen_ad_soyad text,
+  ek_tipi text,
+  dosya_yolu text,
+  dosya_boyutu integer,
+  mime_tipi text,
+  kvkk_onayli boolean,
+  sansur_uygulandi boolean,
+  exif_temizlendi boolean,
+  saklama_bitis_tarihi timestamptz,
+  olusturma_tarihi timestamptz
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_kullanici_id uuid;
+  v_panel_id uuid;
+  v_gonderen_id uuid;
+  v_hedef_id uuid;
+  v_rol text;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Oturum bulunamadı.';
+  END IF;
+
+  SELECT k.id
+  INTO v_kullanici_id
+  FROM public.kullanicilar k
+  WHERE k.auth_user_id = auth.uid()
+    AND k.aktif_mi = true
+  LIMIT 1;
+
+  IF v_kullanici_id IS NULL THEN
+    RAISE EXCEPTION 'Aktif kullanıcı profili bulunamadı.';
+  END IF;
+
+  SELECT ka.panel_id, ka.gonderen_kullanici_id, ka.hedef_kullanici_id
+  INTO v_panel_id, v_gonderen_id, v_hedef_id
+  FROM public.kartlar ka
+  WHERE ka.id = p_kart_id
+  LIMIT 1;
+
+  IF v_panel_id IS NULL THEN
+    RAISE EXCEPTION 'İlgili aksiyon kartı bulunamadı.';
+  END IF;
+
+  SELECT pu.rol::text
+  INTO v_rol
+  FROM public.panel_uyelikleri pu
+  WHERE pu.panel_id = v_panel_id
+    AND pu.kullanici_id = v_kullanici_id
+    AND pu.ayrilma_tarihi IS NULL
+    AND coalesce(pu.engellendi_mi, false) = false
+  LIMIT 1;
+
+  IF v_gonderen_id <> v_kullanici_id
+     AND v_hedef_id <> v_kullanici_id
+     AND coalesce(v_rol, '') NOT IN ('sahip', 'yonetici') THEN
+    RAISE EXCEPTION 'Bu kartın eklerini görüntüleme yetkiniz bulunmuyor.';
+  END IF;
+
+  RETURN QUERY
+  SELECT
+    ke.id,
+    ke.kart_id,
+    ke.panel_id,
+    ke.yukleyen_id,
+    CAST(ku.ad_soyad AS text),
+    CAST(ke.ek_tipi AS text),
+    CAST(ke.dosya_yolu AS text),
+    ke.dosya_boyutu,
+    CAST(ke.mime_tipi AS text),
+    ke.kvkk_onayli,
+    ke.sansur_uygulandi,
+    ke.exif_temizlendi,
+    ke.saklama_bitis_tarihi,
+    ke.olusturma_tarihi
+  FROM public.kart_ekleri ke
+  INNER JOIN public.kullanicilar ku ON ku.id = ke.yukleyen_id
+  WHERE ke.kart_id = p_kart_id
+  ORDER BY ke.olusturma_tarihi DESC;
+END;
+$$;
+
+-- 6c) Kart ekini kalıcı olarak sil (yükleyen veya sahip/yönetici)
+CREATE OR REPLACE FUNCTION public.kart_eki_sil(
+  p_ek_id uuid
+)
+RETURNS TABLE(
+  id uuid,
+  dosya_yolu text
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_kullanici_id uuid;
+  v_panel_id uuid;
+  v_yukleyen_id uuid;
+  v_dosya_yolu text;
+  v_rol text;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Oturum bulunamadı.';
+  END IF;
+
+  SELECT k.id
+  INTO v_kullanici_id
+  FROM public.kullanicilar k
+  WHERE k.auth_user_id = auth.uid()
+    AND k.aktif_mi = true
+  LIMIT 1;
+
+  IF v_kullanici_id IS NULL THEN
+    RAISE EXCEPTION 'Aktif kullanıcı profili bulunamadı.';
+  END IF;
+
+  SELECT ke.panel_id, ke.yukleyen_id, ke.dosya_yolu
+  INTO v_panel_id, v_yukleyen_id, v_dosya_yolu
+  FROM public.kart_ekleri ke
+  WHERE ke.id = p_ek_id
+  LIMIT 1;
+
+  IF v_panel_id IS NULL THEN
+    RAISE EXCEPTION 'Silinecek ek kaydı bulunamadı.';
+  END IF;
+
+  SELECT pu.rol::text
+  INTO v_rol
+  FROM public.panel_uyelikleri pu
+  WHERE pu.panel_id = v_panel_id
+    AND pu.kullanici_id = v_kullanici_id
+    AND pu.ayrilma_tarihi IS NULL
+    AND coalesce(pu.engellendi_mi, false) = false
+  LIMIT 1;
+
+  IF v_yukleyen_id <> v_kullanici_id
+     AND coalesce(v_rol, '') NOT IN ('sahip', 'yonetici') THEN
+    RAISE EXCEPTION 'Bu eki yalnızca yükleyen kişi veya panel yöneticisi kalıcı olarak silebilir.';
+  END IF;
+
+  DELETE FROM public.kart_ekleri
+  WHERE public.kart_ekleri.id = p_ek_id;
+
+  RETURN QUERY
+  SELECT p_ek_id, CAST(v_dosya_yolu AS text);
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.kart_eki_kaydet(uuid, text, text, integer, text, boolean, boolean, integer) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.kart_eklerini_listele(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.kart_eki_sil(uuid) TO authenticated;
+
+==================================================
+SQL DOSYA: .\supabase\11_kisisel_davetler_ve_isim_rpc.sql
+==================================================
+-- 11: Kişisel Davetler (QR / Link / Kod) ve İsim Çözümleme RPC'leri
+-- Bireysel Mahremiyet ve İzole Kart modülü için trigger, isim çözümleme ve süreli kişisel davet altyapısı.
+
+-- 1. Ortak updated_at trigger fonksiyonu ve bireysel mahremiyet tablolarına bağlanması
+CREATE OR REPLACE FUNCTION public.set_updated_at_timestamp()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  NEW.updated_at := now();
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_personal_connections_updated_at ON public.personal_connections;
+CREATE TRIGGER trg_personal_connections_updated_at
+  BEFORE UPDATE ON public.personal_connections
+  FOR EACH ROW
+  EXECUTE FUNCTION public.set_updated_at_timestamp();
+
+DROP TRIGGER IF EXISTS trg_connection_privacy_controls_updated_at ON public.connection_privacy_controls;
+CREATE TRIGGER trg_connection_privacy_controls_updated_at
+  BEFORE UPDATE ON public.connection_privacy_controls
+  FOR EACH ROW
+  EXECUTE FUNCTION public.set_updated_at_timestamp();
+
+-- 2. Bağlı kullanıcı adlarını SECURITY DEFINER ile güvenli döndüren RPC
+CREATE OR REPLACE FUNCTION public.get_connected_user_names(p_auth_user_ids uuid[])
+RETURNS TABLE (
+  auth_user_id uuid,
+  full_name text
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Oturum gerekli.';
+  END IF;
+
+  IF p_auth_user_ids IS NULL OR array_length(p_auth_user_ids, 1) IS NULL THEN
+    RETURN;
+  END IF;
+
+  RETURN QUERY
+  SELECT k.auth_user_id, k.ad_soyad AS full_name
+  FROM public.kullanicilar k
+  WHERE k.auth_user_id = ANY(p_auth_user_ids)
+    AND (
+      k.auth_user_id = v_uid
+      OR EXISTS (
+        SELECT 1
+        FROM public.personal_connections pc
+        WHERE (pc.requester_id = v_uid AND pc.addressee_id = k.auth_user_id)
+           OR (pc.addressee_id = v_uid AND pc.requester_id = k.auth_user_id)
+      )
+      OR EXISTS (
+        SELECT 1
+        FROM public.private_card_members pcm
+        JOIN public.private_cards prc ON prc.id = pcm.card_id
+        WHERE (prc.creator_id = v_uid AND pcm.member_id = k.auth_user_id)
+           OR (pcm.member_id = v_uid AND prc.creator_id = k.auth_user_id)
+      )
+    );
+END;
+$$;
+
+-- 3. Süreli ve tek kullanımlık kişisel davet tablosu + RLS
+CREATE TABLE IF NOT EXISTS public.personal_invites (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  creator_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  invite_code text NOT NULL UNIQUE,
+  relation_type text NOT NULL CHECK (
+    relation_type IN ('spouse', 'sibling', 'parent', 'child', 'in_law', 'relative', 'close_friend')
+  ),
+  note text,
+  expires_at timestamptz NOT NULL,
+  used_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  used_at timestamptz,
+  is_active boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_personal_invites_creator_created
+  ON public.personal_invites (creator_id, created_at DESC);
+
+ALTER TABLE public.personal_invites ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS personal_invites_owner_select ON public.personal_invites;
+CREATE POLICY personal_invites_owner_select
+  ON public.personal_invites
+  FOR SELECT
+  USING (creator_id = auth.uid());
+
+DROP POLICY IF EXISTS personal_invites_owner_insert ON public.personal_invites;
+CREATE POLICY personal_invites_owner_insert
+  ON public.personal_invites
+  FOR INSERT
+  WITH CHECK (creator_id = auth.uid());
+
+DROP POLICY IF EXISTS personal_invites_owner_update ON public.personal_invites;
+CREATE POLICY personal_invites_owner_update
+  ON public.personal_invites
+  FOR UPDATE
+  USING (creator_id = auth.uid())
+  WITH CHECK (creator_id = auth.uid());
+
+-- 4. Tek kullanımlık KIS- davet kodu oluşturma RPC'si
+CREATE OR REPLACE FUNCTION public.create_personal_invite(
+  p_relation_type text,
+  p_expires_minutes integer DEFAULT 1440,
+  p_note text DEFAULT NULL
+)
+RETURNS public.personal_invites
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_code text;
+  v_row public.personal_invites;
+  v_minutes integer := GREATEST(5, LEAST(COALESCE(p_expires_minutes, 1440), 10080));
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Oturum gerekli.';
+  END IF;
+
+  IF p_relation_type NOT IN ('spouse', 'sibling', 'parent', 'child', 'in_law', 'relative', 'close_friend') THEN
+    RAISE EXCEPTION 'Geçersiz yakınlık türü.';
+  END IF;
+
+  LOOP
+    v_code := 'KIS-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8));
+    EXIT WHEN NOT EXISTS (
+      SELECT 1 FROM public.personal_invites pi WHERE pi.invite_code = v_code
+    );
+  END LOOP;
+
+  INSERT INTO public.personal_invites (
+    creator_id,
+    invite_code,
+    relation_type,
+    note,
+    expires_at,
+    is_active
+  )
+  VALUES (
+    v_uid,
+    v_code,
+    p_relation_type,
+    NULLIF(btrim(COALESCE(p_note, '')), ''),
+    now() + make_interval(mins => v_minutes),
+    true
+  )
+  RETURNING * INTO v_row;
+
+  RETURN v_row;
+END;
+$$;
+
+-- 5. Oluşturulan kişisel davetleri listeleme RPC'si
+CREATE OR REPLACE FUNCTION public.list_my_personal_invites()
+RETURNS SETOF public.personal_invites
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Oturum gerekli.';
+  END IF;
+
+  RETURN QUERY
+  SELECT *
+  FROM public.personal_invites pi
+  WHERE pi.creator_id = v_uid
+  ORDER BY pi.created_at DESC
+  LIMIT 30;
+END;
+$$;
+
+-- 6. Aktif kişisel daveti iptal etme RPC'si
+CREATE OR REPLACE FUNCTION public.revoke_personal_invite(p_invite_id uuid)
+RETURNS public.personal_invites
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_row public.personal_invites;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Oturum gerekli.';
+  END IF;
+
+  UPDATE public.personal_invites
+  SET is_active = false
+  WHERE id = p_invite_id
+    AND creator_id = v_uid
+  RETURNING * INTO v_row;
+
+  IF v_row.id IS NULL THEN
+    RAISE EXCEPTION 'Davet bulunamadı veya iptal yetkiniz yok.';
+  END IF;
+
+  RETURN v_row;
+END;
+$$;
+
+-- 7. Kişisel davet kodunu önizleme RPC'si
+CREATE OR REPLACE FUNCTION public.preview_personal_invite(p_invite_code text)
+RETURNS TABLE (
+  invite_code text,
+  creator_full_name text,
+  relation_type text,
+  note text,
+  expires_at timestamptz,
+  is_own_invite boolean
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_clean_code text := upper(btrim(COALESCE(p_invite_code, '')));
+  v_invite public.personal_invites;
+  v_creator_name text;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Oturum gerekli.';
+  END IF;
+
+  IF v_clean_code = '' THEN
+    RAISE EXCEPTION 'Geçerli bir davet kodu giriniz.';
+  END IF;
+
+  SELECT *
+  INTO v_invite
+  FROM public.personal_invites pi
+  WHERE pi.invite_code = v_clean_code;
+
+  IF v_invite.id IS NULL THEN
+    RAISE EXCEPTION 'Davet kodu bulunamadı.';
+  END IF;
+
+  IF NOT v_invite.is_active OR v_invite.used_by IS NOT NULL THEN
+    RAISE EXCEPTION 'Bu davet kodu artık aktif değil.';
+  END IF;
+
+  IF v_invite.expires_at <= now() THEN
+    RAISE EXCEPTION 'Bu davet kodunun süresi dolmuş.';
+  END IF;
+
+  SELECT k.ad_soyad
+  INTO v_creator_name
+  FROM public.kullanicilar k
+  WHERE k.auth_user_id = v_invite.creator_id
+  LIMIT 1;
+
+  RETURN QUERY
+  SELECT
+    v_invite.invite_code,
+    COALESCE(v_creator_name, 'Kullanıcı'),
+    v_invite.relation_type,
+    v_invite.note,
+    v_invite.expires_at,
+    (v_invite.creator_id = v_uid);
+END;
+$$;
+
+-- 8. Kişisel davet kodunu kullanarak bağlantı talebi oluşturma RPC'si
+CREATE OR REPLACE FUNCTION public.redeem_personal_invite(p_invite_code text)
+RETURNS TABLE (
+  connection_id uuid,
+  target_full_name text,
+  relation_type text,
+  status text
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_clean_code text := upper(btrim(COALESCE(p_invite_code, '')));
+  v_invite public.personal_invites;
+  v_connection_id uuid;
+  v_target_name text;
+  v_existing_status text;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Oturum gerekli.';
+  END IF;
+
+  SELECT *
+  INTO v_invite
+  FROM public.personal_invites pi
+  WHERE pi.invite_code = v_clean_code
+  FOR UPDATE;
+
+  IF v_invite.id IS NULL THEN
+    RAISE EXCEPTION 'Davet kodu bulunamadı.';
+  END IF;
+
+  IF v_invite.creator_id = v_uid THEN
+    RAISE EXCEPTION 'Kendi oluşturduğunuz davet kodunu kullanamazsınız.';
+  END IF;
+
+  IF NOT v_invite.is_active OR v_invite.used_by IS NOT NULL THEN
+    RAISE EXCEPTION 'Bu davet kodu daha önce kullanılmış veya iptal edilmiş.';
+  END IF;
+
+  IF v_invite.expires_at <= now() THEN
+    RAISE EXCEPTION 'Bu davet kodunun süresi dolmuş.';
+  END IF;
+
+  SELECT pc.id, pc.status::text
+  INTO v_connection_id, v_existing_status
+  FROM public.personal_connections pc
+  WHERE (pc.requester_id = v_invite.creator_id AND pc.addressee_id = v_uid)
+     OR (pc.requester_id = v_uid AND pc.addressee_id = v_invite.creator_id)
+  LIMIT 1;
+
+  IF v_connection_id IS NOT NULL AND v_existing_status IN ('accepted', 'pending') THEN
+    RAISE EXCEPTION 'Bu kişiyle zaten aktif veya bekleyen bir bağlantınız var.';
+  END IF;
+
+  IF v_connection_id IS NOT NULL THEN
+    UPDATE public.personal_connections
+    SET
+      requester_id = v_uid,
+      addressee_id = v_invite.creator_id,
+      relation_type = v_invite.relation_type::public.relation_type_enum,
+      status = 'pending'
+    WHERE id = v_connection_id;
+  ELSE
+    INSERT INTO public.personal_connections (
+      requester_id,
+      addressee_id,
+      relation_type,
+      status
+    )
+    VALUES (
+      v_uid,
+      v_invite.creator_id,
+      v_invite.relation_type::public.relation_type_enum,
+      'pending'
+    )
+    RETURNING id INTO v_connection_id;
+  END IF;
+
+  UPDATE public.personal_invites
+  SET
+    used_by = v_uid,
+    used_at = now(),
+    is_active = false
+  WHERE id = v_invite.id;
+
+  SELECT k.ad_soyad
+  INTO v_target_name
+  FROM public.kullanicilar k
+  WHERE k.auth_user_id = v_invite.creator_id
+  LIMIT 1;
+
+  RETURN QUERY
+  SELECT
+    v_connection_id,
+    COALESCE(v_target_name, 'Kullanıcı'),
+    v_invite.relation_type,
+    'pending'::text;
+END;
+$$;
+
+==================================================
+SQL DOSYA: .\supabase\12_cekirdek_modul_ve_hiyerarsi.sql
+==================================================
+-- ============================================================================
+-- 12: Çekirdek Modül, Kilitli Kayıt/Revizyon, Tahsilat Ayrımı, Sesli Taslak,
+--     KVKK Onayı ve Hiyerarşi (Adalar + Tek Çatı Başlık / Veri Tüneli)
+-- ============================================================================
+
+-- 1. Bağlamlar (Contexts) — Küçük (micro) düz; Büyük/Site çok katmanlı izole adalar
+CREATE TABLE IF NOT EXISTS public.contexts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_user_id UUID NOT NULL REFERENCES public.kullanicilar(id) ON DELETE RESTRICT,
+  parent_context_id UUID REFERENCES public.contexts(id) ON DELETE RESTRICT,
+  name TEXT NOT NULL CHECK (char_length(trim(name)) >= 2),
+  context_type TEXT NOT NULL CHECK (context_type IN ('individual', 'business', 'site')),
+  scale_tier TEXT NOT NULL DEFAULT 'micro' CHECK (scale_tier IN ('micro', 'medium', 'enterprise')),
+  is_isolated_island BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT chk_micro_no_parent CHECK (
+    NOT (scale_tier = 'micro' AND parent_context_id IS NOT NULL)
+  ),
+  CONSTRAINT chk_no_self_parent CHECK (parent_context_id IS DISTINCT FROM id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_contexts_owner ON public.contexts(owner_user_id);
+CREATE INDEX IF NOT EXISTS idx_contexts_parent ON public.contexts(parent_context_id);
+
+-- 2. Tek Adımlı KVKK Onay Kaydı
+CREATE TABLE IF NOT EXISTS public.kvkk_consents (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES public.kullanicilar(id) ON DELETE RESTRICT,
+  context_id UUID REFERENCES public.contexts(id) ON DELETE SET NULL,
+  consent_version TEXT NOT NULL DEFAULT 'v1.0',
+  trigger_action TEXT NOT NULL CHECK (trigger_action IN ('first_contact', 'transaction', 'payment')),
+  accepted_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (user_id, consent_version)
+);
+
+CREATE INDEX IF NOT EXISTS idx_kvkk_consents_user ON public.kvkk_consents(user_id);
+
+-- 3. Çekirdek İş & Tahsilat Kayıtları
+CREATE TABLE IF NOT EXISTS public.core_records (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  context_id UUID NOT NULL REFERENCES public.contexts(id) ON DELETE RESTRICT,
+  created_by UUID NOT NULL REFERENCES public.kullanicilar(id) ON DELETE RESTRICT,
+  record_kind TEXT NOT NULL CHECK (record_kind IN ('action', 'collection', 'expense', 'revision')),
+  title TEXT NOT NULL CHECK (char_length(trim(title)) >= 2),
+  description TEXT,
+  amount NUMERIC(14, 2) NOT NULL DEFAULT 0 CHECK (amount >= 0),
+  estimated_cost NUMERIC(14, 2) NOT NULL DEFAULT 0 CHECK (estimated_cost >= 0),
+  currency TEXT NOT NULL DEFAULT 'TRY',
+  lock_status TEXT NOT NULL DEFAULT 'draft' CHECK (lock_status IN ('draft', 'pending_approval', 'locked')),
+  collection_status TEXT NOT NULL DEFAULT 'pending' CHECK (collection_status IN ('pending', 'partial', 'paid')),
+  collected_amount NUMERIC(14, 2) NOT NULL DEFAULT 0 CHECK (collected_amount >= 0),
+  parent_record_id UUID REFERENCES public.core_records(id) ON DELETE RESTRICT,
+  voice_transcript TEXT,
+  voice_items JSONB NOT NULL DEFAULT '[]'::jsonb,
+  voice_threshold_amount NUMERIC(14, 2),
+  voice_threshold_exceeded BOOLEAN NOT NULL DEFAULT FALSE,
+  locked_at TIMESTAMPTZ,
+  locked_by UUID REFERENCES public.kullanicilar(id) ON DELETE RESTRICT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT chk_revision_requires_parent CHECK (
+    (record_kind = 'revision' AND parent_record_id IS NOT NULL)
+    OR (record_kind <> 'revision' AND parent_record_id IS NULL)
+  )
+);
+
+CREATE INDEX IF NOT EXISTS idx_core_records_context ON public.core_records(context_id);
+CREATE INDEX IF NOT EXISTS idx_core_records_parent ON public.core_records(parent_record_id);
+CREATE INDEX IF NOT EXISTS idx_core_records_lock ON public.core_records(lock_status);
+
+-- 4. Değiştirilemez Denetim İzi (Audit Logs)
+CREATE TABLE IF NOT EXISTS public.audit_logs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  context_id UUID NOT NULL REFERENCES public.contexts(id) ON DELETE RESTRICT,
+  record_id UUID REFERENCES public.core_records(id) ON DELETE RESTRICT,
+  actor_user_id UUID NOT NULL REFERENCES public.kullanicilar(id) ON DELETE RESTRICT,
+  action TEXT NOT NULL CHECK (
+    action IN (
+      'kvkk_accepted',
+      'draft_created',
+      'record_locked',
+      'revision_created',
+      'collection_updated',
+      'tunnel_read'
+    )
+  ),
+  previous_state JSONB,
+  new_state JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_audit_logs_context ON public.audit_logs(context_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_record ON public.audit_logs(record_id);
+
+-- ============================================================================
+-- 5. Kilitli Kayıt Değişmezlik ve Revizyon Trigger'ları (%0 Hata Payı)
+-- ============================================================================
+
+CREATE OR REPLACE FUNCTION public.core_records_immutability_guard()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    IF OLD.lock_status = 'locked' THEN
+      RAISE EXCEPTION 'Kilitli kayıt silinemez; değişiklik için revizyon kaydı açın.';
+    END IF;
+    RETURN OLD;
+  END IF;
+
+  IF TG_OP = 'UPDATE' THEN
+    NEW.updated_at := now();
+
+    IF OLD.lock_status = 'locked' THEN
+      -- Kilitli kaydın tutarı, türü, üst kaydı, bağlamı ve başlığı değiştirilemez
+      IF NEW.amount IS DISTINCT FROM OLD.amount
+        OR NEW.record_kind IS DISTINCT FROM OLD.record_kind
+        OR NEW.parent_record_id IS DISTINCT FROM OLD.parent_record_id
+        OR NEW.context_id IS DISTINCT FROM OLD.context_id
+        OR NEW.title IS DISTINCT FROM OLD.title
+        OR NEW.lock_status IS DISTINCT FROM OLD.lock_status
+      THEN
+        RAISE EXCEPTION 'Kilitli kayıt doğrudan değiştirilemez. parent_record_id ile yeni bir revision kaydı açın.';
+      END IF;
+    END IF;
+
+    -- Sesli taslak kilitleniyorsa kilitleme zamanını damgala
+    IF OLD.lock_status <> 'locked' AND NEW.lock_status = 'locked' THEN
+      IF NEW.locked_at IS NULL THEN
+        NEW.locked_at := now();
+      END IF;
+    END IF;
+
+    RETURN NEW;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_core_records_immutability ON public.core_records;
+CREATE TRIGGER trg_core_records_immutability
+  BEFORE UPDATE OR DELETE ON public.core_records
+  FOR EACH ROW
+  EXECUTE FUNCTION public.core_records_immutability_guard();
+
+-- Audit logs tablosu append-only kalır
+CREATE OR REPLACE FUNCTION public.audit_logs_append_only_guard()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  RAISE EXCEPTION 'Denetim kayıtları (audit_logs) değiştirilemez veya silinemez.';
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_audit_logs_append_only ON public.audit_logs;
+CREATE TRIGGER trg_audit_logs_append_only
+  BEFORE UPDATE OR DELETE ON public.audit_logs
+  FOR EACH ROW
+  EXECUTE FUNCTION public.audit_logs_append_only_guard();
+
+-- ============================================================================
+-- 6. RLS Politikaları (İzole Adalar + Üst Bağlam Veri Tüneli Salt Okuma)
+-- ============================================================================
+
+ALTER TABLE public.contexts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.kvkk_consents ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.core_records ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
+
+-- Yardımcı: Giriş yapan auth.uid() -> kullanicilar.id
+CREATE OR REPLACE FUNCTION public.aktif_kullanici_id()
+RETURNS UUID
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+AS $$
+  SELECT id FROM public.kullanicilar WHERE auth_user_id = auth.uid() LIMIT 1;
+$$;
+
+-- Contexts: Kendi bağlamlarını görür/yönetir; üst bağlam sahibi alt bağlamı yalnızca okur
+DROP POLICY IF EXISTS contexts_select_policy ON public.contexts;
+CREATE POLICY contexts_select_policy ON public.contexts
+  FOR SELECT USING (
+    owner_user_id = public.aktif_kullanici_id()
+    OR EXISTS (
+      SELECT 1 FROM public.contexts parent_c
+      WHERE parent_c.id = contexts.parent_context_id
+        AND parent_c.owner_user_id = public.aktif_kullanici_id()
+    )
+  );
+
+DROP POLICY IF EXISTS contexts_insert_policy ON public.contexts;
+CREATE POLICY contexts_insert_policy ON public.contexts
+  FOR INSERT WITH CHECK (owner_user_id = public.aktif_kullanici_id());
+
+DROP POLICY IF EXISTS contexts_update_policy ON public.contexts;
+CREATE POLICY contexts_update_policy ON public.contexts
+  FOR UPDATE USING (owner_user_id = public.aktif_kullanici_id());
+
+-- KVKK Consents: Kullanıcı kendi onayını görür ve ekler
+DROP POLICY IF EXISTS kvkk_select_policy ON public.kvkk_consents;
+CREATE POLICY kvkk_select_policy ON public.kvkk_consents
+  FOR SELECT USING (user_id = public.aktif_kullanici_id());
+
+DROP POLICY IF EXISTS kvkk_insert_policy ON public.kvkk_consents;
+CREATE POLICY kvkk_insert_policy ON public.kvkk_consents
+  FOR INSERT WITH CHECK (user_id = public.aktif_kullanici_id());
+
+-- Core Records: Yalnızca bağlam sahibi yazar/günceller; üst bağlam yalnızca SELECT (veri tüneli) yapar
+DROP POLICY IF EXISTS core_records_select_policy ON public.core_records;
+CREATE POLICY core_records_select_policy ON public.core_records
+  FOR SELECT USING (
+    EXISTS (
+      SELECT 1 FROM public.contexts c
+      WHERE c.id = core_records.context_id
+        AND (
+          c.owner_user_id = public.aktif_kullanici_id()
+          OR EXISTS (
+            SELECT 1 FROM public.contexts parent_c
+            WHERE parent_c.id = c.parent_context_id
+              AND parent_c.owner_user_id = public.aktif_kullanici_id()
+          )
+        )
+    )
+  );
+
+DROP POLICY IF EXISTS core_records_insert_policy ON public.core_records;
+CREATE POLICY core_records_insert_policy ON public.core_records
+  FOR INSERT WITH CHECK (
+    created_by = public.aktif_kullanici_id()
+    AND EXISTS (
+      SELECT 1 FROM public.contexts c
+      WHERE c.id = core_records.context_id
+        AND c.owner_user_id = public.aktif_kullanici_id()
+    )
+  );
+
+DROP POLICY IF EXISTS core_records_update_policy ON public.core_records;
+CREATE POLICY core_records_update_policy ON public.core_records
+  FOR UPDATE USING (
+    EXISTS (
+      SELECT 1 FROM public.contexts c
+      WHERE c.id = core_records.context_id
+        AND c.owner_user_id = public.aktif_kullanici_id()
+    )
+  );
+
+DROP POLICY IF EXISTS core_records_delete_policy ON public.core_records;
+CREATE POLICY core_records_delete_policy ON public.core_records
+  FOR DELETE USING (
+    lock_status <> 'locked'
+    AND EXISTS (
+      SELECT 1 FROM public.contexts c
+      WHERE c.id = core_records.context_id
+        AND c.owner_user_id = public.aktif_kullanici_id()
+    )
+  );
+
+-- Audit Logs: Bağlam sahibi veya üst bağlam sahibi okur; ekleme RPC/owner ile yapılır
+DROP POLICY IF EXISTS audit_logs_select_policy ON public.audit_logs;
+CREATE POLICY audit_logs_select_policy ON public.audit_logs
+  FOR SELECT USING (
+    EXISTS (
+      SELECT 1 FROM public.contexts c
+      WHERE c.id = audit_logs.context_id
+        AND (
+          c.owner_user_id = public.aktif_kullanici_id()
+          OR EXISTS (
+            SELECT 1 FROM public.contexts parent_c
+            WHERE parent_c.id = c.parent_context_id
+              AND parent_c.owner_user_id = public.aktif_kullanici_id()
+          )
+        )
+    )
+  );
+
+DROP POLICY IF EXISTS audit_logs_insert_policy ON public.audit_logs;
+CREATE POLICY audit_logs_insert_policy ON public.audit_logs
+  FOR INSERT WITH CHECK (actor_user_id = public.aktif_kullanici_id());
+
+-- ============================================================================
+-- 7. SECURITY DEFINER RPC Fonksiyonları
+-- ============================================================================
+
+-- 7.1 Tek Adımlı KVKK Onayı
+CREATE OR REPLACE FUNCTION public.kvkk_onay_isle(
+  p_trigger_action TEXT DEFAULT 'first_contact',
+  p_context_id UUID DEFAULT NULL,
+  p_consent_version TEXT DEFAULT 'v1.0'
+)
+RETURNS public.kvkk_consents
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  v_user_id UUID := public.aktif_kullanici_id();
+  v_consent public.kvkk_consents;
+BEGIN
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'Oturum açmış kullanıcı bulunamadı.';
+  END IF;
+
+  INSERT INTO public.kvkk_consents (user_id, context_id, consent_version, trigger_action)
+  VALUES (v_user_id, p_context_id, p_consent_version, p_trigger_action)
+  ON CONFLICT (user_id, consent_version)
+  DO UPDATE SET accepted_at = COALESCE(kvkk_consents.accepted_at, now())
+  RETURNING * INTO v_consent;
+
+  IF p_context_id IS NOT NULL THEN
+    INSERT INTO public.audit_logs (context_id, record_id, actor_user_id, action, new_state)
+    VALUES (
+      p_context_id,
+      NULL,
+      v_user_id,
+      'kvkk_accepted',
+      jsonb_build_object('consent_version', p_consent_version, 'trigger_action', p_trigger_action)
+    );
+  END IF;
+
+  RETURN v_consent;
+END;
+$$;
+
+-- 7.2 Taslak/Onay Bekleyen Kaydı Kilitleme ve Audit Log Yazma
+CREATE OR REPLACE FUNCTION public.cekirdek_kayit_kilitle(
+  p_record_id UUID
+)
+RETURNS public.core_records
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  v_user_id UUID := public.aktif_kullanici_id();
+  v_record public.core_records;
+  v_updated public.core_records;
+BEGIN
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'Oturum bulunamadı.';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM public.kvkk_consents WHERE user_id = v_user_id) THEN
+    RAISE EXCEPTION 'İşlem kilitlemek için tek adımlı KVKK onayı gereklidir.';
+  END IF;
+
+  SELECT r.* INTO v_record
+  FROM public.core_records r
+  JOIN public.contexts c ON c.id = r.context_id
+  WHERE r.id = p_record_id
+    AND c.owner_user_id = v_user_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Kayıt bulunamadı veya kilitleme yetkiniz yok.';
+  END IF;
+
+  IF v_record.lock_status = 'locked' THEN
+    RETURN v_record;
+  END IF;
+
+  IF v_record.amount <= 0 OR char_length(trim(v_record.title)) = 0 THEN
+    RAISE EXCEPTION 'Tutar 0 veya altında olan ya da başlığı boş kayıt kilitlenemez.';
+  END IF;
+
+  UPDATE public.core_records
+  SET lock_status = 'locked',
+      locked_at = now(),
+      locked_by = v_user_id
+  WHERE id = p_record_id
+  RETURNING * INTO v_updated;
+
+  INSERT INTO public.audit_logs (context_id, record_id, actor_user_id, action, previous_state, new_state)
+  VALUES (
+    v_updated.context_id,
+    v_updated.id,
+    v_user_id,
+    'record_locked',
+    jsonb_build_object('lock_status', v_record.lock_status, 'amount', v_record.amount),
+    jsonb_build_object('lock_status', v_updated.lock_status, 'amount', v_updated.amount)
+  );
+
+  RETURN v_updated;
+END;
+$$;
+
+-- 7.3 Kilitli Kayıt İçin Revizyon Kaydı Açma
+CREATE OR REPLACE FUNCTION public.cekirdek_revizyon_olustur(
+  p_parent_record_id UUID,
+  p_title TEXT,
+  p_amount NUMERIC,
+  p_description TEXT DEFAULT NULL
+)
+RETURNS public.core_records
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  v_user_id UUID := public.aktif_kullanici_id();
+  v_parent public.core_records;
+  v_revision public.core_records;
+BEGIN
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'Oturum bulunamadı.';
+  END IF;
+
+  SELECT r.* INTO v_parent
+  FROM public.core_records r
+  JOIN public.contexts c ON c.id = r.context_id
+  WHERE r.id = p_parent_record_id
+    AND c.owner_user_id = v_user_id;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Üst kayıt bulunamadı veya yetkiniz yok.';
+  END IF;
+
+  IF v_parent.lock_status <> 'locked' THEN
+    RAISE EXCEPTION 'Yalnızca kilitli (locked) kayıtlar için revizyon açılabilir.';
+  END IF;
+
+  IF p_amount <= 0 OR char_length(trim(COALESCE(p_title, ''))) = 0 THEN
+    RAISE EXCEPTION 'Revizyon başlığı boş olamaz ve tutar 0''dan büyük olmalıdır.';
+  END IF;
+
+  INSERT INTO public.core_records (
+    context_id,
+    created_by,
+    record_kind,
+    title,
+    description,
+    amount,
+    estimated_cost,
+    currency,
+    lock_status,
+    parent_record_id
+  )
+  VALUES (
+    v_parent.context_id,
+    v_user_id,
+    'revision',
+    p_title,
+    p_description,
+    p_amount,
+    0,
+    v_parent.currency,
+    'pending_approval',
+    v_parent.id
+  )
+  RETURNING * INTO v_revision;
+
+  INSERT INTO public.audit_logs (context_id, record_id, actor_user_id, action, new_state)
+  VALUES (
+    v_revision.context_id,
+    v_revision.id,
+    v_user_id,
+    'revision_created',
+    jsonb_build_object('parent_record_id', v_parent.id, 'amount', p_amount, 'title', p_title)
+  );
+
+  RETURN v_revision;
+END;
+$$;
+
+-- 7.4 Tahsilat Durumunu İş Kilidinden Bağımsız Güncelleme
+CREATE OR REPLACE FUNCTION public.cekirdek_tahsilat_guncelle(
+  p_record_id UUID,
+  p_collection_status TEXT,
+  p_collected_amount NUMERIC
+)
+RETURNS public.core_records
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  v_user_id UUID := public.aktif_kullanici_id();
+  v_record public.core_records;
+  v_updated public.core_records;
+  v_effective_total NUMERIC(14, 2);
+BEGIN
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'Oturum bulunamadı.';
+  END IF;
+
+  IF p_collection_status NOT IN ('pending', 'partial', 'paid') THEN
+    RAISE EXCEPTION 'Geçersiz tahsilat durumu.';
+  END IF;
+
+  SELECT r.* INTO v_record
+  FROM public.core_records r
+  JOIN public.contexts c ON c.id = r.context_id
+  WHERE r.id = p_record_id
+    AND c.owner_user_id = v_user_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Kayıt bulunamadı veya yetkiniz yok.';
+  END IF;
+
+  SELECT v_record.amount + COALESCE(SUM(rev.amount), 0)
+  INTO v_effective_total
+  FROM public.core_records rev
+  WHERE rev.parent_record_id = v_record.id
+    AND rev.record_kind = 'revision'
+    AND rev.lock_status = 'locked';
+
+  IF p_collected_amount < 0 OR p_collected_amount > v_effective_total THEN
+    RAISE EXCEPTION 'Tahsil edilen tutar 0 ile kayıt + onaylı revizyon toplamı (%) arasında olmalıdır.', v_effective_total;
+  END IF;
+
+  UPDATE public.core_records
+  SET collection_status = p_collection_status,
+      collected_amount = p_collected_amount
+  WHERE id = p_record_id
+  RETURNING * INTO v_updated;
+
+  INSERT INTO public.audit_logs (context_id, record_id, actor_user_id, action, previous_state, new_state)
+  VALUES (
+    v_updated.context_id,
+    v_updated.id,
+    v_user_id,
+    'collection_updated',
+    jsonb_build_object('collection_status', v_record.collection_status, 'collected_amount', v_record.collected_amount),
+    jsonb_build_object('collection_status', v_updated.collection_status, 'collected_amount', v_updated.collected_amount)
+  );
+
+  RETURN v_updated;
+END;
+$$;
+
+-- 7.5 Veri Tüneli Konsolidasyon Özeti (Üst bağlam yalnızca okur, alt adayı ezmez)
+CREATE OR REPLACE FUNCTION public.veri_tuneli_konsolidasyon_getir(
+  p_parent_context_id UUID
+)
+RETURNS TABLE (
+  child_context_id UUID,
+  child_name TEXT,
+  child_type TEXT,
+  locked_total NUMERIC,
+  pending_collection_total NUMERIC,
+  collected_total NUMERIC,
+  estimated_cost_total NUMERIC,
+  estimated_profit_total NUMERIC,
+  locked_record_count BIGINT
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  v_user_id UUID := public.aktif_kullanici_id();
+BEGIN
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'Oturum bulunamadı.';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.contexts p
+    WHERE p.id = p_parent_context_id
+      AND p.owner_user_id = v_user_id
+      AND p.scale_tier <> 'micro'
+  ) THEN
+    RAISE EXCEPTION 'Veri tüneli yalnızca micro dışındaki üst bağlam sahibi için okunabilir.';
+  END IF;
+
+  RETURN QUERY
+  SELECT
+    c.id AS child_context_id,
+    c.name AS child_name,
+    c.context_type AS child_type,
+    COALESCE(SUM(CASE WHEN r.lock_status = 'locked' THEN r.amount ELSE 0 END), 0) AS locked_total,
+    COALESCE(SUM(CASE WHEN r.lock_status = 'locked' AND r.collection_status <> 'paid' THEN (r.amount - r.collected_amount) ELSE 0 END), 0) AS pending_collection_total,
+    COALESCE(SUM(CASE WHEN r.lock_status = 'locked' THEN r.collected_amount ELSE 0 END), 0) AS collected_total,
+    COALESCE(SUM(CASE WHEN r.lock_status = 'locked' THEN r.estimated_cost ELSE 0 END), 0) AS estimated_cost_total,
+    COALESCE(SUM(CASE WHEN r.lock_status = 'locked' THEN (r.amount - r.estimated_cost) ELSE 0 END), 0) AS estimated_profit_total,
+    COUNT(CASE WHEN r.lock_status = 'locked' THEN 1 END) AS locked_record_count
+  FROM public.contexts c
+  LEFT JOIN public.core_records r ON r.context_id = c.id
+  WHERE c.parent_context_id = p_parent_context_id
+  GROUP BY c.id, c.name, c.context_type
+  ORDER BY c.name;
+END;
+$$;
+
+==================================================
+SQL DOSYA: .\supabase\13_sektorel_esik_ve_mali_takvim.sql
+==================================================
+-- ============================================================================
+-- 13: Sektörel Dinamik Eşikler ve Doğrulanmış Mali / Resmî Takvim
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.core_schedule_rules (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  context_id UUID NOT NULL REFERENCES public.contexts(id) ON DELETE RESTRICT,
+  record_id UUID REFERENCES public.core_records(id) ON DELETE SET NULL,
+  created_by UUID NOT NULL REFERENCES public.kullanicilar(id) ON DELETE RESTRICT,
+  rule_category TEXT NOT NULL CHECK (rule_category IN ('sector_threshold', 'official_fiscal_calendar')),
+  rule_type TEXT NOT NULL CHECK (rule_type IN ('odometer_km', 'interval_days', 'date', 'tax_official_date')),
+  title TEXT NOT NULL CHECK (char_length(trim(title)) >= 2),
+  sector_label TEXT,
+  -- Sayısal eşikler (ör. odometer_km için gözlenen km + periyot km)
+  base_value_numeric NUMERIC(14, 2),
+  interval_numeric NUMERIC(14, 2),
+  next_threshold_numeric NUMERIC(14, 2),
+  target_value NUMERIC(14, 2),
+  step_delta NUMERIC(14, 2),
+  last_observed_value NUMERIC(14, 2),
+  -- Tarih eşikleri (interval_days, date, tax_official_date)
+  base_date DATE,
+  interval_days INTEGER CHECK (interval_days IS NULL OR interval_days >= 0),
+  next_due_date DATE,
+  verified_by TEXT,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'due', 'completed')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT chk_official_calendar_type CHECK (
+    (rule_category = 'official_fiscal_calendar' AND rule_type = 'tax_official_date' AND next_due_date IS NOT NULL)
+    OR (rule_category = 'sector_threshold' AND rule_type IN ('odometer_km', 'interval_days', 'date'))
+  )
+);
+
+CREATE INDEX IF NOT EXISTS idx_core_schedule_rules_context ON public.core_schedule_rules(context_id, created_at DESC);
+
+ALTER TABLE public.core_schedule_rules ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS core_schedule_rules_select_policy ON public.core_schedule_rules;
+CREATE POLICY core_schedule_rules_select_policy ON public.core_schedule_rules
+  FOR SELECT USING (
+    EXISTS (
+      SELECT 1 FROM public.contexts c
+      WHERE c.id = core_schedule_rules.context_id
+        AND (
+          c.owner_user_id = public.aktif_kullanici_id()
+          OR EXISTS (
+            SELECT 1 FROM public.contexts parent_c
+            WHERE parent_c.id = c.parent_context_id
+              AND parent_c.owner_user_id = public.aktif_kullanici_id()
+          )
+        )
+    )
+  );
+
+DROP POLICY IF EXISTS core_schedule_rules_insert_policy ON public.core_schedule_rules;
+CREATE POLICY core_schedule_rules_insert_policy ON public.core_schedule_rules
+  FOR INSERT WITH CHECK (
+    created_by = public.aktif_kullanici_id()
+    AND EXISTS (
+      SELECT 1 FROM public.contexts c
+      WHERE c.id = core_schedule_rules.context_id
+        AND c.owner_user_id = public.aktif_kullanici_id()
+    )
+  );
+
+DROP POLICY IF EXISTS core_schedule_rules_update_policy ON public.core_schedule_rules;
+CREATE POLICY core_schedule_rules_update_policy ON public.core_schedule_rules
+  FOR UPDATE USING (
+    EXISTS (
+      SELECT 1 FROM public.contexts c
+      WHERE c.id = core_schedule_rules.context_id
+        AND c.owner_user_id = public.aktif_kullanici_id()
+    )
+  );
+
+-- Audit action CHECK kısıtına threshold_updated ekle (idempotent)
+ALTER TABLE public.audit_logs DROP CONSTRAINT IF EXISTS audit_logs_action_check;
+ALTER TABLE public.audit_logs ADD CONSTRAINT audit_logs_action_check CHECK (
+  action IN (
+    'kvkk_accepted',
+    'draft_created',
+    'record_locked',
+    'revision_created',
+    'collection_updated',
+    'tunnel_read',
+    'threshold_updated'
+  )
+);
+
+-- ============================================================================
+-- cekirdek_esik_guncelle RPC:
+-- Gözlenen km / tarih / değer ile bir sonraki eşiği hesaplar ve audit_logs'a yazar.
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public.cekirdek_esik_guncelle(
+  p_rule_id UUID,
+  p_observed_numeric NUMERIC DEFAULT NULL,
+  p_observed_date DATE DEFAULT NULL,
+  p_verified_by TEXT DEFAULT NULL
+)
+RETURNS public.core_schedule_rules
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  v_user_id UUID := public.aktif_kullanici_id();
+  v_rule public.core_schedule_rules;
+  v_updated public.core_schedule_rules;
+  v_next_num NUMERIC(14, 2);
+  v_next_date DATE;
+BEGIN
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'Oturum bulunamadı.';
+  END IF;
+
+  SELECT r.* INTO v_rule
+  FROM public.core_schedule_rules r
+  JOIN public.contexts c ON c.id = r.context_id
+  WHERE r.id = p_rule_id
+    AND c.owner_user_id = v_user_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Eşik kuralı bulunamadı veya güncelleme yetkiniz yok.';
+  END IF;
+
+  IF v_rule.rule_type = 'odometer_km' THEN
+    IF p_observed_numeric IS NULL OR p_observed_numeric < 0 THEN
+      RAISE EXCEPTION 'Geçerli bir gözlenen km değeri girin.';
+    END IF;
+    v_next_num := p_observed_numeric + COALESCE(v_rule.step_delta, v_rule.interval_numeric, 0);
+
+    UPDATE public.core_schedule_rules
+    SET base_value_numeric = p_observed_numeric,
+        last_observed_value = p_observed_numeric,
+        next_threshold_numeric = v_next_num,
+        target_value = v_next_num,
+        status = 'active',
+        updated_at = now()
+    WHERE id = p_rule_id
+    RETURNING * INTO v_updated;
+
+  ELSIF v_rule.rule_type = 'interval_days' THEN
+    v_next_date := COALESCE(p_observed_date, CURRENT_DATE) + COALESCE(v_rule.interval_days, 0);
+
+    UPDATE public.core_schedule_rules
+    SET base_date = COALESCE(p_observed_date, CURRENT_DATE),
+        next_due_date = v_next_date,
+        status = 'active',
+        updated_at = now()
+    WHERE id = p_rule_id
+    RETURNING * INTO v_updated;
+
+  ELSIF v_rule.rule_type IN ('date', 'tax_official_date') THEN
+    IF p_observed_date IS NULL THEN
+      RAISE EXCEPTION 'Doğrulanmış yeni tarih girilmelidir.';
+    END IF;
+
+    UPDATE public.core_schedule_rules
+    SET next_due_date = p_observed_date,
+        verified_by = COALESCE(NULLIF(trim(p_verified_by), ''), v_rule.verified_by),
+        status = 'active',
+        updated_at = now()
+    WHERE id = p_rule_id
+    RETURNING * INTO v_updated;
+  END IF;
+
+  INSERT INTO public.audit_logs (context_id, record_id, actor_user_id, action, previous_state, new_state)
+  VALUES (
+    v_updated.context_id,
+    v_updated.record_id,
+    v_user_id,
+    'threshold_updated',
+    jsonb_build_object(
+      'rule_id', v_rule.id,
+      'next_threshold_numeric', v_rule.next_threshold_numeric,
+      'next_due_date', v_rule.next_due_date
+    ),
+    jsonb_build_object(
+      'rule_id', v_updated.id,
+      'next_threshold_numeric', v_updated.next_threshold_numeric,
+      'next_due_date', v_updated.next_due_date,
+      'verified_by', v_updated.verified_by
+    )
+  );
+
+  RETURN v_updated;
+END;
+$$;
+
+==================================================
+SQL DOSYA: .\supabase\14_paket_4c_6c_omurga_ve_sertlestirme.sql
+==================================================
+-- Paket 4C, 5B, 6, 6B ve 6C: Ağ Omurgası, Üye Özel Unvanı, Katılım Yanıt Notları,
+-- Paneller Arası Köprüler, Realtime, Anon Kilidi ve FK İndeksleri (Referans Migrasyon)
+
+-- 1) Üye Özel Unvan & Renk Paleti (panel_uyelikleri)
+ALTER TABLE public.panel_uyelikleri
+  ADD COLUMN IF NOT EXISTS ozel_unvan text,
+  ADD COLUMN IF NOT EXISTS unvan_rengi text NOT NULL DEFAULT 'slate';
+
+CREATE OR REPLACE FUNCTION public.uye_unvan_guncelle(
+  p_panel_id uuid,
+  p_hedef_kullanici_id uuid,
+  p_ozel_unvan text DEFAULT NULL,
+  p_unvan_rengi text DEFAULT 'slate'
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_kullanici_id uuid := public.aktif_kullanici_id();
+  v_rol text;
+  v_temiz_unvan text := NULLIF(btrim(COALESCE(p_ozel_unvan, '')), '');
+  v_temiz_renk text := CASE
+    WHEN p_unvan_rengi IN ('slate', 'blue', 'emerald', 'amber', 'rose', 'violet')
+      THEN p_unvan_rengi
+    ELSE 'slate'
+  END;
+BEGIN
+  IF v_kullanici_id IS NULL THEN
+    RAISE EXCEPTION 'Oturum gerekli.';
+  END IF;
+
+  SELECT pu.rol INTO v_rol
+  FROM public.panel_uyelikleri pu
+  WHERE pu.panel_id = p_panel_id
+    AND pu.kullanici_id = v_kullanici_id
+    AND pu.ayrilma_tarihi IS NULL
+  LIMIT 1;
+
+  IF v_rol NOT IN ('sahip', 'yonetici') THEN
+    RAISE EXCEPTION 'Yalnızca panel sahibi veya yöneticisi unvan güncelleyebilir.';
+  END IF;
+
+  UPDATE public.panel_uyelikleri
+  SET ozel_unvan = v_temiz_unvan,
+      unvan_rengi = v_temiz_renk
+  WHERE panel_id = p_panel_id
+    AND kullanici_id = p_hedef_kullanici_id
+    AND ayrilma_tarihi IS NULL;
+END;
+$$;
+
+-- 2) Paneller Arası Köprü Protokolü (panel_kopruleri)
+CREATE TABLE IF NOT EXISTS public.panel_kopruleri (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  kaynak_panel_id uuid NOT NULL REFERENCES public.paneller(id) ON DELETE CASCADE,
+  hedef_panel_id uuid NOT NULL REFERENCES public.paneller(id) ON DELETE CASCADE,
+  olusturan_kullanici_id uuid REFERENCES public.kullanicilar(id) ON DELETE SET NULL,
+  kopru_tipi text NOT NULL DEFAULT 'operasyonel'
+    CHECK (kopru_tipi IN ('hiyerarsik', 'operasyonel', 'paylasimli')),
+  durum text NOT NULL DEFAULT 'beklemede'
+    CHECK (durum IN ('beklemede', 'aktif', 'reddedildi', 'sonlandirildi')),
+  aciklama text,
+  olusturulma_tarihi timestamptz NOT NULL DEFAULT now(),
+  guncellenme_tarihi timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT panel_kopruleri_farkli_panel CHECK (kaynak_panel_id <> hedef_panel_id),
+  CONSTRAINT panel_kopruleri_benzersiz UNIQUE (kaynak_panel_id, hedef_panel_id)
+);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_constraint
+    WHERE conname = 'panel_kopruleri_benzersiz'
+  ) THEN
+    ALTER TABLE public.panel_kopruleri
+      ADD CONSTRAINT panel_kopruleri_benzersiz UNIQUE (kaynak_panel_id, hedef_panel_id);
+  END IF;
+END;
+$$;
+
+ALTER TABLE public.panel_kopruleri ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS panel_kopruleri_select_policy ON public.panel_kopruleri;
+CREATE POLICY panel_kopruleri_select_policy ON public.panel_kopruleri
+  FOR SELECT
+  USING (
+    EXISTS (
+      SELECT 1
+      FROM public.panel_uyelikleri pu
+      WHERE pu.kullanici_id = public.aktif_kullanici_id()
+        AND pu.ayrilma_tarihi IS NULL
+        AND pu.panel_id IN (panel_kopruleri.kaynak_panel_id, panel_kopruleri.hedef_panel_id)
+    )
+  );
+
+CREATE OR REPLACE FUNCTION public.panel_koprusu_talep_et(
+  p_kaynak_panel_id uuid,
+  p_hedef_panel_id uuid,
+  p_kopru_tipi text DEFAULT 'operasyonel',
+  p_aciklama text DEFAULT NULL
+)
+RETURNS public.panel_kopruleri
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_kullanici_id uuid := public.aktif_kullanici_id();
+  v_kaynak_rol text;
+  v_hedef_rol text;
+  v_durum text;
+  v_kayit public.panel_kopruleri;
+BEGIN
+  IF v_kullanici_id IS NULL THEN
+    RAISE EXCEPTION 'Oturum gerekli.';
+  END IF;
+
+  IF p_kaynak_panel_id = p_hedef_panel_id THEN
+    RAISE EXCEPTION 'Aynı panel arasında köprü kurulamaz.';
+  END IF;
+
+  SELECT pu.rol INTO v_kaynak_rol
+  FROM public.panel_uyelikleri pu
+  WHERE pu.panel_id = p_kaynak_panel_id
+    AND pu.kullanici_id = v_kullanici_id
+    AND pu.ayrilma_tarihi IS NULL
+  LIMIT 1;
+
+  IF v_kaynak_rol NOT IN ('sahip', 'yonetici') THEN
+    RAISE EXCEPTION 'Köprü talebi için kaynak panelde yönetici yetkisi gerekir.';
+  END IF;
+
+  SELECT pu.rol INTO v_hedef_rol
+  FROM public.panel_uyelikleri pu
+  WHERE pu.panel_id = p_hedef_panel_id
+    AND pu.kullanici_id = v_kullanici_id
+    AND pu.ayrilma_tarihi IS NULL
+  LIMIT 1;
+
+  v_durum := CASE WHEN v_hedef_rol IN ('sahip', 'yonetici') THEN 'aktif' ELSE 'beklemede' END;
+
+  INSERT INTO public.panel_kopruleri (
+    kaynak_panel_id,
+    hedef_panel_id,
+    olusturan_kullanici_id,
+    kopru_tipi,
+    durum,
+    aciklama
+  )
+  VALUES (
+    p_kaynak_panel_id,
+    p_hedef_panel_id,
+    v_kullanici_id,
+    COALESCE(NULLIF(btrim(p_kopru_tipi), ''), 'operasyonel'),
+    v_durum,
+    NULLIF(btrim(COALESCE(p_aciklama, '')), '')
+  )
+  RETURNING * INTO v_kayit;
+
+  RETURN v_kayit;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.panel_koprusu_yanitla(
+  p_kopru_id uuid,
+  p_karar text
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_kullanici_id uuid := public.aktif_kullanici_id();
+  v_kopru public.panel_kopruleri;
+  v_yetkili boolean := false;
+BEGIN
+  IF v_kullanici_id IS NULL THEN
+    RAISE EXCEPTION 'Oturum gerekli.';
+  END IF;
+
+  IF p_karar NOT IN ('aktif', 'reddedildi', 'sonlandirildi') THEN
+    RAISE EXCEPTION 'Geçersiz köprü kararı.';
+  END IF;
+
+  SELECT * INTO v_kopru
+  FROM public.panel_kopruleri
+  WHERE id = p_kopru_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Köprü kaydı bulunamadı.';
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.panel_uyelikleri pu
+    WHERE pu.kullanici_id = v_kullanici_id
+      AND pu.ayrilma_tarihi IS NULL
+      AND pu.rol IN ('sahip', 'yonetici')
+      AND (
+        (p_karar = 'sonlandirildi' AND pu.panel_id IN (v_kopru.kaynak_panel_id, v_kopru.hedef_panel_id))
+        OR (p_karar IN ('aktif', 'reddedildi') AND pu.panel_id = v_kopru.hedef_panel_id)
+      )
+  ) INTO v_yetkili;
+
+  IF NOT v_yetkili THEN
+    RAISE EXCEPTION 'Bu köprü işlemi için yetkiniz yok.';
+  END IF;
+
+  UPDATE public.panel_kopruleri
+  SET durum = p_karar,
+      guncellenme_tarihi = now()
+  WHERE id = p_kopru_id;
+END;
+$$;
+
+-- 3) Kart Katılım & Yanıt Notları (kart_katilim_notlari)
+CREATE TABLE IF NOT EXISTS public.kart_katilim_notlari (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  kart_id uuid NOT NULL REFERENCES public.kartlar(id) ON DELETE CASCADE,
+  kullanici_id uuid NOT NULL REFERENCES public.kullanicilar(id) ON DELETE CASCADE,
+  durum text NOT NULL DEFAULT 'yanit',
+  not_metni text NOT NULL DEFAULT '',
+  olusturulma_tarihi timestamptz NOT NULL DEFAULT now(),
+  guncellenme_tarihi timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT kart_katilim_notlari_benzersiz UNIQUE (kart_id, kullanici_id)
+);
+
+ALTER TABLE public.kart_katilim_notlari ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS kart_katilim_notlari_select_policy ON public.kart_katilim_notlari;
+CREATE POLICY kart_katilim_notlari_select_policy ON public.kart_katilim_notlari
+  FOR SELECT
+  USING (
+    EXISTS (
+      SELECT 1
+      FROM public.kartlar k
+      JOIN public.panel_uyelikleri pu ON pu.panel_id = k.panel_id
+      WHERE k.id = kart_katilim_notlari.kart_id
+        AND pu.kullanici_id = public.aktif_kullanici_id()
+        AND pu.ayrilma_tarihi IS NULL
+    )
+  );
+
+CREATE OR REPLACE FUNCTION public.kart_yanit_notu_kaydet(
+  p_kart_id uuid,
+  p_durum text,
+  p_not_metni text
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_kullanici_id uuid := public.aktif_kullanici_id();
+  v_temiz_not text := btrim(COALESCE(p_not_metni, ''));
+BEGIN
+  IF v_kullanici_id IS NULL THEN
+    RAISE EXCEPTION 'Oturum gerekli.';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.kartlar k
+    JOIN public.panel_uyelikleri pu ON pu.panel_id = k.panel_id
+    WHERE k.id = p_kart_id
+      AND pu.kullanici_id = v_kullanici_id
+      AND pu.ayrilma_tarihi IS NULL
+  ) THEN
+    RAISE EXCEPTION 'Bu karta yanıt notu ekleme yetkiniz yok.';
+  END IF;
+
+  INSERT INTO public.kart_katilim_notlari (kart_id, kullanici_id, durum, not_metni)
+  VALUES (
+    p_kart_id,
+    v_kullanici_id,
+    COALESCE(NULLIF(btrim(p_durum), ''), 'yanit'),
+    v_temiz_not
+  )
+  ON CONFLICT (kart_id, kullanici_id) DO UPDATE
+  SET durum = EXCLUDED.durum,
+      not_metni = EXCLUDED.not_metni,
+      guncellenme_tarihi = now();
+END;
+$$;
+
+-- 4) Gerçek Ad Soyad Doğrulama Fonksiyonu (kullanicilar)
+CREATE OR REPLACE FUNCTION public.gercek_ad_soyad_gecerli_mi(p_ad_soyad text)
+RETURNS boolean
+LANGUAGE sql
+IMMUTABLE
+AS $$
+  SELECT COALESCE(btrim(p_ad_soyad), '') <> ''
+    AND btrim(p_ad_soyad) !~ '[0-9_]'
+    AND btrim(p_ad_soyad) ~ '^[a-zA-ZçğıöşüÇĞİÖŞÜ\s]+$'
+    AND array_length(
+      ARRAY(
+        SELECT k
+        FROM unnest(regexp_split_to_array(regexp_replace(btrim(p_ad_soyad), '\s+', ' ', 'g'), ' ')) AS k
+        WHERE char_length(k) >= 2
+      ),
+      1
+    ) >= 2;
+$$;
+
+-- 5) Performans FK İndeksleri (13 FK İndeksi)
+CREATE INDEX IF NOT EXISTS idx_panel_kopruleri_kaynak_durum
+  ON public.panel_kopruleri (kaynak_panel_id, durum);
+CREATE INDEX IF NOT EXISTS idx_panel_kopruleri_hedef_durum
+  ON public.panel_kopruleri (hedef_panel_id, durum);
+CREATE INDEX IF NOT EXISTS idx_panel_kopruleri_olusturan
+  ON public.panel_kopruleri (olusturan_kullanici_id);
+CREATE INDEX IF NOT EXISTS idx_kart_katilim_notlari_kart_tarih
+  ON public.kart_katilim_notlari (kart_id, guncellenme_tarihi DESC);
+CREATE INDEX IF NOT EXISTS idx_kart_katilim_notlari_kullanici
+  ON public.kart_katilim_notlari (kullanici_id);
+CREATE INDEX IF NOT EXISTS idx_kartlar_panel_durum
+  ON public.kartlar (panel_id, durum);
+CREATE INDEX IF NOT EXISTS idx_kartlar_gonderen
+  ON public.kartlar (gonderen_kullanici_id);
+CREATE INDEX IF NOT EXISTS idx_kartlar_hedef
+  ON public.kartlar (hedef_kullanici_id);
+CREATE INDEX IF NOT EXISTS idx_kayit_hareketleri_kart
+  ON public.kayit_hareketleri (kart_id);
+CREATE INDEX IF NOT EXISTS idx_kayit_hareketleri_yapan
+  ON public.kayit_hareketleri (yapan_kullanici_id);
+CREATE INDEX IF NOT EXISTS idx_panel_uyelikleri_kullanici
+  ON public.panel_uyelikleri (kullanici_id);
+CREATE INDEX IF NOT EXISTS idx_kart_ekleri_kart
+  ON public.kart_ekleri (kart_id);
+CREATE INDEX IF NOT EXISTS idx_panel_davetleri_panel
+  ON public.panel_davetleri (panel_id);
+
+-- 6) Realtime Yayını ve Genel Anon Kilidi
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
+    BEGIN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.panel_kopruleri;
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END;
+    BEGIN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.kart_katilim_notlari;
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END;
+    BEGIN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.kartlar;
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END;
+    BEGIN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.panel_uyelikleri;
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END;
+  END IF;
+END;
+$$;
+
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM anon;
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM anon;
+REVOKE ALL ON public.panel_kopruleri FROM anon;
+REVOKE ALL ON public.kart_katilim_notlari FROM anon;
+REVOKE ALL ON FUNCTION public.uye_unvan_guncelle(uuid, uuid, text, text) FROM anon;
+REVOKE ALL ON FUNCTION public.panel_koprusu_talep_et(uuid, uuid, text, text) FROM anon;
+REVOKE ALL ON FUNCTION public.panel_koprusu_yanitla(uuid, text) FROM anon;
+REVOKE ALL ON FUNCTION public.kart_yanit_notu_kaydet(uuid, text, text) FROM anon;
+
+GRANT SELECT ON public.panel_kopruleri TO authenticated;
+GRANT SELECT ON public.kart_katilim_notlari TO authenticated;
+GRANT EXECUTE ON FUNCTION public.uye_unvan_guncelle(uuid, uuid, text, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.panel_koprusu_talep_et(uuid, uuid, text, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.panel_koprusu_yanitla(uuid, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.kart_yanit_notu_kaydet(uuid, text, text) TO authenticated;
+
+==================================================
+SQL DOSYA: .\supabase\15_paket_6d_yedek_sahip_ve_kart_odeme.sql
+==================================================
+-- Paket 6D: yedek_sahip Yetki Eşitlemesi ve Evrensel Kart Ödeme Detayı Güncelleme RPC'si
+
+-- 1) Evrensel kart oluşturulduktan sonra IBAN, alıcı, banka, vade ve ödeme açıklamasını kaydetme
+CREATE OR REPLACE FUNCTION public.kart_odeme_detayi_guncelle(
+  p_kart_id uuid,
+  p_iban text DEFAULT NULL,
+  p_alici_adi text DEFAULT NULL,
+  p_banka_adi text DEFAULT NULL,
+  p_vade_tarihi date DEFAULT NULL,
+  p_odeme_aciklamasi text DEFAULT NULL
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_kullanici_id uuid := public.aktif_kullanici_id();
+  v_kart public.kartlar;
+  v_yetkili boolean := false;
+BEGIN
+  IF v_kullanici_id IS NULL THEN
+    RAISE EXCEPTION 'Oturum gerekli.';
+  END IF;
+
+  SELECT * INTO v_kart
+  FROM public.kartlar
+  WHERE id = p_kart_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Kart bulunamadı.';
+  END IF;
+
+  IF v_kart.gonderen_kullanici_id = v_kullanici_id THEN
+    v_yetkili := true;
+  ELSE
+    SELECT EXISTS (
+      SELECT 1
+      FROM public.panel_uyelikleri pu
+      WHERE pu.panel_id = v_kart.panel_id
+        AND pu.kullanici_id = v_kullanici_id
+        AND pu.ayrilma_tarihi IS NULL
+        AND pu.rol IN ('sahip', 'yedek_sahip', 'yonetici')
+    ) INTO v_yetkili;
+  END IF;
+
+  IF NOT v_yetkili THEN
+    RAISE EXCEPTION 'Bu kartın ödeme detaylarını güncelleme yetkiniz yok.';
+  END IF;
+
+  UPDATE public.kartlar
+  SET iban = COALESCE(NULLIF(regexp_replace(upper(COALESCE(p_iban, '')), '\s+', '', 'g'), ''), iban),
+      alici_adi = COALESCE(NULLIF(btrim(COALESCE(p_alici_adi, '')), ''), alici_adi),
+      banka_adi = COALESCE(NULLIF(btrim(COALESCE(p_banka_adi, '')), ''), banka_adi),
+      vade_tarihi = COALESCE(p_vade_tarihi, vade_tarihi),
+      odeme_aciklamasi = COALESCE(NULLIF(btrim(COALESCE(p_odeme_aciklamasi, '')), ''), odeme_aciklamasi),
+      guncellenme_tarihi = now()
+  WHERE id = p_kart_id;
+END;
+$$;
+
+-- 2) yedek_sahip rolünün üye unvanı ve panel köprüsü RPC'lerinde yönetici yetkisiyle eşlenmesi
+CREATE OR REPLACE FUNCTION public.uye_unvan_guncelle(
+  p_panel_id uuid,
+  p_hedef_kullanici_id uuid,
+  p_ozel_unvan text DEFAULT NULL,
+  p_unvan_rengi text DEFAULT 'slate'
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_kullanici_id uuid := public.aktif_kullanici_id();
+  v_rol text;
+  v_temiz_unvan text := NULLIF(btrim(COALESCE(p_ozel_unvan, '')), '');
+  v_temiz_renk text := CASE
+    WHEN p_unvan_rengi IN ('slate', 'blue', 'emerald', 'amber', 'rose', 'violet')
+      THEN p_unvan_rengi
+    ELSE 'slate'
+  END;
+BEGIN
+  IF v_kullanici_id IS NULL THEN
+    RAISE EXCEPTION 'Oturum gerekli.';
+  END IF;
+
+  SELECT pu.rol INTO v_rol
+  FROM public.panel_uyelikleri pu
+  WHERE pu.panel_id = p_panel_id
+    AND pu.kullanici_id = v_kullanici_id
+    AND pu.ayrilma_tarihi IS NULL
+  LIMIT 1;
+
+  IF v_rol NOT IN ('sahip', 'yedek_sahip', 'yonetici') THEN
+    RAISE EXCEPTION 'Yalnızca panel sahibi veya yöneticisi unvan güncelleyebilir.';
+  END IF;
+
+  UPDATE public.panel_uyelikleri
+  SET ozel_unvan = v_temiz_unvan,
+      unvan_rengi = v_temiz_renk
+  WHERE panel_id = p_panel_id
+    AND kullanici_id = p_hedef_kullanici_id
+    AND ayrilma_tarihi IS NULL;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.panel_koprusu_talep_et(
+  p_kaynak_panel_id uuid,
+  p_hedef_panel_id uuid,
+  p_kopru_tipi text DEFAULT 'operasyonel',
+  p_aciklama text DEFAULT NULL
+)
+RETURNS public.panel_kopruleri
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_kullanici_id uuid := public.aktif_kullanici_id();
+  v_kaynak_rol text;
+  v_hedef_rol text;
+  v_durum text;
+  v_kayit public.panel_kopruleri;
+BEGIN
+  IF v_kullanici_id IS NULL THEN
+    RAISE EXCEPTION 'Oturum gerekli.';
+  END IF;
+
+  IF p_kaynak_panel_id = p_hedef_panel_id THEN
+    RAISE EXCEPTION 'Aynı panel arasında köprü kurulamaz.';
+  END IF;
+
+  SELECT pu.rol INTO v_kaynak_rol
+  FROM public.panel_uyelikleri pu
+  WHERE pu.panel_id = p_kaynak_panel_id
+    AND pu.kullanici_id = v_kullanici_id
+    AND pu.ayrilma_tarihi IS NULL
+  LIMIT 1;
+
+  IF v_kaynak_rol NOT IN ('sahip', 'yedek_sahip', 'yonetici') THEN
+    RAISE EXCEPTION 'Köprü talebi için kaynak panelde yönetici yetkisi gerekir.';
+  END IF;
+
+  SELECT pu.rol INTO v_hedef_rol
+  FROM public.panel_uyelikleri pu
+  WHERE pu.panel_id = p_hedef_panel_id
+    AND pu.kullanici_id = v_kullanici_id
+    AND pu.ayrilma_tarihi IS NULL
+  LIMIT 1;
+
+  v_durum := CASE WHEN v_hedef_rol IN ('sahip', 'yedek_sahip', 'yonetici') THEN 'aktif' ELSE 'beklemede' END;
+
+  INSERT INTO public.panel_kopruleri (
+    kaynak_panel_id,
+    hedef_panel_id,
+    olusturan_kullanici_id,
+    kopru_tipi,
+    durum,
+    aciklama
+  )
+  VALUES (
+    p_kaynak_panel_id,
+    p_hedef_panel_id,
+    v_kullanici_id,
+    COALESCE(NULLIF(btrim(p_kopru_tipi), ''), 'operasyonel'),
+    v_durum,
+    NULLIF(btrim(COALESCE(p_aciklama, '')), '')
+  )
+  RETURNING * INTO v_kayit;
+
+  RETURN v_kayit;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.panel_koprusu_yanitla(
+  p_kopru_id uuid,
+  p_karar text
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_kullanici_id uuid := public.aktif_kullanici_id();
+  v_kopru public.panel_kopruleri;
+  v_yetkili boolean := false;
+BEGIN
+  IF v_kullanici_id IS NULL THEN
+    RAISE EXCEPTION 'Oturum gerekli.';
+  END IF;
+
+  IF p_karar NOT IN ('aktif', 'reddedildi', 'sonlandirildi') THEN
+    RAISE EXCEPTION 'Geçersiz köprü kararı.';
+  END IF;
+
+  SELECT * INTO v_kopru
+  FROM public.panel_kopruleri
+  WHERE id = p_kopru_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Köprü kaydı bulunamadı.';
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.panel_uyelikleri pu
+    WHERE pu.kullanici_id = v_kullanici_id
+      AND pu.ayrilma_tarihi IS NULL
+      AND pu.rol IN ('sahip', 'yedek_sahip', 'yonetici')
+      AND (
+        (p_karar = 'sonlandirildi' AND pu.panel_id IN (v_kopru.kaynak_panel_id, v_kopru.hedef_panel_id))
+        OR (p_karar IN ('aktif', 'reddedildi') AND pu.panel_id = v_kopru.hedef_panel_id)
+      )
+  ) INTO v_yetkili;
+
+  IF NOT v_yetkili THEN
+    RAISE EXCEPTION 'Bu köprü işlemi için yetkiniz yok.';
+  END IF;
+
+  UPDATE public.panel_kopruleri
+  SET durum = p_karar,
+      guncellenme_tarihi = now()
+  WHERE id = p_kopru_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.kart_odeme_detayi_guncelle(uuid, text, text, text, date, text) FROM anon;
+GRANT EXECUTE ON FUNCTION public.kart_odeme_detayi_guncelle(uuid, text, text, text, date, text) TO authenticated;
+
+==================================================
+SQL DOSYA: .\supabase\16_paket_7c_izole_kart_etkilesim.sql
+==================================================
+-- ============================================================================
+-- Paket 7C: Etkileşimli İzole Kart Durumları, Yanıt Notları ve Silme RPC'leri
+-- ============================================================================
+
+-- 1. private_cards durum sütunları
+ALTER TABLE public.private_cards
+  ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'active',
+  ADD COLUMN IF NOT EXISTS completed_at timestamptz NULL,
+  ADD COLUMN IF NOT EXISTS completed_by uuid NULL REFERENCES auth.users(id) ON DELETE SET NULL;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'private_cards_status_check'
+  ) THEN
+    ALTER TABLE public.private_cards
+      ADD CONSTRAINT private_cards_status_check
+      CHECK (status IN ('active', 'completed'));
+  END IF;
+END $$;
+
+-- 2. private_card_notes tablosu
+CREATE TABLE IF NOT EXISTS public.private_card_notes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  card_id uuid NOT NULL REFERENCES public.private_cards(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  note_text text NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT private_card_notes_card_user_unique UNIQUE (card_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_private_card_notes_card_id
+  ON public.private_card_notes (card_id);
+
+ALTER TABLE public.private_card_notes ENABLE ROW LEVEL SECURITY;
+
+-- Yetkili erişim yardımcısı: kart sahibi veya kart üyesi mi?
+CREATE OR REPLACE FUNCTION public.private_card_erisimi_var_mi(p_card_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.private_cards c
+    WHERE c.id = p_card_id
+      AND (
+        c.creator_id = auth.uid()
+        OR EXISTS (
+          SELECT 1
+          FROM public.private_card_members m
+          WHERE m.card_id = c.id
+            AND m.member_id = auth.uid()
+        )
+      )
+  );
+$$;
+
+DROP POLICY IF EXISTS private_card_notes_select ON public.private_card_notes;
+CREATE POLICY private_card_notes_select
+  ON public.private_card_notes
+  FOR SELECT
+  TO authenticated
+  USING (public.private_card_erisimi_var_mi(card_id));
+
+DROP POLICY IF EXISTS private_card_notes_insert ON public.private_card_notes;
+CREATE POLICY private_card_notes_insert
+  ON public.private_card_notes
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    user_id = auth.uid()
+    AND public.private_card_erisimi_var_mi(card_id)
+  );
+
+DROP POLICY IF EXISTS private_card_notes_update ON public.private_card_notes;
+CREATE POLICY private_card_notes_update
+  ON public.private_card_notes
+  FOR UPDATE
+  TO authenticated
+  USING (user_id = auth.uid() AND public.private_card_erisimi_var_mi(card_id))
+  WITH CHECK (user_id = auth.uid() AND public.private_card_erisimi_var_mi(card_id));
+
+-- 3. RPC: toggle_private_card_status
+CREATE OR REPLACE FUNCTION public.toggle_private_card_status(
+  p_card_id uuid,
+  p_status text
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Oturum gerekli.';
+  END IF;
+
+  IF p_status NOT IN ('active', 'completed') THEN
+    RAISE EXCEPTION 'Geçersiz izole kart durumu.';
+  END IF;
+
+  IF NOT public.private_card_erisimi_var_mi(p_card_id) THEN
+    RAISE EXCEPTION 'Bu izole karta erişim yetkiniz yok.';
+  END IF;
+
+  UPDATE public.private_cards
+  SET
+    status = p_status,
+    completed_at = CASE WHEN p_status = 'completed' THEN now() ELSE NULL END,
+    completed_by = CASE WHEN p_status = 'completed' THEN v_uid ELSE NULL END
+  WHERE id = p_card_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.toggle_private_card_status(uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.toggle_private_card_status(uuid, text) TO authenticated;
+
+-- 4. RPC: upsert_private_card_note
+CREATE OR REPLACE FUNCTION public.upsert_private_card_note(
+  p_card_id uuid,
+  p_note_text text
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_temiz text := btrim(coalesce(p_note_text, ''));
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Oturum gerekli.';
+  END IF;
+
+  IF v_temiz = '' THEN
+    RAISE EXCEPTION 'Yanıt notu boş bırakılamaz.';
+  END IF;
+
+  IF NOT public.private_card_erisimi_var_mi(p_card_id) THEN
+    RAISE EXCEPTION 'Bu izole karta erişim yetkiniz yok.';
+  END IF;
+
+  INSERT INTO public.private_card_notes (card_id, user_id, note_text, updated_at)
+  VALUES (p_card_id, v_uid, v_temiz, now())
+  ON CONFLICT (card_id, user_id)
+  DO UPDATE SET
+    note_text = EXCLUDED.note_text,
+    updated_at = now();
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.upsert_private_card_note(uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.upsert_private_card_note(uuid, text) TO authenticated;
+
+-- 5. RPC: delete_private_card
+CREATE OR REPLACE FUNCTION public.delete_private_card(
+  p_card_id uuid
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_silinen int := 0;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Oturum gerekli.';
+  END IF;
+
+  DELETE FROM public.private_cards
+  WHERE id = p_card_id
+    AND creator_id = v_uid;
+
+  GET DIAGNOSTICS v_silinen = ROW_COUNT;
+  IF v_silinen = 0 THEN
+    RAISE EXCEPTION 'İzole kart bulunamadı veya silme yetkiniz yok.';
+  END IF;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.delete_private_card(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.delete_private_card(uuid) TO authenticated;
+
+-- 6. Realtime yayını
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
+    BEGIN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.private_cards;
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END;
+    BEGIN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.private_card_notes;
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END;
+  END IF;
+END $$;
+
+==================================================
+SQL DOSYA: .\supabase\17_paket_7d_coklu_alt_maddeler.sql
+==================================================
+-- ============================================================================
+-- Paket 7D: Çoklu Alt Maddeler (Kart İçi Kontrol Listesi + Mazeret Notu)
+-- ============================================================================
+
+-- 1. kart_alt_maddeleri tablosu
+CREATE TABLE IF NOT EXISTS public.kart_alt_maddeleri (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  kart_id uuid NOT NULL REFERENCES public.kartlar(id) ON DELETE CASCADE,
+  baslik text NOT NULL,
+  tamamlandi boolean NOT NULL DEFAULT false,
+  mazeret_notu text NULL,
+  sira_no integer NOT NULL DEFAULT 0,
+  tamamlayan_kullanici_id uuid NULL REFERENCES public.kullanicilar(id) ON DELETE SET NULL,
+  guncellenme_tarihi timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_kart_alt_maddeleri_kart_id
+  ON public.kart_alt_maddeleri (kart_id, sira_no);
+
+ALTER TABLE public.kart_alt_maddeleri ENABLE ROW LEVEL SECURITY;
+
+-- Kart erişim yardımcısı: kullanıcı kartın göndereni, hedefi veya panel üyesi mi?
+CREATE OR REPLACE FUNCTION public.kullanici_kart_alt_maddeye_erisebilir_mi(p_kart_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.kartlar k
+    JOIN public.kullanicilar u ON u.auth_user_id = auth.uid()
+    WHERE k.id = p_kart_id
+      AND (
+        k.gonderen_kullanici_id = u.id
+        OR k.hedef_kullanici_id = u.id
+        OR EXISTS (
+          SELECT 1
+          FROM public.panel_uyelikleri pu
+          WHERE pu.panel_id = k.panel_id
+            AND pu.kullanici_id = u.id
+            AND pu.ayrilma_tarihi IS NULL
+            AND pu.engellendi_mi = false
+        )
+      )
+  );
+$$;
+
+DROP POLICY IF EXISTS kart_alt_maddeleri_select ON public.kart_alt_maddeleri;
+CREATE POLICY kart_alt_maddeleri_select
+  ON public.kart_alt_maddeleri
+  FOR SELECT
+  TO authenticated
+  USING (public.kullanici_kart_alt_maddeye_erisebilir_mi(kart_id));
+
+-- Realtime yayınına ekle (idempotent)
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime'
+      AND schemaname = 'public'
+      AND tablename = 'kart_alt_maddeleri'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.kart_alt_maddeleri;
+  END IF;
+END $$;
+
+-- 2. RPC: kart_alt_maddeleri_ekle
+CREATE OR REPLACE FUNCTION public.kart_alt_maddeleri_ekle(
+  p_kart_id uuid,
+  p_maddeler text[]
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_kullanici_id uuid;
+  v_mevcut_maks integer := 0;
+  v_madde text;
+  v_temiz text;
+BEGIN
+  SELECT id INTO v_kullanici_id
+  FROM public.kullanicilar
+  WHERE auth_user_id = auth.uid()
+  LIMIT 1;
+
+  IF v_kullanici_id IS NULL THEN
+    RAISE EXCEPTION 'Oturum gerekli.';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.kartlar k
+    LEFT JOIN public.panel_uyelikleri pu
+      ON pu.panel_id = k.panel_id
+      AND pu.kullanici_id = v_kullanici_id
+      AND pu.ayrilma_tarihi IS NULL
+    WHERE k.id = p_kart_id
+      AND (
+        k.gonderen_kullanici_id = v_kullanici_id
+        OR pu.rol IN ('sahip', 'yedek_sahip')
+      )
+  ) THEN
+    RAISE EXCEPTION 'Bu karta alt madde ekleme yetkiniz yok.';
+  END IF;
+
+  SELECT COALESCE(MAX(sira_no), 0)
+  INTO v_mevcut_maks
+  FROM public.kart_alt_maddeleri
+  WHERE kart_id = p_kart_id;
+
+  IF p_maddeler IS NULL OR array_length(p_maddeler, 1) IS NULL THEN
+    RETURN;
+  END IF;
+
+  FOREACH v_madde IN ARRAY p_maddeler LOOP
+    v_temiz := btrim(COALESCE(v_madde, ''));
+    IF length(v_temiz) > 0 THEN
+      v_mevcut_maks := v_mevcut_maks + 1;
+      INSERT INTO public.kart_alt_maddeleri (
+        kart_id,
+        baslik,
+        tamamlandi,
+        sira_no
+      )
+      VALUES (
+        p_kart_id,
+        left(v_temiz, 160),
+        false,
+        v_mevcut_maks
+      );
+    END IF;
+  END LOOP;
+END;
+$$;
+
+-- 3. RPC: kart_alt_madde_guncelle
+CREATE OR REPLACE FUNCTION public.kart_alt_madde_guncelle(
+  p_madde_id uuid,
+  p_tamamlandi boolean,
+  p_mazeret_notu text DEFAULT NULL
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_kullanici_id uuid;
+  v_kart_id uuid;
+  v_temiz_not text;
+BEGIN
+  SELECT id INTO v_kullanici_id
+  FROM public.kullanicilar
+  WHERE auth_user_id = auth.uid()
+  LIMIT 1;
+
+  IF v_kullanici_id IS NULL THEN
+    RAISE EXCEPTION 'Oturum gerekli.';
+  END IF;
+
+  SELECT kart_id INTO v_kart_id
+  FROM public.kart_alt_maddeleri
+  WHERE id = p_madde_id;
+
+  IF v_kart_id IS NULL THEN
+    RAISE EXCEPTION 'Alt madde bulunamadı.';
+  END IF;
+
+  IF NOT public.kullanici_kart_alt_maddeye_erisebilir_mi(v_kart_id) THEN
+    RAISE EXCEPTION 'Bu alt maddeyi güncelleme yetkiniz yok.';
+  END IF;
+
+  -- Mali müşavir denetçi salt-okunurdur
+  IF EXISTS (
+    SELECT 1
+    FROM public.kartlar k
+    JOIN public.panel_uyelikleri pu
+      ON pu.panel_id = k.panel_id
+      AND pu.kullanici_id = v_kullanici_id
+      AND pu.ayrilma_tarihi IS NULL
+    WHERE k.id = v_kart_id
+      AND pu.rol = 'mali_musavir_denetci'
+  ) THEN
+    RAISE EXCEPTION 'Denetim rolünde alt madde değiştirilemez.';
+  END IF;
+
+  v_temiz_not := NULLIF(btrim(COALESCE(p_mazeret_notu, '')), '');
+
+  UPDATE public.kart_alt_maddeleri
+  SET
+    tamamlandi = COALESCE(p_tamamlandi, false),
+    mazeret_notu = CASE
+      WHEN COALESCE(p_tamamlandi, false) THEN mazeret_notu
+      ELSE left(v_temiz_not, 200)
+    END,
+    tamamlayan_kullanici_id = CASE
+      WHEN COALESCE(p_tamamlandi, false) THEN v_kullanici_id
+      ELSE NULL
+    END,
+    guncellenme_tarihi = now()
+  WHERE id = p_madde_id;
+END;
+$$;
+
+-- 4. RPC: update_private_card_checklist
+CREATE OR REPLACE FUNCTION public.update_private_card_checklist(
+  p_card_id uuid,
+  p_maddeler jsonb
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Oturum gerekli.';
+  END IF;
+
+  IF NOT public.private_card_erisimi_var_mi(p_card_id) THEN
+    RAISE EXCEPTION 'Bu izole karta erişim yetkiniz yok.';
+  END IF;
+
+  UPDATE public.private_cards
+  SET content = jsonb_set(
+    COALESCE(content, '{}'::jsonb),
+    '{maddeler}',
+    COALESCE(p_maddeler, '[]'::jsonb),
+    true
+  )
+  WHERE id = p_card_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.kullanici_kart_alt_maddeye_erisebilir_mi(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.kullanici_kart_alt_maddeye_erisebilir_mi(uuid) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.kart_alt_maddeleri_ekle(uuid, text[]) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.kart_alt_maddeleri_ekle(uuid, text[]) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.kart_alt_madde_guncelle(uuid, boolean, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.kart_alt_madde_guncelle(uuid, boolean, text) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.update_private_card_checklist(uuid, jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.update_private_card_checklist(uuid, jsonb) TO authenticated;
+
+

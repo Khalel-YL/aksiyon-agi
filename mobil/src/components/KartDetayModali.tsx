@@ -462,11 +462,9 @@ export function KartDetayModali({
           </TouchableOpacity>
           <View style={{ alignItems: 'center' }}>
             <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '700' }}>
-              {onizlemeEki.ek_tipi === 'dekont'
-                ? bireyselKartMi
-                  ? 'Ek Önizleme'
-                  : 'Dekont Önizleme'
-                : 'KVKK Korumalı Görsel'}
+              {onizlemeEki.ek_tipi === 'dekont' && gercekMaliKartMi
+                ? 'Dekont Önizleme'
+                : 'Görsel Önizleme'}
             </Text>
             <Text style={{ color: 'rgba(255,255,255,0.65)', fontSize: 11.5 }}>
               {onizlemeEki.sansur_uygulandi
@@ -2763,7 +2761,7 @@ export function KartDetayModali({
               }}
             >
               <Text style={{ fontSize: 12.5, fontWeight: '600', color: tema.ikincilMetin }}>
-                Fotoğraf Ekle
+                {gercekMaliKartMi ? 'Görsel / Dekont Ekle' : 'Görsel Ekle'}
               </Text>
               <View style={{ flexDirection: 'row', gap: 6 }}>
                 <TouchableOpacity
@@ -2820,9 +2818,9 @@ export function KartDetayModali({
               }}
             >
               <Text style={[styles.bolumBaslik, { marginBottom: 0 }]}>
-                {bireyselKartMi
-                  ? `Fotoğraf & Ekler (${ekler.length})`
-                  : `Ekler & Dekontlar (${ekler.length})`}
+                {gercekMaliKartMi
+                  ? `Görsel & Dekontlar (${ekler.length})`
+                  : `Görseller (${ekler.length})`}
               </Text>
               {!denetciMi ? (
                 <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -2843,11 +2841,7 @@ export function KartDetayModali({
                 >
                   <Ionicons name="camera-outline" size={14} color={tema.metin} />
                   <Text style={{ fontSize: 11.5, fontWeight: '600', color: tema.metin }}>
-                    {bireyselKartMi
-                      ? 'Fotoğraf Çek'
-                      : gercekMaliKartMi
-                      ? 'Dekont Çek'
-                      : 'Kamera'}
+                    Kamera
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -2867,11 +2861,7 @@ export function KartDetayModali({
                 >
                   <Ionicons name="images-outline" size={14} color={tema.metin} />
                     <Text style={{ fontSize: 11.5, fontWeight: '600', color: tema.metin }}>
-                      {bireyselKartMi
-                        ? 'Fotoğraf Ekle'
-                        : gercekMaliKartMi
-                        ? 'Dekont Ekle'
-                        : 'Galeri'}
+                      Galeri
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -2893,11 +2883,9 @@ export function KartDetayModali({
               <ActivityIndicator size="small" color={tema.ikincilMetin} />
             ) : ekler.length === 0 ? (
               <Text style={styles.panelEtiket}>
-                {bireyselKartMi
-                  ? 'Henüz fotoğraf veya belge eklenmemiş.'
-                  : gercekMaliKartMi
-                  ? 'Henüz dekont eklenmemiş. Ödeme sonrası KVKK korumalı dekont ekleyebilirsiniz.'
-                  : 'Bu karta eklenmiş fotoğraf veya belge bulunmuyor.'}
+                {gercekMaliKartMi
+                  ? 'Henüz görsel veya dekont eklenmemiş.'
+                  : 'Henüz görsel eklenmemiş.'}
               </Text>
             ) : (
             <ScrollView

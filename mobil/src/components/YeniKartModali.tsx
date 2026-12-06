@@ -1061,7 +1061,7 @@ export function YeniKartModali({
                       ? tema.monokromButonYazi
                       : tema.koyuMu
                       ? '#E2E8F0'
-                      : tema.ikincilMetin
+                      : '#1E293B'
                   }
                 />
                 <Text
@@ -2220,9 +2220,7 @@ export function YeniKartModali({
                   }}
                 >
                   <Text style={[styles.alanEtiketi, { marginBottom: 0 }]}>
-                    {tahsilatMi
-                      ? 'Görsel / Dekont Ekle (KVKK)'
-                      : 'Görsel Ekle (KVKK)'}
+                    {tahsilatMi ? 'Görsel / Dekont Ekle' : 'Görsel Ekle'}
                   </Text>
                   {hazirEkler.length > 0 ? (
                     <Text

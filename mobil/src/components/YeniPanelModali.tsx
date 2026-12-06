@@ -263,9 +263,21 @@ export function YeniPanelModali({
                   paddingHorizontal: 13,
                   paddingVertical: 10,
                   borderRadius: 14,
-                  borderWidth: aktifMi ? 1.5 : 1,
-                  borderColor: aktifMi ? seciliCerceveRengi : tema.sinir,
-                  backgroundColor: aktifMi ? tema.kart : tema.ikincilYuzey,
+                  borderWidth: aktifMi ? 1.5 : tema.koyuMu ? 1 : 1.2,
+                  borderColor: !tema.koyuMu
+                    ? aktifMi
+                      ? tema.monokromButonZemin
+                      : '#CBD5E1'
+                    : aktifMi
+                    ? seciliCerceveRengi
+                    : tema.sinir,
+                  backgroundColor: !tema.koyuMu
+                    ? aktifMi
+                      ? tema.monokromButonZemin
+                      : '#F1F5F9'
+                    : aktifMi
+                    ? tema.kart
+                    : tema.ikincilYuzey,
                   gap: 10,
                 }}
               >
@@ -276,7 +288,11 @@ export function YeniPanelModali({
                     borderRadius: 16,
                     alignItems: 'center',
                     justifyContent: 'center',
-                    backgroundColor: aktifMi
+                    backgroundColor: !tema.koyuMu
+                      ? aktifMi
+                        ? 'rgba(255, 255, 255, 0.16)'
+                        : '#FFFFFF'
+                      : aktifMi
                       ? tema.ikincilYuzey
                       : tema.kart,
                   }}
@@ -284,7 +300,15 @@ export function YeniPanelModali({
                   <Ionicons
                     name={ark.ikon}
                     size={17}
-                    color={aktifMi ? seciliCerceveRengi : tema.solukMetin}
+                    color={
+                      !tema.koyuMu
+                        ? aktifMi
+                          ? '#FFFFFF'
+                          : '#1E293B'
+                        : aktifMi
+                        ? seciliCerceveRengi
+                        : tema.solukMetin
+                    }
                   />
                 </View>
                 <View style={{ flex: 1 }}>
@@ -292,7 +316,11 @@ export function YeniPanelModali({
                     style={{
                       fontSize: 13.5,
                       fontWeight: '700',
-                      color: tema.metin,
+                      color: !tema.koyuMu
+                        ? aktifMi
+                          ? '#FFFFFF'
+                          : '#1E293B'
+                        : tema.metin,
                     }}
                   >
                     {INSAN_DILI_PANEL_TUR_ETIKETLERI[gorunumModu][ark.deger]}
@@ -300,7 +328,10 @@ export function YeniPanelModali({
                   <Text
                     style={{
                       fontSize: 11.5,
-                      color: tema.ikincilMetin,
+                      color:
+                        !tema.koyuMu && aktifMi
+                          ? 'rgba(255, 255, 255, 0.78)'
+                          : tema.ikincilMetin,
                       marginTop: 1,
                     }}
                   >
@@ -312,7 +343,15 @@ export function YeniPanelModali({
                 <Ionicons
                   name={aktifMi ? 'checkbox' : 'square-outline'}
                   size={20}
-                  color={aktifMi ? seciliCerceveRengi : tema.solukMetin}
+                  color={
+                    !tema.koyuMu
+                      ? aktifMi
+                        ? '#FFFFFF'
+                        : '#475569'
+                      : aktifMi
+                      ? seciliCerceveRengi
+                      : tema.solukMetin
+                  }
                 />
               </TouchableOpacity>
             );

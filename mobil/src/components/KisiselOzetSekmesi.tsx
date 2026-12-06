@@ -27,12 +27,9 @@ interface KisiselOzetSekmesiProps {
   styles: UygulamaStilleri;
   onKartDetayAc: (kart: KartKaydi) => void;
   onIzoleKartDetayAc?: (kart: PrivateCardWithMembers) => void;
-  onYeniKartAc?: () => void;
-  onIzoleKartAc?: () => void;
   onCemberAc: () => void;
   onAktifKartlarAc: () => void;
   onTamamlananKartlarAc: () => void;
-  onKisiselAlanlarAc: () => void;
 }
 
 export function KisiselOzetSekmesi({
@@ -45,22 +42,21 @@ export function KisiselOzetSekmesi({
   styles,
   onKartDetayAc,
   onIzoleKartDetayAc,
-  onYeniKartAc,
-  onIzoleKartAc,
   onCemberAc,
   onAktifKartlarAc,
   onTamamlananKartlarAc,
-  onKisiselAlanlarAc,
 }: KisiselOzetSekmesiProps) {
   const {
     aktifKartlar,
     aktifIzoleKartlar,
     aktifIzoleSayisi,
     tamamlananSayisi,
+    banaOzelSayisi,
     hesaplasmaOzeti,
   } = useMemo(() => {
     const aktif: KartKaydi[] = [];
     let tamamlanan = 0;
+    let banaOzel = 0;
     let hesapAdet = 0;
     let hesapToplam = 0;
     for (const k of kartlar) {
@@ -72,6 +68,12 @@ export function KisiselOzetSekmesi({
         tamamlanan += 1;
       } else {
         aktif.push(k);
+        if (
+          k.hedef_kullanici_id &&
+          k.gonderen_kullanici_id === k.hedef_kullanici_id
+        ) {
+          banaOzel += 1;
+        }
         if (k.arketip === 'transfer_deger' || k.kalip === 'tahsilat_odeme') {
           hesapAdet += 1;
           if (typeof k.tutar === 'number' && Number.isFinite(k.tutar)) {
@@ -86,6 +88,9 @@ export function KisiselOzetSekmesi({
         tamamlanan += 1;
       } else {
         izoleAktifListe.push(izole);
+        if (izole.members.length === 0) {
+          banaOzel += 1;
+        }
       }
     }
     return {
@@ -93,6 +98,7 @@ export function KisiselOzetSekmesi({
       aktifIzoleKartlar: izoleAktifListe,
       aktifIzoleSayisi: izoleAktifListe.length,
       tamamlananSayisi: tamamlanan,
+      banaOzelSayisi: banaOzel,
       hesaplasmaOzeti: { adet: hesapAdet, toplamTutar: hesapToplam },
     };
   }, [kartlar, izoleKartlar]);
@@ -157,7 +163,7 @@ export function KisiselOzetSekmesi({
 
         <TouchableOpacity
           activeOpacity={0.85}
-          onPress={onKisiselAlanlarAc}
+          onPress={onAktifKartlarAc}
           style={[
             styles.kart,
             { width: '48%', padding: 14, gap: 4, marginBottom: 0 },
@@ -170,7 +176,7 @@ export function KisiselOzetSekmesi({
               justifyContent: 'space-between',
             }}
           >
-            <Text style={styles.panelEtiket}>Kişisel Alanlar</Text>
+            <Text style={styles.panelEtiket}>Bana Özel</Text>
             <Ionicons
               name="chevron-forward"
               size={14}
@@ -178,7 +184,7 @@ export function KisiselOzetSekmesi({
             />
           </View>
           <Text style={{ fontSize: 22, fontWeight: '800', color: tema.metin }}>
-            {paneller.length}
+            {banaOzelSayisi}
           </Text>
         </TouchableOpacity>
 
@@ -204,67 +210,35 @@ export function KisiselOzetSekmesi({
               color={tema.solukMetin}
             />
           </View>
-          <Text style={{ fontSize: 22, fontWeight: '800', color: tema.vurgu }}>
-            {kabulEdilenBaglantiSayisi}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* İzole Çember & Kişisel Kartlar Özeti */}
-      <View style={[styles.kart, { gap: 10 }]}>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Ionicons name="shield-outline" size={18} color={tema.vurgu} />
-            <Text style={styles.kartBaslik}>Çember & İzole Paylaşım</Text>
-          </View>
-          {bekleyenDavetSayisi > 0 ? (
-            <View
-              style={{
-                paddingHorizontal: 8,
-                paddingVertical: 3,
-                borderRadius: 999,
-                backgroundColor: tema.vurgu,
-              }}
-            >
-              <Text style={{ fontSize: 11, fontWeight: '700', color: '#FFFFFF' }}>
-                {bekleyenDavetSayisi} davet
-              </Text>
-            </View>
-          ) : null}
-        </View>
-        <Text style={styles.panelEtiket}>
-          {izoleKartlar.length} izole kart • {kabulEdilenBaglantiSayisi} onaylı
-          kişisel bağlantı
-        </Text>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <TouchableOpacity
-            onPress={onYeniKartAc ?? onIzoleKartAc}
-            style={[
-              styles.monokromHapButon,
-              { flex: 1, paddingVertical: 10, backgroundColor: tema.vurgu },
-            ]}
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 6,
+            }}
           >
-            <Ionicons name="add" size={16} color="#FFFFFF" />
-            <Text style={[styles.monokromHapButonYazi, { color: '#FFFFFF' }]}>
-              Yeni Kart
+            <Text style={{ fontSize: 22, fontWeight: '800', color: tema.vurgu }}>
+              {kabulEdilenBaglantiSayisi}
             </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={onCemberAc}
-            style={[
-              styles.ikincilButon,
-              { flex: 1, paddingVertical: 10, alignItems: 'center' },
-            ]}
-          >
-            <Text style={styles.ikincilButonYazi}>Çember & Gizlilik</Text>
-          </TouchableOpacity>
-        </View>
+            {bekleyenDavetSayisi > 0 ? (
+              <View
+                style={{
+                  paddingHorizontal: 7,
+                  paddingVertical: 2,
+                  borderRadius: 999,
+                  backgroundColor: tema.vurgu,
+                }}
+              >
+                <Text
+                  style={{ fontSize: 10.5, fontWeight: '700', color: '#FFFFFF' }}
+                >
+                  +{bekleyenDavetSayisi} davet
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        </TouchableOpacity>
       </View>
 
       {/* Tek Satırlık Hesaplaşma Özeti (Yalnızca aktif Hesap/Paylaşım kartı varsa) */}

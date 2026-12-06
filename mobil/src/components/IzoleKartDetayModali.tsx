@@ -796,7 +796,7 @@ export function IzoleKartDetayModali({
           >
             <Text style={styles.alanEtiketi}>
               {kart.tutar && kart.tutar > 0
-                ? `Görsel / Dekontlar (${ekler.length})`
+                ? `Görsel & Dekontlar (${ekler.length})`
                 : `Görseller (${ekler.length})`}
             </Text>
             {!tamamlandiMi ? (
