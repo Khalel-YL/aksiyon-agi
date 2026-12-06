@@ -24,6 +24,7 @@
     },
     "android": {
       "package": "com.aksiyonagi.mobil",
+      "googleServicesFile": "./google-services.json",
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.POST_NOTIFICATIONS",

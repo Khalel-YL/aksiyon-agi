@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "891089980458",
+    "project_id": "aksiyon-agi",
+    "storage_bucket": "aksiyon-agi.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:891089980458:android:2a5609c954536cc26a0753",
+        "android_client_info": {
+          "package_name": "com.aksiyonagi.mobil"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCKVPzoTvtyhqnfWBv6Rp0pHAKBBBm7hJ0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
