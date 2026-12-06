@@ -19,6 +19,8 @@ interface BottomSheetKapsayiciProps {
   styles: UygulamaStilleri;
   blurTargetRef?: RefObject<ComponentRef<typeof View> | null>;
   klavyeKorumali?: boolean;
+  ustKatman?: React.ReactNode;
+  onUstKatmanKapat?: () => void;
   children: React.ReactNode;
 }
 
@@ -29,6 +31,8 @@ export function BottomSheetKapsayici({
   styles,
   blurTargetRef,
   klavyeKorumali = false,
+  ustKatman,
+  onUstKatmanKapat,
   children,
 }: BottomSheetKapsayiciProps) {
   const tutamacPanResponder = useMemo(
@@ -81,18 +85,36 @@ export function BottomSheetKapsayici({
       animationType="slide"
       transparent
       statusBarTranslucent
-      onRequestClose={onKapat}
+      onRequestClose={() => {
+        if (ustKatman && onUstKatmanKapat) {
+          onUstKatmanKapat();
+        } else {
+          onKapat();
+        }
+      }}
     >
-      {klavyeKorumali ? (
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={{ flex: 1 }}
-        >
-          {icerik}
-        </KeyboardAvoidingView>
-      ) : (
-        icerik
-      )}
+      <View style={{ flex: 1 }}>
+        {klavyeKorumali ? (
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            style={{ flex: 1 }}
+          >
+            {icerik}
+          </KeyboardAvoidingView>
+        ) : (
+          icerik
+        )}
+        {ustKatman ? (
+          <View
+            style={[
+              StyleSheet.absoluteFill,
+              { zIndex: 50, elevation: 50 },
+            ]}
+          >
+            {ustKatman}
+          </View>
+        ) : null}
+      </View>
     </Modal>
   );
 }

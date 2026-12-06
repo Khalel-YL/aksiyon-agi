@@ -28,6 +28,7 @@ interface KvkkGorselModaliProps {
   ekTipi: KartEkTipi;
   varsayilanSaklamaGun?: number;
   tema: Tema;
+  modalOlmadan?: boolean;
   onKapat: () => void;
   onHazirlandi: (hazirEk: HazirKartEki) => void;
 }
@@ -44,6 +45,7 @@ export function KvkkGorselModali({
   ekTipi,
   varsayilanSaklamaGun = 90,
   tema,
+  modalOlmadan = false,
   onKapat,
   onHazirlandi,
 }: KvkkGorselModaliProps) {
@@ -172,12 +174,9 @@ export function KvkkGorselModali({
     }
   };
 
-  if (!acikMi || !gorsel) return null;
-
   const cizilenKutular = aktifKutu ? [...kutular, aktifKutu] : kutular;
 
-  return (
-    <Modal visible={acikMi} animationType="slide" onRequestClose={onKapat}>
+  const icerik = gorsel ? (
       <SafeAreaView
         style={[
           stiller.kapsayici,
@@ -461,6 +460,20 @@ export function KvkkGorselModali({
           </TouchableOpacity>
         </ScrollView>
       </SafeAreaView>
+  ) : null;
+
+  if (modalOlmadan) {
+    if (!acikMi || !gorsel) return null;
+    return icerik;
+  }
+
+  return (
+    <Modal
+      visible={Boolean(acikMi && gorsel)}
+      animationType="slide"
+      onRequestClose={onKapat}
+    >
+      {icerik}
     </Modal>
   );
 }

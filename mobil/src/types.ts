@@ -80,7 +80,8 @@ export type KartAksiyonTipi =
   | 'onayla'
   | 'reddet'
   | 'kapat'
-  | 'geri_cek';
+  | 'geri_cek'
+  | 'yeniden_ac';
 
 export type AlanSemasiTipi =
   | 'metin'
@@ -306,6 +307,8 @@ export interface KartKaydi {
   versiyon?: number | null;
   finans_yonu?: FinansYonu | null;
   odenen_tutar?: number | null;
+  gecersiz_kilinma_gerekcesi?: string | null;
+  kapanis_tarihi?: string | null;
 }
 
 export interface TopluTahsilatOzeti {

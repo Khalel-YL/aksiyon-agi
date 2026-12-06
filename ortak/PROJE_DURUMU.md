@@ -86,6 +86,7 @@
 - `supabase/15_paket_6d_yedek_sahip_ve_kart_odeme.sql`: `yedek_sahip` yetki eşitlemesi ve `kart_odeme_detayi_guncelle` `SECURITY DEFINER` RPC'si.
 - `supabase/16_paket_7c_izole_kart_etkilesim.sql`: `private_cards` durum sütunları (`status`, `completed_at`, `completed_by`), `private_card_notes` tablosu + RLS + Realtime, `toggle_private_card_status`, `upsert_private_card_note` ve `delete_private_card` `SECURITY DEFINER` RPC'leri.
 - `supabase/17_paket_7d_coklu_alt_maddeler.sql`: `kart_alt_maddeleri` tablosu + RLS + Realtime, `kart_alt_maddeleri_ekle`, `kart_alt_madde_guncelle` ve `update_private_card_checklist` `SECURITY DEFINER` RPC'leri.
+- `supabase/18_paket1_cekirdek_onay_ihtilaf_ekler.sql`: `evrensel_kart_olustur` (kendine `tekil`, mali 2 kademeli `onayci`, `kayit_hareketleri`), `kart_aksiyon_isle` (`kapat` karşı onay kilidi, `onayla` kademeli sıra, gerekçeli `reddet`, `yeniden_ac`), `kart_ekleri` & `storage.objects` RLS/RPC düzeltmeleri (`yedek_sahip`, `kart_katilimcilari`, `IS DISTINCT FROM`) ve Realtime yayını.
 - `mobil/src/types/coreTypes.ts`: Çekirdek modül tipleri (`CoreContext`, `CoreRecord`, `CoreSummary`, `AuditLogEntry`, `KvkkConsent`, `TunnelConsolidationRow`).
 - `mobil/src/utils/coreStateMachine.ts`: Kilit/revizyon/tahsilat/sesli taslak ve `micro` hiyerarşi gizleme durum geçiş kontrolleri.
 - `mobil/src/services/coreModuleService.ts`: Çekirdek modül Supabase servis ve RPC katmanı.

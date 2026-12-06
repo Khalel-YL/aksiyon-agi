@@ -59,9 +59,13 @@ async function baslangicPanelleriniHazirla(
     bag: BagTipi;
     tip: PanelTipi;
   }[] = [
-    { ad: 'Aile & Ev Ortak', kod: `EV-${ek}`, sapka: 'ev_aile', bag: 'ortak_havuz', tip: 'kisisel' as PanelTipi },
-    { ad: 'Saha & Operasyon', kod: `IS-${ek}`, sapka: 'is_mesai', bag: 'yildiz_panel', tip: 'bagimsiz_birim' as PanelTipi },
-    { ad: 'Hafta Sonu Buluşma', kod: `GN-${ek}`, sapka: 'gunluk_hayat', bag: 'ortak_havuz', tip: 'kisisel' as PanelTipi },
+    {
+      ad: 'Kişisel Alanım',
+      kod: `EV-${ek}`,
+      sapka: 'ev_aile',
+      bag: 'ortak_havuz',
+      tip: 'kisisel' as PanelTipi,
+    },
   ];
 
   const olusanPaneller: PanelGorunumu[] = [];
@@ -118,7 +122,7 @@ async function baslangicPanelleriniHazirla(
     });
   }
 
-  if (olusanPaneller[0] && olusanPaneller[1]) {
+  if (olusanPaneller[0]) {
     const { data: ilkKartlar } = await supabase
       .from('kartlar')
       .insert([
@@ -131,22 +135,6 @@ async function baslangicPanelleriniHazirla(
           bildirim_kademesi: 'standart',
           baslik: 'Canlı Veritabanı Bağlandı!',
           aciklama: 'Bu kart doğrudan Supabase PostgreSQL veritabanından geliyor.',
-          para_birimi: 'TRY',
-          suresi_dolunca_kilitle: false,
-          kismi_islem_acik_mi: false,
-          anonim_mi: false,
-          fiziksel_kod_zorunlu_mi: false,
-        },
-        {
-          panel_id: olusanPaneller[1].id,
-          gonderen_kullanici_id: aktifKullanici.id,
-          hedef_kullanici_id: aktifKullanici.id,
-          kalip: 'tahsilat_odeme',
-          durum: 'iletilen',
-          bildirim_kademesi: 'standart',
-          baslik: 'Ortak aidat / ödeme teyidi',
-          aciklama: 'Kritik kart: önce teyit adımına alınır, sonra onaylanır.',
-          tutar: 1250,
           para_birimi: 'TRY',
           suresi_dolunca_kilitle: false,
           kismi_islem_acik_mi: false,
@@ -342,7 +330,7 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
     supabase
       .from('kartlar')
       .select(
-        'id, panel_id, gonderen_kullanici_id, hedef_kullanici_id, kalip, durum, baslik, aciklama, tutar, para_birimi, iban, alici_adi, banka_adi, vade_tarihi, odeme_aciklamasi, toplu_dagitim_id, acil_mi, olusturulma_tarihi, sablon_id, ust_kart_id, bagimli_kart_id, dis_baglanti_id, arketip, kapanis, mali_kritik, ortak_vitrin, hedef_miktar, tamamlanan_miktar, birim, onay_esik_yuzde, pasif_onay_bitis, ozel_alanlar, versiyon, finans_yonu, odenen_tutar'
+        'id, panel_id, gonderen_kullanici_id, hedef_kullanici_id, kalip, durum, baslik, aciklama, tutar, para_birimi, iban, alici_adi, banka_adi, vade_tarihi, odeme_aciklamasi, toplu_dagitim_id, acil_mi, olusturulma_tarihi, sablon_id, ust_kart_id, bagimli_kart_id, dis_baglanti_id, arketip, kapanis, mali_kritik, ortak_vitrin, hedef_miktar, tamamlanan_miktar, birim, onay_esik_yuzde, pasif_onay_bitis, ozel_alanlar, versiyon, finans_yonu, odenen_tutar, gecersiz_kilinma_gerekcesi, kapanis_tarihi'
       )
       .order('olusturulma_tarihi', { ascending: false }),
     supabase
@@ -840,9 +828,13 @@ export async function kartEkiYukle(params: {
   }
 
   const dosyaYolu = `${panelId}/${kartId}/${rastgeleDosyaAdiUret()}`;
+  const arrayBuffer = ek.bytes.buffer.slice(
+    ek.bytes.byteOffset,
+    ek.bytes.byteOffset + ek.bytes.byteLength
+  );
   const { error: yuklemeHatasi } = await supabase.storage
     .from(KART_EKLERI_BUCKET)
-    .upload(dosyaYolu, ek.bytes, {
+    .upload(dosyaYolu, arrayBuffer, {
       contentType: ek.mimeTipi || 'image/jpeg',
       upsert: false,
     });
@@ -892,9 +884,12 @@ export async function kartEkleriniGetir(kartId: string): Promise<KartEkiKaydi[]>
 
   const imzaliKayitlar = await Promise.all(
     kayitlar.map(async (kayit) => {
-      const { data: urlVerisi } = await supabase.storage
+      const { data: urlVerisi, error: urlHatasi } = await supabase.storage
         .from(KART_EKLERI_BUCKET)
         .createSignedUrl(kayit.dosya_yolu, 600);
+      if (urlHatasi) {
+        console.warn('[veriServisi] İmzalı URL üretilemedi:', urlHatasi.message);
+      }
       return {
         ...kayit,
         imzaliUrl: urlVerisi?.signedUrl ?? null,
@@ -1149,7 +1144,8 @@ export async function evrenselKartOlusturRpc(
   });
 
   const satir = Array.isArray(sonuc.veri) ? sonuc.veri[0] : sonuc.veri;
-  const kartId = satir?.kart_id ?? satir?.id ?? null;
+  const kartId =
+    typeof satir === 'string' ? satir : satir?.kart_id ?? satir?.id ?? null;
   return {
     kuyrugaAlindi: sonuc.kuyrugaAlindi,
     kartId: kartId ? String(kartId) : null,

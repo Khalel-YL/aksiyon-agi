@@ -474,7 +474,6 @@ function UygulamaKok() {
           ? `Kişisel sessiz saat (${kisiselSessizBaslangic}–${kisiselSessizBitis}) kaydedildi.`
           : 'Kişisel sessiz saat kapatıldı.'
       );
-      setHesapModaliAcik(false);
     } catch (e: any) {
       setKisiselSessizHata(e?.message ?? 'Sessiz saat ayarı kaydedilemedi.');
     } finally {
@@ -885,6 +884,8 @@ function UygulamaKok() {
   );
 
   const gorunumModuDegistir = () => {
+    setAkisAramaAcik(false);
+    setAkisAramaMetni('');
     setGorunumModu((onceki) => {
       const indeks = MOD_SIRASI.indexOf(onceki);
       return MOD_SIRASI[(indeks + 1) % MOD_SIRASI.length];
@@ -1355,7 +1356,12 @@ function UygulamaKok() {
   };
 
   const yeniKartModaliniAc = () => {
-    const hedefListe = modPanelleri.length > 0 ? modPanelleri : paneller;
+    if (gorunumModu === 'kurumsal' && modPanelleri.length === 0) {
+      setDurumNotu('Kurumsal kart oluşturmak için önce bir kurumsal panel kurun.');
+      setYeniPanelModalAcik(true);
+      return;
+    }
+    const hedefListe = modPanelleri;
     if (hedefListe.length === 0) {
       setYeniPanelModalAcik(true);
       return;
@@ -1400,8 +1406,7 @@ function UygulamaKok() {
           : 'Kayıtları'
       }`;
 
-  const kartModaliPanelleri =
-    modPanelleri.length > 0 ? modPanelleri : paneller;
+  const kartModaliPanelleri = modPanelleri;
 
   const saltOkunurDenetimMi = useMemo(() => {
     if (!kullanici) return false;
@@ -1761,7 +1766,11 @@ function UygulamaKok() {
           kurumsalAcilVarMi={kurumsalAcilVarMi}
           onSekmeSec={setAktifSekme}
           onGorunumModuDegistir={gorunumModuDegistir}
-          onGorunumModuSec={(hedef) => setGorunumModu(hedef)}
+          onGorunumModuSec={(hedef) => {
+            setAkisAramaAcik(false);
+            setAkisAramaMetni('');
+            setGorunumModu(hedef);
+          }}
           onYeniKartAc={yeniKartModaliniAc}
         />
       ) : null}

@@ -401,6 +401,10 @@ export function YeniKartModali({
   ]);
 
   useEffect(() => {
+    setSeciliDisBaglantiId('');
+  }, [seciliYeniPanelId]);
+
+  useEffect(() => {
     if (!acikMi || !seciliYeniPanelId || !kullanici) return;
 
     let iptalEdildi = false;
@@ -859,6 +863,12 @@ export function YeniKartModali({
     !seciliDisBaglantiId &&
     (!hedefKullaniciId || hedefKullaniciId === kullanici?.id);
 
+  useEffect(() => {
+    if (kendimeMi && seciliKapanis !== 'tekil') {
+      setSeciliKapanis('tekil');
+    }
+  }, [kendimeMi, seciliKapanis]);
+
   const gonderButonMetni = islemSuruyorMu
     ? 'Gönderiliyor...'
     : izoleModAktifMi
@@ -870,15 +880,31 @@ export function YeniKartModali({
     : 'Gönder';
 
   return (
-    <>
-      <BottomSheetKapsayici
-        acikMi={acikMi && !duzenlenecekGorsel}
-        onKapat={onKapat}
-        tema={tema}
-        styles={styles}
-        blurTargetRef={blurTargetRef}
-        klavyeKorumali
-      >
+    <BottomSheetKapsayici
+      acikMi={acikMi}
+      onKapat={onKapat}
+      tema={tema}
+      styles={styles}
+      blurTargetRef={blurTargetRef}
+      klavyeKorumali
+      onUstKatmanKapat={() => setDuzenlenecekGorsel(null)}
+      ustKatman={
+        duzenlenecekGorsel ? (
+          <KvkkGorselModali
+            acikMi={Boolean(duzenlenecekGorsel)}
+            gorsel={duzenlenecekGorsel}
+            ekTipi={tahsilatMi ? 'dekont' : 'foto'}
+            tema={tema}
+            modalOlmadan
+            onKapat={() => setDuzenlenecekGorsel(null)}
+            onHazirlandi={(hazirEk) => {
+              setHazirEkler((onceki) => [...onceki, hazirEk]);
+              setDuzenlenecekGorsel(null);
+            }}
+          />
+        ) : null
+      }
+    >
       <View style={styles.modalUst}>
         <Text style={styles.modalBaslik}>
           {bireyselMi ? 'Yeni Kişisel Kart' : 'Yeni İşlem Kartı'}
@@ -2056,7 +2082,7 @@ export function YeniKartModali({
             ) : null}
 
             {/* Fotoğraf / Dekont Ekle (KVKK) */}
-            {!topluMod ? (
+            {!topluMod && !izoleModAktifMi ? (
               <View style={{ gap: 8 }}>
                 <View
                   style={{
@@ -2295,18 +2321,5 @@ export function YeniKartModali({
       </View>
 
       </BottomSheetKapsayici>
-
-      <KvkkGorselModali
-        acikMi={Boolean(duzenlenecekGorsel)}
-        gorsel={duzenlenecekGorsel}
-        ekTipi={tahsilatMi ? 'dekont' : 'foto'}
-        tema={tema}
-        onKapat={() => setDuzenlenecekGorsel(null)}
-        onHazirlandi={(hazirEk) => {
-          setHazirEkler((onceki) => [...onceki, hazirEk]);
-          setDuzenlenecekGorsel(null);
-        }}
-      />
-    </>
   );
 }

@@ -1,3 +1,4 @@
+import { Buffer } from 'buffer';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import * as jpeg from 'jpeg-js';
@@ -121,6 +122,10 @@ export function kaliciSansurUygula(
       base64: base64Jpeg,
       dosyaBoyutu: bytes.byteLength,
     };
+  }
+
+  if (typeof (globalThis as { Buffer?: unknown }).Buffer === 'undefined') {
+    (globalThis as { Buffer?: typeof Buffer }).Buffer = Buffer;
   }
 
   const cozulmus = jpeg.decode(bytes, { useTArray: true });
