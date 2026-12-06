@@ -31,6 +31,8 @@ interface KisiselOzetSekmesiProps {
   onCemberAc: () => void;
   onAktifKartlarAc: () => void;
   onTamamlananKartlarAc: () => void;
+  onBanaOzelAc?: () => void;
+  onHesaplasmalarAc?: () => void;
   onGecmisAc?: () => void;
 }
 
@@ -47,6 +49,8 @@ export function KisiselOzetSekmesi({
   onCemberAc,
   onAktifKartlarAc,
   onTamamlananKartlarAc,
+  onBanaOzelAc,
+  onHesaplasmalarAc,
   onGecmisAc,
 }: KisiselOzetSekmesiProps) {
   const {
@@ -112,7 +116,7 @@ export function KisiselOzetSekmesi({
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         <TepkiliKart
           kapsayiciStyle={{ width: '48.2%' }}
-          onPress={onAktifKartlarAc}
+          onPress={onBanaOzelAc ?? onAktifKartlarAc}
           style={[
             styles.kart,
             { padding: 14, gap: 8, marginBottom: 0 },
@@ -220,7 +224,7 @@ export function KisiselOzetSekmesi({
 
         <TepkiliKart
           kapsayiciStyle={{ width: '48.2%' }}
-          onPress={onAktifKartlarAc}
+          onPress={onBanaOzelAc ?? onAktifKartlarAc}
           style={[
             styles.kart,
             { padding: 14, gap: 8, marginBottom: 0 },
@@ -347,7 +351,7 @@ export function KisiselOzetSekmesi({
       {/* Tek Satırlık Hesaplaşma Özeti (Yalnızca aktif Hesap/Paylaşım kartı varsa) */}
       {hesaplasmaOzeti.adet > 0 ? (
         <TepkiliKart
-          onPress={onAktifKartlarAc}
+          onPress={onHesaplasmalarAc ?? onAktifKartlarAc}
           style={[
             styles.kart,
             {

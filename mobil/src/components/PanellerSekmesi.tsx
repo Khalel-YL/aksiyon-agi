@@ -226,8 +226,8 @@ export function PanellerSekmesi({
           altEtiket: sessizAcikMi
             ? `Sessiz: ${saatMetniFormatla(
                 yonetilenPanel.sessiz_baslangic
-              )}–${saatMetniFormatla(yonetilenPanel.sessiz_bitis)} · Modül & Finans`
-            : 'Panel adı, modüller, finans ve sessiz saatler',
+              )}–${saatMetniFormatla(yonetilenPanel.sessiz_bitis)} · Aktif modüller`
+            : 'Panel adı, aktif modüller ve sessiz saatler',
           ikon: sessizAcikMi ? 'moon' : 'settings-outline',
           ikonRenk: sessizAcikMi ? tema.uyari : tema.vurgu,
           onPress: () => onPanelAyarlariAc(yonetilenPanel),

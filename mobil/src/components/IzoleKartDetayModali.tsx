@@ -947,6 +947,48 @@ export function IzoleKartDetayModali({
           ) : null}
         </View>
 
+        {!tamamlandiMi ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
+            <TextInput
+              style={[
+                styles.girdi,
+                {
+                  flex: 1,
+                  marginBottom: 0,
+                  paddingVertical: 8,
+                  fontSize: 13,
+                },
+              ]}
+              value={yanitNotu}
+              onChangeText={setYanitNotu}
+              placeholder="Kısa yanıt notu ekle..."
+              placeholderTextColor={tema.placeholder}
+              maxLength={220}
+              returnKeyType="done"
+              onSubmitEditing={() => void notuKaydet()}
+            />
+            <TouchableOpacity
+              disabled={!yanitNotu.trim() || islemSuruyor}
+              onPress={() => void notuKaydet()}
+              style={[
+                styles.monokromHapButon,
+                { paddingHorizontal: 14, paddingVertical: 10 },
+                (!yanitNotu.trim() || islemSuruyor) && { opacity: 0.45 },
+              ]}
+            >
+              <Text style={styles.monokromHapButonYazi}>
+                {islemSuruyor ? '...' : 'Kaydet'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
         {/* Alt Katman: Oluşturan Detayı ve İşlem Geçmişi (Varsayılan Kapalı Çekmece) */}
         <TouchableOpacity
           activeOpacity={0.78}

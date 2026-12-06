@@ -13,6 +13,12 @@ interface GecmisSekmesiProps {
   onHareketSec?: (hareket: HareketKaydi) => void;
 }
 
+const KARSI_ONAY_ETIKETLERI: Record<string, string> = {
+  bekliyor: 'Onay bekliyor',
+  onaylandi: 'Onaylandı',
+  itiraz: 'İtiraz edildi',
+};
+
 function aciklamaMetniTemizle(
   notMetni?: string | null,
   aksiyonEtiketi?: string
@@ -96,7 +102,9 @@ export function GecmisSekmesi({
 
             {h.karsi_onay_durumu && h.karsi_onay_durumu !== 'gerekmiyor' ? (
               <Text style={styles.kisiSatiri}>
-                Karşı onay: {h.karsi_onay_durumu}
+                Karşı onay:{' '}
+                {KARSI_ONAY_ETIKETLERI[h.karsi_onay_durumu] ??
+                  h.karsi_onay_durumu}
               </Text>
             ) : null}
           </TouchableOpacity>

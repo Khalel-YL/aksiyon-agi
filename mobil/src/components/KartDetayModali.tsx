@@ -195,7 +195,6 @@ export function KartDetayModali({
   const [notKaydediliyor, setNotKaydediliyor] = useState(false);
   const [aksiyonYukleniyor, setAksiyonYukleniyor] = useState(false);
   const [aksiyonHatasi, setAksiyonHatasi] = useState('');
-  const [aksiyonNotu, setAksiyonNotu] = useState('');
   const [eklenenMiktarMetni, setEklenenMiktarMetni] = useState('');
   const [tahsilatFormAcik, setTahsilatFormAcik] = useState(false);
   const [tahsilatTutarMetni, setTahsilatTutarMetni] = useState('');
@@ -227,7 +226,6 @@ export function KartDetayModali({
     setKopyalananAlan(null);
     setEkHatasi('');
     setAksiyonHatasi('');
-    setAksiyonNotu('');
     setEklenenMiktarMetni('');
     setTahsilatFormAcik(false);
     setTahsilatTutarMetni('');
@@ -558,6 +556,7 @@ export function KartDetayModali({
       tema={tema}
       styles={styles}
       blurTargetRef={blurTargetRef}
+      klavyeKorumali
       ustKatman={ustKatmanNode}
       onUstKatmanKapat={() => {
         if (duzenlenecekGorsel) setDuzenlenecekGorsel(null);
@@ -658,7 +657,7 @@ export function KartDetayModali({
         aksiyon,
         beklenenVersiyon: kart.versiyon ?? null,
         hedefKatilimciId: hedefKatilimciId ?? null,
-        not: ozelNot ?? (temizYanitNotu || aksiyonNotu.trim() || null),
+        not: ozelNot ?? (temizYanitNotu || null),
       });
 
       if (temizYanitNotu) {
@@ -671,7 +670,6 @@ export function KartDetayModali({
       }
 
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setAksiyonNotu('');
       setGeriCekFormAcik(false);
       setGeriCekGerekce('');
       setItirazFormAcik(false);
@@ -1864,6 +1862,49 @@ export function KartDetayModali({
           <Text style={[styles.hataYazi, { marginTop: 0, marginBottom: 10 }]}>
             {aksiyonHatasi}
           </Text>
+        ) : null}
+
+        {!tamamlandi && !denetciMi && kart.durum !== 'gecersiz_kilindi' && kart.durum !== 'arsivlendi' ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              marginBottom: 12,
+            }}
+          >
+            <TextInput
+              style={[
+                styles.girdi,
+                {
+                  flex: 1,
+                  marginBottom: 0,
+                  paddingVertical: 8,
+                  fontSize: 13,
+                },
+              ]}
+              value={yanitNotuMetni}
+              onChangeText={setYanitNotuMetni}
+              placeholder="Kısa yanıt notu ekle..."
+              placeholderTextColor={tema.placeholder}
+              maxLength={220}
+              returnKeyType="done"
+              onSubmitEditing={() => void yalnizcaNotuKaydet()}
+            />
+            <TouchableOpacity
+              disabled={!notDegistiMi || notKaydediliyor}
+              onPress={() => void yalnizcaNotuKaydet()}
+              style={[
+                styles.monokromHapButon,
+                { paddingHorizontal: 14, paddingVertical: 10 },
+                (!notDegistiMi || notKaydediliyor) && { opacity: 0.45 },
+              ]}
+            >
+              <Text style={styles.monokromHapButonYazi}>
+                {notKaydediliyor ? '...' : 'Kaydet'}
+              </Text>
+            </TouchableOpacity>
+          </View>
         ) : null}
 
         {/* Birincil Aksiyon — Salt-Okunur Denetimde gizli */}

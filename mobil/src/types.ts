@@ -1,5 +1,11 @@
 export type SekmeAdi = 'gelenler' | 'paneller' | 'ozet' | 'gecmis';
 export type GorunumModu = 'bireysel' | 'kurumsal';
+export type AkisHizliSuzgec =
+  | 'yok'
+  | 'acil'
+  | 'teyit'
+  | 'bana_ozel'
+  | 'hesaplasma';
 export type SapkaKodu = 'ev_aile' | 'is_mesai' | 'gunluk_hayat';
 export type SapkaFiltresi = 'hepsi' | SapkaKodu;
 export type KartYonFiltresi = 'tumu' | 'bekleyen' | 'bana_gelenler' | 'gonderdiklerim';
@@ -254,6 +260,7 @@ export interface GelenPanelDaveti {
 
 export interface PanelUyesi {
   kullanici_id: string;
+  auth_user_id?: string | null;
   ad_soyad: string;
   rol: string;
   sapka_etiketi?: string | null;

@@ -11,6 +11,7 @@ import {
 import { UygulamaStilleri } from '../styles';
 import { Tema } from '../theme';
 import {
+  AkisHizliSuzgec,
   GelenPanelDaveti,
   GorunumModu,
   KART_DURUM_ETIKETLERI,
@@ -81,6 +82,8 @@ interface KartlarSekmesiProps {
   aramaMetni?: string;
   setAramaMetni?: (metin: string) => void;
   onAramaKapat?: () => void;
+  hizliSuzgec?: AkisHizliSuzgec;
+  setHizliSuzgec?: (suzgec: AkisHizliSuzgec) => void;
   yukleniyor?: boolean;
   gelenPanelDavetleri?: GelenPanelDaveti[];
   yanitlananDavetId?: string | null;
@@ -133,6 +136,8 @@ export function KartlarSekmesi({
   aramaMetni: disAramaMetni,
   setAramaMetni: disSetAramaMetni,
   onAramaKapat,
+  hizliSuzgec: disHizliSuzgec,
+  setHizliSuzgec: disSetHizliSuzgec,
   yukleniyor = false,
   gelenPanelDavetleri = [],
   yanitlananDavetId = null,
@@ -146,7 +151,18 @@ export function KartlarSekmesi({
   const [icAramaMetni, setIcAramaMetni] = useState('');
   const aramaMetni = disAramaMetni ?? icAramaMetni;
   const setAramaMetni = disSetAramaMetni ?? setIcAramaMetni;
-  const [hizliSuzgec, setHizliSuzgec] = useState<'yok' | 'acil' | 'teyit'>('yok');
+  const [icHizliSuzgec, setIcHizliSuzgec] = useState<AkisHizliSuzgec>('yok');
+  const hizliSuzgec = disHizliSuzgec ?? icHizliSuzgec;
+  const setHizliSuzgec = (
+    deger: AkisHizliSuzgec | ((onceki: AkisHizliSuzgec) => AkisHizliSuzgec)
+  ) => {
+    const sonraki = typeof deger === 'function' ? deger(hizliSuzgec) : deger;
+    if (disSetHizliSuzgec) {
+      disSetHizliSuzgec(sonraki);
+    } else {
+      setIcHizliSuzgec(sonraki);
+    }
+  };
 
   const temizArama = aramaMetni.trim().toLocaleLowerCase('tr-TR');
 
@@ -158,8 +174,15 @@ export function KartlarSekmesi({
       if (k.acil_mi) acil = true;
       if (k.durum === 'teyit_bekliyor') teyit = true;
     }
+    if (gorunumModu === 'bireysel') {
+      for (const izole of izoleKartlar) {
+        if (izole.status === 'completed') continue;
+        if (izole.acil_mi) acil = true;
+        if (izole.status === 'pending_confirm') teyit = true;
+      }
+    }
     return { acilVarMi: acil, teyitBekleyenVarMi: teyit };
-  }, [kartlar]);
+  }, [kartlar, gorunumModu, izoleKartlar]);
 
   const panelVeYonFiltreliKartlar = useMemo(() => {
     let liste = kartlar;
@@ -179,6 +202,19 @@ export function KartlarSekmesi({
       liste = liste.filter((k) => Boolean(k.acil_mi) && !kapananKartMi(k.durum));
     } else if (hizliSuzgec === 'teyit') {
       liste = liste.filter((k) => k.durum === 'teyit_bekliyor');
+    } else if (hizliSuzgec === 'bana_ozel') {
+      liste = liste.filter(
+        (k) =>
+          !kapananKartMi(k.durum) &&
+          Boolean(k.hedef_kullanici_id) &&
+          k.gonderen_kullanici_id === k.hedef_kullanici_id
+      );
+    } else if (hizliSuzgec === 'hesaplasma') {
+      liste = liste.filter(
+        (k) =>
+          !kapananKartMi(k.durum) &&
+          (k.arketip === 'transfer_deger' || k.kalip === 'tahsilat_odeme')
+      );
     }
     if (temizArama) {
       liste = liste.filter((k) => {
@@ -220,6 +256,20 @@ export function KartlarSekmesi({
         }
         if (hizliSuzgec === 'teyit' && izole.status !== 'pending_confirm') {
           continue;
+        }
+        if (
+          hizliSuzgec === 'bana_ozel' &&
+          (izole.status === 'completed' || izole.members.length > 0)
+        ) {
+          continue;
+        }
+        if (hizliSuzgec === 'hesaplasma') {
+          const maliIzole =
+            (typeof izole.tutar === 'number' && izole.tutar > 0) ||
+            izole.content?.tur === 'transfer_deger';
+          if (izole.status === 'completed' || !maliIzole) {
+            continue;
+          }
         }
         if (kartYonFiltresi === 'gonderdiklerim') {
           if (!aktifAuthUserId || izole.creator_id !== aktifAuthUserId) continue;
@@ -368,9 +418,12 @@ export function KartlarSekmesi({
         style={[
           styles.kart,
           {
-            borderColor: tema.koyuMu
-              ? 'rgba(244, 106, 132, 0.24)'
-              : 'rgba(225, 29, 72, 0.18)',
+            borderColor:
+              izole.acil_mi && !tamamlandi
+                ? 'rgba(255, 56, 92, 0.42)'
+                : tema.koyuMu
+                ? 'rgba(244, 106, 132, 0.24)'
+                : 'rgba(225, 29, 72, 0.18)',
           },
         ]}
       >
@@ -405,42 +458,68 @@ export function KartlarSekmesi({
               {IZOLE_SABLON_ETIKETI[izole.template] ?? izole.template}
             </Text>
           </View>
-          <View
-            style={[
-              styles.durumRozet,
-              {
-                backgroundColor: tamamlandi
-                  ? tema.basariYumusak
-                  : izole.status === 'disputed'
-                  ? tema.hataYumusak
-                  : izole.status === 'pending_confirm'
-                  ? tema.uyariYumusak
-                  : tema.ikincilYuzey,
-              },
-            ]}
-          >
-            <Text
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            {izole.acil_mi && !tamamlandi ? (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 3,
+                  paddingHorizontal: 7,
+                  paddingVertical: 3,
+                  borderRadius: 999,
+                  backgroundColor: 'rgba(255, 56, 92, 0.14)',
+                }}
+              >
+                <Ionicons name="alert-circle" size={11} color="#FF385C" />
+                <Text
+                  style={{
+                    fontSize: 10,
+                    fontWeight: '800',
+                    color: '#FF385C',
+                  }}
+                >
+                  Acil
+                </Text>
+              </View>
+            ) : null}
+            <View
               style={[
-                styles.durumRozetYazi,
+                styles.durumRozet,
                 {
-                  color: tamamlandi
-                    ? tema.basari
+                  backgroundColor: tamamlandi
+                    ? tema.basariYumusak
                     : izole.status === 'disputed'
-                    ? tema.hata
+                    ? tema.hataYumusak
                     : izole.status === 'pending_confirm'
-                    ? tema.uyari
-                    : tema.solukMetin,
+                    ? tema.uyariYumusak
+                    : tema.ikincilYuzey,
                 },
               ]}
             >
-              {tamamlandi
-                ? 'Tamamlandı'
-                : izole.status === 'disputed'
-                ? 'İhtilaflı'
-                : izole.status === 'pending_confirm'
-                ? 'Onay Bekliyor'
-                : 'Aktif'}
-            </Text>
+              <Text
+                style={[
+                  styles.durumRozetYazi,
+                  {
+                    color: tamamlandi
+                      ? tema.basari
+                      : izole.status === 'disputed'
+                      ? tema.hata
+                      : izole.status === 'pending_confirm'
+                      ? tema.uyari
+                      : tema.solukMetin,
+                  },
+                ]}
+              >
+                {tamamlandi
+                  ? 'Tamamlandı'
+                  : izole.status === 'disputed'
+                  ? 'İhtilaflı'
+                  : izole.status === 'pending_confirm'
+                  ? 'Onay Bekliyor'
+                  : 'Aktif'}
+              </Text>
+            </View>
           </View>
         </View>
 
@@ -507,7 +586,7 @@ export function KartlarSekmesi({
         tur: 'izole' as const,
         tarihMs:
           (izole?.created_at ? new Date(izole.created_at).getTime() : 0) || 0,
-        acil: false,
+        acil: akisSegmenti === 'aktif' && Boolean(izole.acil_mi),
         izole,
       })),
     ];
@@ -761,6 +840,24 @@ export function KartlarSekmesi({
             >
               Acil
             </Text>
+          </TouchableOpacity>
+        ) : null}
+
+        {hizliSuzgec === 'bana_ozel' || hizliSuzgec === 'hesaplasma' ? (
+          <TouchableOpacity
+            style={[styles.filtreHap, styles.aktifFiltreHap]}
+            onPress={() => setHizliSuzgec('yok')}
+          >
+            <Text style={[styles.filtreYazi, styles.aktifFiltreYazi]}>
+              {hizliSuzgec === 'bana_ozel'
+                ? 'Bana Özel'
+                : 'Açık Hesaplaşmalar'}
+            </Text>
+            <Ionicons
+              name="close-circle"
+              size={14}
+              color={tema.monokromButonYazi}
+            />
           </TouchableOpacity>
         ) : null}
 

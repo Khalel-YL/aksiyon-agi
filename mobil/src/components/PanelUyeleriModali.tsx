@@ -692,12 +692,16 @@ export function PanelUyeleriModali({
               {acceptedConnections.map((bag) => {
                 const normalizeAd = (ad?: string | null) =>
                   (ad ?? '').trim().toLocaleLowerCase('tr-TR');
-                const zatenUye = uyeler.some(
-                  (u) =>
+                const zatenUye = uyeler.some((u) => {
+                  if (u.auth_user_id) {
+                    return u.auth_user_id === bag.otherAuthUserId;
+                  }
+                  return (
                     u.kullanici_id === bag.otherAuthUserId ||
                     (normalizeAd(u.ad_soyad) !== '' &&
                       normalizeAd(u.ad_soyad) === normalizeAd(bag.otherFullName))
-                );
+                  );
+                });
                 const davetEdildi = davetEdilenIdler.includes(
                   bag.otherAuthUserId
                 );

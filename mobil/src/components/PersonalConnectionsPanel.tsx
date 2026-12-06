@@ -411,315 +411,321 @@ export function PersonalConnectionsPanel({
         </View>
       ) : null}
 
-      {/* 1–3. Kişi Katmanları: Çekirdek Aile, Geniş Aile, Arkadaşlar */}
-      {kademeliBaglantilar.map((kademe) => (
-        <View key={kademe.kod} style={{ gap: 8 }}>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'baseline',
-              justifyContent: 'space-between',
-              gap: 8,
-            }}
-          >
-            <Text style={styles.bolumBaslik}>
-              {kademe.baslik} ({kademe.liste.length})
-            </Text>
-            <Text
-              style={{ fontSize: 11.5, color: tema.solukMetin }}
-              numberOfLines={1}
-            >
-              {kademe.altMetin}
-            </Text>
+      {/* Tamamen Boş Çember Durumu: Tek Sakin Karşılama Kartı */}
+      {veriler.accepted.length === 0 && gruplar.length === 0 ? (
+        <View style={styles.bosModKart}>
+          <View style={styles.bosModIkonDaire}>
+            <Ionicons name="people-outline" size={26} color={tema.vurgu} />
           </View>
-          {kademe.liste.length === 0 ? (
-            <View
-              style={{
-                paddingHorizontal: 14,
-                paddingVertical: 11,
-                borderRadius: 14,
-                borderWidth: 1,
-                borderColor: tema.sinir,
-                backgroundColor: tema.ikincilYuzey,
-              }}
-            >
-              <Text style={{ fontSize: 12.5, color: tema.solukMetin }}>
-                {kademe.bosMetin}
-              </Text>
-            </View>
-          ) : null}
-          {kademe.liste.map((item) => {
-            const mesgul = islemdekiId === item.connection.id;
-            const iliski =
-              RELATION_LABELS[item.connection.relation_type] ?? 'Bağlantı';
-            const mod = item.privacyControl?.visibility_mode ?? 'full';
-            const modMeta = VISIBILITY_META[mod];
-            const saatMetni =
-              mod === 'time_window' &&
-              item.privacyControl?.allowed_start_time &&
-              item.privacyControl?.allowed_end_time
-                ? `${saatMetniFormatla(
-                    item.privacyControl.allowed_start_time
-                  )}–${saatMetniFormatla(item.privacyControl.allowed_end_time)}`
-                : null;
-            const sessizMi = Boolean(item.privacyControl?.mute_notifications);
-
-            return (
-              <TepkiliKart
-                key={item.connection.id}
-                onPress={() => onOpenPrivacy?.(item)}
-                style={[styles.kart, { gap: 10 }]}
+          <Text style={styles.bosModBaslik}>Çemberin Henüz Boş</Text>
+          <Text style={styles.bosModAciklama}>
+            Eşin, ailen ve yakın arkadaşlarınla kişisel kart ve gizlilik paylaşımı
+            için davet oluşturabilir veya davet koduyla bağlanabilirsin.
+          </Text>
+        </View>
+      ) : (
+        <>
+          {/* 1–3. Kişi Katmanları: Çekirdek Aile, Geniş Aile, Arkadaşlar */}
+          {kademeliBaglantilar.map((kademe) => (
+            <View key={kademe.kod} style={{ gap: 8 }}>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'baseline',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                }}
               >
-                <View style={styles.kartUst}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.kartBaslik} numberOfLines={1}>
-                      {item.otherFullName}
-                    </Text>
-                    <Text style={styles.kisiSatiri}>{iliski}</Text>
-                  </View>
+                <Text style={styles.bolumBaslik}>
+                  {kademe.baslik} ({kademe.liste.length})
+                </Text>
+                <Text
+                  style={{ fontSize: 11.5, color: tema.solukMetin }}
+                  numberOfLines={1}
+                >
+                  {kademe.altMetin}
+                </Text>
+              </View>
+              {kademe.liste.length === 0 ? (
+                <Text
+                  style={{
+                    fontSize: 12,
+                    color: tema.solukMetin,
+                    paddingHorizontal: 2,
+                  }}
+                >
+                  {kademe.bosMetin}
+                </Text>
+              ) : null}
+              {kademe.liste.map((item) => {
+                const mesgul = islemdekiId === item.connection.id;
+                const iliski =
+                  RELATION_LABELS[item.connection.relation_type] ?? 'Bağlantı';
+                const mod = item.privacyControl?.visibility_mode ?? 'full';
+                const modMeta = VISIBILITY_META[mod];
+                const saatMetni =
+                  mod === 'time_window' &&
+                  item.privacyControl?.allowed_start_time &&
+                  item.privacyControl?.allowed_end_time
+                    ? `${saatMetniFormatla(
+                        item.privacyControl.allowed_start_time
+                      )}–${saatMetniFormatla(item.privacyControl.allowed_end_time)}`
+                    : null;
+                const sessizMi = Boolean(item.privacyControl?.mute_notifications);
 
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 6,
-                    }}
+                return (
+                  <TepkiliKart
+                    key={item.connection.id}
+                    onPress={() => onOpenPrivacy?.(item)}
+                    style={[styles.kart, { gap: 10 }]}
                   >
-                    {sessizMi ? (
-                      <Ionicons
-                        name="notifications-off-outline"
-                        size={14}
-                        color={tema.uyari}
-                      />
-                    ) : null}
+                    <View style={styles.kartUst}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.kartBaslik} numberOfLines={1}>
+                          {item.otherFullName}
+                        </Text>
+                        <Text style={styles.kisiSatiri}>{iliski}</Text>
+                      </View>
+
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 6,
+                        }}
+                      >
+                        {sessizMi ? (
+                          <Ionicons
+                            name="notifications-off-outline"
+                            size={14}
+                            color={tema.uyari}
+                          />
+                        ) : null}
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 5,
+                            paddingHorizontal: 9,
+                            paddingVertical: 4,
+                            borderRadius: 999,
+                            backgroundColor: modMeta.softColor,
+                          }}
+                        >
+                          <View
+                            style={{
+                              width: 7,
+                              height: 7,
+                              borderRadius: 3.5,
+                              backgroundColor: modMeta.color,
+                            }}
+                          />
+                          <Text
+                            style={{
+                              fontSize: 11,
+                              fontWeight: '700',
+                              color: modMeta.color,
+                            }}
+                          >
+                            {saatMetni
+                              ? `${modMeta.label} (${saatMetni})`
+                              : modMeta.label}
+                          </Text>
+                        </View>
+                      </View>
+                    </View>
+
                     <View
                       style={{
                         flexDirection: 'row',
                         alignItems: 'center',
-                        gap: 5,
-                        paddingHorizontal: 9,
-                        paddingVertical: 4,
-                        borderRadius: 999,
-                        backgroundColor: modMeta.softColor,
+                        justifyContent: 'space-between',
+                        gap: 8,
                       }}
                     >
-                      <View
-                        style={{
-                          width: 7,
-                          height: 7,
-                          borderRadius: 3.5,
-                          backgroundColor: modMeta.color,
+                      <TouchableOpacity
+                        onPress={(e) => {
+                          e.stopPropagation?.();
+                          onOpenPrivacy?.(item);
                         }}
-                      />
-                      <Text
-                        style={{
-                          fontSize: 11,
-                          fontWeight: '700',
-                          color: modMeta.color,
-                        }}
+                        style={[styles.uyelerButon, { paddingHorizontal: 12 }]}
                       >
-                        {saatMetni
-                          ? `${modMeta.label} (${saatMetni})`
-                          : modMeta.label}
-                      </Text>
+                        <Ionicons
+                          name="shield-outline"
+                          size={14}
+                          color={tema.vurgu}
+                        />
+                        <Text style={styles.uyelerButonYazi}>Gizlilik Ayarları</Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        disabled={mesgul}
+                        onPress={(e) => {
+                          e.stopPropagation?.();
+                          baglantiyiKaldirOnay(item, false);
+                        }}
+                        style={[
+                          styles.paylasButon,
+                          mesgul && { opacity: 0.5 },
+                        ]}
+                      >
+                        <Ionicons
+                          name="person-remove-outline"
+                          size={14}
+                          color={tema.hata}
+                        />
+                        <Text
+                          style={[
+                            styles.paylasButonYazi,
+                            { color: tema.hata },
+                          ]}
+                        >
+                          Bağlantıyı Kaldır
+                        </Text>
+                      </TouchableOpacity>
                     </View>
-                  </View>
-                </View>
-
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 8,
-                  }}
-                >
-                  <TouchableOpacity
-                    onPress={(e) => {
-                      e.stopPropagation?.();
-                      onOpenPrivacy?.(item);
-                    }}
-                    style={[styles.uyelerButon, { paddingHorizontal: 12 }]}
-                  >
-                    <Ionicons
-                      name="shield-outline"
-                      size={14}
-                      color={tema.vurgu}
-                    />
-                    <Text style={styles.uyelerButonYazi}>Gizlilik Ayarları</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    disabled={mesgul}
-                    onPress={(e) => {
-                      e.stopPropagation?.();
-                      baglantiyiKaldirOnay(item, false);
-                    }}
-                    style={[
-                      styles.paylasButon,
-                      mesgul && { opacity: 0.5 },
-                    ]}
-                  >
-                    <Ionicons
-                      name="person-remove-outline"
-                      size={14}
-                      color={tema.hata}
-                    />
-                    <Text
-                      style={[
-                        styles.paylasButonYazi,
-                        { color: tema.hata },
-                      ]}
-                    >
-                      Bağlantıyı Kaldır
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              </TepkiliKart>
-            );
-          })}
-        </View>
-      ))}
-
-      {/* 4. Katman: Özel Gruplarım */}
-      <View style={{ gap: 8 }}>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <Text style={styles.bolumBaslik}>
-            Özel Gruplarım ({gruplar.length})
-          </Text>
-          <TouchableOpacity
-            onPress={() => {
-              if (veriler.accepted.length === 0) {
-                onOpenInviteCreate?.();
-                return;
-              }
-              setGrupOlusturAcik((o) => !o);
-            }}
-            style={[
-              styles.uyelerButon,
-              { paddingHorizontal: 10, paddingVertical: 5 },
-            ]}
-          >
-            <Ionicons
-              name={grupOlusturAcik ? 'close-outline' : 'add-outline'}
-              size={15}
-              color={tema.vurgu}
-            />
-            <Text style={styles.uyelerButonYazi}>
-              {grupOlusturAcik ? 'Kapat' : 'Grup Oluştur'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {grupOlusturAcik ? (
-          <View style={[styles.kart, { gap: 10 }]}>
-            <TextInput
-              style={[styles.girdi, { marginBottom: 0 }]}
-              value={yeniGrupAdi}
-              onChangeText={setYeniGrupAdi}
-              placeholder="Grup adı (ör: Evimiz, Tatil Ekibi)"
-              placeholderTextColor={tema.solukMetin}
-            />
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-              {veriler.accepted.map((k) => {
-                const seciliMi = seciliGrupUyeleri.includes(k.otherAuthUserId);
-                return (
-                  <TouchableOpacity
-                    key={k.connection.id}
-                    onPress={() => grupUyeSecimiDegistir(k.otherAuthUserId)}
-                    style={[styles.filtreHap, seciliMi && styles.aktifFiltreHap]}
-                  >
-                    <Text
-                      style={[
-                        styles.filtreYazi,
-                        seciliMi && styles.aktifFiltreYazi,
-                      ]}
-                    >
-                      {k.otherFullName}
-                    </Text>
-                  </TouchableOpacity>
+                  </TepkiliKart>
                 );
               })}
             </View>
-            <TouchableOpacity
-              disabled={grupIslemYukleniyor}
-              onPress={grupOlustur}
-              style={[
-                styles.monokromHapButon,
-                grupIslemYukleniyor && { opacity: 0.6 },
-              ]}
+          ))}
+
+          {/* 4. Katman: Özel Gruplarım */}
+          <View style={{ gap: 8 }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
             >
-              <Ionicons
-                name="checkmark-outline"
-                size={16}
-                color={tema.monokromButonYazi}
-              />
-              <Text style={styles.monokromHapButonYazi}>
-                {grupIslemYukleniyor ? 'Kaydediliyor...' : 'Grubu Kaydet'}
+              <Text style={styles.bolumBaslik}>
+                Özel Gruplarım ({gruplar.length})
               </Text>
-            </TouchableOpacity>
-          </View>
-        ) : null}
+              <TouchableOpacity
+                onPress={() => {
+                  if (veriler.accepted.length === 0) {
+                    onOpenInviteCreate?.();
+                    return;
+                  }
+                  setGrupOlusturAcik((o) => !o);
+                }}
+                style={[
+                  styles.uyelerButon,
+                  { paddingHorizontal: 10, paddingVertical: 5 },
+                ]}
+              >
+                <Ionicons
+                  name={grupOlusturAcik ? 'close-outline' : 'add-outline'}
+                  size={15}
+                  color={tema.vurgu}
+                />
+                <Text style={styles.uyelerButonYazi}>
+                  {grupOlusturAcik ? 'Kapat' : 'Grup Oluştur'}
+                </Text>
+              </TouchableOpacity>
+            </View>
 
-        {gruplar.length === 0 && !grupOlusturAcik ? (
-          <View
-            style={{
-              paddingHorizontal: 14,
-              paddingVertical: 11,
-              borderRadius: 14,
-              borderWidth: 1,
-              borderColor: tema.sinir,
-              backgroundColor: tema.ikincilYuzey,
-            }}
-          >
-            <Text style={{ fontSize: 12.5, color: tema.solukMetin }}>
-              Henüz özel grup oluşturulmadı.
-            </Text>
-          </View>
-        ) : null}
-
-        {gruplar.map((grup) => {
-          const uyeAdlari = grup.member_auth_ids
-            .map(
-              (uid) =>
-                veriler.accepted.find((a) => a.otherAuthUserId === uid)
-                  ?.otherFullName ?? 'Üye'
-            )
-            .join(', ');
-          return (
-            <View key={grup.id} style={[styles.kart, { gap: 6 }]}>
-              <View style={styles.kartUst}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.kartBaslik} numberOfLines={1}>
-                    {grup.name}
-                  </Text>
-                  <Text style={styles.kisiSatiri} numberOfLines={2}>
-                    {grup.member_auth_ids.length} kişi
-                    {uyeAdlari ? ` · ${uyeAdlari}` : ''}
-                  </Text>
+            {grupOlusturAcik ? (
+              <View style={[styles.kart, { gap: 10 }]}>
+                <TextInput
+                  style={[styles.girdi, { marginBottom: 0 }]}
+                  value={yeniGrupAdi}
+                  onChangeText={setYeniGrupAdi}
+                  placeholder="Grup adı (ör: Evimiz, Tatil Ekibi)"
+                  placeholderTextColor={tema.solukMetin}
+                />
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  {veriler.accepted.map((k) => {
+                    const seciliMi = seciliGrupUyeleri.includes(k.otherAuthUserId);
+                    return (
+                      <TouchableOpacity
+                        key={k.connection.id}
+                        onPress={() => grupUyeSecimiDegistir(k.otherAuthUserId)}
+                        style={[styles.filtreHap, seciliMi && styles.aktifFiltreHap]}
+                      >
+                        <Text
+                          style={[
+                            styles.filtreYazi,
+                            seciliMi && styles.aktifFiltreYazi,
+                          ]}
+                        >
+                          {k.otherFullName}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </View>
                 <TouchableOpacity
                   disabled={grupIslemYukleniyor}
-                  onPress={() => grupSilOnay(grup)}
-                  style={styles.paylasButon}
+                  onPress={grupOlustur}
+                  style={[
+                    styles.monokromHapButon,
+                    grupIslemYukleniyor && { opacity: 0.6 },
+                  ]}
                 >
                   <Ionicons
-                    name="trash-outline"
-                    size={15}
-                    color={tema.hata}
+                    name="checkmark-outline"
+                    size={16}
+                    color={tema.monokromButonYazi}
                   />
+                  <Text style={styles.monokromHapButonYazi}>
+                    {grupIslemYukleniyor ? 'Kaydediliyor...' : 'Grubu Kaydet'}
+                  </Text>
                 </TouchableOpacity>
               </View>
-            </View>
-          );
-        })}
-      </View>
+            ) : null}
+
+            {gruplar.length === 0 && !grupOlusturAcik ? (
+              <Text
+                style={{
+                  fontSize: 12,
+                  color: tema.solukMetin,
+                  paddingHorizontal: 2,
+                }}
+              >
+                Henüz özel grup oluşturulmadı.
+              </Text>
+            ) : null}
+
+            {gruplar.map((grup) => {
+              const uyeAdlari = grup.member_auth_ids
+                .map(
+                  (uid) =>
+                    veriler.accepted.find((a) => a.otherAuthUserId === uid)
+                      ?.otherFullName ?? 'Üye'
+                )
+                .join(', ');
+              return (
+                <View key={grup.id} style={[styles.kart, { gap: 6 }]}>
+                  <View style={styles.kartUst}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.kartBaslik} numberOfLines={1}>
+                        {grup.name}
+                      </Text>
+                      <Text style={styles.kisiSatiri} numberOfLines={2}>
+                        {grup.member_auth_ids.length} kişi
+                        {uyeAdlari ? ` · ${uyeAdlari}` : ''}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      disabled={grupIslemYukleniyor}
+                      onPress={() => grupSilOnay(grup)}
+                      style={styles.paylasButon}
+                    >
+                      <Ionicons
+                        name="trash-outline"
+                        size={15}
+                        color={tema.hata}
+                      />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        </>
+      )}
 
       {/* 3. Gönderilen Davetler */}
       {veriler.outgoingPending.length > 0 ? (

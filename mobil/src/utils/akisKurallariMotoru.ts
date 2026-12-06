@@ -74,24 +74,6 @@ const TEK_KISI_VARSAYILAN_IKILI = new Set<string>([
 ]);
 
 const COKLU_MATRIS: Record<string, DesteklenenKural[]> = {
-  // Bireysel
-  karar_fikir: ['cogunluk_onayi', 'ikili_mutabakat', 'toplu_dagitim'],
-  yapilacak: ['havuz_secim', 'tekil', 'ikili_mutabakat', 'toplu_dagitim'],
-  alisveris_liste: ['havuz_secim', 'tekil', 'ikili_mutabakat'],
-  rica_istek: ['havuz_secim', 'tekil', 'ikili_mutabakat'],
-  ev_esya_bakimi: ['havuz_secim', 'tekil', 'ikili_mutabakat'],
-  bulusma: ['toplu_dagitim', 'cogunluk_onayi', 'ikili_mutabakat'],
-  etkinlik_gezi: ['toplu_dagitim', 'cogunluk_onayi', 'ikili_mutabakat'],
-  randevu_bireysel: ['toplu_dagitim', 'ikili_mutabakat', 'tekil'],
-  gunluk_plan: ['toplu_dagitim', 'ikili_mutabakat', 'tekil'],
-  tek_seferlik: ['havuz_secim', 'toplu_dagitim', 'tekil'],
-  duzenli_takip: ['havuz_secim', 'toplu_dagitim', 'tekil'],
-  belge_onemli_tarih: ['havuz_secim', 'toplu_dagitim', 'tekil'],
-  ortak_hesap: ['toplu_dagitim', 'ikili_mutabakat'],
-  ev_grup_payi: ['toplu_dagitim', 'ikili_mutabakat'],
-  borc_alacak: ['ikili_mutabakat', 'tekil'],
-  fatura_odeme: ['havuz_secim', 'toplu_dagitim', 'ikili_mutabakat'],
-
   // Kurumsal
   gorev_atama: ['ikili_mutabakat', 'havuz_secim', 'toplu_dagitim', 'tekil'],
   talep_istek: ['cogunluk_onayi', 'ikili_mutabakat', 'toplu_dagitim'],
@@ -127,6 +109,20 @@ export function uygunAkisKurallariniGetir({
       goster: false,
       varsayilan: 'tekil',
       secenekler: [],
+    };
+  }
+
+  // Bireysel modda create_isolated_card_v2 yalnızca tekil ve ikili_mutabakat destekler
+  if (mod === 'bireysel') {
+    const ikiliVarsayilan =
+      TEK_KISI_VARSAYILAN_IKILI.has(altTur) || arketip === 'transfer_deger';
+    const sirali: DesteklenenKural[] = ikiliVarsayilan
+      ? ['ikili_mutabakat', 'tekil']
+      : ['tekil', 'ikili_mutabakat'];
+    return {
+      goster: true,
+      varsayilan: sirali[0],
+      secenekler: kuralListesiUret(sirali),
     };
   }
 

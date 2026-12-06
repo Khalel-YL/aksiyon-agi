@@ -42,7 +42,6 @@ import {
   GorunumModu,
   HazirKartEki,
   KapanisKurali,
-  KartKalibi,
   KullaniciKaydi,
   PersonalGroupRow,
   PanelGorunumu,
@@ -150,22 +149,6 @@ const INSAN_DILI_ORNEK_BASLIK: Record<
     transfer_deger: 'Örn: Mart ayı aidat / fatura tahsilatı',
   },
 };
-
-export interface YeniKartGirdisi {
-  panelId: string;
-  hedefKullaniciId: string;
-  kalip: KartKalibi;
-  baslik: string;
-  aciklama: string | null;
-  tutar: number | null;
-  iban?: string | null;
-  aliciAdi?: string | null;
-  bankaAdi?: string | null;
-  vadeTarihi?: string | null;
-  odemeAciklamasi?: string | null;
-  acilMi?: boolean;
-  hazirEkler?: HazirKartEki[];
-}
 
 interface YeniKartModaliProps {
   acikMi: boolean;
@@ -2101,6 +2084,11 @@ export function YeniKartModali({
                           style={[
                             styles.filtreYazi,
                             aktifMi && styles.aktifFiltreYazi,
+                            aktifMi &&
+                              sev === 'Acil' && {
+                                color: '#FFFFFF',
+                                fontWeight: '700',
+                              },
                           ]}
                         >
                           {sev}

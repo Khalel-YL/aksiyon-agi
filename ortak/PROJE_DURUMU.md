@@ -12,7 +12,7 @@
   - `kullanicilar`: `id`, `auth_user_id`, `telefon_e164`, `ad_soyad`, `aktif_mi`, `sessiz_saat_aktif`, `sessiz_baslangic`, `sessiz_bitis`, `hafta_sonu_sessiz`
   - `paneller`: `id`, `panel_kodu`, `ad`, `bag_tipi` (`yildiz_panel` | `ortak_havuz`), `etiket_basligi`, `varsayilan_iban`, `varsayilan_alici_adi`, `varsayilan_banka_adi`, `sessiz_saat_aktif`, `sessiz_baslangic`, `sessiz_bitis`, `gorunurluk`, `dogrulanmis_mi`, `aktif_mi`, `olusturan_kullanici_id`, `olusturulma_tarihi`
   - `panel_uyelikleri`: `panel_id`, `kullanici_id`, `rol`, `sapka_etiketi` (birim/şapka etiketi: örn. `Daire 14`, `Firma Adı` veya şapka kodu), `ayrilma_tarihi` ve yetki bayrakları
-  - `kartlar`: `id`, `panel_id`, `gonderen_kullanici_id`, `hedef_kullanici_id`, `kalip`, `durum`, `bildirim_kademesi`, `acil_mi`, `baslik`, `aciklama`, `tutar`, `para_birimi`, `iban`, `alici_adi`, `banka_adi`, `vade_tarihi`, `odeme_aciklamasi`, `toplu_dagitim_id`, `kapanis_tarihi`, `guncellenme_tarihi`, `olusturulma_tarihi`
+  - `kartlar`: `id`, `panel_id`, `gonderen_kullanici_id`, `hedef_kullanici_id`, `kalip`, `durum`, `bildirim_kademesi`, `acil_mi`, `baslik`, `aciklama`, `tutar`, `para_birimi`, `iban`, `alici_adi`, `banka_adi`, `vade_tarihi`, `odeme_aciklamasi`, `toplu_dagitim_id`, `istemci_islem_id`, `kapanis_tarihi`, `guncellenme_tarihi`, `olusturulma_tarihi`
   - `kayit_hareketleri`: `id`, `kart_id`, `yapan_kullanici_id`, `kanal`, `aksiyon_etiketi` (`kart_olusturuldu` | `teyit_istendi` | `tamamlandi` | `duzeltme_kaydi`), `aciklama_notu`, `onay_gerektirir_mi`, `karsi_onay_durumu`, `onaylayan_kullanici_id`, `onay_tarihi`, `olusturulma_tarihi`
   - `panel_davetleri`: `id`, `panel_id`, `olusturan_id`, `davet_kodu`, `etiket`, `bitis_tarihi`, `maks_kullanim`, `kullanim_sayisi`, `aktif`, `olusturma_tarihi`
   - `kullanici_push_tokenlari`: `id`, `kullanici_id`, `expo_push_token`, `platform`, `cihaz_etiketi`, `aktif`, `guncellenme_tarihi`
@@ -22,10 +22,11 @@
   - `kart_sablonlari`, `kart_katilimcilari`, `dis_baglantilar` (Aşama 2 & 3: 4 Evrensel Arketip, 6 Kapanış Kuralı, Dinamik Şablonlar, Dış Tünel, Mali Müşavir Salt-Okunur Denetim)
   - `kart_alt_maddeleri` (Paket 7D: Çoklu alt maddeler / kontrol listesi + mazeret notu, Realtime senkronize)
   - `sistem_loglari` (Paket 9: Uçtan uca tanı ve sistem logları; yalnızca kendi kaydına INSERT/SELECT RLS)
+  - `islem_idempotency_kayitlari` (Paket 12: `kart_aksiyon_isle` tekrar çağrıları için yalnızca `SECURITY DEFINER` RPC erişimli idempotency kayıtları)
 - **Supabase RPC Fonksiyonları:**
   - `panel_kod_onizle({ p_panel_kodu })`: Davet koduna göre panelin adını, bağ tipini (`yildiz_panel` / `ortak_havuz`) ve `etiket_basligi` bilgisini önizler.
   - `koda_gore_panele_katil({ p_panel_kodu, p_sapka_etiketi })`: Davet kodu ve dinamik birim/şapka etiketi ile panele katılım sağlar.
-  - `panel_uyelerini_getir({ p_panel_id })`: Seçili panelin görünür aktif üyelerini `{ kullanici_id, ad_soyad, rol, sapka_etiketi, ben_mi }` olarak döndürür (Yıldız Panelde katılımcı diğer üyeleri görmez).
+  - `panel_uyelerini_getir({ p_panel_id })`: Seçili panelin görünür aktif üyelerini `{ kullanici_id, auth_user_id, ad_soyad, rol, sapka_etiketi, ozel_unvan, unvan_rengi, ben_mi }` olarak döndürür (Yıldız Panelde katılımcı diğer üyeleri görmez).
   - `gorulebilir_panel_etiketleri()`: Kullanıcının görmeye yetkili olduğu `{ panel_id, kullanici_id, sapka_etiketi }` etiket haritasını döndürür.
   - `ortak_panel_kisilerini_getir()`: Kullanıcının görünür panellerdeki kişi adlarını `{ kullanici_id, ad_soyad }` olarak döndürür.
   - `panel_tahsilat_bilgisi_guncelle({ p_panel_id, p_iban, p_alici_adi, p_banka_adi })`: Panel sahibi/yöneticisinin varsayılan IBAN, alıcı ve banka bilgisini günceller.
@@ -127,6 +128,9 @@
   - `PrivacyControlModal.tsx`: Tek taraflı gizlilik kontrol modalı (Tam Güven / Saat Pencereli / Kısıtlı Mod / Görünmez, bildirim sessize alma).
   - `PersonalConnectionsPanel.tsx`: Bireysel bağlantılarım, gelen/giden davetler, tek taraflı gizlilik yönetimi ve kişisel davet kısayolları paneli.
   - `PersonalInviteModal.tsx`: Tek kullanımlık kişisel davet (QR + link + `KIS-` kodu) oluşturma, önizleme ve bağlantı talebi gönderme modalı.
+  - `KurumsalOzetSekmesi.tsx`: İnteraktif Gelir/Gider & ödeme kanalı filtreleri, Bekleyen/Vadesi Geçen tahsilat kartları bottom sheet'i, tıklanabilir Panel Kırılımı, açılır/kapanır Nakit Akışı Öngörüsü, `ToastBildirim` entegrasyonu ve canlı `finans_hareketleri` Realtime yenilemesi.
+  - `HesapModali.tsx`: `App.tsx`'ten ayrıştırılmış Tek Kimlik Hesabım modalı (profil adı, tema seçici, bildirim teşhisi/test push, sessiz saatler, arşiv paneller, kullanım rehberi, çıkış, tanı kayıtları).
+
   - `OnboardingModali.tsx`: İlk girişte 1 kez açılan 3 adımlı geçilebilir kullanım rehberi (`aksiyon_agi_onboarding_tamam_v1`).
 
 - `supabase/20_paket3_cember_gruplar_kopru_ve_panel_yonetimi.sql`: Paket 3 — `private_card_erisimi_var_mi(uuid)` ön koşul fonksiyonu, güvenli UUID cast'li `kart-ekleri` `private/` storage politikaları, `personal_groups` ve `personal_group_members` tabloları + RPC'leri, `private_cards` v2 alanları + RPC'leri (`create_isolated_card_v2`, `private_card_action`, ek RPC'leri), kurumsal yönetim RPC'leri ve `NOTIFY pgrst, 'reload schema'`.
@@ -146,6 +150,7 @@
 - `mobil/src/components/YasayanAtmosferArkaPlan.tsx`: `LinearGradient` ve `Animated` (`useNativeDriver: true`) tabanlı keskin kenarsız moda özel (Bireysel Gül Altını/Şampanya, Kurumsal Safir/Buz Gümüşü) yaşayan atmosfer arka planı.
 - `mobil/src/components/TepkiliKart.tsx`: Yaylı dokunsal ölçek (`0.975`) ve isteğe bağlı haptik geri bildirim sağlayan ortak kart sarmalayıcısı.
 - `mobil/testler/aksiyon-testi.mjs` (`npm run test:aksiyon`): Normal/Acil kart, Manuel Gelir/Gider, İzole kart gizliliği ve üye unvan/rozet güncellemesini canlıda yazıp temizleyen otomatik E2E aksiyon testi.
+- `supabase/29_paket12_tam_butunluk_ve_onarim.sql`: Paket 12 — `panel_uyelerini_getir` (`auth_user_id`), `kartlar.istemci_islem_id` + `evrensel_kart_olustur` gerçek idempotency, `islem_idempotency_kayitlari` + `kart_aksiyon_isle` çoğunluk onayı (`onay_esik_yuzde`) & idempotency, `finans_hareketleri` Realtime yayını ve `NOTIFY pgrst, 'reload schema'`.
 
 ## 5. Aşama Durumu (6/6 Tamamlandı ve Mühürlü)
 - **Aşama 1–6 + Ağ Omurgası & Köprü Protokolü:** Tamamlandı ve mühürlendi.
