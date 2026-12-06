@@ -3,13 +3,16 @@ import { supabase } from '../supabase';
 import {
   ConnectionPrivacyControlRow,
   ConnectionsWithPrivacyResult,
+  HazirKartEki,
   IzoleAltMadde,
   PersonalConnectionRow,
   PersonalConnectionWithPrivacy,
+  PersonalGroupRow,
   PersonalInvitePreview,
   PersonalInviteRow,
   PersonalRelationType,
   PrivacyVisibilityMode,
+  PrivateCardAttachmentRow,
   PrivateCardMemberRow,
   PrivateCardNoteRow,
   PrivateCardRow,
@@ -412,7 +415,9 @@ export async function getMyPrivateCards(): Promise<PrivateCardWithMembers[]> {
 
   const { data: kartlarData, error: kartlarHata } = await supabase
     .from('private_cards')
-    .select('id, creator_id, template, title, content, status, completed_at, completed_by, created_at')
+    .select(
+      'id, creator_id, template, title, content, status, kapanis, itiraz_gerekcesi, acil_mi, tutar, completed_at, completed_by, created_at'
+    )
     .order('created_at', { ascending: false });
 
   if (kartlarHata) {
@@ -657,6 +662,249 @@ export async function updatePrivateCardChecklist(
   }
 }
 
+export interface CreateIsolatedCardV2Params {
+  template: PrivateCardTemplate;
+  title: string;
+  content?: Record<string, unknown>;
+  targetMemberIds?: string[];
+  kapanis?: 'tekil' | 'ikili_mutabakat';
+  tutar?: number | null;
+  acilMi?: boolean;
+}
+
+/**
+ * İzole özel kartı dinamik kapanış kuralı, tutar ve acil bayrağıyla oluşturur (`create_isolated_card_v2`).
+ */
+export async function createIsolatedCardV2(
+  params: CreateIsolatedCardV2Params
+): Promise<string> {
+  await requireAuthUserId();
+
+  const temizBaslik = params.title.trim();
+  if (!temizBaslik) {
+    throw new Error('Kart başlığı boş bırakılamaz.');
+  }
+
+  const hedefUyeler =
+    params.template === 'spouse_only' ? [] : params.targetMemberIds ?? [];
+
+  const { data, error } = await supabase.rpc('create_isolated_card_v2', {
+    p_template: params.template,
+    p_title: temizBaslik,
+    p_content: params.content ?? {},
+    p_target_member_ids: hedefUyeler,
+    p_kapanis: params.kapanis ?? 'tekil',
+    p_tutar: params.tutar ?? null,
+    p_acil_mi: Boolean(params.acilMi),
+  });
+
+  if (error || !data) {
+    throw hataMesajiniCevir(error, 'İzole kart oluşturulamadı.');
+  }
+
+  return String(data);
+}
+
+/** İzole kart üzerinde onay/kapatma/itiraz/yeniden açma aksiyonu yürütür (`private_card_action`). */
+export async function privateCardAction(
+  cardId: string,
+  action: 'complete' | 'confirm' | 'dispute' | 'reopen',
+  note?: string | null
+): Promise<{ card_id: string; status: string }> {
+  await requireAuthUserId();
+
+  const { data, error } = await supabase.rpc('private_card_action', {
+    p_card_id: cardId,
+    p_action: action,
+    p_note: note?.trim() || null,
+  });
+
+  if (error) {
+    throw hataMesajiniCevir(error, 'İzole kart aksiyonu işlenemedi.');
+  }
+
+  const kayit = Array.isArray(data) ? data[0] : data;
+  return (kayit as { card_id: string; status: string }) ?? {
+    card_id: cardId,
+    status: 'active',
+  };
+}
+
+/** Kullanıcının bireysel özel gruplarını getirir (`list_my_personal_groups`). */
+export async function listMyPersonalGroups(): Promise<PersonalGroupRow[]> {
+  await requireAuthUserId();
+
+  const { data, error } = await supabase.rpc('list_my_personal_groups');
+  if (error) {
+    throw hataMesajiniCevir(error, 'Özel gruplar yüklenemedi.');
+  }
+
+  return ((data ?? []) as PersonalGroupRow[]).map((g) => ({
+    ...g,
+    member_auth_ids: Array.isArray(g.member_auth_ids) ? g.member_auth_ids : [],
+  }));
+}
+
+/** Yeni bireysel özel grup oluşturur (`create_personal_group`). */
+export async function createPersonalGroup(
+  name: string,
+  memberAuthIds: string[]
+): Promise<PersonalGroupRow> {
+  await requireAuthUserId();
+
+  const temizAd = name.trim();
+  if (!temizAd) {
+    throw new Error('Grup adı boş bırakılamaz.');
+  }
+
+  const { data, error } = await supabase.rpc('create_personal_group', {
+    p_name: temizAd,
+    p_member_auth_ids: memberAuthIds,
+  });
+
+  const kayit = Array.isArray(data) ? data[0] : data;
+  if (error || !kayit) {
+    throw hataMesajiniCevir(error, 'Özel grup oluşturulamadı.');
+  }
+
+  return kayit as PersonalGroupRow;
+}
+
+/** Bireysel özel grubu siler (`delete_personal_group`). */
+export async function deletePersonalGroup(groupId: string): Promise<void> {
+  await requireAuthUserId();
+
+  const { error } = await supabase.rpc('delete_personal_group', {
+    p_group_id: groupId,
+  });
+
+  if (error) {
+    throw hataMesajiniCevir(error, 'Özel grup silinemedi.');
+  }
+}
+
+const KART_EKLERI_BUCKET = 'kart-ekleri';
+
+function rastgeleEkDosyaAdi(): string {
+  return `${Date.now()}_${Math.random().toString(36).slice(2, 10)}.jpg`;
+}
+
+/** İzole karta KVKK onaylı görsel/belge eki yükler ve kaydeder. */
+export async function uploadPrivateCardAttachment(params: {
+  cardId: string;
+  ek: HazirKartEki;
+}): Promise<PrivateCardAttachmentRow> {
+  await requireAuthUserId();
+  const { cardId, ek } = params;
+  if (!ek.kvkkOnayli) {
+    throw new Error('KVKK onayı olmadan dosya yüklenemez.');
+  }
+
+  const dosyaYolu = `private/${cardId}/${rastgeleEkDosyaAdi()}`;
+  const arrayBuffer = ek.bytes.buffer.slice(
+    ek.bytes.byteOffset,
+    ek.bytes.byteOffset + ek.bytes.byteLength
+  );
+
+  const { error: yuklemeHatasi } = await supabase.storage
+    .from(KART_EKLERI_BUCKET)
+    .upload(dosyaYolu, arrayBuffer, {
+      contentType: ek.mimeTipi || 'image/jpeg',
+      upsert: false,
+    });
+
+  if (yuklemeHatasi) {
+    throw new Error('Görsel yüklenemedi: ' + yuklemeHatasi.message);
+  }
+
+  const { data, error: rpcHatasi } = await supabase.rpc(
+    'private_card_attachment_save',
+    {
+      p_card_id: cardId,
+      p_ek_tipi: ek.ekTipi,
+      p_dosya_yolu: dosyaYolu,
+      p_dosya_boyutu: ek.dosyaBoyutu,
+      p_mime_tipi: ek.mimeTipi || 'image/jpeg',
+      p_kvkk_onayli: true,
+      p_sansur_uygulandi: ek.sansurUygulandi,
+    }
+  );
+
+  if (rpcHatasi) {
+    await supabase.storage
+      .from(KART_EKLERI_BUCKET)
+      .remove([dosyaYolu])
+      .catch((err) => {
+        if (__DEV__) {
+          console.warn('[personalPrivacyService] Hata sonrası storage silme başarısız:', err);
+        }
+      });
+    throw hataMesajiniCevir(rpcHatasi, 'Görsel eki kaydedilemedi.');
+  }
+
+  const satir = Array.isArray(data) ? data[0] : data;
+  return satir as PrivateCardAttachmentRow;
+}
+
+/** İzole kart eklerini imzalı URL'leriyle listeler (`private_card_attachments_list`). */
+export async function listPrivateCardAttachments(
+  cardId: string
+): Promise<PrivateCardAttachmentRow[]> {
+  await requireAuthUserId();
+
+  const { data, error } = await supabase.rpc('private_card_attachments_list', {
+    p_card_id: cardId,
+  });
+
+  if (error) {
+    throw hataMesajiniCevir(error, 'İzole kart ekleri yüklenemedi.');
+  }
+
+  const kayitlar = (data ?? []) as PrivateCardAttachmentRow[];
+  if (kayitlar.length === 0) return [];
+
+  const imzali = await Promise.all(
+    kayitlar.map(async (ek) => {
+      const { data: urlVerisi, error: urlHata } = await supabase.storage
+        .from(KART_EKLERI_BUCKET)
+        .createSignedUrl(ek.dosya_yolu, 60 * 30);
+      if (urlHata) {
+        console.warn('[personalPrivacyService] İmzalı URL hatası:', urlHata.message);
+      }
+      return {
+        ...ek,
+        imzali_url: urlVerisi?.signedUrl ?? null,
+      };
+    })
+  );
+
+  return imzali;
+}
+
+/** İzole kart ekini DB ve Storage'dan siler (`private_card_attachment_delete`). */
+export async function deletePrivateCardAttachment(
+  attachmentId: string
+): Promise<void> {
+  await requireAuthUserId();
+
+  const { data, error } = await supabase.rpc('private_card_attachment_delete', {
+    p_attachment_id: attachmentId,
+  });
+
+  if (error) {
+    throw hataMesajiniCevir(error, 'İzole kart eki silinemedi.');
+  }
+
+  if (typeof data === 'string' && data.trim().length > 0) {
+    const { error: storageHata } = await supabase.storage
+      .from(KART_EKLERI_BUCKET)
+      .remove([data]);
+    if (storageHata) {
+      console.warn('[personalPrivacyService] Storage eki silme uyarısı:', storageHata.message);
+    }
+  }
+}
+
 export const personalPrivacyService = {
   getMyConnectionsWithPrivacy,
   sendConnectionInvite,
@@ -664,6 +912,8 @@ export const personalPrivacyService = {
   removeConnection,
   upsertPrivacyControl,
   createIsolatedCard,
+  createIsolatedCardV2,
+  privateCardAction,
   getMyPrivateCards,
   getPrivateCardNotes,
   togglePrivateCardStatus,
@@ -675,4 +925,10 @@ export const personalPrivacyService = {
   revokePersonalInvite,
   previewPersonalInvite,
   redeemPersonalInvite,
+  listMyPersonalGroups,
+  createPersonalGroup,
+  deletePersonalGroup,
+  uploadPrivateCardAttachment,
+  listPrivateCardAttachments,
+  deletePrivateCardAttachment,
 };

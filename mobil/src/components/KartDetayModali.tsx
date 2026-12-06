@@ -34,6 +34,7 @@ import {
   kartKismiIlerlemeEkleRpc,
   kartYanitNotlariniGetir,
   kartYanitNotuKaydet,
+  kopruKartiAktarRpc,
 } from '../services/veriServisi';
 import { supabase } from '../supabase';
 import { UygulamaStilleri } from '../styles';
@@ -86,6 +87,7 @@ interface KartDetayModaliProps {
   kart: KartKaydi | null;
   kullanici: KullaniciKaydi | null;
   paneller: PanelGorunumu[];
+  kopruPanelleri?: PanelGorunumu[];
   hareketler: HareketKaydi[];
   kullaniciAdlari: Record<string, string>;
   panelEtiketleri: Record<string, string>;
@@ -169,6 +171,7 @@ export function KartDetayModali({
   kart,
   kullanici,
   paneller,
+  kopruPanelleri = [],
   hareketler,
   kullaniciAdlari,
   panelEtiketleri,
@@ -218,6 +221,8 @@ export function KartDetayModali({
   const [yeniMaddeAcik, setYeniMaddeAcik] = useState(false);
   const [yeniMaddeMetni, setYeniMaddeMetni] = useState('');
   const [yeniMaddeEkleniyor, setYeniMaddeEkleniyor] = useState(false);
+  const [kopruSecimAcik, setKopruSecimAcik] = useState(false);
+  const [kopruAktariliyor, setKopruAktariliyor] = useState(false);
   const kopyaZamanlayiciRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -228,6 +233,8 @@ export function KartDetayModali({
     setEklenenMiktarMetni('');
     setTahsilatFormAcik(false);
     setTahsilatTutarMetni('');
+    setKopruSecimAcik(false);
+    setKopruAktariliyor(false);
     setTahsilatKanali('havale_eft');
     setTahsilatNotu('');
     setGeriCekFormAcik(false);
@@ -1908,60 +1915,67 @@ export function KartDetayModali({
               gap: 6,
             }}
           >
+            <Text style={styles.alanEtiketi}>Yanıt Notu (İsteğe Bağlı)</Text>
             <View
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
-                justifyContent: 'space-between',
                 gap: 8,
+                backgroundColor: tema.kart,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: tema.sinir,
+                paddingLeft: 12,
+                paddingRight: 6,
+                paddingVertical: 4,
               }}
             >
-              <Text style={styles.alanEtiketi}>Yanıt Notu (İsteğe Bağlı)</Text>
-              {notDegistiMi ? (
-                <TouchableOpacity
-                  onPress={() => void yalnizcaNotuKaydet()}
-                  disabled={notKaydediliyor || aksiyonYukleniyor}
-                  style={{
-                    paddingHorizontal: 10,
-                    paddingVertical: 4,
-                    borderRadius: 999,
-                    backgroundColor: tema.kart,
-                    borderWidth: 1,
-                    borderColor: tema.vurgu,
-                    opacity: notKaydediliyor ? 0.6 : 1,
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontSize: 11,
-                      fontWeight: '700',
-                      color: tema.vurgu,
-                    }}
-                  >
-                    {notKaydediliyor ? 'Kaydediliyor...' : 'Notu Kaydet'}
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
+              <TextInput
+                style={{
+                  flex: 1,
+                  color: tema.metin,
+                  fontSize: 13.5,
+                  paddingVertical: 6,
+                }}
+                value={yanitNotuMetni}
+                onChangeText={setYanitNotuMetni}
+                placeholder={
+                  bireyselKartMi
+                    ? "Kısa not ekle (Örn: 20:30'da oradayım veya mazeret...)"
+                    : 'Durum notu ekle (isteğe bağlı)...'
+                }
+                placeholderTextColor={tema.placeholder}
+                maxLength={220}
+              />
+              <TouchableOpacity
+                onPress={() => void yalnizcaNotuKaydet()}
+                disabled={!notDegistiMi || notKaydediliyor || aksiyonYukleniyor}
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: notDegistiMi
+                    ? tema.vurgu
+                    : tema.ikincilYuzey,
+                  opacity:
+                    !notDegistiMi || notKaydediliyor || aksiyonYukleniyor
+                      ? 0.45
+                      : 1,
+                }}
+              >
+                {notKaydediliyor ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Ionicons
+                    name="send"
+                    size={15}
+                    color={notDegistiMi ? '#FFFFFF' : tema.solukMetin}
+                  />
+                )}
+              </TouchableOpacity>
             </View>
-            <TextInput
-              style={[
-                styles.girdi,
-                {
-                  marginBottom: 0,
-                  paddingVertical: 9,
-                  backgroundColor: tema.kart,
-                },
-              ]}
-              value={yanitNotuMetni}
-              onChangeText={setYanitNotuMetni}
-              placeholder={
-                bireyselKartMi
-                  ? "Kısa not ekle (Örn: 20:30'da oradayım veya mazeret...)"
-                  : 'Durum notu ekle (isteğe bağlı)...'
-              }
-              placeholderTextColor={tema.placeholder}
-              maxLength={220}
-            />
           </View>
         ) : null}
 
@@ -3024,6 +3038,101 @@ export function KartDetayModali({
             </View>
           ) : null}
         </View>
+
+        {!bireyselKartMi &&
+        !denetciMi &&
+        kopruPanelleri.length > 0 &&
+        kart.durum !== 'gecersiz_kilindi' &&
+        kart.durum !== 'arsivlendi' ? (
+          <View style={{ marginBottom: 14, gap: 8 }}>
+            <TouchableOpacity
+              onPress={() => setKopruSecimAcik((o) => !o)}
+              disabled={kopruAktariliyor}
+              style={[
+                styles.ikincilButon,
+                {
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                },
+              ]}
+            >
+              <Ionicons
+                name="git-network-outline"
+                size={16}
+                color={tema.metin}
+              />
+              <Text style={styles.ikincilButonYazi}>
+                {kopruAktariliyor ? 'Aktarılıyor...' : 'Bağlı Panele Aktar'}
+              </Text>
+            </TouchableOpacity>
+
+            {kopruSecimAcik ? (
+              <View
+                style={{
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: tema.sinir,
+                  backgroundColor: tema.ikincilYuzey,
+                  padding: 10,
+                  gap: 6,
+                }}
+              >
+                <Text style={styles.alanEtiketi}>Hedef Bağlı Panel</Text>
+                <View style={styles.filtreSatir}>
+                  {kopruPanelleri.map((hedefPanel) => (
+                    <TouchableOpacity
+                      key={hedefPanel.id}
+                      disabled={kopruAktariliyor}
+                      onPress={() => {
+                        void (async () => {
+                          setKopruAktariliyor(true);
+                          setAksiyonHatasi('');
+                          try {
+                            const sonuc = await kopruKartiAktarRpc({
+                              kaynakKartId: kart.id,
+                              hedefPanelId: hedefPanel.id,
+                              not: yanitNotuMetni.trim() || null,
+                            });
+                            void olayBildirimiTetikle({
+                              hedefKullaniciIdleri: sonuc.hedef_kullanici_id
+                                ? [sonuc.hedef_kullanici_id]
+                                : undefined,
+                              panelId: hedefPanel.id,
+                              kartId: sonuc.kart_id,
+                              baslik: `Köprü Kart: ${kart.baslik}`,
+                              mesaj: `${
+                                kullanici.ad_soyad
+                              } kartı "${hedefPanel.ad}" paneline aktardı.`,
+                              tip: 'yeni_kart',
+                            });
+                            setKopruSecimAcik(false);
+                            await onKartYenile?.(
+                              `Kart "${hedefPanel.ad}" paneline aktarıldı.`
+                            );
+                          } catch (err: unknown) {
+                            setAksiyonHatasi(
+                              kullaniciDostuHataMesaji(
+                                err,
+                                'Bağlı panele aktarılamadı.'
+                              )
+                            );
+                          } finally {
+                            setKopruAktariliyor(false);
+                          }
+                        })();
+                      }}
+                      style={styles.filtreHap}
+                    >
+                      <Text style={styles.filtreYazi}>{hedefPanel.ad}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
 
         {tamamlandi ? (
           <View style={[styles.tamamSatir, { marginBottom: 14 }]}>

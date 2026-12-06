@@ -20,7 +20,10 @@ import {
   izoleKartBildirimiTetikle,
   olayBildirimiTetikle,
 } from '../services/bildirimServisi';
-import { createIsolatedCard } from '../services/personalPrivacyService';
+import {
+  createIsolatedCardV2,
+  uploadPrivateCardAttachment,
+} from '../services/personalPrivacyService';
 import {
   TopluTahsilatGirdisi,
   disBaglantilariGetir,
@@ -43,6 +46,7 @@ import {
   KapanisKurali,
   KartKalibi,
   KullaniciKaydi,
+  PersonalGroupRow,
   PanelGorunumu,
   PanelUyesi,
 } from '../types';
@@ -186,6 +190,7 @@ interface YeniKartModaliProps {
   styles: UygulamaStilleri;
   blurTargetRef?: RefObject<ComponentRef<typeof View> | null>;
   acceptedConnections?: EnrichedConnection[];
+  personalGroups?: PersonalGroupRow[];
   uyeAcikIsSayilari?: Record<string, number>;
   onKapat: () => void;
   onEvrenselKartOlusturuldu?: (bilgi: {
@@ -209,6 +214,7 @@ export function YeniKartModali({
   styles,
   blurTargetRef,
   acceptedConnections = [],
+  personalGroups = [],
   uyeAcikIsSayilari = {},
   onKapat,
   onEvrenselKartOlusturuldu,
@@ -258,14 +264,20 @@ export function YeniKartModali({
   const [izoleHedefModu, setIzoleHedefModu] = useState<
     'yok' | 'spouse_only' | 'custom_group'
   >('yok');
+  const [bireyselHedefTipi, setBireyselHedefTipi] = useState<
+    'kendime' | 'kisi' | 'grup'
+  >('kendime');
+  const [seciliGrupId, setSeciliGrupId] = useState<string | null>(null);
   const [seciliCemberUyeleri, setSeciliCemberUyeleri] = useState<string[]>([]);
   const [izoleKaydediliyor, setIzoleKaydediliyor] = useState(false);
   const [formHatasi, setFormHatasi] = useState('');
 
-  const onayliEs =
-    acceptedConnections.find(
-      (c) => c.connection?.relation_type === 'spouse'
-    ) ?? null;
+  const siraliBaglantilar = [...acceptedConnections].sort((a, b) => {
+    const aEs = a.connection?.relation_type === 'spouse' ? 0 : 1;
+    const bEs = b.connection?.relation_type === 'spouse' ? 0 : 1;
+    if (aEs !== bEs) return aEs - bEs;
+    return (a.otherFullName || '').localeCompare(b.otherFullName || '', 'tr');
+  });
 
   const modPanelleri = paneller.filter((p) =>
     bireyselMi ? p.tip === 'kisisel' : p.tip !== 'kisisel'
@@ -336,6 +348,8 @@ export function YeniKartModali({
     setHazirEkler([]);
     setDuzenlenecekGorsel(null);
     setIzoleHedefModu('yok');
+    setBireyselHedefTipi('kendime');
+    setSeciliGrupId(null);
     setSeciliCemberUyeleri([]);
     setIzoleKaydediliyor(false);
     setUyeCevrimdisiNotu('');
@@ -600,7 +614,11 @@ export function YeniKartModali({
         izoleHedefModu === 'custom_group' &&
         seciliCemberUyeleri.length === 0
       ) {
-        setFormHatasi('Paylaşmak için çemberden en az bir kişi seçiniz.');
+        setFormHatasi(
+          bireyselHedefTipi === 'kisi'
+            ? 'Paylaşmak için çemberden bir kişi seçiniz.'
+            : 'Paylaşmak için bir grup veya en az bir kişi seçiniz.'
+        );
         return;
       }
 
@@ -614,6 +632,8 @@ export function YeniKartModali({
 
       const content: Record<string, unknown> = {
         tur: standartArketip,
+        alt_tur: seciliAltBolumObj?.kod ?? seciliAltTur,
+        alt_tur_etiket: seciliAltBolumObj?.etiket ?? seciliAltTur,
       };
       if (yeniOzet.trim()) content.not = yeniOzet.trim();
       if (temizTarih) content.tarih = temizTarih;
@@ -628,19 +648,39 @@ export function YeniKartModali({
       setIzoleKaydediliyor(true);
       setFormHatasi('');
       try {
-        const yeniIzoleId = await createIsolatedCard({
+        const izoleSayisalTutar =
+          tahsilatMi && yeniTutar.trim()
+            ? Number(yeniTutar.replace(',', '.'))
+            : null;
+        const yeniIzoleId = await createIsolatedCardV2({
           template: izoleHedefModu,
           title: yeniBaslik.trim(),
           content,
           targetMemberIds:
             izoleHedefModu === 'spouse_only' ? [] : seciliCemberUyeleri,
+          kapanis:
+            seciliKapanis === 'ikili_mutabakat' ? 'ikili_mutabakat' : 'tekil',
+          tutar:
+            izoleSayisalTutar !== null &&
+            Number.isFinite(izoleSayisalTutar) &&
+            izoleSayisalTutar > 0
+              ? izoleSayisalTutar
+              : null,
+          acilMi,
         });
+        if (hazirEkler.length > 0) {
+          await Promise.all(
+            hazirEkler.map((ek) =>
+              uploadPrivateCardAttachment({ cardId: yeniIzoleId, ek })
+            )
+          );
+        }
         await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         const baslikKopya = yeniBaslik.trim();
         const ozetKopya = yeniOzet.trim();
         void izoleKartBildirimiTetikle({
           izoleKartId: yeniIzoleId,
-          baslik: baslikKopya,
+          baslik: acilMi ? `🚨 Acil: ${baslikKopya}` : baslikKopya,
           mesaj:
             ozetKopya ||
             `${kullanici.ad_soyad} sana özel bir kart paylaştı.`,
@@ -752,6 +792,12 @@ export function YeniKartModali({
         return;
       }
 
+      const cogunlukModu = !bireyselMi && seciliKapanis === 'cogunluk_onayi';
+      if (cogunlukModu && seciliTopluUyeler.length < 2) {
+        setFormHatasi('Çoğunluk oyu için en az 2 katılımcı seçiniz.');
+        return;
+      }
+
       const seciliHedefId = seciliDisBaglantiId
         ? null
         : hedefKullaniciId || kullanici.id;
@@ -768,6 +814,13 @@ export function YeniKartModali({
         hedefKullaniciId: seciliHedefId,
         disBaglantiId: seciliDisBaglantiId || null,
         acilMi,
+        katilimcilar: cogunlukModu
+          ? seciliTopluUyeler.map((uid, idx) => ({
+              kullanici_id: uid,
+              katilim_tipi: 'onayci',
+              sira_no: idx + 1,
+            }))
+          : undefined,
       });
 
       const uyariNotlari: string[] = [];
@@ -864,7 +917,17 @@ export function YeniKartModali({
     AKIS_KURAL_SECENEKLERI.find((x) => x.kod === seciliKapanis)?.etiket ??
     'Tekil';
 
+  const izoleModAktifMi = bireyselMi && izoleHedefModu !== 'yok';
+  const islemSuruyorMu = yukleniyor || izoleKaydediliyor;
+
+  const kendimeMi =
+    !topluMod &&
+    !izoleModAktifMi &&
+    !seciliDisBaglantiId &&
+    (!hedefKullaniciId || hedefKullaniciId === kullanici?.id);
+
   const izinliAkisKurallari = AKIS_KURAL_SECENEKLERI.filter((k) => {
+    if (kendimeMi) return k.kod === 'tekil';
     if (bireyselMi) return k.bireyselUygun;
     if (k.kod === 'toplu_dagitim') return yoneticiMi;
     return true;
@@ -889,15 +952,6 @@ export function YeniKartModali({
   if (seciliKapanis !== 'tekil') detayOzetParcalari.push(seciliAkisEtiketi);
   if (seciliDisBaglantiId) detayOzetParcalari.push('Dış Bağlantı');
   const detayOzetMetni = detayOzetParcalari.join(' · ');
-
-  const izoleModAktifMi = bireyselMi && izoleHedefModu !== 'yok';
-  const islemSuruyorMu = yukleniyor || izoleKaydediliyor;
-
-  const kendimeMi =
-    !topluMod &&
-    !izoleModAktifMi &&
-    !seciliDisBaglantiId &&
-    (!hedefKullaniciId || hedefKullaniciId === kullanici?.id);
 
   useEffect(() => {
     if (kendimeMi && seciliKapanis !== 'tekil') {
@@ -1146,22 +1200,18 @@ export function YeniKartModali({
             <Text style={styles.panelEtiket}>Üyeler yükleniyor...</Text>
           </View>
         ) : bireyselMi ? (
-          <View style={{ gap: 8, marginBottom: 8 }}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              overScrollMode="never"
-              contentContainerStyle={{ gap: 8 }}
-            >
+          <View style={{ gap: 8, marginBottom: 10 }}>
+            <View style={[styles.filtreSatir, { marginBottom: 0 }]}>
               <TouchableOpacity
                 style={[
                   styles.filtreHap,
-                  izoleHedefModu === 'yok' &&
-                    (hedefKullaniciId === kullanici?.id || !hedefKullaniciId) &&
-                    styles.aktifFiltreHap,
+                  bireyselHedefTipi === 'kendime' && styles.aktifFiltreHap,
                 ]}
                 onPress={() => {
+                  setBireyselHedefTipi('kendime');
                   setIzoleHedefModu('yok');
+                  setSeciliGrupId(null);
+                  setSeciliCemberUyeleri([]);
                   setHedefKullaniciId(kullanici?.id ?? '');
                   setFormHatasi('');
                 }}
@@ -1169,63 +1219,38 @@ export function YeniKartModali({
                 <Text
                   style={[
                     styles.filtreYazi,
-                    izoleHedefModu === 'yok' &&
-                      (hedefKullaniciId === kullanici?.id || !hedefKullaniciId) &&
-                      styles.aktifFiltreYazi,
+                    bireyselHedefTipi === 'kendime' && styles.aktifFiltreYazi,
                   ]}
                 >
                   Kendime
                 </Text>
               </TouchableOpacity>
 
-              {onayliEs ? (
+              {siraliBaglantilar.length > 0 ? (
                 <TouchableOpacity
                   style={[
                     styles.filtreHap,
-                    izoleHedefModu === 'spouse_only' && styles.aktifFiltreHap,
+                    bireyselHedefTipi === 'kisi' && styles.aktifFiltreHap,
                   ]}
                   onPress={() => {
-                    setIzoleHedefModu('spouse_only');
-                    setFormHatasi('');
-                  }}
-                >
-                  <Ionicons
-                    name="lock-closed"
-                    size={13}
-                    color={
-                      izoleHedefModu === 'spouse_only'
-                        ? tema.monokromButonYazi
-                        : '#FF385C'
+                    setBireyselHedefTipi('kisi');
+                    setSeciliGrupId(null);
+                    const ilk = siraliBaglantilar[0];
+                    if (ilk.connection?.relation_type === 'spouse') {
+                      setIzoleHedefModu('spouse_only');
+                      setSeciliCemberUyeleri([]);
+                    } else {
+                      setIzoleHedefModu('custom_group');
+                      setSeciliCemberUyeleri([ilk.otherAuthUserId]);
                     }
-                  />
-                  <Text
-                    style={[
-                      styles.filtreYazi,
-                      izoleHedefModu === 'spouse_only' &&
-                        styles.aktifFiltreYazi,
-                    ]}
-                  >
-                    Sadece Eşim
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
-
-              {acceptedConnections.length > 0 ? (
-                <TouchableOpacity
-                  style={[
-                    styles.filtreHap,
-                    izoleHedefModu === 'custom_group' && styles.aktifFiltreHap,
-                  ]}
-                  onPress={() => {
-                    setIzoleHedefModu('custom_group');
                     setFormHatasi('');
                   }}
                 >
                   <Ionicons
-                    name="people-outline"
+                    name="person-outline"
                     size={14}
                     color={
-                      izoleHedefModu === 'custom_group'
+                      bireyselHedefTipi === 'kisi'
                         ? tema.monokromButonYazi
                         : tema.ikincilMetin
                     }
@@ -1233,122 +1258,187 @@ export function YeniKartModali({
                   <Text
                     style={[
                       styles.filtreYazi,
-                      izoleHedefModu === 'custom_group' &&
-                        styles.aktifFiltreYazi,
+                      bireyselHedefTipi === 'kisi' && styles.aktifFiltreYazi,
                     ]}
                   >
-                    Çemberden Seç
+                    Kişi
                   </Text>
                 </TouchableOpacity>
               ) : null}
 
-              {panelUyeleri
-                .filter((u) => !u.ben_mi && u.kullanici_id !== kullanici?.id)
-                .map((uye) => {
-                  const seciliMi =
-                    izoleHedefModu === 'yok' &&
-                    hedefKullaniciId === uye.kullanici_id;
-                  const uyeEtiketi =
-                    birimEtiketiTemizle(uye.sapka_etiketi) ||
-                    panelKisiEtiketiBul(
-                      seciliYeniPanelId,
-                      uye.kullanici_id,
-                      panelEtiketleri
-                    );
+              {personalGroups.length > 0 || siraliBaglantilar.length > 1 ? (
+                <TouchableOpacity
+                  style={[
+                    styles.filtreHap,
+                    bireyselHedefTipi === 'grup' && styles.aktifFiltreHap,
+                  ]}
+                  onPress={() => {
+                    setBireyselHedefTipi('grup');
+                    setIzoleHedefModu('custom_group');
+                    if (personalGroups.length > 0) {
+                      setSeciliGrupId(personalGroups[0].id);
+                      setSeciliCemberUyeleri(personalGroups[0].member_auth_ids);
+                    } else {
+                      setSeciliGrupId(null);
+                    }
+                    setFormHatasi('');
+                  }}
+                >
+                  <Ionicons
+                    name="people-outline"
+                    size={14}
+                    color={
+                      bireyselHedefTipi === 'grup'
+                        ? tema.monokromButonYazi
+                        : tema.ikincilMetin
+                    }
+                  />
+                  <Text
+                    style={[
+                      styles.filtreYazi,
+                      bireyselHedefTipi === 'grup' && styles.aktifFiltreYazi,
+                    ]}
+                  >
+                    Grup
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+
+            {bireyselHedefTipi === 'kisi' && siraliBaglantilar.length > 0 ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                overScrollMode="never"
+                contentContainerStyle={{ gap: 8 }}
+              >
+                {siraliBaglantilar.map((baglanti) => {
+                  const esMi = baglanti.connection?.relation_type === 'spouse';
+                  const seciliMi = esMi
+                    ? izoleHedefModu === 'spouse_only'
+                    : izoleHedefModu === 'custom_group' &&
+                      seciliCemberUyeleri.includes(baglanti.otherAuthUserId);
                   return (
                     <TouchableOpacity
-                      key={uye.kullanici_id}
+                      key={baglanti.connection.id}
                       style={[
                         styles.filtreHap,
                         seciliMi && styles.aktifFiltreHap,
                       ]}
                       onPress={() => {
-                        setIzoleHedefModu('yok');
-                        setHedefKullaniciId(uye.kullanici_id);
+                        if (esMi) {
+                          setIzoleHedefModu('spouse_only');
+                          setSeciliCemberUyeleri([]);
+                        } else {
+                          setIzoleHedefModu('custom_group');
+                          setSeciliCemberUyeleri([baglanti.otherAuthUserId]);
+                        }
                         setFormHatasi('');
                       }}
                     >
+                      {esMi ? (
+                        <Ionicons
+                          name="lock-closed"
+                          size={12}
+                          color={
+                            seciliMi ? tema.monokromButonYazi : '#FF385C'
+                          }
+                        />
+                      ) : null}
                       <Text
                         style={[
                           styles.filtreYazi,
                           seciliMi && styles.aktifFiltreYazi,
                         ]}
                       >
-                        {uye.ad_soyad || 'Üye'}
-                        {uyeEtiketi ? ` • ${uyeEtiketi}` : ''}
+                        {baglanti.otherFullName?.trim() || 'Bağlantı'}
+                        {esMi ? ' (Eş)' : ''}
                       </Text>
                     </TouchableOpacity>
                   );
                 })}
-            </ScrollView>
-
-            {izoleHedefModu === 'spouse_only' && onayliEs ? (
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 8,
-                  paddingHorizontal: 12,
-                  paddingVertical: 9,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: tema.basari,
-                  backgroundColor: tema.basariYumusak,
-                }}
-              >
-                <Ionicons name="lock-closed" size={15} color={tema.basari} />
-                <Text
-                  style={{
-                    flex: 1,
-                    fontSize: 12,
-                    fontWeight: '600',
-                    color: tema.metin,
-                  }}
-                >
-                  Yalnızca onaylı eşin (
-                  {onayliEs.otherFullName?.trim() || 'Eş'}) görebilir
-                </Text>
-              </View>
+              </ScrollView>
             ) : null}
 
-            {izoleHedefModu === 'custom_group' ? (
-              <View style={styles.filtreSatir}>
-                {acceptedConnections.map((baglanti) => {
-                  const secili = seciliCemberUyeleri.includes(
-                    baglanti.otherAuthUserId
-                  );
-                  return (
-                    <TouchableOpacity
-                      key={baglanti.connection.id}
-                      style={[styles.filtreHap, secili && styles.aktifFiltreHap]}
-                      onPress={() =>
-                        setSeciliCemberUyeleri((onceki) =>
-                          onceki.includes(baglanti.otherAuthUserId)
-                            ? onceki.filter(
-                                (id) => id !== baglanti.otherAuthUserId
-                              )
-                            : [...onceki, baglanti.otherAuthUserId]
-                        )
-                      }
-                    >
-                      <Ionicons
-                        name={secili ? 'checkbox' : 'square-outline'}
-                        size={14}
-                        color={
-                          secili ? tema.monokromButonYazi : tema.ikincilMetin
-                        }
-                      />
-                      <Text
+            {bireyselHedefTipi === 'grup' ? (
+              <View style={{ gap: 8 }}>
+                {personalGroups.length > 0 ? (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    overScrollMode="never"
+                    contentContainerStyle={{ gap: 8 }}
+                  >
+                    {personalGroups.map((grup) => {
+                      const seciliMi = seciliGrupId === grup.id;
+                      return (
+                        <TouchableOpacity
+                          key={grup.id}
+                          style={[
+                            styles.filtreHap,
+                            seciliMi && styles.aktifFiltreHap,
+                          ]}
+                          onPress={() => {
+                            setSeciliGrupId(grup.id);
+                            setSeciliCemberUyeleri(grup.member_auth_ids);
+                            setFormHatasi('');
+                          }}
+                        >
+                          <Text
+                            style={[
+                              styles.filtreYazi,
+                              seciliMi && styles.aktifFiltreYazi,
+                            ]}
+                          >
+                            {grup.name} ({grup.member_auth_ids.length})
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+                ) : null}
+                <View style={styles.filtreSatir}>
+                  {siraliBaglantilar.map((baglanti) => {
+                    const secili = seciliCemberUyeleri.includes(
+                      baglanti.otherAuthUserId
+                    );
+                    return (
+                      <TouchableOpacity
+                        key={baglanti.connection.id}
                         style={[
-                          styles.filtreYazi,
-                          secili && styles.aktifFiltreYazi,
+                          styles.filtreHap,
+                          secili && styles.aktifFiltreHap,
                         ]}
+                        onPress={() => {
+                          setSeciliGrupId(null);
+                          setSeciliCemberUyeleri((onceki) =>
+                            onceki.includes(baglanti.otherAuthUserId)
+                              ? onceki.filter(
+                                  (id) => id !== baglanti.otherAuthUserId
+                                )
+                              : [...onceki, baglanti.otherAuthUserId]
+                          );
+                        }}
                       >
-                        {baglanti.otherFullName?.trim() || 'Bağlantı'}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
+                        <Ionicons
+                          name={secili ? 'checkbox' : 'square-outline'}
+                          size={14}
+                          color={
+                            secili ? tema.monokromButonYazi : tema.ikincilMetin
+                          }
+                        />
+                        <Text
+                          style={[
+                            styles.filtreYazi,
+                            secili && styles.aktifFiltreYazi,
+                          ]}
+                        >
+                          {baglanti.otherFullName?.trim() || 'Bağlantı'}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
               </View>
             ) : null}
           </View>
@@ -1360,7 +1450,8 @@ export function YeniKartModali({
             contentContainerStyle={{ gap: 8, paddingBottom: 10 }}
           >
             {panelUyeleri.map((uye) => {
-              const seciliMi = topluMod
+              const cokluSecim = topluMod || seciliKapanis === 'cogunluk_onayi';
+              const seciliMi = cokluSecim
                 ? seciliTopluUyeler.includes(uye.kullanici_id)
                 : (hedefKullaniciId || kullanici?.id) === uye.kullanici_id;
               const uyeEtiketi =
@@ -1377,12 +1468,12 @@ export function YeniKartModali({
                   key={uye.kullanici_id}
                   style={[styles.filtreHap, seciliMi && styles.aktifFiltreHap]}
                   onPress={() =>
-                    topluMod
+                    cokluSecim
                       ? topluUyeSecimDegistir(uye.kullanici_id)
                       : setHedefKullaniciId(uye.kullanici_id)
                   }
                 >
-                  {topluMod ? (
+                  {cokluSecim ? (
                     <Ionicons
                       name={seciliMi ? 'checkbox' : 'square-outline'}
                       size={14}
@@ -1418,6 +1509,54 @@ export function YeniKartModali({
             {uyeCevrimdisiNotu}
           </Text>
         ) : null}
+
+        {/* Alt Tür (2x2 Sabit Izgara - Detay Ekle dışında doğrudan görünür) */}
+        <View style={{ marginBottom: 10 }}>
+          <Text style={styles.alanEtiketi}>Alt Tür</Text>
+          <View
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              gap: 8,
+            }}
+          >
+            {altBolumListesi.map((alt) => {
+              const aktifMi = seciliAltTur === alt.kod;
+              return (
+                <TouchableOpacity
+                  key={alt.kod}
+                  style={[
+                    styles.filtreHap,
+                    {
+                      width: '48.5%',
+                      justifyContent: 'center',
+                      paddingVertical: 9,
+                      paddingHorizontal: 8,
+                    },
+                    !aktifMi &&
+                      tema.koyuMu && {
+                        backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                        borderColor: 'rgba(255, 255, 255, 0.16)',
+                      },
+                    aktifMi && styles.aktifFiltreHap,
+                  ]}
+                  onPress={() => altBolumSec(alt.kod)}
+                >
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.filtreYazi,
+                      !aktifMi && tema.koyuMu && { color: '#E2E8F0' },
+                      aktifMi && styles.aktifFiltreYazi,
+                    ]}
+                  >
+                    {alt.etiket}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
 
         {/* Tek Açılır Çekmece: Detay Ekle / Detayları Gizle (Varsayılan KAPALI) */}
         <TouchableOpacity
@@ -1475,53 +1614,6 @@ export function YeniKartModali({
               gap: 12,
             }}
           >
-            {/* Alt Tür (2x2 Sabit Izgara) */}
-            <View>
-              <Text style={styles.alanEtiketi}>Alt Tür</Text>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  flexWrap: 'wrap',
-                  gap: 8,
-                }}
-              >
-                {altBolumListesi.map((alt) => {
-                  const aktifMi = seciliAltTur === alt.kod;
-                  return (
-                    <TouchableOpacity
-                      key={alt.kod}
-                      style={[
-                        styles.filtreHap,
-                        {
-                          width: '48.5%',
-                          justifyContent: 'center',
-                          paddingVertical: 9,
-                          paddingHorizontal: 8,
-                        },
-                        !aktifMi &&
-                          tema.koyuMu && {
-                            backgroundColor: 'rgba(255, 255, 255, 0.06)',
-                            borderColor: 'rgba(255, 255, 255, 0.16)',
-                          },
-                        aktifMi && styles.aktifFiltreHap,
-                      ]}
-                      onPress={() => altBolumSec(alt.kod)}
-                    >
-                      <Text
-                        numberOfLines={1}
-                        style={[
-                          styles.filtreYazi,
-                          !aktifMi && tema.koyuMu && { color: '#E2E8F0' },
-                          aktifMi && styles.aktifFiltreYazi,
-                        ]}
-                      >
-                        {alt.etiket}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
 
             {altMaddeKonfig.olusturmadaOneCikar ? (
               <View style={{ gap: 8 }}>
@@ -2118,7 +2210,7 @@ export function YeniKartModali({
             ) : null}
 
             {/* Fotoğraf / Dekont Ekle (KVKK) */}
-            {!topluMod && !izoleModAktifMi ? (
+            {!topluMod ? (
               <View style={{ gap: 8 }}>
                 <View
                   style={{
@@ -2128,7 +2220,9 @@ export function YeniKartModali({
                   }}
                 >
                   <Text style={[styles.alanEtiketi, { marginBottom: 0 }]}>
-                    Fotoğraf / Dekont Ekle (KVKK)
+                    {tahsilatMi
+                      ? 'Görsel / Dekont Ekle (KVKK)'
+                      : 'Görsel Ekle (KVKK)'}
                   </Text>
                   {hazirEkler.length > 0 ? (
                     <Text

@@ -5,11 +5,15 @@ import {
   ActivityIndicator,
   Alert,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import {
+  createPersonalGroup,
+  deletePersonalGroup,
   getMyConnectionsWithPrivacy,
+  listMyPersonalGroups,
   removeConnection,
   respondToConnectionInvite,
 } from '../services/personalPrivacyService';
@@ -18,6 +22,7 @@ import { Tema, useUygulamaTemasi } from '../theme';
 import {
   ConnectionsWithPrivacyResult,
   EnrichedConnection,
+  PersonalGroupRow,
   RELATION_LABELS,
   VISIBILITY_META,
 } from '../types';
@@ -57,6 +62,11 @@ export function PersonalConnectionsPanel({
     incomingPending: [],
     outgoingPending: [],
   });
+  const [gruplar, setGruplar] = useState<PersonalGroupRow[]>([]);
+  const [grupOlusturAcik, setGrupOlusturAcik] = useState(false);
+  const [yeniGrupAdi, setYeniGrupAdi] = useState('');
+  const [seciliGrupUyeleri, setSeciliGrupUyeleri] = useState<string[]>([]);
+  const [grupIslemYukleniyor, setGrupIslemYukleniyor] = useState(false);
   const [yukleniyor, setYukleniyor] = useState(true);
   const [hataMesaji, setHataMesaji] = useState('');
   const [islemdekiId, setIslemdekiId] = useState<string | null>(null);
@@ -65,14 +75,110 @@ export function PersonalConnectionsPanel({
     setYukleniyor(true);
     setHataMesaji('');
     try {
-      const sonuc = await getMyConnectionsWithPrivacy();
+      const [sonuc, grupListesi] = await Promise.all([
+        getMyConnectionsWithPrivacy(),
+        listMyPersonalGroups().catch((err) => {
+          console.warn('[PersonalConnectionsPanel] Özel gruplar yüklenemedi:', err);
+          return [] as PersonalGroupRow[];
+        }),
+      ]);
       setVeriler(sonuc);
+      setGruplar(grupListesi);
     } catch (e: unknown) {
       setHataMesaji(kullaniciDostuHataMesaji(e, 'Bağlantılar yüklenemedi.'));
     } finally {
       setYukleniyor(false);
     }
   }, []);
+
+  const grupUyeSecimiDegistir = (authId: string) => {
+    setSeciliGrupUyeleri((onceki) =>
+      onceki.includes(authId)
+        ? onceki.filter((id) => id !== authId)
+        : [...onceki, authId]
+    );
+  };
+
+  const grupOlustur = async () => {
+    if (!yeniGrupAdi.trim()) {
+      Alert.alert('Eksik Bilgi', 'Lütfen bir grup adı yazın.');
+      return;
+    }
+    if (seciliGrupUyeleri.length === 0) {
+      Alert.alert('Üye Seçilmedi', 'Lütfen gruba en az bir kişi seçin.');
+      return;
+    }
+    setGrupIslemYukleniyor(true);
+    try {
+      await createPersonalGroup(yeniGrupAdi.trim(), seciliGrupUyeleri);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      setYeniGrupAdi('');
+      setSeciliGrupUyeleri([]);
+      setGrupOlusturAcik(false);
+      await listeyiYukle();
+      onChanged?.();
+    } catch (e: unknown) {
+      Alert.alert(
+        'Grup Oluşturulamadı',
+        kullaniciDostuHataMesaji(e, 'Özel grup oluşturulamadı.')
+      );
+    } finally {
+      setGrupIslemYukleniyor(false);
+    }
+  };
+
+  const grupSilOnay = (grup: PersonalGroupRow) => {
+    Alert.alert(
+      'Grubu Sil',
+      `"${grup.name}" grubunu silmek istiyor musunuz?`,
+      [
+        { text: 'Vazgeç', style: 'cancel' },
+        {
+          text: 'Sil',
+          style: 'destructive',
+          onPress: async () => {
+            setGrupIslemYukleniyor(true);
+            try {
+              await deletePersonalGroup(grup.id);
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+              await listeyiYukle();
+              onChanged?.();
+            } catch (e: unknown) {
+              Alert.alert(
+                'Silinemedi',
+                kullaniciDostuHataMesaji(e, 'Grup silinemedi.')
+              );
+            } finally {
+              setGrupIslemYukleniyor(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const kademeliBaglantilar = useMemo(() => {
+    const cekirdek: EnrichedConnection[] = [];
+    const genisAile: EnrichedConnection[] = [];
+    const arkadasCevre: EnrichedConnection[] = [];
+
+    for (const item of veriler.accepted) {
+      const tur = item.connection.relation_type;
+      if (tur === 'spouse' || tur === 'child' || tur === 'parent') {
+        cekirdek.push(item);
+      } else if (tur === 'sibling' || tur === 'relative') {
+        genisAile.push(item);
+      } else {
+        arkadasCevre.push(item);
+      }
+    }
+
+    return [
+      { baslik: 'Çekirdek Aile', liste: cekirdek },
+      { baslik: 'Geniş Aile', liste: genisAile },
+      { baslik: 'Arkadaş & Çevre', liste: arkadasCevre },
+    ].filter((k) => k.liste.length > 0);
+  }, [veriler.accepted]);
 
   useEffect(() => {
     void listeyiYukle();
@@ -302,13 +408,132 @@ export function PersonalConnectionsPanel({
         </View>
       ) : null}
 
-      {/* 2. Bağlı Kişilerim */}
-      {veriler.accepted.length > 0 ? (
-        <View style={{ gap: 8 }}>
+      {/* 1.5 Özel Gruplarım */}
+      <View style={{ gap: 8 }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
           <Text style={styles.bolumBaslik}>
-            Bağlı Kişilerim ({veriler.accepted.length})
+            Özel Gruplarım ({gruplar.length})
           </Text>
-          {veriler.accepted.map((item) => {
+          {veriler.accepted.length > 0 ? (
+            <TouchableOpacity
+              onPress={() => setGrupOlusturAcik((o) => !o)}
+              style={[
+                styles.uyelerButon,
+                { paddingHorizontal: 10, paddingVertical: 5 },
+              ]}
+            >
+              <Ionicons
+                name={grupOlusturAcik ? 'close-outline' : 'add-outline'}
+                size={15}
+                color={tema.vurgu}
+              />
+              <Text style={styles.uyelerButonYazi}>
+                {grupOlusturAcik ? 'Kapat' : 'Grup Oluştur'}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        {grupOlusturAcik ? (
+          <View style={[styles.kart, { gap: 10 }]}>
+            <TextInput
+              style={[styles.girdi, { marginBottom: 0 }]}
+              value={yeniGrupAdi}
+              onChangeText={setYeniGrupAdi}
+              placeholder="Grup adı (ör: Evimiz, Tatil Ekibi)"
+              placeholderTextColor={tema.solukMetin}
+            />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {veriler.accepted.map((k) => {
+                const seciliMi = seciliGrupUyeleri.includes(k.otherAuthUserId);
+                return (
+                  <TouchableOpacity
+                    key={k.connection.id}
+                    onPress={() => grupUyeSecimiDegistir(k.otherAuthUserId)}
+                    style={[styles.filtreHap, seciliMi && styles.aktifFiltreHap]}
+                  >
+                    <Text
+                      style={[
+                        styles.filtreYazi,
+                        seciliMi && styles.aktifFiltreYazi,
+                      ]}
+                    >
+                      {k.otherFullName}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <TouchableOpacity
+              disabled={grupIslemYukleniyor}
+              onPress={grupOlustur}
+              style={[
+                styles.monokromHapButon,
+                grupIslemYukleniyor && { opacity: 0.6 },
+              ]}
+            >
+              <Ionicons
+                name="checkmark-outline"
+                size={16}
+                color={tema.monokromButonYazi}
+              />
+              <Text style={styles.monokromHapButonYazi}>
+                {grupIslemYukleniyor ? 'Kaydediliyor...' : 'Grubu Kaydet'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
+        {gruplar.map((grup) => {
+          const uyeAdlari = grup.member_auth_ids
+            .map(
+              (uid) =>
+                veriler.accepted.find((a) => a.otherAuthUserId === uid)
+                  ?.otherFullName ?? 'Üye'
+            )
+            .join(', ');
+          return (
+            <View key={grup.id} style={[styles.kart, { gap: 6 }]}>
+              <View style={styles.kartUst}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.kartBaslik} numberOfLines={1}>
+                    {grup.name}
+                  </Text>
+                  <Text style={styles.kisiSatiri} numberOfLines={2}>
+                    {grup.member_auth_ids.length} kişi
+                    {uyeAdlari ? ` · ${uyeAdlari}` : ''}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  disabled={grupIslemYukleniyor}
+                  onPress={() => grupSilOnay(grup)}
+                  style={styles.paylasButon}
+                >
+                  <Ionicons
+                    name="trash-outline"
+                    size={15}
+                    color={tema.hata}
+                  />
+                </TouchableOpacity>
+              </View>
+            </View>
+          );
+        })}
+      </View>
+
+      {/* 2. Bağlı Kişilerim (3 Kademeli Çember) */}
+      {kademeliBaglantilar.map((kademe) => (
+        <View key={kademe.baslik} style={{ gap: 8 }}>
+          <Text style={styles.bolumBaslik}>
+            {kademe.baslik} ({kademe.liste.length})
+          </Text>
+          {kademe.liste.map((item) => {
             const mesgul = islemdekiId === item.connection.id;
             const iliski =
               RELATION_LABELS[item.connection.relation_type] ?? 'Bağlantı';
@@ -440,7 +665,7 @@ export function PersonalConnectionsPanel({
             );
           })}
         </View>
-      ) : null}
+      ))}
 
       {/* 3. Gönderilen Davetler */}
       {veriler.outgoingPending.length > 0 ? (

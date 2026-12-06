@@ -1,19 +1,31 @@
-# Son Değişiklik Kaydı
+# Son Değişiklik Kaydı (Paket 3)
 
 ## Tarih ve Özet
-- **Tarih:** 2026-12-06 (Paket 2)
-- `AGENTS.md`, `mobil/AGENTS.md`, `ortak/sistem_anayasasi.md` ve `ortak/PROJE_DURUMU.md` dosyalarına 360° Örümcek Ağı, Sıfır Ölü Buton, Kurumsal Sınır, Karşı Onay/İhtilaf Dokunulmazlığı, iOS Modal/Android Binary kuralları ve Zorunlu İş Sonu Öz-Denetim Protokolü işlendi.
-- `supabase/19_paket2_push_ve_canli_akis.sql` oluşturuldu: `push_token_kaydet` (aynı cihazda hesap değişiminde eski tokenı pasife alma), `izole_kart_push_tokenlarini_getir` `SECURITY DEFINER` RPC (gizlilik & sessiz saat filtreli) ve `personal_connections` Realtime yayını.
-- `bildirimServisi.ts`, `types.ts`, `YeniKartModali.tsx`, `KartDetayModali.tsx` ve `IzoleKartDetayModali.tsx` içine çift yönlü push bildirimleri, Expo Push teslimat hata loglaması ve `bildirimdenHedefAl` (normal + izole kart yönlendirme) eklendi.
-- `App.tsx` içine `kart_ekleri`, `kart_katilimcilari`, `kart_alt_maddeleri` ve `personal_connections` Realtime dinleyicileri eklendi; ölü kodlar (`yeniKartKaydet`, `topluTahsilatKaydet`) ve `app.json` içindeki tekrarlı izin/UIBackgroundModes kayıtları temizlendi.
+- **Tarih:** 2026-12-06
+- **Bireysel Çember & Özel Gruplar (`20_paket3...sql`, `AltMenuDock.tsx`, `PersonalConnectionsPanel.tsx`, `App.tsx`):** Bireysel modda 4. sekme doğrudan `Çemberim` ekranına dönüştürüldü (üst bardaki kalkan kısayolu kaldırıldı); bağlantılar 3 kademede (`Çekirdek Aile`, `Geniş Aile`, `Arkadaş & Çevre`) gruplandı ve `Özel Gruplarım` oluşturma/silme akışı eklendi.
+- **Akıllı Kart Oluşturma & İzole Kart Genişlemesi (`YeniKartModali.tsx`, `IzoleKartDetayModali.tsx`, `personalPrivacyService.ts`):** Bireysel `Kime?` alanı 3 seçeneğe (`Kendime`, `Kişi`, `Grup`) indirildi, `Alt Tür` 2×2 ızgarası `Detay Ekle` dışına çıkarıldı, `cogunluk_onayi` çoklu katılımcı desteği ve izole kartlara `ikili_mutabakat` / itiraz + KVKK görsel ekleri (`private_card_attachments`) eklendi.
+- **Satır İçi Not Gönderimi & Tıklanabilir Geçmiş (`KartDetayModali.tsx`, `IzoleKartDetayModali.tsx`, `GecmisSekmesi.tsx`, `App.tsx`):** Ayrı `Notu Kaydet` butonları `TextInput` satırı içindeki `send` ikonuyla değiştirildi; geçmiş kayıtları tıklanabilir hale getirilip kapanış tarihine göre sıralandı.
+- **Kurumsal Panel, Üye & Köprü Yönetimi (`YeniPanelModali.tsx`, `PanelAyarlariModali.tsx`, `PanelUyeleriModali.tsx`, `PanellerSekmesi.tsx`, `KartDetayModali.tsx`):** Kurumsal panel oluşturmada tüm arketipler ve finans katmanı varsayılan açıldı, `Özel Bilgi` seçeneği eklendi; `PanelAyarlariModali`, üye rol güncelleme / çıkarma ve onaylı bağlı panele kart aktarma (`kopru_karti_aktar`) işlevleri bağlandı.
 
 ## Doğrulama
-- `cd mobil; npx tsc --noEmit`: **0 hata** ile geçti (çıkış kodu: 0).
-- Öz-denetim: `cikisYap()` içinde `bekleyenBildirimIzoleKartId` sıfırlaması, `mobil/google-services.json` disk kontrolü (`Yok`) ve `.env` gizlilik kontrolü tamamlandı.
+- `cd mobil; npx tsc --noEmit`: **0 hata** ile geçti.
+- Öz-denetim: Ölü buton/prop yok, `cikisYap()` içinde yeni state'ler (`ayarlarModaliPaneli`, `personalGroups`, `seciliKartKopruPanelleri`) sıfırlandı, açık/koyu tema tokenları ve SQL ↔ TS şema/RPC/`yedek_sahip` eşleşmeleri doğrulandı.
 
 ## Değişen Dosyalar
-- `AGENTS.md`, `mobil/AGENTS.md`, `ortak/sistem_anayasasi.md`, `ortak/PROJE_DURUMU.md`
-- `supabase/19_paket2_push_ve_canli_akis.sql`
-- `mobil/src/types.ts`, `mobil/src/services/bildirimServisi.ts`
-- `mobil/src/components/YeniKartModali.tsx`, `mobil/src/components/KartDetayModali.tsx`, `mobil/src/components/IzoleKartDetayModali.tsx`
-- `mobil/App.tsx`, `mobil/app.json`, `SON_DEGISIKLIK.md`
+- `supabase/20_paket3_cember_gruplar_kopru_ve_panel_yonetimi.sql` (yeni)
+- `mobil/src/components/PanelAyarlariModali.tsx` (yeni)
+- `mobil/App.tsx`
+- `mobil/src/types.ts`
+- `mobil/src/services/personalPrivacyService.ts`
+- `mobil/src/services/veriServisi.ts`
+- `mobil/src/components/AltMenuDock.tsx`
+- `mobil/src/components/PersonalConnectionsPanel.tsx`
+- `mobil/src/components/YeniPanelModali.tsx`
+- `mobil/src/components/YeniKartModali.tsx`
+- `mobil/src/components/KartDetayModali.tsx`
+- `mobil/src/components/IzoleKartDetayModali.tsx`
+- `mobil/src/components/GecmisSekmesi.tsx`
+- `mobil/src/components/PanelUyeleriModali.tsx`
+- `mobil/src/components/PanellerSekmesi.tsx`
+- `ortak/PROJE_DURUMU.md`
+- `SON_DEGISIKLIK.md`

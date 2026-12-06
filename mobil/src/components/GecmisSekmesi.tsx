@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { Text, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 import { UygulamaStilleri } from '../styles';
 import { Tema } from '../theme';
 import { AKSIYON_ETIKETLERI, HareketKaydi } from '../types';
@@ -10,6 +10,7 @@ interface GecmisSekmesiProps {
   hareketler: HareketKaydi[];
   tema: Tema;
   styles: UygulamaStilleri;
+  onHareketSec?: (hareket: HareketKaydi) => void;
 }
 
 function aciklamaMetniTemizle(
@@ -29,6 +30,7 @@ export function GecmisSekmesi({
   hareketler,
   tema,
   styles,
+  onHareketSec,
 }: GecmisSekmesiProps) {
   if (hareketler.length === 0) {
     return (
@@ -69,7 +71,13 @@ export function GecmisSekmesi({
           : 'document-text-outline';
 
         return (
-          <View key={h.id} style={styles.kart}>
+          <TouchableOpacity
+            key={h.id}
+            activeOpacity={0.84}
+            disabled={!onHareketSec}
+            onPress={() => onHareketSec?.(h)}
+            style={styles.kart}
+          >
             <View style={styles.kartUst}>
               <View style={styles.kategoriSatir}>
                 <Ionicons name={ikon} size={16} color={vurguRenk} />
@@ -91,7 +99,7 @@ export function GecmisSekmesi({
                 Karşı onay: {h.karsi_onay_durumu}
               </Text>
             ) : null}
-          </View>
+          </TouchableOpacity>
         );
       })}
     </>

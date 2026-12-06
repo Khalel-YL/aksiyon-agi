@@ -130,6 +130,9 @@
   - `PersonalInviteModal.tsx`: Tek kullanımlık kişisel davet (QR + link + `KIS-` kodu) oluşturma, önizleme ve bağlantı talebi gönderme modalı.
   - `CreateIsolatedCardModal.tsx`: `Sadece Eş` kilitli, `Aile Planı` ve `Özel Çember` şablonlu izole kart oluşturma modalı.
 
+- `supabase/20_paket3_cember_gruplar_kopru_ve_panel_yonetimi.sql`: Paket 3 — `personal_groups` ve `personal_group_members` tabloları + RPC'leri (`create_personal_group`, `delete_personal_group`, `list_my_personal_groups`); `private_cards` üzerinde `kapanis`, `itiraz_gerekcesi`, `acil_mi`, `tutar` alanları, `pending_confirm` / `disputed` durumları, `private_card_attachments` tablosu ve `kart-ekleri` `private/` storage politikaları + RPC'leri (`create_isolated_card_v2`, `private_card_action`, `private_card_attachment_save`, `private_card_attachments_list`, `private_card_attachment_delete`); kurumsal yönetim RPC'leri (`panel_ayarlari_guncelle`, `panel_uye_rol_guncelle`, `panel_uyeden_cikar`, `kopru_karti_aktar`).
+- `mobil/src/components/PanelAyarlariModali.tsx`: Kurumsal panel adı, aktif modüller, finans katmanı ve katılımcı ek bilgi ayarları modalı (`panel_ayarlari_guncelle`).
+
 ## 5. Aşama Durumu (6/6 Tamamlandı ve Mühürlü)
 - **Aşama 1–6 + Ağ Omurgası & Köprü Protokolü:** Tamamlandı ve mühürlendi.
   - Çekirdek modül, tek adımlı KVKK, kilit/revizyon/tahsilat ayrımı, 4 evrensel arketip, dinamik şablonlar, dış tünel, kurumsal finans & nakit akışı öngörüsü, panel yaşam döngüsü/arşivleme, üye özel unvan/renk paleti, paneller arası köprü protokolü ve global hata sınırı (`HataSiniri`) canlı yapıya entegre edildi.

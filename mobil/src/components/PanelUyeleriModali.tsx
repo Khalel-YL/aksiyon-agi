@@ -3,6 +3,7 @@ import * as Haptics from 'expo-haptics';
 import React, { ComponentRef, RefObject, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   ScrollView,
   Text,
   TextInput,
@@ -10,6 +11,8 @@ import {
   View,
 } from 'react-native';
 import {
+  panelUyedenCikarRpc,
+  panelUyeRolGuncelleRpc,
   panelUyeleriniGetirRpc,
   uyeUnvanGuncelle,
 } from '../services/veriServisi';
@@ -38,6 +41,7 @@ interface PanelUyeleriModaliProps {
   styles: UygulamaStilleri;
   blurTargetRef?: RefObject<ComponentRef<typeof View> | null>;
   onKapat: () => void;
+  onDegisti?: () => Promise<void> | void;
 }
 
 const RENK_ANAHTARLARI: UnvanRengi[] = [
@@ -63,6 +67,7 @@ export function PanelUyeleriModali({
   styles,
   blurTargetRef,
   onKapat,
+  onDegisti,
 }: PanelUyeleriModaliProps) {
   const [uyeler, setUyeler] = useState<PanelUyesi[]>([]);
   const [yukleniyor, setYukleniyor] = useState(false);
@@ -340,6 +345,134 @@ export function PanelUyeleriModali({
                       ) : null}
                     </View>
                   </View>
+
+                  {(panel?.rol === 'sahip' || panel?.rol === 'yedek_sahip') &&
+                  !uye.ben_mi &&
+                  uye.rol !== 'sahip' ? (
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 6,
+                        paddingBottom: 8,
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+                        {(
+                          [
+                            ['yedek_sahip', 'Yedek Sahip'],
+                            ['admin', 'Yönetici'],
+                            ['uye', 'Üye'],
+                          ] as const
+                        ).map(([rolKod, rolAd]) => {
+                          const aktifRolMu = uye.rol === rolKod;
+                          return (
+                            <TouchableOpacity
+                              key={rolKod}
+                              disabled={kaydediliyor || aktifRolMu}
+                              onPress={() => {
+                                if (!panel) return;
+                                void (async () => {
+                                  setKaydediliyor(true);
+                                  try {
+                                    await panelUyeRolGuncelleRpc({
+                                      panelId: panel.id,
+                                      hedefKullaniciId: uye.kullanici_id,
+                                      yeniRol: rolKod,
+                                    });
+                                    await Haptics.selectionAsync();
+                                    const guncel = await panelUyeleriniGetirRpc(panel.id);
+                                    setUyeler(guncel);
+                                    await onDegisti?.();
+                                  } catch (e: unknown) {
+                                    Alert.alert(
+                                      'Rol Güncellenemedi',
+                                      kullaniciDostuHataMesaji(e, 'Rol değiştirilemedi.')
+                                    );
+                                  } finally {
+                                    setKaydediliyor(false);
+                                  }
+                                })();
+                              }}
+                              style={[
+                                styles.filtreHap,
+                                { paddingHorizontal: 9, paddingVertical: 4 },
+                                aktifRolMu && styles.aktifFiltreHap,
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.filtreYazi,
+                                  { fontSize: 11 },
+                                  aktifRolMu && styles.aktifFiltreYazi,
+                                ]}
+                              >
+                                {rolAd}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                      <TouchableOpacity
+                        disabled={kaydediliyor}
+                        onPress={() => {
+                          if (!panel) return;
+                          Alert.alert(
+                            'Üyeyi Çıkar',
+                            `${uye.ad_soyad} bu panelden çıkarılsın mı?`,
+                            [
+                              { text: 'Vazgeç', style: 'cancel' },
+                              {
+                                text: 'Çıkar',
+                                style: 'destructive',
+                                onPress: () => {
+                                  void (async () => {
+                                    setKaydediliyor(true);
+                                    try {
+                                      await panelUyedenCikarRpc({
+                                        panelId: panel.id,
+                                        hedefKullaniciId: uye.kullanici_id,
+                                      });
+                                      await Haptics.notificationAsync(
+                                        Haptics.NotificationFeedbackType.Success
+                                      );
+                                      const guncel = await panelUyeleriniGetirRpc(panel.id);
+                                      setUyeler(guncel);
+                                      await onDegisti?.();
+                                    } catch (e: unknown) {
+                                      Alert.alert(
+                                        'Çıkarılamadı',
+                                        kullaniciDostuHataMesaji(e, 'Üye çıkarılamadı.')
+                                      );
+                                    } finally {
+                                      setKaydediliyor(false);
+                                    }
+                                  })();
+                                },
+                              },
+                            ]
+                          );
+                        }}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 4,
+                          paddingHorizontal: 9,
+                          paddingVertical: 4,
+                          borderRadius: 999,
+                          borderWidth: 1,
+                          borderColor: tema.hata,
+                        }}
+                      >
+                        <Ionicons name="person-remove-outline" size={12} color={tema.hata} />
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: tema.hata }}>
+                          Çıkar
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : null}
 
                   {duzenleniyorMu ? (
                     <View

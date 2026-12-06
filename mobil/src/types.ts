@@ -620,11 +620,11 @@ export const ALT_BOLUM_MATRISI: Record<
 };
 
 export const UYE_KIMLIK_BASLIGI_SECENEKLERI: string[] = [
-  'Yok (Sadece Profil Adı)',
+  'Sadece Ad Soyad',
   'Birim / Görev',
-  'Daire / Kapı No',
+  'Daire / Konut No',
   'Firma / Kurum',
-  'Plaka / Kod',
+  'Özel Bilgi',
 ];
 
 export const SAPKA_ETIKETLERI: Record<string, string> = {
@@ -777,13 +777,39 @@ export interface ConnectionsWithPrivacyResult {
   outgoingPending: PersonalConnectionWithPrivacy[];
 }
 
+export interface PersonalGroupRow {
+  id: string;
+  owner_id: string;
+  name: string;
+  member_auth_ids: string[];
+  created_at: string;
+}
+
+export interface PrivateCardAttachmentRow {
+  id: string;
+  card_id: string;
+  yukleyen_id: string;
+  ek_tipi: 'gorsel' | 'dekont' | 'belge';
+  dosya_yolu: string;
+  dosya_boyutu: number;
+  mime_tipi: string;
+  kvkk_onayli: boolean;
+  sansur_uygulandi: boolean;
+  olusturulma_tarihi: string;
+  imzali_url?: string | null;
+}
+
 export interface PrivateCardRow {
   id: string;
   creator_id: string;
   template: PrivateCardTemplate;
   title: string;
   content: Record<string, unknown>;
-  status?: 'active' | 'completed';
+  status?: 'active' | 'pending_confirm' | 'disputed' | 'completed';
+  kapanis?: 'tekil' | 'ikili_mutabakat';
+  itiraz_gerekcesi?: string | null;
+  acil_mi?: boolean;
+  tutar?: number | null;
   completed_at?: string | null;
   completed_by?: string | null;
   created_at: string;

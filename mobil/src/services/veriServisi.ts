@@ -1554,3 +1554,76 @@ export async function kartAltMaddeGuncelleRpc(
     throw new Error(error.message);
   }
 }
+
+export async function panelAyarlariGuncelleRpc(params: {
+  panelId: string;
+  ad: string;
+  finansKatmaniAktif: boolean;
+  aktifArketipler: string[];
+  etiketBasligi?: string | null;
+}): Promise<void> {
+  const { error } = await supabase.rpc('panel_ayarlari_guncelle', {
+    p_panel_id: params.panelId,
+    p_ad: params.ad.trim(),
+    p_finans_katmani_aktif: params.finansKatmaniAktif,
+    p_aktif_arketipler: params.aktifArketipler,
+    p_etiket_basligi: params.etiketBasligi?.trim() || null,
+  });
+
+  if (error) {
+    console.warn('[veriServisi] panel_ayarlari_guncelle hatası:', error.message);
+    throw new Error(error.message);
+  }
+}
+
+export async function panelUyeRolGuncelleRpc(params: {
+  panelId: string;
+  hedefKullaniciId: string;
+  yeniRol: 'yedek_sahip' | 'admin' | 'uye';
+}): Promise<void> {
+  const { error } = await supabase.rpc('panel_uye_rol_guncelle', {
+    p_panel_id: params.panelId,
+    p_hedef_kullanici_id: params.hedefKullaniciId,
+    p_yeni_rol: params.yeniRol,
+  });
+
+  if (error) {
+    console.warn('[veriServisi] panel_uye_rol_guncelle hatası:', error.message);
+    throw new Error(error.message);
+  }
+}
+
+export async function panelUyedenCikarRpc(params: {
+  panelId: string;
+  hedefKullaniciId: string;
+}): Promise<void> {
+  const { error } = await supabase.rpc('panel_uyeden_cikar', {
+    p_panel_id: params.panelId,
+    p_hedef_kullanici_id: params.hedefKullaniciId,
+  });
+
+  if (error) {
+    console.warn('[veriServisi] panel_uyeden_cikar hatası:', error.message);
+    throw new Error(error.message);
+  }
+}
+
+export async function kopruKartiAktarRpc(params: {
+  kaynakKartId: string;
+  hedefPanelId: string;
+  not?: string | null;
+}): Promise<{ kart_id: string; hedef_kullanici_id: string }> {
+  const { data, error } = await supabase.rpc('kopru_karti_aktar', {
+    p_kaynak_kart_id: params.kaynakKartId,
+    p_hedef_panel_id: params.hedefPanelId,
+    p_not: params.not?.trim() || null,
+  });
+
+  if (error) {
+    console.warn('[veriServisi] kopru_karti_aktar hatası:', error.message);
+    throw new Error(error.message);
+  }
+
+  const satir = Array.isArray(data) ? data[0] : data;
+  return satir as { kart_id: string; hedef_kullanici_id: string };
+}

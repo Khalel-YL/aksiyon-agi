@@ -35,6 +35,7 @@ interface AltMenuDockProps {
   kurumsalBekleyenSayisi?: number;
   bireyselAcilVarMi?: boolean;
   kurumsalAcilVarMi?: boolean;
+  bekleyenDavetSayisi?: number;
   onSekmeSec: (sekme: SekmeAdi) => void;
   onGorunumModuDegistir: () => void;
   onGorunumModuSec?: (hedefMod: GorunumModu) => void;
@@ -52,6 +53,7 @@ export function AltMenuDock({
   kurumsalBekleyenSayisi = 0,
   bireyselAcilVarMi = false,
   kurumsalAcilVarMi = false,
+  bekleyenDavetSayisi = 0,
   onSekmeSec,
   onGorunumModuDegistir,
   onGorunumModuSec,
@@ -139,7 +141,8 @@ export function AltMenuDock({
     sekme: SekmeAdi,
     etiket: string,
     aktifIkon: keyof typeof Ionicons.glyphMap,
-    pasifIkon: keyof typeof Ionicons.glyphMap
+    pasifIkon: keyof typeof Ionicons.glyphMap,
+    rozetSayisi = 0
   ) => {
     const aktifMi = aktifSekme === sekme;
     return (
@@ -148,11 +151,26 @@ export function AltMenuDock({
         activeOpacity={0.75}
         onPress={() => onSekmeSec(sekme)}
       >
-        <Ionicons
-          name={aktifMi ? aktifIkon : pasifIkon}
-          size={21}
-          color={aktifMi ? tema.metin : tema.dockPasif}
-        />
+        <View style={{ position: 'relative' }}>
+          <Ionicons
+            name={aktifMi ? aktifIkon : pasifIkon}
+            size={21}
+            color={aktifMi ? tema.metin : tema.dockPasif}
+          />
+          {rozetSayisi > 0 ? (
+            <View
+              style={{
+                position: 'absolute',
+                top: -2,
+                right: -5,
+                width: 8,
+                height: 8,
+                borderRadius: 4,
+                backgroundColor: '#EC4899',
+              }}
+            />
+          ) : null}
+        </View>
         <Text
           numberOfLines={1}
           style={[styles.dockEtiket, aktifMi && styles.dockAktifEtiket]}
@@ -638,7 +656,15 @@ export function AltMenuDock({
             </View>
           </View>
 
-          {sekmeOgesi('paneller', 'Paneller', 'grid', 'grid-outline')}
+          {gorunumModu === 'bireysel'
+            ? sekmeOgesi(
+                'paneller',
+                'Çemberim',
+                'people',
+                'people-outline',
+                bekleyenDavetSayisi
+              )
+            : sekmeOgesi('paneller', 'Paneller', 'grid', 'grid-outline')}
 
           {!yazmaKapaliMi ? (
             <TouchableOpacity

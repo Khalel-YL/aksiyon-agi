@@ -34,6 +34,7 @@ import {
   KodaGoreKatilModali,
   PaneleKatilGirdisi,
 } from './src/components/KodaGoreKatilModali';
+import { PanelAyarlariModali } from './src/components/PanelAyarlariModali';
 import { PanelDavetModali } from './src/components/PanelDavetModali';
 import { PanelIbanModali } from './src/components/PanelIbanModali';
 import { PanelSessizSaatModali } from './src/components/PanelSessizSaatModali';
@@ -62,6 +63,7 @@ import {
   bagliAdOnbelleginiSifirla,
   getMyConnectionsWithPrivacy,
   getMyPrivateCards,
+  listMyPersonalGroups,
 } from './src/services/personalPrivacyService';
 import {
   bekleyenKuyrukSayisiGetir,
@@ -79,6 +81,7 @@ import {
   kullaniciAdSoyadGuncelle,
   kullaniciSessizSaatGuncelleRpc,
   kullaniciVerileriniGetir,
+  panelKopruleriniGetir,
   panelYasamDongusuIslem,
   sureliDavetIleKatilRpc,
   telefonIleGirisVeyaKayit,
@@ -99,6 +102,7 @@ import {
   KullaniciKaydi,
   PanelGorunumu,
   PanelYasamDongusuSonuc,
+  PersonalGroupRow,
   PrivateCardWithMembers,
   SekmeAdi,
 } from './src/types';
@@ -148,6 +152,7 @@ function UygulamaKok() {
   const [yeniPanelModalAcik, setYeniPanelModalAcik] = useState(false);
   const [katilModalAcik, setKatilModalAcik] = useState(false);
   const [uyelerModaliPaneli, setUyelerModaliPaneli] = useState<PanelGorunumu | null>(null);
+  const [ayarlarModaliPaneli, setAyarlarModaliPaneli] = useState<PanelGorunumu | null>(null);
   const [kopruModaliPaneli, setKopruModaliPaneli] = useState<PanelGorunumu | null>(null);
   const [ibanModaliPaneli, setIbanModaliPaneli] = useState<PanelGorunumu | null>(null);
   const [sessizModaliPaneli, setSessizModaliPaneli] = useState<PanelGorunumu | null>(null);
@@ -168,6 +173,10 @@ function UygulamaKok() {
   const [izoleKartlar, setIzoleKartlar] = useState<PrivateCardWithMembers[]>(
     []
   );
+  const [personalGroups, setPersonalGroups] = useState<PersonalGroupRow[]>([]);
+  const [seciliKartKopruPanelleri, setSeciliKartKopruPanelleri] = useState<
+    PanelGorunumu[]
+  >([]);
   const [izoleKartModalAcik, setIzoleKartModalAcik] = useState(false);
   const [cemberModalAcik, setCemberModalAcik] = useState(false);
   const [kisiselDavetModalAcik, setKisiselDavetModalAcik] = useState(false);
@@ -217,9 +226,10 @@ function UygulamaKok() {
   const styles = useMemo(() => createStyles(tema), [tema]);
 
   const bireyselVerileriYukle = useCallback(async () => {
-    const [baglantiSonuc, kartSonuc] = await Promise.allSettled([
+    const [baglantiSonuc, kartSonuc, grupSonuc] = await Promise.allSettled([
       getMyConnectionsWithPrivacy(),
       getMyPrivateCards(),
+      listMyPersonalGroups(),
     ]);
 
     if (baglantiSonuc.status === 'fulfilled') {
@@ -231,6 +241,11 @@ function UygulamaKok() {
       setIzoleKartlar(kartSonuc.value);
     } else {
       console.warn('İzole kartlar yüklenemedi:', kartSonuc.reason);
+    }
+    if (grupSonuc.status === 'fulfilled') {
+      setPersonalGroups(grupSonuc.value);
+    } else {
+      console.warn('Özel gruplar yüklenemedi:', grupSonuc.reason);
     }
   }, []);
 
@@ -630,6 +645,20 @@ function UygulamaKok() {
           void bireyselVerileriYukle();
         }
       )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'personal_groups' },
+        () => {
+          void bireyselVerileriYukle();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'private_card_attachments' },
+        () => {
+          void bireyselVerileriYukle();
+        }
+      )
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {
           setCevrimdisiMi((onceki) => {
@@ -809,7 +838,7 @@ function UygulamaKok() {
           aksiyon_etiketi: 'tamamlandi',
           aciklama_notu: `Kart tamamlandı: ${k.baslik}`,
           karsi_onay_durumu: 'gerekmiyor',
-          olusturulma_tarihi: k.olusturulma_tarihi,
+          olusturulma_tarihi: k.kapanis_tarihi ?? k.olusturulma_tarihi,
         });
       }
     }
@@ -912,6 +941,47 @@ function UygulamaKok() {
     () => (detayKartId ? kartlar.find((k) => k.id === detayKartId) ?? null : null),
     [detayKartId, kartlar]
   );
+
+  useEffect(() => {
+    let iptal = false;
+    if (!seciliDetayKart) {
+      setSeciliKartKopruPanelleri([]);
+      return;
+    }
+    const kaynakPanel = paneller.find((p) => p.id === seciliDetayKart.panel_id);
+    if (!kaynakPanel || kaynakPanel.tip === 'kisisel') {
+      setSeciliKartKopruPanelleri([]);
+      return;
+    }
+    void panelKopruleriniGetir(kaynakPanel.id)
+      .then((kopruler) => {
+        if (iptal) return;
+        const onaylilar = kopruler.filter((kp) => kp.durum === 'aktif');
+        const hedefler: PanelGorunumu[] = onaylilar.map((kp) => {
+          const hedefId =
+            kp.kaynakPanelId === kaynakPanel.id
+              ? kp.hedefPanelId
+              : kp.kaynakPanelId;
+          const mevcut = paneller.find((p) => p.id === hedefId);
+          if (mevcut) return mevcut;
+          return {
+            ...kaynakPanel,
+            id: hedefId,
+            ad: kp.aciklama?.trim() || 'Bağlı Panel',
+          };
+        });
+        setSeciliKartKopruPanelleri(hedefler);
+      })
+      .catch((err) => {
+        if (!iptal) {
+          console.warn('[App] Köprü panelleri yüklenemedi:', err);
+          setSeciliKartKopruPanelleri([]);
+        }
+      });
+    return () => {
+      iptal = true;
+    };
+  }, [seciliDetayKart?.id, seciliDetayKart?.panel_id, paneller]);
 
   const seciliDetayIzoleKart = useMemo(
     () =>
@@ -1018,6 +1088,7 @@ function UygulamaKok() {
     setYeniPanelModalAcik(false);
     setKatilModalAcik(false);
     setUyelerModaliPaneli(null);
+    setAyarlarModaliPaneli(null);
     setKopruModaliPaneli(null);
     setIbanModaliPaneli(null);
     setDavetModaliPaneli(null);
@@ -1031,6 +1102,8 @@ function UygulamaKok() {
       outgoingPending: [],
     });
     setIzoleKartlar([]);
+    setPersonalGroups([]);
+    setSeciliKartKopruPanelleri([]);
     setIzoleKartModalAcik(false);
     setCemberModalAcik(false);
     setKisiselDavetModalAcik(false);
@@ -1352,7 +1425,9 @@ function UygulamaKok() {
     : aktifSekme === 'gelenler'
     ? 'Akış'
     : aktifSekme === 'paneller'
-    ? 'Panellerim'
+    ? gorunumModu === 'bireysel'
+      ? 'Çemberim'
+      : 'Panellerim'
     : aktifSekme === 'ozet'
     ? gorunumModu === 'bireysel'
       ? 'Kişisel Özet'
@@ -1426,35 +1501,6 @@ function UygulamaKok() {
                         : tema.metin
                     }
                   />
-                </TouchableOpacity>
-              ) : null}
-
-              {gorunumModu === 'bireysel' ? (
-                <TouchableOpacity
-                  style={[styles.avatarButon, { position: 'relative' }]}
-                  activeOpacity={0.8}
-                  onPress={() => setCemberModalAcik(true)}
-                >
-                  <Ionicons
-                    name="shield-checkmark-outline"
-                    size={18}
-                    color={tema.metin}
-                  />
-                  {(bireyselBaglantilar?.incomingPending?.length ?? 0) > 0 ? (
-                    <View
-                      style={{
-                        position: 'absolute',
-                        top: 2,
-                        right: 2,
-                        width: 8,
-                        height: 8,
-                        borderRadius: 4,
-                        backgroundColor: '#FF385C',
-                        borderWidth: 1,
-                        borderColor: tema.zemin,
-                      }}
-                    />
-                  ) : null}
                 </TouchableOpacity>
               ) : null}
 
@@ -1635,38 +1681,60 @@ function UygulamaKok() {
               />
             )}
 
-            {aktifSekme === 'paneller' && (
-              <PanellerSekmesi
-                paneller={modPanelleri}
-                kartlar={modKartlari}
-                gorunumModu={gorunumModu}
-                tema={tema}
-                styles={styles}
-                hata={veriYuklemeHatasi}
-                onTekrarDene={() => void yenile()}
-                onYeniPanelAc={() => setYeniPanelModalAcik(true)}
-                onKodIleKatilAc={() => setKatilModalAcik(true)}
-                onPanelSec={(panelId) => {
-                  setSeciliPanelFiltresi(panelId);
-                  setAktifSekme('gelenler');
-                }}
-                onPanelUyeleriAc={(panel) => setUyelerModaliPaneli(panel)}
-                onPanelKopruleriAc={(panel) => setKopruModaliPaneli(panel)}
-                bekleyenKopruSayilari={bekleyenKopruSayilari}
-                onPanelIbanAc={(panel) => setIbanModaliPaneli(panel)}
-                onPanelSessizSaatAc={(panel) => setSessizModaliPaneli(panel)}
-                onPanelDavetAc={(panel) => setDavetModaliPaneli(panel)}
-                onPanelKoduPaylas={panelKoduPaylas}
-                onPanelKaldirVeyaArsivle={(panel) => {
-                  void panelKaldirVeyaArsivleBaslat(panel);
-                }}
-                onModSifirla={() =>
-                  setGorunumModu(
-                    gorunumModu === 'kurumsal' ? 'bireysel' : 'kurumsal'
-                  )
-                }
-              />
-            )}
+            {aktifSekme === 'paneller' &&
+              (gorunumModu === 'bireysel' ? (
+                <PersonalConnectionsPanel
+                  tema={tema}
+                  styles={styles}
+                  refreshKey={cemberRefreshKey}
+                  onOpenPrivacy={(baglanti) => {
+                    setSeciliGizlilikBaglanti(baglanti);
+                  }}
+                  onOpenInviteCreate={() => {
+                    setKisiselDavetSekme('olustur');
+                    setKisiselDavetModalAcik(true);
+                  }}
+                  onOpenInviteRedeem={() => {
+                    setKisiselDavetSekme('kullan');
+                    setKisiselDavetModalAcik(true);
+                  }}
+                  onChanged={() => {
+                    void bireyselVerileriYukle();
+                  }}
+                />
+              ) : (
+                <PanellerSekmesi
+                  paneller={modPanelleri}
+                  kartlar={modKartlari}
+                  gorunumModu={gorunumModu}
+                  tema={tema}
+                  styles={styles}
+                  hata={veriYuklemeHatasi}
+                  onTekrarDene={() => void yenile()}
+                  onYeniPanelAc={() => setYeniPanelModalAcik(true)}
+                  onKodIleKatilAc={() => setKatilModalAcik(true)}
+                  onPanelSec={(panelId) => {
+                    setSeciliPanelFiltresi(panelId);
+                    setAktifSekme('gelenler');
+                  }}
+                  onPanelUyeleriAc={(panel) => setUyelerModaliPaneli(panel)}
+                  onPanelAyarlariAc={(panel) => setAyarlarModaliPaneli(panel)}
+                  onPanelKopruleriAc={(panel) => setKopruModaliPaneli(panel)}
+                  bekleyenKopruSayilari={bekleyenKopruSayilari}
+                  onPanelIbanAc={(panel) => setIbanModaliPaneli(panel)}
+                  onPanelSessizSaatAc={(panel) => setSessizModaliPaneli(panel)}
+                  onPanelDavetAc={(panel) => setDavetModaliPaneli(panel)}
+                  onPanelKoduPaylas={panelKoduPaylas}
+                  onPanelKaldirVeyaArsivle={(panel) => {
+                    void panelKaldirVeyaArsivleBaslat(panel);
+                  }}
+                  onModSifirla={() =>
+                    setGorunumModu(
+                      gorunumModu === 'kurumsal' ? 'bireysel' : 'kurumsal'
+                    )
+                  }
+                />
+              ))}
 
             {aktifSekme === 'ozet' &&
               (gorunumModu === 'kurumsal' ? (
@@ -1694,7 +1762,7 @@ function UygulamaKok() {
                   onKartDetayAc={(kart) => setDetayKartId(kart.id)}
                   onIzoleKartDetayAc={(izole) => setDetayIzoleKartId(izole.id)}
                   onYeniKartAc={yeniKartModaliniAc}
-                  onCemberAc={() => setCemberModalAcik(true)}
+                  onCemberAc={() => setAktifSekme('paneller')}
                   onAktifKartlarAc={() => {
                     setAkisSegmenti('aktif');
                     setAktifSekme('gelenler');
@@ -1712,6 +1780,13 @@ function UygulamaKok() {
                 hareketler={modHareketleri}
                 tema={tema}
                 styles={styles}
+                onHareketSec={(h) => {
+                  if (kartlar.some((k) => k.id === h.kart_id)) {
+                    setDetayKartId(h.kart_id);
+                  } else if (izoleKartlar.some((iz) => iz.id === h.kart_id)) {
+                    setDetayIzoleKartId(h.kart_id);
+                  }
+                }}
               />
             )}
           </ScrollView>
@@ -1730,6 +1805,7 @@ function UygulamaKok() {
           kurumsalBekleyenSayisi={kurumsalBekleyenSayisi}
           bireyselAcilVarMi={bireyselAcilVarMi}
           kurumsalAcilVarMi={kurumsalAcilVarMi}
+          bekleyenDavetSayisi={bireyselBaglantilar.incomingPending.length}
           onSekmeSec={setAktifSekme}
           onGorunumModuDegistir={gorunumModuDegistir}
           onGorunumModuSec={(hedef) => {
@@ -1745,6 +1821,7 @@ function UygulamaKok() {
         kart={seciliDetayKart}
         kullanici={kullanici}
         paneller={paneller}
+        kopruPanelleri={seciliKartKopruPanelleri}
         hareketler={hareketler}
         kullaniciAdlari={kullaniciAdlari}
         panelEtiketleri={panelEtiketleri}
@@ -1776,6 +1853,7 @@ function UygulamaKok() {
         styles={styles}
         blurTargetRef={blurTargetRef}
         acceptedConnections={bireyselBaglantilar.accepted}
+        personalGroups={personalGroups}
         uyeAcikIsSayilari={uyeAcikIsSayilari}
         onKapat={() => setYeniKartAcikMi(false)}
         onEvrenselKartOlusturuldu={async ({
@@ -1980,6 +2058,25 @@ function UygulamaKok() {
         styles={styles}
         blurTargetRef={blurTargetRef}
         onKapat={() => setUyelerModaliPaneli(null)}
+        onDegisti={async () => {
+          if (kullanici) {
+            await verileriYukle(kullanici);
+          }
+        }}
+      />
+
+      <PanelAyarlariModali
+        panel={ayarlarModaliPaneli}
+        tema={tema}
+        styles={styles}
+        blurTargetRef={blurTargetRef}
+        onKapat={() => setAyarlarModaliPaneli(null)}
+        onKaydedildi={async (bilgiMesaji) => {
+          if (bilgiMesaji) setDurumNotu(bilgiMesaji);
+          if (kullanici) {
+            await verileriYukle(kullanici);
+          }
+        }}
       />
 
       <PanelKopruleriModali

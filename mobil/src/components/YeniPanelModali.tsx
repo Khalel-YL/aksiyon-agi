@@ -70,7 +70,13 @@ const BIREYSEL_ARKETIP_ACIKLAMALARI: Record<ArketipTipi, string> = {
   transfer_deger: 'Kişisel ödeme, alacak ve ortak paylaşım',
 };
 
-const VARSAYILAN_EK_BILGI = 'Yok (Sadece Profil Adı)';
+const VARSAYILAN_EK_BILGI = 'Sadece Ad Soyad';
+const KURUMSAL_VARSAYILAN_ARKETIPLER: ArketipTipi[] = [
+  'surec_gorev',
+  'zaman_kaynak',
+  'varlik_dongu',
+  'transfer_deger',
+];
 
 export function YeniPanelModali({
   acikMi,
@@ -85,15 +91,16 @@ export function YeniPanelModali({
 }: YeniPanelModaliProps) {
   const bireyselMi = gorunumModu === 'bireysel';
   const [yeniPanelAdi, setYeniPanelAdi] = useState('');
-  const [seciliArketipler, setSeciliArketipler] = useState<ArketipTipi[]>([
-    'surec_gorev',
-  ]);
-  const [finansAcik, setFinansAcik] = useState(false);
+  const [seciliArketipler, setSeciliArketipler] = useState<ArketipTipi[]>(
+    bireyselMi ? ['surec_gorev'] : KURUMSAL_VARSAYILAN_ARKETIPLER
+  );
+  const [finansAcik, setFinansAcik] = useState(!bireyselMi);
   const [finansKullaniciDokundu, setFinansKullaniciDokundu] = useState(false);
   const [yeniPanelBagTipi, setYeniPanelBagTipi] = useState<BagTipi>(
     bireyselMi ? 'ortak_havuz' : 'yildiz_panel'
   );
   const [etiketBasligi, setEtiketBasligi] = useState(VARSAYILAN_EK_BILGI);
+  const [ozelEkBilgi, setOzelEkBilgi] = useState('');
   const [gelismisAcik, setGelismisAcik] = useState(false);
   const [panelFormHatasi, setPanelFormHatasi] = useState('');
 
@@ -101,11 +108,14 @@ export function YeniPanelModali({
 
   useEffect(() => {
     setYeniPanelAdi('');
-    setSeciliArketipler(['surec_gorev']);
-    setFinansAcik(false);
+    setSeciliArketipler(
+      bireyselMi ? ['surec_gorev'] : KURUMSAL_VARSAYILAN_ARKETIPLER
+    );
+    setFinansAcik(!bireyselMi);
     setFinansKullaniciDokundu(false);
     setYeniPanelBagTipi(bireyselMi ? 'ortak_havuz' : 'yildiz_panel');
     setEtiketBasligi(VARSAYILAN_EK_BILGI);
+    setOzelEkBilgi('');
     setGelismisAcik(false);
     setPanelFormHatasi('');
   }, [kullaniciId, bireyselMi]);
@@ -115,10 +125,13 @@ export function YeniPanelModali({
       setPanelFormHatasi('');
       setGelismisAcik(false);
       setFinansKullaniciDokundu(false);
-      setSeciliArketipler(['surec_gorev']);
-      setFinansAcik(false);
+      setSeciliArketipler(
+        bireyselMi ? ['surec_gorev'] : KURUMSAL_VARSAYILAN_ARKETIPLER
+      );
+      setFinansAcik(!bireyselMi);
       setYeniPanelBagTipi(bireyselMi ? 'ortak_havuz' : 'yildiz_panel');
       setEtiketBasligi(VARSAYILAN_EK_BILGI);
+      setOzelEkBilgi('');
     }
   }, [acikMi, bireyselMi]);
 
@@ -160,7 +173,13 @@ export function YeniPanelModali({
       ? aktifArketipler.includes('transfer_deger')
       : finansAcik;
 
-    const seciliEkBilgi = etiketBasligi.trim();
+    if (!bireyselMi && etiketBasligi === 'Özel Bilgi' && !ozelEkBilgi.trim()) {
+      setPanelFormHatasi('Özel bilgi başlığını yazın veya başka bir seçenek seçin.');
+      return;
+    }
+
+    const seciliEkBilgi =
+      etiketBasligi === 'Özel Bilgi' ? ozelEkBilgi.trim() : etiketBasligi.trim();
     const temizBaslik =
       !bireyselMi &&
       seciliEkBilgi &&
@@ -439,6 +458,16 @@ export function YeniPanelModali({
                     );
                   })}
                 </View>
+
+                {etiketBasligi === 'Özel Bilgi' ? (
+                  <TextInput
+                    style={[styles.girdi, { marginTop: 8, marginBottom: 0 }]}
+                    value={ozelEkBilgi}
+                    onChangeText={setOzelEkBilgi}
+                    placeholder="Örn: Oda No / Sicil No / Plaka"
+                    placeholderTextColor={tema.solukMetin}
+                  />
+                ) : null}
               </View>
             ) : null}
           </>

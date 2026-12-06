@@ -34,6 +34,7 @@ interface PanellerSekmesiProps {
   onPanelDavetAc: (panel: PanelGorunumu) => void;
   onPanelKoduPaylas: (panel: PanelGorunumu) => void;
   onPanelKopruleriAc?: (panel: PanelGorunumu) => void;
+  onPanelAyarlariAc?: (panel: PanelGorunumu) => void;
   bekleyenKopruSayilari?: Record<string, number>;
   onPanelKaldirVeyaArsivle?: (panel: PanelGorunumu) => void;
   onModSifirla: () => void;
@@ -56,6 +57,7 @@ export function PanellerSekmesi({
   onPanelDavetAc,
   onPanelKoduPaylas,
   onPanelKopruleriAc,
+  onPanelAyarlariAc,
   bekleyenKopruSayilari,
   onPanelKaldirVeyaArsivle,
   onModSifirla,
@@ -137,6 +139,15 @@ export function PanellerSekmesi({
           altEtiket: 'Paneller arası köprü ve talepleri yönet',
           ikon: 'git-network-outline',
           onPress: () => onPanelKopruleriAc(yonetilenPanel),
+        });
+      }
+      if (onPanelAyarlariAc) {
+        liste.push({
+          anahtar: 'ayarlar',
+          etiket: 'Panel Ayarları',
+          altEtiket: 'Panel adı, modüller, finans ve ek bilgi ayarları',
+          ikon: 'settings-outline',
+          onPress: () => onPanelAyarlariAc(yonetilenPanel),
         });
       }
     }

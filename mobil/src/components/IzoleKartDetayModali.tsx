@@ -4,6 +4,8 @@ import React, { ComponentRef, RefObject, useCallback, useEffect, useState } from
 import {
   ActivityIndicator,
   Alert,
+  Image,
+  SafeAreaView,
   ScrollView,
   Text,
   TextInput,
@@ -13,22 +15,32 @@ import {
 import { izoleKartBildirimiTetikle } from '../services/bildirimServisi';
 import {
   deletePrivateCard,
+  deletePrivateCardAttachment,
   getPrivateCardNotes,
-  togglePrivateCardStatus,
+  listPrivateCardAttachments,
+  privateCardAction,
   updatePrivateCardChecklist,
+  uploadPrivateCardAttachment,
   upsertPrivateCardNote,
 } from '../services/personalPrivacyService';
 import { UygulamaStilleri } from '../styles';
 import { supabase } from '../supabase';
 import { Tema } from '../theme';
 import {
+  HazirKartEki,
   IzoleAltMadde,
+  PrivateCardAttachmentRow,
   PrivateCardNoteRow,
   PrivateCardTemplate,
   PrivateCardWithMembers,
 } from '../types';
 import { altMaddeKonfigurasyonuGetir } from '../utils/helpers';
+import {
+  HazirlananGorsel,
+  kameraVeyaGaleridenGorselSec,
+} from '../utils/kvkkGorsel';
 import { BottomSheetKapsayici } from './BottomSheetKapsayici';
+import { KvkkGorselModali } from './KvkkGorselModali';
 
 interface IzoleKartDetayModaliProps {
   kart: PrivateCardWithMembers | null;
@@ -64,6 +76,28 @@ export function IzoleKartDetayModali({
   const [maddeIslemIndex, setMaddeIslemIndex] = useState<number | null>(null);
   const [mazeretAcikIndex, setMazeretAcikIndex] = useState<number | null>(null);
   const [mazeretGirdisi, setMazeretGirdisi] = useState('');
+  const [ekler, setEkler] = useState<PrivateCardAttachmentRow[]>([]);
+  const [eklerYukleniyor, setEklerYukleniyor] = useState(false);
+  const [ekYukleniyor, setEkYukleniyor] = useState(false);
+  const [duzenlenecekGorsel, setDuzenlenecekGorsel] =
+    useState<HazirlananGorsel | null>(null);
+  const [onizlemeEki, setOnizlemeEki] =
+    useState<PrivateCardAttachmentRow | null>(null);
+  const [siliniyorEkId, setSiliniyorEkId] = useState<string | null>(null);
+  const [itirazFormAcik, setItirazFormAcik] = useState(false);
+  const [itirazGerekce, setItirazGerekce] = useState('');
+
+  const ekleriYukle = useCallback(async (cardId: string) => {
+    setEklerYukleniyor(true);
+    try {
+      const liste = await listPrivateCardAttachments(cardId);
+      setEkler(liste);
+    } catch (err: any) {
+      console.warn('[IzoleKartDetayModali] Ekler yüklenemedi:', err);
+    } finally {
+      setEklerYukleniyor(false);
+    }
+  }, []);
 
   const notlariYukle = useCallback(async (cardId: string) => {
     setNotlarYukleniyor(true);
@@ -86,6 +120,11 @@ export function IzoleKartDetayModali({
       setMaddeIslemIndex(null);
       setMazeretAcikIndex(null);
       setMazeretGirdisi('');
+      setEkler([]);
+      setDuzenlenecekGorsel(null);
+      setOnizlemeEki(null);
+      setItirazFormAcik(false);
+      setItirazGerekce('');
       return;
     }
 
@@ -106,7 +145,12 @@ export function IzoleKartDetayModali({
 
     setHataMesaji('');
     setYanitNotu('');
+    setDuzenlenecekGorsel(null);
+    setOnizlemeEki(null);
+    setItirazFormAcik(false);
+    setItirazGerekce('');
     void notlariYukle(kart.id);
+    void ekleriYukle(kart.id);
 
     const kanal = supabase
       .channel(`izole-notlar-${kart.id}`)
@@ -122,18 +166,34 @@ export function IzoleKartDetayModali({
           void notlariYukle(kart.id);
         }
       )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'private_card_attachments',
+          filter: `card_id=eq.${kart.id}`,
+        },
+        () => {
+          void ekleriYukle(kart.id);
+        }
+      )
       .subscribe();
 
     return () => {
       void supabase.removeChannel(kanal);
     };
-  }, [kart?.id, notlariYukle]);
+  }, [kart?.id, notlariYukle, ekleriYukle]);
 
   if (!kart) {
     return null;
   }
 
-  const tamamlandiMi = kart.status === 'completed';
+  const kartDurumu = kart.status ?? 'active';
+  const tamamlandiMi = kartDurumu === 'completed';
+  const onayBekliyorMu = kartDurumu === 'pending_confirm';
+  const ihtilafliMi = kartDurumu === 'disputed';
+  const ikiliMutabakatMi = kart.kapanis === 'ikili_mutabakat';
   const olusturanBenMiyim = Boolean(
     aktifAuthUserId && kart.creator_id === aktifAuthUserId
   );
@@ -212,40 +272,101 @@ export function IzoleKartDetayModali({
     }
   };
 
-  const durumDegistir = async () => {
+  const gorselSec = async (kaynak: 'kamera' | 'galeri') => {
+    if (ekYukleniyor || islemSuruyor) return;
+    setHataMesaji('');
+    try {
+      const hazirlanan = await kameraVeyaGaleridenGorselSec(kaynak);
+      if (hazirlanan) {
+        setDuzenlenecekGorsel(hazirlanan);
+      }
+    } catch (err: any) {
+      setHataMesaji(err?.message ?? 'Görsel seçilemedi.');
+    }
+  };
+
+  const ekYuklemeyiTamamla = async (hazirEk: HazirKartEki) => {
+    setDuzenlenecekGorsel(null);
+    setEkYukleniyor(true);
+    setHataMesaji('');
+    try {
+      await uploadPrivateCardAttachment({ cardId: kart.id, ek: hazirEk });
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      await ekleriYukle(kart.id);
+      await onGuncellendi('Görsel eki yüklendi.');
+    } catch (err: any) {
+      setHataMesaji(err?.message ?? 'Görsel eki yüklenemedi.');
+    } finally {
+      setEkYukleniyor(false);
+    }
+  };
+
+  const ekiSilOnayli = (ek: PrivateCardAttachmentRow) => {
+    Alert.alert('Eki Sil', 'Bu görseli kalıcı olarak silmek istiyor musunuz?', [
+      { text: 'Vazgeç', style: 'cancel' },
+      {
+        text: 'Sil',
+        style: 'destructive',
+        onPress: () => {
+          void (async () => {
+            setSiliniyorEkId(ek.id);
+            try {
+              await deletePrivateCardAttachment(ek.id);
+              setEkler((onceki) => onceki.filter((x) => x.id !== ek.id));
+              if (onizlemeEki?.id === ek.id) setOnizlemeEki(null);
+              await onGuncellendi('Ek silindi.');
+            } catch (err: any) {
+              setHataMesaji(err?.message ?? 'Ek silinemedi.');
+            } finally {
+              setSiliniyorEkId(null);
+            }
+          })();
+        },
+      },
+    ]);
+  };
+
+  const izoleAksiyonCalistir = async (
+    aksiyon: 'complete' | 'confirm' | 'dispute' | 'reopen',
+    not?: string | null
+  ) => {
     if (islemSuruyor) return;
     setIslemSuruyor(true);
     setHataMesaji('');
-    const hedefDurum: 'active' | 'completed' = tamamlandiMi
-      ? 'active'
-      : 'completed';
     try {
-      if (yanitNotu.trim()) {
+      if (yanitNotu.trim() && aksiyon !== 'dispute') {
         await upsertPrivateCardNote(kart.id, yanitNotu.trim());
         setYanitNotu('');
       }
-      await togglePrivateCardStatus(kart.id, hedefDurum);
+      const sonuc = await privateCardAction(kart.id, aksiyon, not);
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      const bildirimBaslik =
+        sonuc.status === 'completed'
+          ? `Tamamlandı: ${kart.title}`
+          : sonuc.status === 'pending_confirm'
+          ? `Onay Bekliyor: ${kart.title}`
+          : sonuc.status === 'disputed'
+          ? `İtiraz Edildi: ${kart.title}`
+          : `Tekrar Açıldı: ${kart.title}`;
+      const bildirimMesaj =
+        not?.trim() ||
+        (sonuc.status === 'pending_confirm'
+          ? 'Karşı tarafın onayı bekleniyor.'
+          : sonuc.status === 'completed'
+          ? 'İzole kart tamamlandı.'
+          : 'İzole kart güncellendi.');
       void izoleKartBildirimiTetikle({
         izoleKartId: kart.id,
-        baslik:
-          hedefDurum === 'completed'
-            ? `Tamamlandı: ${kart.title}`
-            : `Tekrar Açıldı: ${kart.title}`,
-        mesaj:
-          hedefDurum === 'completed'
-            ? 'İzole kart tamamlandı olarak işaretlendi.'
-            : 'İzole kart tekrar aktif hale getirildi.',
-        tip: hedefDurum === 'completed' ? 'kart_onaylandi' : 'yeniden_acildi',
+        baslik: bildirimBaslik,
+        mesaj: bildirimMesaj,
+        tip: aksiyon === 'dispute' ? 'itiraz_edildi' : 'kart_onaylandi',
       });
-      await onGuncellendi(
-        hedefDurum === 'completed'
-          ? 'İzole kart tamamlandı.'
-          : 'İzole kart tekrar açıldı.'
-      );
+      setItirazFormAcik(false);
+      setItirazGerekce('');
+      await onGuncellendi(bildirimMesaj);
       onKapat();
     } catch (err: any) {
-      setHataMesaji(err?.message ?? 'Durum güncellenemedi.');
+      setHataMesaji(err?.message ?? 'İşlem tamamlanamadı.');
     } finally {
       setIslemSuruyor(false);
     }
@@ -284,6 +405,63 @@ export function IzoleKartDetayModali({
     );
   };
 
+  const ustKatmanNode = duzenlenecekGorsel ? (
+    <KvkkGorselModali
+      acikMi={Boolean(duzenlenecekGorsel)}
+      gorsel={duzenlenecekGorsel}
+      ekTipi={kart.tutar && kart.tutar > 0 ? 'dekont' : 'belge'}
+      tema={tema}
+      modalOlmadan
+      onKapat={() => setDuzenlenecekGorsel(null)}
+      onHazirlandi={(ek) => {
+        void ekYuklemeyiTamamla(ek);
+      }}
+    />
+  ) : onizlemeEki ? (
+    <SafeAreaView style={{ flex: 1, backgroundColor: 'rgba(8, 12, 24, 0.96)' }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          paddingHorizontal: 16,
+          paddingVertical: 12,
+        }}
+      >
+        <TouchableOpacity
+          onPress={() => setOnizlemeEki(null)}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+        >
+          <Ionicons name="close" size={22} color="#FFFFFF" />
+          <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '700' }}>
+            Kapat
+          </Text>
+        </TouchableOpacity>
+        {olusturanBenMiyim ? (
+          <TouchableOpacity
+            onPress={() => ekiSilOnayli(onizlemeEki)}
+            disabled={siliniyorEkId === onizlemeEki.id}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+          >
+            <Ionicons name="trash-outline" size={18} color="#FF385C" />
+            <Text style={{ color: '#FF385C', fontSize: 13, fontWeight: '700' }}>
+              Sil
+            </Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 12 }}>
+        {onizlemeEki.imzali_url ? (
+          <Image
+            source={{ uri: onizlemeEki.imzali_url }}
+            style={{ width: '100%', height: '100%' }}
+            resizeMode="contain"
+          />
+        ) : null}
+      </View>
+    </SafeAreaView>
+  ) : undefined;
+
   return (
     <BottomSheetKapsayici
       acikMi={Boolean(kart)}
@@ -292,6 +470,11 @@ export function IzoleKartDetayModali({
       styles={styles}
       blurTargetRef={blurTargetRef}
       klavyeKorumali
+      ustKatman={ustKatmanNode}
+      onUstKatmanKapat={() => {
+        setDuzenlenecekGorsel(null);
+        setOnizlemeEki(null);
+      }}
     >
       <View style={styles.modalUst}>
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -602,31 +785,142 @@ export function IzoleKartDetayModali({
           )}
         </View>
 
-        {/* Kısa Yanıt Notu Ekle */}
-        <View style={{ gap: 8 }}>
-          <Text style={styles.alanEtiketi}>Yanıt Notu</Text>
-          <TextInput
-            style={[
-              styles.girdi,
-              { minHeight: 68, textAlignVertical: 'top', marginBottom: 0 },
-            ]}
-            value={yanitNotu}
-            onChangeText={setYanitNotu}
-            placeholder="Kısa yanıt veya güncelleme notu yaz..."
-            placeholderTextColor={tema.placeholder}
-            multiline
-          />
-          <TouchableOpacity
-            style={[
-              styles.ikincilButon,
-              (!yanitNotu.trim() || islemSuruyor) && { opacity: 0.55 },
-            ]}
-            onPress={notuKaydet}
-            disabled={!yanitNotu.trim() || islemSuruyor}
+        {/* Görsel Ekler (KVKK) */}
+        <View style={{ gap: 8, marginBottom: 14 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
           >
-            <Ionicons name="chatbubble-outline" size={16} color={tema.metin} />
-            <Text style={styles.ikincilButonYazi}>Notu Kaydet</Text>
-          </TouchableOpacity>
+            <Text style={styles.alanEtiketi}>
+              {kart.tutar && kart.tutar > 0
+                ? `Görsel / Dekontlar (${ekler.length})`
+                : `Görseller (${ekler.length})`}
+            </Text>
+            {!tamamlandiMi ? (
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <TouchableOpacity
+                  onPress={() => void gorselSec('kamera')}
+                  disabled={ekYukleniyor}
+                  style={[styles.uyelerButon, { paddingHorizontal: 10 }]}
+                >
+                  <Ionicons name="camera-outline" size={14} color={tema.vurgu} />
+                  <Text style={styles.uyelerButonYazi}>Kamera</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => void gorselSec('galeri')}
+                  disabled={ekYukleniyor}
+                  style={[styles.uyelerButon, { paddingHorizontal: 10 }]}
+                >
+                  <Ionicons name="image-outline" size={14} color={tema.vurgu} />
+                  <Text style={styles.uyelerButonYazi}>Galeri</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+          </View>
+
+          {ekYukleniyor || eklerYukleniyor ? (
+            <ActivityIndicator size="small" color={tema.vurgu} />
+          ) : ekler.length > 0 ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 8 }}
+            >
+              {ekler.map((ek) => (
+                <TouchableOpacity
+                  key={ek.id}
+                  onPress={() => setOnizlemeEki(ek)}
+                  style={{
+                    width: 82,
+                    height: 82,
+                    borderRadius: 12,
+                    overflow: 'hidden',
+                    borderWidth: 1,
+                    borderColor: tema.sinir,
+                    backgroundColor: tema.ikincilYuzey,
+                  }}
+                >
+                  {ek.imzali_url ? (
+                    <Image
+                      source={{ uri: ek.imzali_url }}
+                      style={{ width: '100%', height: '100%' }}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View
+                      style={{
+                        flex: 1,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Ionicons
+                        name="image-outline"
+                        size={20}
+                        color={tema.solukMetin}
+                      />
+                    </View>
+                  )}
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          ) : null}
+        </View>
+
+        {/* Kısa Yanıt Notu Ekle */}
+        <View style={{ gap: 6 }}>
+          <Text style={styles.alanEtiketi}>Yanıt Notu</Text>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              backgroundColor: tema.kart,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: tema.sinir,
+              paddingLeft: 12,
+              paddingRight: 6,
+              paddingVertical: 4,
+            }}
+          >
+            <TextInput
+              style={{
+                flex: 1,
+                color: tema.metin,
+                fontSize: 13.5,
+                paddingVertical: 6,
+              }}
+              value={yanitNotu}
+              onChangeText={setYanitNotu}
+              placeholder="Kısa yanıt veya güncelleme notu yaz..."
+              placeholderTextColor={tema.placeholder}
+            />
+            <TouchableOpacity
+              onPress={notuKaydet}
+              disabled={!yanitNotu.trim() || islemSuruyor}
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 17,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: yanitNotu.trim()
+                  ? tema.vurgu
+                  : tema.ikincilYuzey,
+                opacity: !yanitNotu.trim() || islemSuruyor ? 0.45 : 1,
+              }}
+            >
+              <Ionicons
+                name="send"
+                size={15}
+                color={yanitNotu.trim() ? '#FFFFFF' : tema.solukMetin}
+              />
+            </TouchableOpacity>
+          </View>
         </View>
 
         {hataMesaji ? (
@@ -642,32 +936,160 @@ export function IzoleKartDetayModali({
           gap: 8,
         }}
       >
-        <TouchableOpacity
-          style={[
-            styles.anaButon,
-            { marginTop: 0 },
-            islemSuruyor && { opacity: 0.7 },
-          ]}
-          onPress={durumDegistir}
-          disabled={islemSuruyor}
-        >
-          <Ionicons
-            name={
-              tamamlandiMi
-                ? 'refresh-circle-outline'
-                : 'checkmark-circle-outline'
+        {ihtilafliMi ? (
+          <View style={{ gap: 8 }}>
+            <View
+              style={{
+                padding: 10,
+                borderRadius: 12,
+                backgroundColor: 'rgba(239, 68, 68, 0.14)',
+                borderWidth: 1,
+                borderColor: 'rgba(239, 68, 68, 0.45)',
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#F87171' }}>
+                İhtilaf Bildirildi
+              </Text>
+              <Text style={{ fontSize: 12, color: tema.metin, marginTop: 2 }}>
+                {kart.itiraz_gerekcesi?.trim() || 'İtiraz edildi.'}
+              </Text>
+            </View>
+            {olusturanBenMiyim ? (
+              <TouchableOpacity
+                style={[
+                  styles.anaButon,
+                  { marginTop: 0 },
+                  islemSuruyor && { opacity: 0.7 },
+                ]}
+                onPress={() => void izoleAksiyonCalistir('reopen')}
+                disabled={islemSuruyor}
+              >
+                <Ionicons
+                  name="refresh-circle-outline"
+                  size={18}
+                  color={tema.monokromButonYazi}
+                />
+                <Text style={styles.anaButonYazi}>
+                  {islemSuruyor ? 'İşleniyor...' : 'Tekrar Aç'}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        ) : onayBekliyorMu ? (
+          !olusturanBenMiyim ? (
+            <View style={{ gap: 8 }}>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <TouchableOpacity
+                  style={[
+                    styles.anaButon,
+                    { flex: 1, marginTop: 0 },
+                    islemSuruyor && { opacity: 0.7 },
+                  ]}
+                  onPress={() => void izoleAksiyonCalistir('confirm')}
+                  disabled={islemSuruyor}
+                >
+                  <Ionicons
+                    name="checkmark-done-outline"
+                    size={18}
+                    color={tema.monokromButonYazi}
+                  />
+                  <Text style={styles.anaButonYazi}>Onayla</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.ikincilButon,
+                    { flex: 1, borderColor: tema.hata },
+                  ]}
+                  onPress={() => setItirazFormAcik((o) => !o)}
+                  disabled={islemSuruyor}
+                >
+                  <Text style={[styles.ikincilButonYazi, { color: tema.hata }]}>
+                    İtiraz Et
+                  </Text>
+                </TouchableOpacity>
+              </View>
+              {itirazFormAcik ? (
+                <View style={{ gap: 8 }}>
+                  <TextInput
+                    style={[styles.girdi, { marginBottom: 0 }]}
+                    value={itirazGerekce}
+                    onChangeText={setItirazGerekce}
+                    placeholder="İtiraz gerekçesi (zorunlu)..."
+                    placeholderTextColor={tema.placeholder}
+                  />
+                  <TouchableOpacity
+                    disabled={!itirazGerekce.trim() || islemSuruyor}
+                    onPress={() =>
+                      void izoleAksiyonCalistir('dispute', itirazGerekce.trim())
+                    }
+                    style={[
+                      styles.monokromHapButon,
+                      { backgroundColor: tema.hata },
+                      (!itirazGerekce.trim() || islemSuruyor) && {
+                        opacity: 0.55,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.monokromHapButonYazi,
+                        { color: '#FFFFFF' },
+                      ]}
+                    >
+                      İtirazı Gönder
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              ) : null}
+            </View>
+          ) : (
+            <View
+              style={{
+                padding: 12,
+                borderRadius: 12,
+                backgroundColor: tema.uyariYumusak,
+                alignItems: 'center',
+              }}
+            >
+              <Text
+                style={{ fontSize: 12.5, fontWeight: '700', color: tema.uyari }}
+              >
+                Karşı Tarafın Onayı Bekleniyor
+              </Text>
+            </View>
+          )
+        ) : (
+          <TouchableOpacity
+            style={[
+              styles.anaButon,
+              { marginTop: 0 },
+              islemSuruyor && { opacity: 0.7 },
+            ]}
+            onPress={() =>
+              void izoleAksiyonCalistir(tamamlandiMi ? 'reopen' : 'complete')
             }
-            size={18}
-            color={tema.monokromButonYazi}
-          />
-          <Text style={styles.anaButonYazi}>
-            {islemSuruyor
-              ? 'İşleniyor...'
-              : tamamlandiMi
-              ? 'Tekrar Aç'
-              : 'Tamamladım'}
-          </Text>
-        </TouchableOpacity>
+            disabled={islemSuruyor}
+          >
+            <Ionicons
+              name={
+                tamamlandiMi
+                  ? 'refresh-circle-outline'
+                  : 'checkmark-circle-outline'
+              }
+              size={18}
+              color={tema.monokromButonYazi}
+            />
+            <Text style={styles.anaButonYazi}>
+              {islemSuruyor
+                ? 'İşleniyor...'
+                : tamamlandiMi
+                ? 'Tekrar Aç'
+                : ikiliMutabakatMi
+                ? 'Tamamladım (Onaya Gönder)'
+                : 'Tamamladım'}
+            </Text>
+          </TouchableOpacity>
+        )}
 
         {olusturanBenMiyim ? (
           <TouchableOpacity
