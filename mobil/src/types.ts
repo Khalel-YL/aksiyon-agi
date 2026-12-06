@@ -656,7 +656,11 @@ export type BildirimOlayTipi =
   | 'yeni_kart'
   | 'toplu_tahsilat'
   | 'teyit_istendi'
-  | 'kart_onaylandi';
+  | 'kart_onaylandi'
+  | 'itiraz_edildi'
+  | 'yeniden_acildi'
+  | 'yanit_notu'
+  | 'izole_kart';
 
 export interface HedefPushTokenKaydi {
   kullanici_id: string;
@@ -671,6 +675,7 @@ export interface HedefPushTokenKaydi {
 
 export interface BildirimVerisi {
   kartId?: string | null;
+  izoleKartId?: string | null;
   panelId?: string | null;
   acilMi?: boolean;
   tip?: BildirimOlayTipi;

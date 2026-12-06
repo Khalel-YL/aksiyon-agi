@@ -16,6 +16,10 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import {
+  izoleKartBildirimiTetikle,
+  olayBildirimiTetikle,
+} from '../services/bildirimServisi';
 import { createIsolatedCard } from '../services/personalPrivacyService';
 import {
   TopluTahsilatGirdisi,
@@ -184,10 +188,6 @@ interface YeniKartModaliProps {
   acceptedConnections?: EnrichedConnection[];
   uyeAcikIsSayilari?: Record<string, number>;
   onKapat: () => void;
-  onKaydet: (girdi: YeniKartGirdisi) => Promise<void>;
-  onTopluTahsilatOlustur?: (
-    girdi: TopluTahsilatGirdisi
-  ) => Promise<{ olusturulanAdet: number; topluDagitimId: string }>;
   onEvrenselKartOlusturuldu?: (bilgi: {
     kuyrugaAlindi: boolean;
     baslik: string;
@@ -628,7 +628,7 @@ export function YeniKartModali({
       setIzoleKaydediliyor(true);
       setFormHatasi('');
       try {
-        await createIsolatedCard({
+        const yeniIzoleId = await createIsolatedCard({
           template: izoleHedefModu,
           title: yeniBaslik.trim(),
           content,
@@ -637,6 +637,15 @@ export function YeniKartModali({
         });
         await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         const baslikKopya = yeniBaslik.trim();
+        const ozetKopya = yeniOzet.trim();
+        void izoleKartBildirimiTetikle({
+          izoleKartId: yeniIzoleId,
+          baslik: baslikKopya,
+          mesaj:
+            ozetKopya ||
+            `${kullanici.ad_soyad} sana özel bir kart paylaştı.`,
+          tip: 'izole_kart',
+        });
         formuSifirla();
         if (onIzoleKartOlusturuldu) {
           await onIzoleKartOlusturuldu(baslikKopya);
@@ -720,6 +729,19 @@ export function YeniKartModali({
         });
         await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         const baslikKopya = yeniBaslik.trim();
+        const ozetKopya = yeniOzet.trim();
+        if (!sonuc.kuyrugaAlindi) {
+          void olayBildirimiTetikle({
+            hedefKullaniciIdleri: seciliTopluUyeler,
+            panelId: seciliYeniPanelId,
+            baslik: acilMi ? `🚨 Acil: ${baslikKopya}` : baslikKopya,
+            mesaj:
+              ozetKopya ||
+              `${kullanici.ad_soyad} toplu bir aksiyon kartı gönderdi.`,
+            acilMi,
+            tip: 'toplu_tahsilat',
+          });
+        }
         formuSifirla();
         if (onEvrenselKartOlusturuldu) {
           await onEvrenselKartOlusturuldu({
@@ -810,6 +832,20 @@ export function YeniKartModali({
 
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       const baslikKopya = yeniBaslik.trim();
+      const ozetKopya = yeniOzet.trim();
+      if (!sonuc.kuyrugaAlindi && !kendimeMi) {
+        void olayBildirimiTetikle({
+          hedefKullaniciIdleri: seciliHedefId ? [seciliHedefId] : null,
+          panelId: seciliYeniPanelId,
+          baslik: acilMi ? `🚨 Acil: ${baslikKopya}` : baslikKopya,
+          mesaj:
+            ozetKopya ||
+            `${kullanici.ad_soyad} yeni bir aksiyon kartı gönderdi.`,
+          acilMi,
+          kartId: sonuc.kartId,
+          tip: 'yeni_kart',
+        });
+      }
       formuSifirla();
       if (onEvrenselKartOlusturuldu) {
         await onEvrenselKartOlusturuldu({

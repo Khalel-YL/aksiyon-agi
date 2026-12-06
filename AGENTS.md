@@ -36,3 +36,13 @@ Tamamlanan ve doğrulanan (`mobil/` içinde `npx tsc --noEmit` **0 hata** ile ge
 - **Sessiz Hata Yutma Yasağı:** `Promise.allSettled`, `catch` veya Supabase yanıt hatalarını sessizce yutma; en azından `console.warn` ile logla ve kritik akışlarda kullanıcıya Türkçe hata mesajı göster.
 - **SQL Repo Senkronu:** Yeni tablo, RLS, trigger veya RPC eklendiğinde ilgili `.sql` dosyasını `supabase/` klasörüne kaydet ve `ortak/PROJE_DURUMU.md` içine işle.
 - **Bilinçli Kapsam:** Bir servis fonksiyonu eklendiyse (örn. davet gönderme), kullanıcıya ulaşan gerçek UI giriş noktası yoksa bunu raporunda açıkça "eksik UI bağlantısı" olarak belirt.
+- **360° Örümcek Ağı Mimarisi:** Bireysel, kurumsal, çember bağlantıları ve panel köprüleri tek kimlik (`Tek Telefon = Tek Kimlik`) üzerinde birbirine bağlı çalışır; kopuk ada veya ölü modül bırakılmaz.
+- **Sıfır Ölü Buton ve Akış Kuralı:** Arayüze konulan her butonun, filtrenin ve akış kuralının çalışan bir servis/RPC karşılığı olmak zorundadır; karşılığı olmayan seçenek ekranda gösterilmez.
+- **Kurumsal Sınır:** Yeni kullanıcıya otomatik kurumsal panel açılmaz; kurumsal paneli olmadan kurumsal kart üretilemez (gelecekteki kurumsal paket sınırının temelidir).
+- **Karşı Onay ve İhtilaf Dokunulmazlığı:** Karşı onaylı kart gönderen tarafından tek taraflı kapatılamaz; itiraz mutlaka gerekçeli olur ve ayrı çözüm akışıyla (`yeniden_ac` / `geri_cek`) sonuçlanır.
+- **Objektiflik ve Dürüstlük Kuralı:** Kodda hata, çakışma, yarım akış veya mimari handikap tespit edildiğinde yumuşatılmadan, doğrudan ve somut şekilde kullanıcıya raporlanır.
+- **Zorunlu İş Sonu Öz-Denetim Protokolü:** Her görev bitiminde `npx tsc --noEmit` (0 hata) dışında şu 4 kontrol zorunludur:
+  1) Dokunulan dosyalarda ölü buton / çağrılmayan prop / ölü kod taraması,
+  2) State sızıntısı kontrolü (mod değişimi, panel değişimi, modal aç/kapa ve `cikisYap()`),
+  3) Açık ve koyu tema kontrast kontrolü,
+  4) SQL ↔ TypeScript şema/RPC/rol (`yedek_sahip` dahil) birebir eşleşme kontrolü.

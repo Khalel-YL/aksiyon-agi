@@ -4,7 +4,7 @@
 - **Tek Telefon = Tek Kimlik:** Bireysel ve kurumsal hesap ayrımı yoktur; tek telefon numarasıyla tüm panellerde yer alınır (SMS bağlanana kadar geliştirme akışında `telefonToDevEmail` + 6 haneli kod kullanılır, bu akış bozulmaz).
 - **Sıfır Sohbet & Aksiyon Kartı Mimarisi:** Serbest sohbet yoktur; tüm iletişim 5 evrensel kalıptaki (`bilgi_duyuru`, `gorev_havuz`, `onay_mutabakat`, `tahsilat_odeme`, `karar_katilim`) yapılandırılmış **Aksiyon Kartları** ile yürür.
 - **Kayıt Disiplini:** Geri al/silme yerine **Düzeltme Kaydı** açılır; kritik kartlarda (`onay_mutabakat`, `tahsilat_odeme`) iki adımlı **Karşılıklı Teyit Kilidi** çalışır.
-- **Arayüz, Tema ve Görünüm Modu:** Tamamen sade Türkçe etiketler, `useColorScheme()` ile sistem temasına duyarlı Airbnb × Tesla monokrom açık-koyu paleti (`#FFFFFF` / `#060709` zemin, `#FFFFFF` / `#111318` kart), monokrom hap aksiyon butonları ve `expo-blur` (`BlurTargetView` + `blurMethod="dimezisBlurView"`) + `expo-linear-gradient` + `expo-haptics` destekli cam yüzeyler kullanılır. `gorunumModu` (`tumu`: Titanyum `#FFFFFF`/`#171A20`, `bireysel`: Mercan `#FF385C`, `kurumsal`: Safir `#3E6AE1`) çekirdek geometri ve göstergeleri yönetir.
+- **Arayüz, Tema ve Görünüm Modu:** Tamamen sade Türkçe etiketler, `useColorScheme()` ile sistem temasına duyarlı Airbnb × Tesla monokrom açık-koyu paleti (`#FFFFFF` / `#060709` zemin, `#FFFFFF` / `#111318` kart), monokrom hap aksiyon butonları ve `expo-blur` (`BlurTargetView` + `blurMethod="dimezisBlurView"`) + `expo-linear-gradient` + `expo-haptics` destekli cam yüzeyler kullanılır. `gorunumModu` (`bireysel`: Mercan `#FF385C`, `kurumsal`: Safir `#3E6AE1`) çekirdek geometri ve göstergeleri yönetir.
 - **Mimari ve Güvenlik Sınırı:** Giriş noktası `mobil/index.ts` -> `mobil/App.tsx` + `mobil/src/` modülleridir (**Expo Router / `src/app/` kullanılmaz**). `.env` ve `mobil/.env` dosyaları asla okunmaz, değiştirilmez ve Git'e eklenmez.
 
 ## 2. Aktif Veritabanı Tabloları ve Supabase RPC'leri
@@ -40,6 +40,7 @@
   - `push_token_kaydet({ p_expo_push_token, p_platform, p_cihaz_etiketi })`: Giriş yapan kullanıcının Expo push token'ını kaydeder/günceller ve aktif eder.
   - `push_token_sil({ p_expo_push_token })`: Çıkışta veya devre dışı bırakmada kullanıcının push token'ını pasife çeker.
   - `hedef_push_tokenlarini_getir({ p_hedef_kullanici_idleri, p_panel_id, p_acil_mi })`: Hedef alıcıların aktif tokenlarını ve sessiz saat engel durumunu (`sessiz_saat_engelli`) döndürür.
+  - `izole_kart_push_tokenlarini_getir({ p_card_id })`: İzole karttaki diğer katılımcıların aktif push tokenlarını `invisible`/`mute_notifications` gizlilik kuralları ve kişisel sessiz saatle filtreleyerek döndürür.
   - `kart_eki_kaydet(...)`: KVKK onayını doğrulayarak kart ekini saklama bitiş tarihiyle kaydeder.
   - `kart_eklerini_listele({ p_kart_id })`: Yıldız Panel mahremiyetiyle yalnızca karta yetkili kullanıcılara ekleri listeler.
   - `kart_eki_sil({ p_ek_id })`: Yükleyen veya panel sahibi/yöneticisi için eki kalıcı siler ve `dosya_yolu` döndürür.
@@ -87,11 +88,12 @@
 - `supabase/16_paket_7c_izole_kart_etkilesim.sql`: `private_cards` durum sütunları (`status`, `completed_at`, `completed_by`), `private_card_notes` tablosu + RLS + Realtime, `toggle_private_card_status`, `upsert_private_card_note` ve `delete_private_card` `SECURITY DEFINER` RPC'leri.
 - `supabase/17_paket_7d_coklu_alt_maddeler.sql`: `kart_alt_maddeleri` tablosu + RLS + Realtime, `kart_alt_maddeleri_ekle`, `kart_alt_madde_guncelle` ve `update_private_card_checklist` `SECURITY DEFINER` RPC'leri.
 - `supabase/18_paket1_cekirdek_onay_ihtilaf_ekler.sql`: `evrensel_kart_olustur` (kendine `tekil`, mali 2 kademeli `onayci`, `kayit_hareketleri`), `kart_aksiyon_isle` (`kapat` karşı onay kilidi, `onayla` kademeli sıra, gerekçeli `reddet`, `yeniden_ac`), `kart_ekleri` & `storage.objects` RLS/RPC düzeltmeleri (`yedek_sahip`, `kart_katilimcilari`, `IS DISTINCT FROM`) ve Realtime yayını.
+- `supabase/19_paket2_push_ve_canli_akis.sql`: `push_token_kaydet` (aynı cihazda hesap değişiminde eski aktif tokenı pasifleştirme), `izole_kart_push_tokenlarini_getir` `SECURITY DEFINER` RPC ve `personal_connections` Realtime yayını.
 - `mobil/src/types/coreTypes.ts`: Çekirdek modül tipleri (`CoreContext`, `CoreRecord`, `CoreSummary`, `AuditLogEntry`, `KvkkConsent`, `TunnelConsolidationRow`).
 - `mobil/src/utils/coreStateMachine.ts`: Kilit/revizyon/tahsilat/sesli taslak ve `micro` hiyerarşi gizleme durum geçiş kontrolleri.
 - `mobil/src/services/coreModuleService.ts`: Çekirdek modül Supabase servis ve RPC katmanı.
 - `mobil/src/components/CoreModuleScreen.tsx`: Tek adımlı KVKK, 4 rakamlı özet, sesli taslak tek ekran onayı, revizyon/tahsilat aksiyonları ve salt-okunur veri tüneli arayüzü.
-- `mobil/App.tsx`: Oturum, görünüm modu (`tumu`/`bireysel`/`kurumsal`), minimalist üst bar, `aksiyon-agi-canli` Supabase Realtime dinleyicisi (600ms debounce), sıfır-karmaşa çevrimdışı/senkronizasyon pill'i ve veri koordinasyonu.
+- `mobil/App.tsx`: Oturum, görünüm modu (`bireysel`/`kurumsal`), minimalist üst bar, `aksiyon-agi-canli` Supabase Realtime dinleyicisi (600ms debounce; `kart_ekleri`, `kart_katilimcilari`, `kart_alt_maddeleri`, `personal_connections` dahil), sıfır-karmaşa çevrimdışı/senkronizasyon pill'i ve veri koordinasyonu.
 - `mobil/src/supabase.ts`: AsyncStorage destekli Supabase istemcisi.
 - `mobil/src/theme.ts`: `useColorScheme()` tabanlı açık/koyu tema tokenları, mod ve kart kalıbı renk/ikon tanımları.
 - `mobil/src/types.ts`: Ortak TypeScript tipleri, arayüzler ve kalıp/şapka/bağ tipi/durum sabitleri.

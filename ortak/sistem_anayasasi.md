@@ -50,3 +50,4 @@
 * **Veritabanı ve Çekirdek (%100 Hazır):** Tüm tablo, rol, mahremiyet ve log altyapısı ilk günden eksiksiz kurulur.
 * **İlk Sürüm Vitrini (%20 Sade):** 5 temel kart kalıbı, çoklu alt madde, düzeltme kaydı, süreli davet, Radar, Ev Havuzu, SMS onaylı Web Köprüsü ve temel öğrenen altyapı (şablon/zaman istatistiği, hazır şablonlar, hızlı gönder, sesli dikte) ile sahaya çıkılır.
 * **Kademeli Şalter Açma (Faz 2–3):** Gerçek saha geri bildirimine göre gelişmiş şalterler (kısmi ödeme, durum şeridi, kontenjan, kör zincirleme, fiziksel kod, kolektif şablon zekâsı vb.) modül modül devreye alınır.
+* **360° Örümcek Ağı Bağlılığı ve Konfigüre Edilebilir Kurumsal / Kamu Şablonları:** Bireysel alanlar, kurumsal paneller, kişisel çember bağlantıları ve paneller arası köprüler `Tek Telefon = Tek Kimlik` üzerinde birbirine bağlı çalışır; tek çekirdek üzerinde kuruma veya kamu/sektör yapısına özel genişletilebilir çatı/şablon desteği sağlanır.

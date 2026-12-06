@@ -127,15 +127,24 @@ export async function bildirimIzniVeTokenAl(): Promise<string | null> {
       ? await Notifications.getExpoPushTokenAsync({ projectId })
       : await Notifications.getExpoPushTokenAsync();
 
-    if (tokenYaniti.data) {
-      if (__DEV__) {
-        console.info('[Bildirim] Expo push token alındı.');
-      }
-      return tokenYaniti.data;
+    const sonucToken = tokenYaniti.data || null;
+    if (sonucToken && __DEV__) {
+      console.info('[Bildirim] Expo push token alındı.');
     }
-    return null;
+
+    if (!sonucToken && Platform.OS === 'android') {
+      console.warn(
+        '[Bildirim] Android fiziksel cihazda Expo push token boş döndü (FCM / google-services.json yapılandırması eksik olabilir).'
+      );
+    }
+    return sonucToken;
   } catch (hata) {
-    console.warn('[Bildirim] Push token alınamadı (yerel bildirim fallback aktif):', hata);
+    console.warn(
+      Platform.OS === 'android'
+        ? '[Bildirim] Android push token alınamadı (FCM eksikliği veya izin reddi):'
+        : '[Bildirim] Push token alınamadı (yerel bildirim fallback aktif):',
+      hata
+    );
     return null;
   }
 }
@@ -246,6 +255,103 @@ function gecerliExpoTokenMu(token: string): boolean {
   );
 }
 
+async function expoPushPaketleriniGonder(
+  kayitlar: HedefPushTokenKaydi[],
+  params: {
+    baslik: string;
+    mesaj: string;
+    acilMi?: boolean;
+    veri: BildirimVerisi;
+  }
+): Promise<void> {
+  const acilMi = Boolean(params.acilMi);
+  let sessizAtlananSayisi = 0;
+
+  const uygunKayitlar = kayitlar.filter((k) => {
+    if (aliciSessizSaatteMi(k, acilMi)) {
+      sessizAtlananSayisi += 1;
+      return false;
+    }
+    return true;
+  });
+
+  if (sessizAtlananSayisi > 0 && __DEV__) {
+    console.info(
+      `[Bildirim] Sessiz saat nedeniyle ${sessizAtlananSayisi} alıcı atlandı.`
+    );
+  }
+
+  const gonderilecekTokenlar = Array.from(
+    new Set(
+      uygunKayitlar
+        .map((k) => k.expo_push_token)
+        .filter(gecerliExpoTokenMu)
+    )
+  );
+
+  if (gonderilecekTokenlar.length === 0) {
+    if (__DEV__) {
+      console.info(
+        '[Bildirim] Gönderilecek aktif uzaktan push tokenı bulunamadı; ana akış kesilmeden devam ediyor.'
+      );
+    }
+    return;
+  }
+
+  const kanalId = kanalIdGetir(acilMi);
+  const ses = bildirimSesiGetir(acilMi);
+
+  const mesajPaketleri = gonderilecekTokenlar.map((token) => ({
+    to: token,
+    title: params.baslik,
+    body: params.mesaj,
+    sound: ses,
+    priority: 'high' as const,
+    channelId: kanalId,
+    data: params.veri,
+  }));
+
+  const yanit = await fetch(EXPO_PUSH_ENDPOINT, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Accept-encoding': 'gzip, deflate',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(mesajPaketleri),
+  });
+
+  if (!yanit.ok) {
+    console.warn('[Bildirim] Expo Push API yanıt hatası:', yanit.status);
+    return;
+  }
+
+  const yanitVerisi = (await yanit.json().catch(() => null)) as {
+    data?: Array<{
+      status?: string;
+      message?: string;
+      details?: { error?: string };
+    }>;
+  } | null;
+
+  if (Array.isArray(yanitVerisi?.data)) {
+    for (const bilet of yanitVerisi.data) {
+      if (bilet?.status === 'error') {
+        console.warn('[Bildirim] Expo Push teslimat hatası:', {
+          message: bilet.message,
+          error: bilet.details?.error,
+        });
+      }
+    }
+  }
+
+  if (__DEV__) {
+    console.info(
+      `[Bildirim] ${gonderilecekTokenlar.length} hedef cihaza push gönderildi (kanal: ${kanalId}, ses: ${ses}).`
+    );
+  }
+}
+
 /** Hedef kullanıcılara Expo Push API üzerinden bildirim gönderir; ana iş akışını asla engellemez. */
 export async function olayBildirimiTetikle(params: {
   hedefKullaniciIdleri?: string[] | null;
@@ -272,92 +378,81 @@ export async function olayBildirimiTetikle(params: {
       return;
     }
 
-    const kayitlar = (data ?? []) as HedefPushTokenKaydi[];
-    let sessizAtlananSayisi = 0;
-
-    const uygunKayitlar = kayitlar.filter((k) => {
-      if (aliciSessizSaatteMi(k, acilMi)) {
-        sessizAtlananSayisi += 1;
-        return false;
-      }
-      return true;
-    });
-
-    if (sessizAtlananSayisi > 0 && __DEV__) {
-      console.info(
-        `[Bildirim] Sessiz saat nedeniyle ${sessizAtlananSayisi} alıcı atlandı.`
-      );
-    }
-
-    const gonderilecekTokenlar = Array.from(
-      new Set(
-        uygunKayitlar
-          .map((k) => k.expo_push_token)
-          .filter(gecerliExpoTokenMu)
-      )
-    );
-
-    if (gonderilecekTokenlar.length === 0) {
-      if (__DEV__) {
-        console.info(
-          '[Bildirim] Gönderilecek aktif uzaktan push tokenı bulunamadı; ana akış kesilmeden devam ediyor.'
-        );
-      }
-      return;
-    }
-
-    const kanalId = kanalIdGetir(acilMi);
-    const ses = bildirimSesiGetir(acilMi);
-    const bildirimVerisi: BildirimVerisi = {
-      kartId: params.kartId ?? null,
-      panelId: params.panelId ?? null,
+    await expoPushPaketleriniGonder((data ?? []) as HedefPushTokenKaydi[], {
+      baslik: params.baslik,
+      mesaj: params.mesaj,
       acilMi,
-      tip: params.tip,
-    };
-
-    const mesajPaketleri = gonderilecekTokenlar.map((token) => ({
-      to: token,
-      title: params.baslik,
-      body: params.mesaj,
-      sound: ses,
-      priority: 'high' as const,
-      channelId: kanalId,
-      data: bildirimVerisi,
-    }));
-
-    const yanit = await fetch(EXPO_PUSH_ENDPOINT, {
-      method: 'POST',
-      headers: {
-        Accept: 'application/json',
-        'Accept-encoding': 'gzip, deflate',
-        'Content-Type': 'application/json',
+      veri: {
+        kartId: params.kartId ?? null,
+        panelId: params.panelId ?? null,
+        acilMi,
+        tip: params.tip,
       },
-      body: JSON.stringify(mesajPaketleri),
     });
-
-    if (!yanit.ok) {
-      console.warn('[Bildirim] Expo Push API yanıt hatası:', yanit.status);
-      return;
-    }
-
-    if (__DEV__) {
-      console.info(
-        `[Bildirim] ${gonderilecekTokenlar.length} hedef cihaza push gönderildi (kanal: ${kanalId}, ses: ${ses}).`
-      );
-    }
   } catch (hata) {
     console.warn('[Bildirim] Push gönderimi sırasında hata:', hata);
   }
+}
+
+/** İzole kart taraflarına Expo Push API üzerinden bildirim gönderir; mahremiyet ve sessiz saati korur. */
+export async function izoleKartBildirimiTetikle(params: {
+  izoleKartId: string;
+  baslik: string;
+  mesaj: string;
+  tip?: BildirimOlayTipi;
+}): Promise<void> {
+  try {
+    const { data, error } = await supabase.rpc(
+      'izole_kart_push_tokenlarini_getir',
+      {
+        p_card_id: params.izoleKartId,
+      }
+    );
+
+    if (error) {
+      console.warn(
+        '[Bildirim] İzole kart hedef tokenları alınamadı:',
+        error.message
+      );
+      return;
+    }
+
+    await expoPushPaketleriniGonder((data ?? []) as HedefPushTokenKaydi[], {
+      baslik: params.baslik,
+      mesaj: params.mesaj,
+      acilMi: false,
+      veri: {
+        izoleKartId: params.izoleKartId,
+        acilMi: false,
+        tip: params.tip ?? 'izole_kart',
+      },
+    });
+  } catch (hata) {
+    console.warn('[Bildirim] İzole kart push gönderimi sırasında hata:', hata);
+  }
+}
+
+/** Bildirime tıklandığında ilgili normal veya izole kart ID'sini güvenli biçimde çıkarır. */
+export function bildirimdenHedefAl(
+  response: Notifications.NotificationResponse | null | undefined
+): { kartId: string | null; izoleKartId: string | null } {
+  const veri = response?.notification?.request?.content?.data as
+    | BildirimVerisi
+    | undefined;
+  const kartId =
+    typeof veri?.kartId === 'string' && veri.kartId.trim()
+      ? veri.kartId.trim()
+      : null;
+  const izoleKartId =
+    typeof veri?.izoleKartId === 'string' && veri.izoleKartId.trim()
+      ? veri.izoleKartId.trim()
+      : null;
+  return { kartId, izoleKartId };
 }
 
 /** Bildirime tıklandığında ilgili kart ID'sini güvenli biçimde çıkarır. */
 export function bildirimdenKartIdAl(
   response: Notifications.NotificationResponse | null | undefined
 ): string | null {
-  const veri = response?.notification?.request?.content?.data as
-    | BildirimVerisi
-    | undefined;
-  return typeof veri?.kartId === 'string' && veri.kartId.trim()
-    ? veri.kartId.trim()
-    : null;
+  return bildirimdenHedefAl(response).kartId;
 }

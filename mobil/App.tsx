@@ -45,17 +45,14 @@ import { PersonalInviteModal } from './src/components/PersonalInviteModal';
 import { PrivacyControlModal } from './src/components/PrivacyControlModal';
 import { QrTarayiciModali } from './src/components/QrTarayiciModali';
 import { ToastBildirim } from './src/components/ToastBildirim';
-import {
-  YeniKartGirdisi,
-  YeniKartModali,
-} from './src/components/YeniKartModali';
+import { YeniKartModali } from './src/components/YeniKartModali';
 import {
   YeniPanelGirdisi,
   YeniPanelModali,
 } from './src/components/YeniPanelModali';
 import {
   androidKanallariniHazirla,
-  bildirimdenKartIdAl,
+  bildirimdenHedefAl,
   bildirimIsleyiciyiKur,
   kullaniciPushTokeniniKaydet,
   kullaniciPushTokeniniSil,
@@ -77,7 +74,6 @@ import {
   bekleyenKopruSayilariniGetir,
   kartDurumuIlerlet,
   kartDuzeltmeAc,
-  kartEkiYukle,
   kodaGoreKatilRpc,
   kullaniciProfiliGetirVeyaOlustur,
   kullaniciAdSoyadGuncelle,
@@ -86,9 +82,6 @@ import {
   panelYasamDongusuIslem,
   sureliDavetIleKatilRpc,
   telefonIleGirisVeyaKayit,
-  TopluTahsilatGirdisi,
-  topluTahsilatKartiOlusturRpc,
-  yeniKartEkle,
   yeniPanelEkle,
   zamanliTetikleyicileriTetikle,
 } from './src/services/veriServisi';
@@ -163,6 +156,7 @@ function UygulamaKok() {
   const [detayKartId, setDetayKartId] = useState<string | null>(null);
   const [detayIzoleKartId, setDetayIzoleKartId] = useState<string | null>(null);
   const [bekleyenBildirimKartId, setBekleyenBildirimKartId] = useState<string | null>(null);
+  const [bekleyenBildirimIzoleKartId, setBekleyenBildirimIzoleKartId] = useState<string | null>(null);
   const [hesapModaliAcik, setHesapModaliAcik] = useState(false);
 
   const [bireyselBaglantilar, setBireyselBaglantilar] =
@@ -596,6 +590,34 @@ function UygulamaKok() {
       )
       .on(
         'postgres_changes',
+        { event: '*', schema: 'public', table: 'kart_ekleri' },
+        () => {
+          tetikleYenile();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'kart_katilimcilari' },
+        () => {
+          tetikleYenile();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'kart_alt_maddeleri' },
+        () => {
+          tetikleYenile();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'personal_connections' },
+        () => {
+          void bireyselVerileriYukle();
+        }
+      )
+      .on(
+        'postgres_changes',
         { event: '*', schema: 'public', table: 'private_cards' },
         () => {
           void bireyselVerileriYukle();
@@ -654,18 +676,24 @@ function UygulamaKok() {
 
     Notifications.getLastNotificationResponseAsync()
       .then((yanit) => {
-        const kartId = bildirimdenKartIdAl(yanit);
+        const { kartId, izoleKartId } = bildirimdenHedefAl(yanit);
         if (kartId) {
           setBekleyenBildirimKartId(kartId);
+        } else if (izoleKartId) {
+          setBekleyenBildirimIzoleKartId(izoleKartId);
         }
       })
       .catch(() => {});
 
     const yanitAboneligi = Notifications.addNotificationResponseReceivedListener((yanit) => {
-      const kartId = bildirimdenKartIdAl(yanit);
+      const { kartId, izoleKartId } = bildirimdenHedefAl(yanit);
       if (kartId) {
         setAktifSekme('gelenler');
         setBekleyenBildirimKartId(kartId);
+      } else if (izoleKartId) {
+        setGorunumModu('bireysel');
+        setAktifSekme('gelenler');
+        setBekleyenBildirimIzoleKartId(izoleKartId);
       }
     });
 
@@ -697,6 +725,16 @@ function UygulamaKok() {
       setBekleyenBildirimKartId(null);
     }
   }, [kullanici, kartlar, bekleyenBildirimKartId]);
+
+  useEffect(() => {
+    if (!kullanici || !bekleyenBildirimIzoleKartId) return;
+    if (izoleKartlar.some((k) => k.id === bekleyenBildirimIzoleKartId)) {
+      setGorunumModu('bireysel');
+      setAktifSekme('gelenler');
+      setDetayIzoleKartId(bekleyenBildirimIzoleKartId);
+      setBekleyenBildirimIzoleKartId(null);
+    }
+  }, [kullanici, izoleKartlar, bekleyenBildirimIzoleKartId]);
 
   const modPanelleri = useMemo(() => {
     if (gorunumModu === 'bireysel') {
@@ -960,6 +998,9 @@ function UygulamaKok() {
     await kullaniciPushTokeniniSil(aktifPushTokenRef.current);
     aktifPushTokenRef.current = null;
     setBekleyenBildirimKartId(null);
+    setBekleyenBildirimIzoleKartId(null);
+    setAkisAramaAcik(false);
+    setAkisAramaMetni('');
     await supabase.auth.signOut();
     setHesapModaliAcik(false);
     setKullanici(null);
@@ -1097,81 +1138,6 @@ function UygulamaKok() {
       setDurumNotu('Düzeltme hatası: ' + (e?.message ?? String(e)));
     } finally {
       setIslemdekiKartId(null);
-    }
-  };
-
-  const yeniKartKaydet = async (girdi: YeniKartGirdisi) => {
-    if (!kullanici) return;
-    setYukleniyor(true);
-    try {
-      const olusanKartId = await yeniKartEkle(girdi, kullanici.id);
-      let ekYuklemeHatasi = false;
-      if (girdi.hazirEkler && girdi.hazirEkler.length > 0) {
-        try {
-          await Promise.all(
-            girdi.hazirEkler.map((ek) =>
-              kartEkiYukle({
-                panelId: girdi.panelId,
-                kartId: olusanKartId,
-                ek,
-              })
-            )
-          );
-        } catch (ekHata) {
-          console.warn('Kart eki yükleme hatası:', ekHata);
-          ekYuklemeHatasi = true;
-        }
-      }
-      void olayBildirimiTetikle({
-        hedefKullaniciIdleri: girdi.hedefKullaniciId ? [girdi.hedefKullaniciId] : null,
-        panelId: girdi.panelId,
-        baslik: girdi.acilMi ? `🚨 Acil: ${girdi.baslik}` : girdi.baslik,
-        mesaj:
-          girdi.aciklama?.trim() ||
-          `${kullanici.ad_soyad} yeni bir aksiyon kartı gönderdi.`,
-        acilMi: Boolean(girdi.acilMi),
-        kartId: olusanKartId,
-        tip: 'yeni_kart',
-      });
-      setYeniKartAcikMi(false);
-      setAktifSekme('gelenler');
-      await verileriYukle(kullanici);
-      if (ekYuklemeHatasi) {
-        setDurumNotu(
-          'Kart yayınlandı ancak ek yüklenemedi. Kart detayından tekrar ekleyebilirsiniz.'
-        );
-      }
-    } finally {
-      setYukleniyor(false);
-    }
-  };
-
-  const topluTahsilatKaydet = async (girdi: TopluTahsilatGirdisi) => {
-    if (!kullanici) {
-      throw new Error('Aktif kullanıcı oturumu bulunamadı.');
-    }
-    setYukleniyor(true);
-    try {
-      const sonuc = await topluTahsilatKartiOlusturRpc(girdi);
-      void olayBildirimiTetikle({
-        hedefKullaniciIdleri: girdi.hedefKullaniciIdleri,
-        panelId: girdi.panelId,
-        baslik: girdi.acilMi
-          ? `🚨 Acil Tahsilat: ${girdi.baslik}`
-          : `Tahsilat: ${girdi.baslik}`,
-        mesaj: `${girdi.tutar} ${girdi.paraBirimi ?? 'TRY'} tutarında yeni tahsilat kartı oluşturuldu.`,
-        acilMi: Boolean(girdi.acilMi),
-        tip: 'toplu_tahsilat',
-      });
-      setYeniKartAcikMi(false);
-      setAktifSekme('gelenler');
-      setDurumNotu(
-        `${sonuc.olusturulanAdet} kişiye "${girdi.baslik}" tahsilat kartı gönderildi.`
-      );
-      await verileriYukle(kullanici);
-      return sonuc;
-    } finally {
-      setYukleniyor(false);
     }
   };
 
@@ -1812,8 +1778,6 @@ function UygulamaKok() {
         acceptedConnections={bireyselBaglantilar.accepted}
         uyeAcikIsSayilari={uyeAcikIsSayilari}
         onKapat={() => setYeniKartAcikMi(false)}
-        onKaydet={yeniKartKaydet}
-        onTopluTahsilatOlustur={topluTahsilatKaydet}
         onEvrenselKartOlusturuldu={async ({
           kuyrugaAlindi,
           baslik,

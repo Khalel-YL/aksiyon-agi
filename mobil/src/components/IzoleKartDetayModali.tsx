@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { izoleKartBildirimiTetikle } from '../services/bildirimServisi';
 import {
   deletePrivateCard,
   getPrivateCardNotes,
@@ -195,6 +196,12 @@ export function IzoleKartDetayModali({
     try {
       await upsertPrivateCardNote(kart.id, temiz);
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void izoleKartBildirimiTetikle({
+        izoleKartId: kart.id,
+        baslik: `Yeni Not: ${kart.title}`,
+        mesaj: temiz,
+        tip: 'yanit_notu',
+      });
       setYanitNotu('');
       await notlariYukle(kart.id);
       await onGuncellendi('Yanıt notu kaydedildi.');
@@ -219,6 +226,18 @@ export function IzoleKartDetayModali({
       }
       await togglePrivateCardStatus(kart.id, hedefDurum);
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void izoleKartBildirimiTetikle({
+        izoleKartId: kart.id,
+        baslik:
+          hedefDurum === 'completed'
+            ? `Tamamlandı: ${kart.title}`
+            : `Tekrar Açıldı: ${kart.title}`,
+        mesaj:
+          hedefDurum === 'completed'
+            ? 'İzole kart tamamlandı olarak işaretlendi.'
+            : 'İzole kart tekrar aktif hale getirildi.',
+        tip: hedefDurum === 'completed' ? 'kart_onaylandi' : 'yeniden_acildi',
+      });
       await onGuncellendi(
         hedefDurum === 'completed'
           ? 'İzole kart tamamlandı.'

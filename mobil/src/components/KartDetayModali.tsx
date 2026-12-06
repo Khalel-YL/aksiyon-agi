@@ -20,6 +20,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { olayBildirimiTetikle } from '../services/bildirimServisi';
 import {
   finansHareketiEkle,
   kartAksiyonIsleRpc,
@@ -669,6 +670,79 @@ export function KartDetayModali({
       setAksiyonNotu('');
       setGeriCekFormAcik(false);
       setGeriCekGerekce('');
+      setItirazFormAcik(false);
+      setItirazGerekce('');
+
+      if (!sonuc.kuyrugaAlindi) {
+        const karsiId =
+          kart.gonderen_kullanici_id &&
+          kart.gonderen_kullanici_id !== kullanici.id
+            ? kart.gonderen_kullanici_id
+            : kart.hedef_kullanici_id &&
+              kart.hedef_kullanici_id !== kullanici.id
+            ? kart.hedef_kullanici_id
+            : null;
+
+        if (karsiId) {
+          const veriObj = (Array.isArray(sonuc.veri)
+            ? sonuc.veri[0]
+            : sonuc.veri) as { durum?: string } | null | undefined;
+          const yeniDurum = veriObj?.durum ?? '';
+
+          let baslik = `Güncelleme: ${kart.baslik}`;
+          let mesaj = `${kullanici.ad_soyad} kart üzerinde işlem yaptı.`;
+          let tip:
+            | 'teyit_istendi'
+            | 'kart_onaylandi'
+            | 'itiraz_edildi'
+            | 'yeniden_acildi' = 'teyit_istendi';
+
+          if (aksiyon === 'onayla' || aksiyon === 'kapat') {
+            if (yeniDurum === 'teyit_bekliyor') {
+              baslik = `Teyit Bekleniyor: ${kart.baslik}`;
+              mesaj = `${kullanici.ad_soyad} işlemi tamamladı, onayınız bekleniyor.`;
+              tip = 'teyit_istendi';
+            } else {
+              baslik = `Onaylandı: ${kart.baslik}`;
+              mesaj = `${kullanici.ad_soyad} kartı onayladı ve tamamladı.`;
+              tip = 'kart_onaylandi';
+            }
+          } else if (aksiyon === 'reddet') {
+            const gerekceMetni = (ozelNot ?? '').trim();
+            baslik = `İtiraz Edildi: ${kart.baslik}`;
+            mesaj = gerekceMetni
+              ? `${kullanici.ad_soyad}: ${gerekceMetni}`
+              : `${kullanici.ad_soyad} karta itiraz etti.`;
+            tip = 'itiraz_edildi';
+          } else if (aksiyon === 'yeniden_ac') {
+            baslik = `Yeniden Onaya Sunuldu: ${kart.baslik}`;
+            mesaj = `${kullanici.ad_soyad} kartı yeniden onaya sundu.`;
+            tip = 'yeniden_acildi';
+          } else if (aksiyon === 'uygunum') {
+            baslik = `Talip Var: ${kart.baslik}`;
+            mesaj = `${kullanici.ad_soyad} görev için uygun olduğunu bildirdi.`;
+            tip = 'teyit_istendi';
+          } else if (aksiyon === 'sec') {
+            baslik = `Görev Atandı: ${kart.baslik}`;
+            mesaj = `${kullanici.ad_soyad} katılımcı seçimini tamamladı.`;
+            tip = 'kart_onaylandi';
+          } else if (aksiyon === 'geri_cek') {
+            baslik = `Geri Çekildi: ${kart.baslik}`;
+            mesaj = `${kullanici.ad_soyad} kartı geri çekti.`;
+            tip = 'itiraz_edildi';
+          }
+
+          void olayBildirimiTetikle({
+            hedefKullaniciIdleri: [karsiId],
+            panelId: kart.panel_id,
+            baslik,
+            mesaj,
+            acilMi: Boolean(kart.acil_mi),
+            kartId: kart.id,
+            tip,
+          });
+        }
+      }
       if (onKartYenile) {
         await onKartYenile(
           sonuc.kuyrugaAlindi
