@@ -609,6 +609,12 @@ export function YeniKartModali({
       return;
     }
 
+    const bekleyenAltMadde = altMaddeGirdisi.trim();
+    const etkinAltMaddeler =
+      bekleyenAltMadde && !altMaddeler.includes(bekleyenAltMadde)
+        ? [...altMaddeler, bekleyenAltMadde]
+        : altMaddeler;
+
     if (bireyselMi && izoleHedefModu !== 'yok') {
       if (
         izoleHedefModu === 'custom_group' &&
@@ -637,8 +643,8 @@ export function YeniKartModali({
       };
       if (yeniOzet.trim()) content.not = yeniOzet.trim();
       if (temizTarih) content.tarih = temizTarih;
-      if (altMaddeler.length > 0) {
-        content.maddeler = altMaddeler.map((b) => ({
+      if (etkinAltMaddeler.length > 0) {
+        content.maddeler = etkinAltMaddeler.map((b) => ({
           baslik: b,
           tamamlandi: false,
           mazeret_notu: null,
@@ -870,9 +876,9 @@ export function YeniKartModali({
           }
         }
 
-        if (altMaddeler.length > 0) {
+        if (etkinAltMaddeler.length > 0) {
           try {
-            await kartAltMaddeleriEkleRpc(sonuc.kartId, altMaddeler);
+            await kartAltMaddeleriEkleRpc(sonuc.kartId, etkinAltMaddeler);
           } catch (maddeErr: any) {
             console.warn(
               '[YeniKartModali] Alt maddeler kaydedilemedi:',
@@ -1510,15 +1516,14 @@ export function YeniKartModali({
           </Text>
         ) : null}
 
-        {/* Alt Tür (2x2 Sabit Izgara - Detay Ekle dışında doğrudan görünür) */}
+        {/* Alt Tür (Kompakt Tek Satır Yatay Çipler) */}
         <View style={{ marginBottom: 10 }}>
-          <Text style={styles.alanEtiketi}>Alt Tür</Text>
-          <View
-            style={{
-              flexDirection: 'row',
-              flexWrap: 'wrap',
-              gap: 8,
-            }}
+          <Text style={[styles.alanEtiketi, { flexShrink: 0 }]}>Alt Tür</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            overScrollMode="never"
+            contentContainerStyle={{ gap: 8, paddingVertical: 2 }}
           >
             {altBolumListesi.map((alt) => {
               const aktifMi = seciliAltTur === alt.kod;
@@ -1528,10 +1533,8 @@ export function YeniKartModali({
                   style={[
                     styles.filtreHap,
                     {
-                      width: '48.5%',
-                      justifyContent: 'center',
-                      paddingVertical: 9,
-                      paddingHorizontal: 8,
+                      paddingVertical: 8,
+                      paddingHorizontal: 13,
                     },
                     !aktifMi &&
                       tema.koyuMu && {
@@ -1555,7 +1558,7 @@ export function YeniKartModali({
                 </TouchableOpacity>
               );
             })}
-          </View>
+          </ScrollView>
         </View>
 
         {/* Tek Açılır Çekmece: Detay Ekle / Detayları Gizle (Varsayılan KAPALI) */}
@@ -1910,37 +1913,65 @@ export function YeniKartModali({
               />
             </View>
 
-            {/* Akış Kuralı */}
-            <View>
-              <Text style={styles.alanEtiketi}>Akış Kuralı</Text>
-              <View style={[styles.filtreSatir, { marginBottom: 0 }]}>
-                {izinliAkisKurallari.map((k) => {
-                  const aktifMi = seciliKapanis === k.kod;
-                  return (
-                    <TouchableOpacity
-                      key={k.kod}
-                      style={[
-                        styles.filtreHap,
-                        aktifMi && styles.aktifFiltreHap,
-                      ]}
-                      onPress={() => {
-                        setSeciliKapanis(k.kod);
-                        setAkisKuraliElleSecildiMi(true);
-                      }}
-                    >
-                      <Text
-                        style={[
-                          styles.filtreYazi,
-                          aktifMi && styles.aktifFiltreYazi,
-                        ]}
-                      >
-                        {k.etiket}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
+            {/* Akış Kuralı (Kendime açılanlarda tamamen gizli; tek seçenekte yalnızca bilgi metni) */}
+            {!kendimeMi ? (
+              izinliAkisKurallari.length > 1 ? (
+                <View>
+                  <Text style={styles.alanEtiketi}>Akış Kuralı</Text>
+                  <View style={[styles.filtreSatir, { marginBottom: 0 }]}>
+                    {izinliAkisKurallari.map((k) => {
+                      const aktifMi = seciliKapanis === k.kod;
+                      return (
+                        <TouchableOpacity
+                          key={k.kod}
+                          style={[
+                            styles.filtreHap,
+                            aktifMi && styles.aktifFiltreHap,
+                          ]}
+                          onPress={() => {
+                            setSeciliKapanis(k.kod);
+                            setAkisKuraliElleSecildiMi(true);
+                          }}
+                        >
+                          <Text
+                            style={[
+                              styles.filtreYazi,
+                              aktifMi && styles.aktifFiltreYazi,
+                            ]}
+                          >
+                            {k.etiket}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+              ) : (
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                    paddingVertical: 4,
+                  }}
+                >
+                  <Ionicons
+                    name="git-commit-outline"
+                    size={15}
+                    color={tema.ikincilMetin}
+                  />
+                  <Text
+                    style={{
+                      fontSize: 12.5,
+                      fontWeight: '600',
+                      color: tema.ikincilMetin,
+                    }}
+                  >
+                    Onay Akışı: {izinliAkisKurallari[0]?.etiket ?? 'Tekil'}
+                  </Text>
+                </View>
+              )
+            ) : null}
 
             {/* Öncelik */}
             <View>

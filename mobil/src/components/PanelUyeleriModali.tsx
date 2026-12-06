@@ -10,7 +10,9 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { olayBildirimiTetikle } from '../services/bildirimServisi';
 import {
+  cemberdenPaneleDavetEtRpc,
   panelUyedenCikarRpc,
   panelUyeRolGuncelleRpc,
   panelUyeleriniGetirRpc,
@@ -22,6 +24,8 @@ import {
   BAG_TIPI_ETIKETLERI,
   PanelGorunumu,
   PanelUyesi,
+  PersonalConnectionWithPrivacy,
+  RELATION_LABELS,
   UNVAN_RENK_PALETI,
   UnvanRengi,
 } from '../types';
@@ -37,11 +41,13 @@ import { BottomSheetKapsayici } from './BottomSheetKapsayici';
 interface PanelUyeleriModaliProps {
   panel: PanelGorunumu | null;
   panelEtiketleri: Record<string, string>;
+  acceptedConnections?: PersonalConnectionWithPrivacy[];
   tema: Tema;
   styles: UygulamaStilleri;
   blurTargetRef?: RefObject<ComponentRef<typeof View> | null>;
   onKapat: () => void;
   onDegisti?: () => Promise<void> | void;
+  onBilgiNotu?: (mesaj: string) => void;
 }
 
 const RENK_ANAHTARLARI: UnvanRengi[] = [
@@ -63,11 +69,13 @@ function gecerliUnvanRengiBul(renk?: string | null): UnvanRengi {
 export function PanelUyeleriModali({
   panel,
   panelEtiketleri,
+  acceptedConnections = [],
   tema,
   styles,
   blurTargetRef,
   onKapat,
   onDegisti,
+  onBilgiNotu,
 }: PanelUyeleriModaliProps) {
   const [uyeler, setUyeler] = useState<PanelUyesi[]>([]);
   const [yukleniyor, setYukleniyor] = useState(false);
@@ -78,6 +86,11 @@ export function PanelUyeleriModali({
   const [seciliRenk, setSeciliRenk] = useState<UnvanRengi>('blue');
   const [kaydediliyor, setKaydediliyor] = useState(false);
   const [kayitHatasi, setKayitHatasi] = useState('');
+  const [davetEdilenIdler, setDavetEdilenIdler] = useState<string[]>([]);
+  const [davetGonderilenId, setDavetGonderilenId] = useState<string | null>(
+    null
+  );
+  const [cemberDavetHatasi, setCemberDavetHatasi] = useState('');
 
   useEffect(() => {
     if (!panel) {
@@ -85,6 +98,9 @@ export function PanelUyeleriModali({
       setHata('');
       setDuzenlenenUyeId(null);
       setKayitHatasi('');
+      setDavetEdilenIdler([]);
+      setDavetGonderilenId(null);
+      setCemberDavetHatasi('');
       return;
     }
 
@@ -93,6 +109,9 @@ export function PanelUyeleriModali({
     setHata('');
     setDuzenlenenUyeId(null);
     setKayitHatasi('');
+    setDavetEdilenIdler([]);
+    setDavetGonderilenId(null);
+    setCemberDavetHatasi('');
 
     panelUyeleriniGetirRpc(panel.id)
       .then((liste) => {
@@ -121,6 +140,37 @@ export function PanelUyeleriModali({
   const yildizKatilimciKorumasi =
     panel?.bag_tipi === 'yildiz_panel' &&
     (panel.rol === 'katilimci' || panel.rol === 'uye');
+
+  const cemberdenDavetGonder = async (bag: PersonalConnectionWithPrivacy) => {
+    if (!panel || davetGonderilenId) return;
+    setDavetGonderilenId(bag.otherAuthUserId);
+    setCemberDavetHatasi('');
+    try {
+      const sonuc = await cemberdenPaneleDavetEtRpc({
+        panelId: panel.id,
+        hedefAuthUserId: bag.otherAuthUserId,
+      });
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setDavetEdilenIdler((onceki) =>
+        onceki.includes(bag.otherAuthUserId)
+          ? onceki
+          : [...onceki, bag.otherAuthUserId]
+      );
+      void olayBildirimiTetikle({
+        hedefKullaniciIdleri: [sonuc.hedef_kullanici_id],
+        panelId: panel.id,
+        baslik: 'Panel Daveti',
+        mesaj: `${sonuc.panel_adi} paneline davet edildiniz.`,
+      });
+      onBilgiNotu?.('Davet gönderildi');
+    } catch (e: unknown) {
+      setCemberDavetHatasi(
+        kullaniciDostuHataMesaji(e, 'Davet gönderilemedi.')
+      );
+    } finally {
+      setDavetGonderilenId(null);
+    }
+  };
 
   const unvanDuzenlemeyiAc = (uye: PanelUyesi) => {
     if (duzenlenenUyeId === uye.kullanici_id) {
@@ -610,6 +660,89 @@ export function PanelUyeleriModali({
               );
             })
           )}
+
+          {yoneticiYetkiliMi && acceptedConnections.length > 0 ? (
+            <View
+              style={{
+                marginTop: 14,
+                paddingTop: 12,
+                borderTopWidth: 1,
+                borderTopColor: tema.sinir,
+                gap: 8,
+              }}
+            >
+              <Text style={styles.alanEtiketi}>Çemberimden Davet Et</Text>
+              {cemberDavetHatasi ? (
+                <Text style={styles.hataYazi}>{cemberDavetHatasi}</Text>
+              ) : null}
+              {acceptedConnections.map((bag) => {
+                const davetEdildi = davetEdilenIdler.includes(
+                  bag.otherAuthUserId
+                );
+                const gonderiliyor =
+                  davetGonderilenId === bag.otherAuthUserId;
+                return (
+                  <View
+                    key={`cember-davet-${bag.connection.id}`}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      paddingHorizontal: 12,
+                      paddingVertical: 10,
+                      borderRadius: 12,
+                      backgroundColor: tema.ikincilYuzey,
+                      borderWidth: 1,
+                      borderColor: tema.sinir,
+                      gap: 10,
+                    }}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={{
+                          fontSize: 13.5,
+                          fontWeight: '700',
+                          color: tema.metin,
+                        }}
+                        numberOfLines={1}
+                      >
+                        {bag.otherFullName}
+                      </Text>
+                      <Text style={styles.panelEtiket} numberOfLines={1}>
+                        {RELATION_LABELS[bag.connection.relation_type] ??
+                          'Bağlantı'}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      disabled={davetEdildi || Boolean(davetGonderilenId)}
+                      onPress={() => void cemberdenDavetGonder(bag)}
+                      style={[
+                        davetEdildi
+                          ? styles.ikincilButon
+                          : styles.monokromHapButon,
+                        { paddingHorizontal: 12, paddingVertical: 7 },
+                        (davetEdildi || gonderiliyor) && { opacity: 0.65 },
+                      ]}
+                    >
+                      <Text
+                        style={
+                          davetEdildi
+                            ? styles.ikincilButonYazi
+                            : styles.monokromHapButonYazi
+                        }
+                      >
+                        {gonderiliyor
+                          ? 'Gönderiliyor...'
+                          : davetEdildi
+                          ? 'Davet Edildi'
+                          : 'Davet Et'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                );
+              })}
+            </View>
+          ) : null}
         </ScrollView>
       )}
     </BottomSheetKapsayici>

@@ -11,6 +11,7 @@ import {
 import { UygulamaStilleri } from '../styles';
 import { Tema } from '../theme';
 import {
+  GelenPanelDaveti,
   GorunumModu,
   HareketKaydi,
   KART_DURUM_ETIKETLERI,
@@ -26,6 +27,7 @@ import {
   izoleTarihBicimle,
   kisiAdiVeEtiketiBul,
   panelAdiBul,
+  rolEtiketiBul,
   sessizSaatteMi,
   tutarBicimle,
 } from '../utils/helpers';
@@ -65,6 +67,9 @@ interface KartlarSekmesiProps {
   setAramaMetni?: (metin: string) => void;
   onAramaKapat?: () => void;
   yukleniyor?: boolean;
+  gelenPanelDavetleri?: GelenPanelDaveti[];
+  yanitlananDavetId?: string | null;
+  onPanelDavetYanitla?: (talepId: string, karar: 'kabul' | 'red') => void;
 }
 
 type AkisSegmenti = 'aktif' | 'tamamlanan';
@@ -115,6 +120,9 @@ export function KartlarSekmesi({
   setAramaMetni: disSetAramaMetni,
   onAramaKapat,
   yukleniyor = false,
+  gelenPanelDavetleri = [],
+  yanitlananDavetId = null,
+  onPanelDavetYanitla,
 }: KartlarSekmesiProps) {
   const [icAkisSegmenti, setIcAkisSegmenti] = useState<AkisSegmenti>('aktif');
   const akisSegmenti = disAkisSegmenti ?? icAkisSegmenti;
@@ -462,6 +470,71 @@ export function KartlarSekmesi({
     });
   }, [gorunenKartlar, segmentIzoleKartlari, akisSegmenti]);
 
+  const gelenPanelDavetKarti =
+    gorunumModu === 'kurumsal' && gelenPanelDavetleri.length > 0 ? (
+      <View style={[styles.kart, { gap: 10, marginBottom: 10 }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Ionicons name="mail-unread-outline" size={18} color={tema.vurgu} />
+          <Text style={styles.kartBaslik}>
+            Gelen Panel Davetleri ({gelenPanelDavetleri.length})
+          </Text>
+        </View>
+        {gelenPanelDavetleri.map((davet) => {
+          const islemde = yanitlananDavetId === davet.talep_id;
+          return (
+            <View
+              key={`akis-davet-${davet.talep_id}`}
+              style={{
+                paddingTop: 10,
+                borderTopWidth: 1,
+                borderTopColor: tema.sinir,
+                gap: 8,
+              }}
+            >
+              <View style={{ gap: 2 }}>
+                <Text
+                  style={{ fontSize: 14, fontWeight: '700', color: tema.metin }}
+                  numberOfLines={1}
+                >
+                  {davet.panel_adi}
+                </Text>
+                <Text style={styles.panelEtiket} numberOfLines={1}>
+                  Davet eden: {davet.davet_eden_adi} ·{' '}
+                  {rolEtiketiBul(davet.rol)}
+                </Text>
+              </View>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <TouchableOpacity
+                  disabled={Boolean(yanitlananDavetId)}
+                  onPress={() => onPanelDavetYanitla?.(davet.talep_id, 'kabul')}
+                  style={[
+                    styles.monokromHapButon,
+                    { flex: 1, paddingVertical: 9 },
+                    islemde && { opacity: 0.6 },
+                  ]}
+                >
+                  <Text style={styles.monokromHapButonYazi}>
+                    {islemde ? 'İşleniyor...' : 'Kabul Et'}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  disabled={Boolean(yanitlananDavetId)}
+                  onPress={() => onPanelDavetYanitla?.(davet.talep_id, 'red')}
+                  style={[
+                    styles.ikincilButon,
+                    { flex: 1, paddingVertical: 9 },
+                    islemde && { opacity: 0.6 },
+                  ]}
+                >
+                  <Text style={styles.ikincilButonYazi}>Reddet</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          );
+        })}
+      </View>
+    ) : null;
+
   if (
     paneller.length === 0 &&
     !(gorunumModu === 'bireysel' && izoleKartlar.length > 0)
@@ -475,7 +548,9 @@ export function KartlarSekmesi({
     }
     const kurumsalMi = gorunumModu === 'kurumsal';
     return (
-      <View style={styles.bosModKart}>
+      <>
+        {gelenPanelDavetKarti}
+        <View style={styles.bosModKart}>
         <View style={styles.bosModIkonDaire}>
           <Ionicons
             name={kurumsalMi ? 'shield-checkmark-outline' : 'people-outline'}
@@ -511,11 +586,13 @@ export function KartlarSekmesi({
           </TouchableOpacity>
         </View>
       </View>
+      </>
     );
   }
 
   return (
     <>
+      {gelenPanelDavetKarti}
       {seciliPanelFiltresi ? (
         <View style={styles.filtreSatir}>
           <TouchableOpacity

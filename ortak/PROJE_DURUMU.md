@@ -56,6 +56,7 @@
   - `kart_yanit_notu_kaydet({ p_kart_id, p_durum, p_not_metni })`: `kart_katilim_notlari` tablosuna tüm 4×4 kartlarda katılımcı yanıt/mazeret notu kaydeder (Realtime senkronize).
   - `kart_odeme_detayi_guncelle({ p_kart_id, p_iban, p_alici_adi, p_banka_adi, p_vade_tarihi, p_odeme_aciklamasi })`: Evrensel kart oluşturulduktan sonra IBAN, alıcı, banka, vade ve ödeme açıklamasını günceller.
   - `kart_alt_maddeleri_ekle({ p_kart_id, p_maddeler })`, `kart_alt_madde_guncelle({ p_madde_id, p_tamamlandi, p_mazeret_notu })`, `update_private_card_checklist({ p_card_id, p_maddeler })`: Normal ve izole kartlarda çoklu alt madde kontrol listesi ve mazeret notu RPC'leri.
+  - `cemberden_panele_davet_et`, `gelen_panel_davetlerimi_getir`, `panel_davetine_yanit_ver`: Çemberdeki onaylı kişileri kurumsal panele doğrudan davet etme ve kabul/red yanıtı verme RPC'leri (`panel_davet_talepleri` tablosu + Realtime).
 
 ## 3. Tamamlanan Özellikler (Canlıda Çalışanlar)
 - Canlı Supabase Auth oturumu, otomatik `kullanicilar` profil eşlemesi ve ilk giriş başlangıç panelleri/kartları.
@@ -126,7 +127,8 @@
   - `PersonalInviteModal.tsx`: Tek kullanımlık kişisel davet (QR + link + `KIS-` kodu) oluşturma, önizleme ve bağlantı talebi gönderme modalı.
   - `OnboardingModali.tsx`: İlk girişte 1 kez açılan 3 adımlı geçilebilir kullanım rehberi (`aksiyon_agi_onboarding_tamam_v1`).
 
-- `supabase/20_paket3_cember_gruplar_kopru_ve_panel_yonetimi.sql`: Paket 3 — `personal_groups` ve `personal_group_members` tabloları + RPC'leri (`create_personal_group`, `delete_personal_group`, `list_my_personal_groups`); `private_cards` üzerinde `kapanis`, `itiraz_gerekcesi`, `acil_mi`, `tutar` alanları, `pending_confirm` / `disputed` durumları, `private_card_attachments` tablosu ve `kart-ekleri` `private/` storage politikaları + RPC'leri (`create_isolated_card_v2`, `private_card_action`, `private_card_attachment_save`, `private_card_attachments_list`, `private_card_attachment_delete`); kurumsal yönetim RPC'leri (`panel_ayarlari_guncelle`, `panel_uye_rol_guncelle`, `panel_uyeden_cikar`, `kopru_karti_aktar`).
+- `supabase/20_paket3_cember_gruplar_kopru_ve_panel_yonetimi.sql`: Paket 3 — `private_card_erisimi_var_mi(uuid)` ön koşul fonksiyonu, güvenli UUID cast'li `kart-ekleri` `private/` storage politikaları, `personal_groups` ve `personal_group_members` tabloları + RPC'leri, `private_cards` v2 alanları + RPC'leri (`create_isolated_card_v2`, `private_card_action`, ek RPC'leri), kurumsal yönetim RPC'leri ve `NOTIFY pgrst, 'reload schema'`.
+- `supabase/21_paket5_cemberden_panel_daveti_ve_onarim.sql`: Paket 5 — `panel_davet_talepleri` tablosu, RLS, Realtime yayını ve 3 `SECURITY DEFINER` RPC (`cemberden_panele_davet_et`, `gelen_panel_davetlerimi_getir`, `panel_davetine_yanit_ver`).
 - `mobil/src/components/PanelAyarlariModali.tsx`: Kurumsal panel adı, aktif modüller, finans katmanı ve katılımcı ek bilgi ayarları modalı (`panel_ayarlari_guncelle`).
 
 ## 5. Aşama Durumu (6/6 Tamamlandı ve Mühürlü)

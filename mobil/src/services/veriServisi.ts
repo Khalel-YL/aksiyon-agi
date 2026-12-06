@@ -10,6 +10,7 @@ import {
   DavetOnizleme,
   DisBaglanti,
   FinansYonu,
+  GelenPanelDaveti,
   GorulebilirPanelEtiketi,
   HareketKaydi,
   HazirKartEki,
@@ -1626,4 +1627,78 @@ export async function kopruKartiAktarRpc(params: {
 
   const satir = Array.isArray(data) ? data[0] : data;
   return satir as { kart_id: string; hedef_kullanici_id: string };
+}
+
+export async function cemberdenPaneleDavetEtRpc(params: {
+  panelId: string;
+  hedefAuthUserId: string;
+  rol?: 'yedek_sahip' | 'saha_gorevlisi' | 'katilimci' | 'mali_musavir_denetci';
+  sapkaEtiketi?: string | null;
+}): Promise<{
+  talep_id: string;
+  hedef_kullanici_id: string;
+  panel_adi: string;
+}> {
+  const { data, error } = await supabase.rpc('cemberden_panele_davet_et', {
+    p_panel_id: params.panelId,
+    p_hedef_auth_user_id: params.hedefAuthUserId,
+    p_rol: params.rol ?? 'katilimci',
+    p_sapka_etiketi: params.sapkaEtiketi?.trim() || null,
+  });
+
+  if (error) {
+    console.warn('[veriServisi] cemberden_panele_davet_et hatası:', error.message);
+    throw new Error(error.message);
+  }
+
+  const satir = Array.isArray(data) ? data[0] : data;
+  return satir as {
+    talep_id: string;
+    hedef_kullanici_id: string;
+    panel_adi: string;
+  };
+}
+
+export async function gelenPanelDavetlerimiGetirRpc(): Promise<
+  GelenPanelDaveti[]
+> {
+  const { data, error } = await supabase.rpc('gelen_panel_davetlerimi_getir');
+
+  if (error) {
+    console.warn(
+      '[veriServisi] gelen_panel_davetlerimi_getir hatası:',
+      error.message
+    );
+    throw new Error(error.message);
+  }
+
+  return Array.isArray(data) ? (data as GelenPanelDaveti[]) : [];
+}
+
+export async function panelDavetineYanitVerRpc(params: {
+  talepId: string;
+  karar: 'kabul' | 'red';
+}): Promise<{
+  talep_id: string;
+  panel_id: string;
+  panel_adi: string;
+  karar: string;
+}> {
+  const { data, error } = await supabase.rpc('panel_davetine_yanit_ver', {
+    p_talep_id: params.talepId,
+    p_karar: params.karar,
+  });
+
+  if (error) {
+    console.warn('[veriServisi] panel_davetine_yanit_ver hatası:', error.message);
+    throw new Error(error.message);
+  }
+
+  const satir = Array.isArray(data) ? data[0] : data;
+  return satir as {
+    talep_id: string;
+    panel_id: string;
+    panel_adi: string;
+    karar: string;
+  };
 }

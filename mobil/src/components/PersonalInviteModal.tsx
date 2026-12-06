@@ -61,9 +61,11 @@ const SURE_SECENEKLERI = [
   { dk: 10080, etiket: '7 Gün' },
 ] as const;
 
-const YAKINLIK_TURLERI = Object.keys(
-  RELATION_LABELS
-) as PersonalRelationType[];
+const YAKINLIK_TURLERI: PersonalRelationType[] = [
+  'spouse',
+  'relative',
+  'close_friend',
+];
 
 type DavetDurumTipi = 'aktif' | 'kullanildi' | 'doldu' | 'iptal';
 

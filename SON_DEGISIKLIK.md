@@ -1,28 +1,20 @@
 # Son Değişiklik Kaydı
 
 ## Tarih ve Özet
-- **Tarih:** 2026-12-06 — Paket 4 Görsel Netlik, Sadeleştirme, iOS Safe Area, Onboarding ve Ölü Kod Temizliği
-- **Orb Görsel Kontrastı:** `AltMenuDock.tsx` içinde mevcut nefes ve yay animasyonları korunarak Bireysel/Kurumsal yarımküre renkleri, `0.24–0.56` dış aura opaklığı, `1.5px` aktif iç cam halkası ve koyu ceket + beyaz V-yaka + safir kravat SVG kontrastı güçlendirildi.
-- **Açık Mod & Bağlamsal Etiketler:** `styles.ts`, `YeniKartModali.tsx`, `YeniPanelModali.tsx` ve `PanelAyarlariModali.tsx` üzerinde açık mod 4 çatı/alt-tür kontrastı iyileştirildi; standart kartlarda `Görsel Ekle` / `Görseller`, mali kartlarda `Görsel / Dekont Ekle` / `Görsel & Dekontlar` ayrımı uygulandı.
-- **Bireysel Özet, iOS Safe Area & Onboarding:** `KisiselOzetSekmesi.tsx` sadeleştirilip 4'lü özet (`Aktif Kartlar`, `Tamamlanan`, `Bana Özel`, `Bağlantılarım`) kuruldu; `App.tsx` + `styles.ts` iOS `SafeAreaView` ile güncellendi ve 3 adımlı `OnboardingModali.tsx` eklendi.
-- **Ölü Kod Temizliği:** Kullanılmayan 5 çekirdek/eski izole kart dosyası (`CreateIsolatedCardModal.tsx`, `CoreModuleScreen.tsx`, `coreModuleService.ts`, `coreStateMachine.ts`, `coreTypes.ts`) ve `App.tsx` içindeki ilgili ölü state/render kayıtları silindi.
+- **Tarih:** 2026-12-06 — Paket 5: SQL Onarımı, 360° Çember→Panel Daveti, YeniKartModali & Panel Ayarları ve Premium 3D Cam Orb
+- **Supabase SQL Onarımı & 360° Davet:** `20_paket3` başına `private_card_erisimi_var_mi(uuid)` fonksiyonu, güvenli UUID cast'li storage politikaları ve `NOTIFY pgrst, 'reload schema'` eklendi; `21_paket5_cemberden_panel_daveti_ve_onarim.sql` ile `panel_davet_talepleri` tablosu, Realtime ve 3 `SECURITY DEFINER` RPC oluşturuldu.
+- **Çemberden Kurumsal Panele 1 Tıkla Davet:** `PanelUyeleriModali` ve `PanelDavetModali` içine "Çemberimden Davet Et" listesi ve push bildirimli davet akışı, `PanellerSekmesi` + `KartlarSekmesi` + `App.tsx` içine Realtime senkronize "Gelen Panel Davetleri" kabul/red kartı eklendi.
+- **YeniKartModali, Kişisel Davet & Panel Ayarları:** Kendime açılan kartlarda ve tek seçenekli akışlarda anlamsız tekil buton gizlendi, Alt Türler yatay tek satır çiplere alındı, alt madde unutma koruması ve Türkçe şema cache hata mesajı eklendi; `PersonalInviteModal` 3 sade seçeneğe (`Eş`, `Aile`, `Arkadaş & Çevre`) indirildi ve `PanelAyarlariModali` 4 çatı 2×2 kompakt ızgaraya dönüştürüldü.
+- **Premium 3D Cam Orb:** `AltMenuDock.tsx` içinde siyah/koyu yarımküre ve kafa bölünmesi kaldırılarak Bireysel (mercan-gül) ve Kurumsal (buz-mavi/safir) tam simetrik inci beyazı ikonlu 3D mücevher-cam küre tasarlandı.
 
 ## Doğrulama
 - `cd mobil; npx tsc --noEmit` -> **0 hata**
-- `git status` -> `.env` ve `mobil/.env` izlenmiyor.
+- `git status --short` -> `.env` ve `mobil/.env` izlenmiyor.
 
 ## Değişen Dosyalar
-- `mobil/src/components/AltMenuDock.tsx`
-- `mobil/src/styles.ts`
-- `mobil/src/components/YeniKartModali.tsx`
-- `mobil/src/components/YeniPanelModali.tsx`
-- `mobil/src/components/PanelAyarlariModali.tsx`
-- `mobil/src/components/KartDetayModali.tsx`
-- `mobil/src/components/IzoleKartDetayModali.tsx`
-- `mobil/src/components/KvkkGorselModali.tsx`
-- `mobil/src/components/KisiselOzetSekmesi.tsx`
-- `mobil/src/components/OnboardingModali.tsx` (yeni)
-- `mobil/App.tsx`
-- `ortak/PROJE_DURUMU.md`
-- `SON_DEGISIKLIK.md`
-- Silinenler: `CreateIsolatedCardModal.tsx`, `CoreModuleScreen.tsx`, `coreModuleService.ts`, `coreStateMachine.ts`, `coreTypes.ts`
+- `supabase/20_paket3_cember_gruplar_kopru_ve_panel_yonetimi.sql`
+- `supabase/21_paket5_cemberden_panel_daveti_ve_onarim.sql` (yeni)
+- `mobil/src/types.ts`, `mobil/src/services/veriServisi.ts`, `mobil/src/services/personalPrivacyService.ts`
+- `mobil/src/components/PanelUyeleriModali.tsx`, `mobil/src/components/PanelDavetModali.tsx`, `mobil/src/components/PanellerSekmesi.tsx`, `mobil/src/components/KartlarSekmesi.tsx`
+- `mobil/src/components/YeniKartModali.tsx`, `mobil/src/components/PersonalInviteModal.tsx`, `mobil/src/components/PersonalConnectionsPanel.tsx`, `mobil/src/components/PanelAyarlariModali.tsx`, `mobil/src/components/AltMenuDock.tsx`
+- `mobil/App.tsx`, `ortak/PROJE_DURUMU.md`, `SON_DEGISIKLIK.md`

@@ -4,6 +4,33 @@
 -- Tamamen idempotenttir.
 -- ============================================================================
 
+-- ÖN KOŞUL YARDIMCI FONKSİYON: İzole kart erişim kontrolü
+CREATE OR REPLACE FUNCTION public.private_card_erisimi_var_mi(p_card_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.private_cards pc
+    WHERE pc.id = p_card_id
+      AND (
+        pc.creator_id = auth.uid()
+        OR EXISTS (
+          SELECT 1
+          FROM public.private_card_members pcm
+          WHERE pcm.card_id = pc.id
+            AND pcm.member_id = auth.uid()
+        )
+      )
+  );
+$$;
+
+REVOKE ALL ON FUNCTION public.private_card_erisimi_var_mi(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.private_card_erisimi_var_mi(uuid) TO authenticated;
+
 -- ============================================================================
 -- A. BİREYSEL ÖZEL GRUPLAR
 -- ============================================================================
@@ -236,8 +263,11 @@ CREATE POLICY "private_card_ekleri_storage_yukle"
   WITH CHECK (
     bucket_id = 'kart-ekleri'
     AND split_part(name, '/', 1) = 'private'
-    AND split_part(name, '/', 2) ~* '^[0-9a-f-]{36}$'
-    AND public.private_card_erisimi_var_mi(split_part(name, '/', 2)::uuid)
+    AND CASE
+      WHEN split_part(name, '/', 2) ~* '^[0-9a-f-]{36}$'
+        THEN public.private_card_erisimi_var_mi(split_part(name, '/', 2)::uuid)
+      ELSE false
+    END
   );
 
 DROP POLICY IF EXISTS "private_card_ekleri_storage_oku" ON storage.objects;
@@ -248,8 +278,11 @@ CREATE POLICY "private_card_ekleri_storage_oku"
   USING (
     bucket_id = 'kart-ekleri'
     AND split_part(name, '/', 1) = 'private'
-    AND split_part(name, '/', 2) ~* '^[0-9a-f-]{36}$'
-    AND public.private_card_erisimi_var_mi(split_part(name, '/', 2)::uuid)
+    AND CASE
+      WHEN split_part(name, '/', 2) ~* '^[0-9a-f-]{36}$'
+        THEN public.private_card_erisimi_var_mi(split_part(name, '/', 2)::uuid)
+      ELSE false
+    END
   );
 
 DROP POLICY IF EXISTS "private_card_ekleri_storage_sil" ON storage.objects;
@@ -260,8 +293,11 @@ CREATE POLICY "private_card_ekleri_storage_sil"
   USING (
     bucket_id = 'kart-ekleri'
     AND split_part(name, '/', 1) = 'private'
-    AND split_part(name, '/', 2) ~* '^[0-9a-f-]{36}$'
-    AND public.private_card_erisimi_var_mi(split_part(name, '/', 2)::uuid)
+    AND CASE
+      WHEN split_part(name, '/', 2) ~* '^[0-9a-f-]{36}$'
+        THEN public.private_card_erisimi_var_mi(split_part(name, '/', 2)::uuid)
+      ELSE false
+    END
   );
 
 CREATE OR REPLACE FUNCTION public.create_isolated_card_v2(
@@ -904,3 +940,5 @@ GRANT EXECUTE ON FUNCTION public.panel_uyeden_cikar(uuid, uuid) TO authenticated
 
 REVOKE ALL ON FUNCTION public.kopru_karti_aktar(uuid, uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.kopru_karti_aktar(uuid, uuid, text) TO authenticated;
+
+NOTIFY pgrst, 'reload schema';

@@ -12,14 +12,21 @@ import {
   View,
 } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
+import { olayBildirimiTetikle } from '../services/bildirimServisi';
 import {
+  cemberdenPaneleDavetEtRpc,
   panelDavetleriniListeleRpc,
   sureliDavetIptalEtRpc,
   sureliDavetOlusturRpc,
 } from '../services/veriServisi';
 import { UygulamaStilleri } from '../styles';
 import { Tema } from '../theme';
-import { PanelDaveti, PanelGorunumu } from '../types';
+import {
+  PanelDaveti,
+  PanelGorunumu,
+  PersonalConnectionWithPrivacy,
+  RELATION_LABELS,
+} from '../types';
 import {
   davetKalanSureBicimle,
   davetLinkiUret,
@@ -29,6 +36,7 @@ import { BottomSheetKapsayici } from './BottomSheetKapsayici';
 
 interface PanelDavetModaliProps {
   panel: PanelGorunumu | null;
+  acceptedConnections?: PersonalConnectionWithPrivacy[];
   tema: Tema;
   styles: UygulamaStilleri;
   blurTargetRef?: React.RefObject<any>;
@@ -73,6 +81,7 @@ function davetDurumBilgisi(davet: PanelDaveti): {
 
 export function PanelDavetModali({
   panel,
+  acceptedConnections = [],
   tema,
   styles,
   blurTargetRef,
@@ -88,6 +97,11 @@ export function PanelDavetModali({
   const [islemYapiliyor, setIslemYapiliyor] = useState(false);
   const [hata, setHata] = useState('');
   const [kopyalandi, setKopyalandi] = useState(false);
+  const [davetEdilenIdler, setDavetEdilenIdler] = useState<string[]>([]);
+  const [davetGonderilenId, setDavetGonderilenId] = useState<string | null>(
+    null
+  );
+  const [cemberDavetHatasi, setCemberDavetHatasi] = useState('');
   const kopyaRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -97,8 +111,14 @@ export function PanelDavetModali({
       setHata('');
       setDavetEtiketi('');
       setKopyalandi(false);
+      setDavetEdilenIdler([]);
+      setDavetGonderilenId(null);
+      setCemberDavetHatasi('');
       return;
     }
+    setDavetEdilenIdler([]);
+    setDavetGonderilenId(null);
+    setCemberDavetHatasi('');
 
     let iptal = false;
     setYukleniyor(true);
@@ -198,6 +218,37 @@ export function PanelDavetModali({
         console.warn('[PanelDavetModali] Paylaşım iptal edildi veya başarısız:', err);
       }
       onBilgiNotu?.(`Davet Kodu: ${davet.davet_kodu}`);
+    }
+  };
+
+  const cemberdenDavetGonder = async (bag: PersonalConnectionWithPrivacy) => {
+    if (!panel || davetGonderilenId) return;
+    setDavetGonderilenId(bag.otherAuthUserId);
+    setCemberDavetHatasi('');
+    try {
+      const sonuc = await cemberdenPaneleDavetEtRpc({
+        panelId: panel.id,
+        hedefAuthUserId: bag.otherAuthUserId,
+      });
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setDavetEdilenIdler((onceki) =>
+        onceki.includes(bag.otherAuthUserId)
+          ? onceki
+          : [...onceki, bag.otherAuthUserId]
+      );
+      void olayBildirimiTetikle({
+        hedefKullaniciIdleri: [sonuc.hedef_kullanici_id],
+        panelId: panel.id,
+        baslik: 'Panel Daveti',
+        mesaj: `${sonuc.panel_adi} paneline davet edildiniz.`,
+      });
+      onBilgiNotu?.('Davet gönderildi');
+    } catch (e: unknown) {
+      setCemberDavetHatasi(
+        kullaniciDostuHataMesaji(e, 'Davet gönderilemedi.')
+      );
+    } finally {
+      setDavetGonderilenId(null);
     }
   };
 
@@ -529,6 +580,90 @@ export function PanelDavetModali({
             })
           )}
         </View>
+
+        {acceptedConnections.length > 0 ? (
+          <View
+            style={{
+              marginTop: 14,
+              paddingTop: 12,
+              borderTopWidth: 1,
+              borderTopColor: tema.sinir,
+              gap: 8,
+              paddingBottom: 12,
+            }}
+          >
+            <Text style={styles.alanEtiketi}>Çemberimden Davet Et</Text>
+            {cemberDavetHatasi ? (
+              <Text style={styles.hataYazi}>{cemberDavetHatasi}</Text>
+            ) : null}
+            {acceptedConnections.map((bag) => {
+              const davetEdildi = davetEdilenIdler.includes(
+                bag.otherAuthUserId
+              );
+              const gonderiliyor =
+                davetGonderilenId === bag.otherAuthUserId;
+              return (
+                <View
+                  key={`davet-modal-cember-${bag.connection.id}`}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    paddingHorizontal: 12,
+                    paddingVertical: 10,
+                    borderRadius: 12,
+                    backgroundColor: tema.ikincilYuzey,
+                    borderWidth: 1,
+                    borderColor: tema.sinir,
+                    gap: 10,
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={{
+                        fontSize: 13.5,
+                        fontWeight: '700',
+                        color: tema.metin,
+                      }}
+                      numberOfLines={1}
+                    >
+                      {bag.otherFullName}
+                    </Text>
+                    <Text style={styles.panelEtiket} numberOfLines={1}>
+                      {RELATION_LABELS[bag.connection.relation_type] ??
+                        'Bağlantı'}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    disabled={davetEdildi || Boolean(davetGonderilenId)}
+                    onPress={() => void cemberdenDavetGonder(bag)}
+                    style={[
+                      davetEdildi
+                        ? styles.ikincilButon
+                        : styles.monokromHapButon,
+                      { paddingHorizontal: 12, paddingVertical: 7 },
+                      (davetEdildi || gonderiliyor) && { opacity: 0.65 },
+                    ]}
+                  >
+                    <Text
+                      style={
+                        davetEdildi
+                          ? styles.ikincilButonYazi
+                          : styles.monokromHapButonYazi
+                      }
+                    >
+                      {gonderiliyor
+                        ? 'Gönderiliyor...'
+                        : davetEdildi
+                        ? 'Davet Edildi'
+                        : 'Davet Et'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
       </ScrollView>
     </BottomSheetKapsayici>
   );

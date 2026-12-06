@@ -5,6 +5,7 @@ import { UygulamaStilleri } from '../styles';
 import { Tema } from '../theme';
 import {
   BAG_TIPI_ETIKETLERI,
+  GelenPanelDaveti,
   GorunumModu,
   KartKaydi,
   PanelGorunumu,
@@ -36,6 +37,9 @@ interface PanellerSekmesiProps {
   onPanelKopruleriAc?: (panel: PanelGorunumu) => void;
   onPanelAyarlariAc?: (panel: PanelGorunumu) => void;
   bekleyenKopruSayilari?: Record<string, number>;
+  gelenPanelDavetleri?: GelenPanelDaveti[];
+  yanitlananDavetId?: string | null;
+  onPanelDavetYanitla?: (talepId: string, karar: 'kabul' | 'red') => void;
   onPanelKaldirVeyaArsivle?: (panel: PanelGorunumu) => void;
   onModSifirla: () => void;
 }
@@ -59,6 +63,9 @@ export function PanellerSekmesi({
   onPanelKopruleriAc,
   onPanelAyarlariAc,
   bekleyenKopruSayilari,
+  gelenPanelDavetleri = [],
+  yanitlananDavetId = null,
+  onPanelDavetYanitla,
   onPanelKaldirVeyaArsivle,
   onModSifirla,
 }: PanellerSekmesiProps) {
@@ -67,6 +74,71 @@ export function PanellerSekmesi({
   );
 
   const filtrelenmisPaneller = paneller;
+
+  const gelenDavetlerKarti =
+    gorunumModu === 'kurumsal' && gelenPanelDavetleri.length > 0 ? (
+      <View style={[styles.kart, { gap: 10, marginBottom: 10 }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Ionicons name="mail-unread-outline" size={18} color={tema.vurgu} />
+          <Text style={styles.kartBaslik}>
+            Gelen Panel Davetleri ({gelenPanelDavetleri.length})
+          </Text>
+        </View>
+        {gelenPanelDavetleri.map((davet) => {
+          const islemde = yanitlananDavetId === davet.talep_id;
+          return (
+            <View
+              key={davet.talep_id}
+              style={{
+                paddingTop: 10,
+                borderTopWidth: 1,
+                borderTopColor: tema.sinir,
+                gap: 8,
+              }}
+            >
+              <View style={{ gap: 2 }}>
+                <Text
+                  style={{ fontSize: 14, fontWeight: '700', color: tema.metin }}
+                  numberOfLines={1}
+                >
+                  {davet.panel_adi}
+                </Text>
+                <Text style={styles.panelEtiket} numberOfLines={1}>
+                  Davet eden: {davet.davet_eden_adi} ·{' '}
+                  {rolEtiketiBul(davet.rol)}
+                </Text>
+              </View>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <TouchableOpacity
+                  disabled={Boolean(yanitlananDavetId)}
+                  onPress={() => onPanelDavetYanitla?.(davet.talep_id, 'kabul')}
+                  style={[
+                    styles.monokromHapButon,
+                    { flex: 1, paddingVertical: 9 },
+                    islemde && { opacity: 0.6 },
+                  ]}
+                >
+                  <Text style={styles.monokromHapButonYazi}>
+                    {islemde ? 'İşleniyor...' : 'Kabul Et'}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  disabled={Boolean(yanitlananDavetId)}
+                  onPress={() => onPanelDavetYanitla?.(davet.talep_id, 'red')}
+                  style={[
+                    styles.ikincilButon,
+                    { flex: 1, paddingVertical: 9 },
+                    islemde && { opacity: 0.6 },
+                  ]}
+                >
+                  <Text style={styles.ikincilButonYazi}>Reddet</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          );
+        })}
+      </View>
+    ) : null;
 
   const panelAcikKartSayisi = (panelId: string) =>
     kartlar.filter(
@@ -206,7 +278,9 @@ export function PanellerSekmesi({
 
   if (paneller.length === 0) {
     return (
-      <View style={styles.bosModKart}>
+      <>
+        {gelenDavetlerKarti}
+        <View style={styles.bosModKart}>
         <View style={styles.bosModIkonDaire}>
           <Ionicons
             name={
@@ -250,11 +324,13 @@ export function PanellerSekmesi({
           </TouchableOpacity>
         </View>
       </View>
+      </>
     );
   }
 
   return (
     <>
+      {gelenDavetlerKarti}
       <View style={styles.panelAksiyonSatir}>
         <TouchableOpacity
           style={styles.panelAksiyonBirincil}

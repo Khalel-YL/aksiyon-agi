@@ -78,6 +78,7 @@ import {
 import {
   arsivPanellerimiGetir,
   bekleyenKopruSayilariniGetir,
+  gelenPanelDavetlerimiGetirRpc,
   kartDurumuIlerlet,
   kartDuzeltmeAc,
   kodaGoreKatilRpc,
@@ -85,6 +86,7 @@ import {
   kullaniciAdSoyadGuncelle,
   kullaniciSessizSaatGuncelleRpc,
   kullaniciVerileriniGetir,
+  panelDavetineYanitVerRpc,
   panelKopruleriniGetir,
   panelYasamDongusuIslem,
   sureliDavetIleKatilRpc,
@@ -99,6 +101,7 @@ import {
   ArsivPanelKaydi,
   ConnectionsWithPrivacyResult,
   EnrichedConnection,
+  GelenPanelDaveti,
   GorunumModu,
   HareketKaydi,
   KartKaydi,
@@ -202,6 +205,12 @@ function UygulamaKok() {
   const [bekleyenKopruSayilari, setBekleyenKopruSayilari] = useState<
     Record<string, number>
   >({});
+  const [gelenPanelDavetleri, setGelenPanelDavetleri] = useState<
+    GelenPanelDaveti[]
+  >([]);
+  const [yanitlananDavetId, setYanitlananDavetId] = useState<string | null>(
+    null
+  );
   const [akisSegmenti, setAkisSegmenti] = useState<'aktif' | 'tamamlanan'>('aktif');
   const [akisAramaAcik, setAkisAramaAcik] = useState(false);
   const [akisAramaMetni, setAkisAramaMetni] = useState('');
@@ -303,7 +312,36 @@ function UygulamaKok() {
     if (panelListesi[0]?.id) {
       void zamanliTetikleyicileriTetikle(panelListesi[0].id);
     }
+
+    gelenPanelDavetlerimiGetirRpc()
+      .then(setGelenPanelDavetleri)
+      .catch((err) => {
+        console.warn('[App] Gelen panel davetleri alınamadı:', err);
+      });
   }, [bireyselVerileriYukle]);
+
+  const panelDavetYanitla = async (talepId: string, karar: 'kabul' | 'red') => {
+    if (!kullanici || yanitlananDavetId) return;
+    setYanitlananDavetId(talepId);
+    try {
+      const sonuc = await panelDavetineYanitVerRpc({ talepId, karar });
+      await Haptics.notificationAsync(
+        karar === 'kabul'
+          ? Haptics.NotificationFeedbackType.Success
+          : Haptics.NotificationFeedbackType.Warning
+      );
+      await verileriYukle(kullanici);
+      setDurumNotu(
+        karar === 'kabul'
+          ? `"${sonuc.panel_adi}" paneline katıldınız.`
+          : `"${sonuc.panel_adi}" panel daveti reddedildi.`
+      );
+    } catch (e: unknown) {
+      setDurumNotu(kullaniciDostuHataMesaji(e, 'Davet yanıtlanamadı.'));
+    } finally {
+      setYanitlananDavetId(null);
+    }
+  };
 
   const profiliHazirlaVeYukle = useCallback(
     async (authUserId: string, tel: string, ad: string) => {
@@ -652,6 +690,13 @@ function UygulamaKok() {
         { event: '*', schema: 'public', table: 'personal_connections' },
         () => {
           void bireyselVerileriYukle();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'panel_davet_talepleri' },
+        () => {
+          tetikleYenile();
         }
       )
       .on(
@@ -1136,6 +1181,8 @@ function UygulamaKok() {
     setBekleyenKuyrukSayisi(0);
     setCevrimdisiMi(false);
     setBekleyenKopruSayilari({});
+    setGelenPanelDavetleri([]);
+    setYanitlananDavetId(null);
     setVeriYuklemeHatasi(null);
     setAkisSegmenti('aktif');
     setPanelYasamModalPaneli(null);
@@ -1701,6 +1748,11 @@ function UygulamaKok() {
                   setAkisAramaMetni('');
                 }}
                 yukleniyor={yukleniyor}
+                gelenPanelDavetleri={gelenPanelDavetleri}
+                yanitlananDavetId={yanitlananDavetId}
+                onPanelDavetYanitla={(talepId, karar) => {
+                  void panelDavetYanitla(talepId, karar);
+                }}
               />
             )}
 
@@ -1744,6 +1796,11 @@ function UygulamaKok() {
                   onPanelAyarlariAc={(panel) => setAyarlarModaliPaneli(panel)}
                   onPanelKopruleriAc={(panel) => setKopruModaliPaneli(panel)}
                   bekleyenKopruSayilari={bekleyenKopruSayilari}
+                  gelenPanelDavetleri={gelenPanelDavetleri}
+                  yanitlananDavetId={yanitlananDavetId}
+                  onPanelDavetYanitla={(talepId, karar) => {
+                    void panelDavetYanitla(talepId, karar);
+                  }}
                   onPanelIbanAc={(panel) => setIbanModaliPaneli(panel)}
                   onPanelSessizSaatAc={(panel) => setSessizModaliPaneli(panel)}
                   onPanelDavetAc={(panel) => setDavetModaliPaneli(panel)}
@@ -2053,6 +2110,7 @@ function UygulamaKok() {
 
       <PanelDavetModali
         panel={davetModaliPaneli}
+        acceptedConnections={bireyselBaglantilar.accepted}
         tema={tema}
         styles={styles}
         blurTargetRef={blurTargetRef}
@@ -2063,10 +2121,12 @@ function UygulamaKok() {
       <PanelUyeleriModali
         panel={uyelerModaliPaneli}
         panelEtiketleri={panelEtiketleri}
+        acceptedConnections={bireyselBaglantilar.accepted}
         tema={tema}
         styles={styles}
         blurTargetRef={blurTargetRef}
         onKapat={() => setUyelerModaliPaneli(null)}
+        onBilgiNotu={(mesaj) => setDurumNotu(mesaj)}
         onDegisti={async () => {
           if (kullanici) {
             await verileriYukle(kullanici);

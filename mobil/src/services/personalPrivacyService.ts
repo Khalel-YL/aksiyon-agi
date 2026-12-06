@@ -87,6 +87,14 @@ function hataMesajiniCevir(err: unknown, varsayilan: string): Error {
   if (kucuk.includes('row-level security') || kucuk.includes('permission denied')) {
     return new Error('Bu işlemi gerçekleştirmek için yetkiniz bulunmuyor.');
   }
+  if (
+    kucuk.includes('could not find the function') ||
+    kucuk.includes('schema cache')
+  ) {
+    return new Error(
+      'Veritabanı güncellemesi (SQL 20/21) henüz uygulanmamış. Lütfen SQL dosyasını çalıştırın.'
+    );
+  }
 
   return new Error(dostuMesaj);
 }

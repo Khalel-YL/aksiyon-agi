@@ -158,24 +158,20 @@ export function PersonalConnectionsPanel({
   };
 
   const kademeliBaglantilar = useMemo(() => {
-    const cekirdek: EnrichedConnection[] = [];
-    const genisAile: EnrichedConnection[] = [];
+    const esVeAile: EnrichedConnection[] = [];
     const arkadasCevre: EnrichedConnection[] = [];
 
     for (const item of veriler.accepted) {
       const tur = item.connection.relation_type;
-      if (tur === 'spouse' || tur === 'child' || tur === 'parent') {
-        cekirdek.push(item);
-      } else if (tur === 'sibling' || tur === 'relative') {
-        genisAile.push(item);
-      } else {
+      if (tur === 'close_friend') {
         arkadasCevre.push(item);
+      } else {
+        esVeAile.push(item);
       }
     }
 
     return [
-      { baslik: 'Çekirdek Aile', liste: cekirdek },
-      { baslik: 'Geniş Aile', liste: genisAile },
+      { baslik: 'Eş & Aile', liste: esVeAile },
       { baslik: 'Arkadaş & Çevre', liste: arkadasCevre },
     ].filter((k) => k.liste.length > 0);
   }, [veriler.accepted]);

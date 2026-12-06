@@ -241,6 +241,17 @@ export const KOPRU_TIPI_ETIKETLERI: Record<KopruTipi, string> = {
   paylasimli: 'Paylaşımlı',
 };
 
+export interface GelenPanelDaveti {
+  talep_id: string;
+  panel_id: string;
+  panel_adi: string;
+  panel_tipi: string;
+  davet_eden_adi: string;
+  rol: string;
+  sapka_etiketi?: string | null;
+  olusturulma_tarihi: string;
+}
+
 export interface PanelUyesi {
   kullanici_id: string;
   ad_soyad: string;
@@ -891,8 +902,8 @@ export const RELATION_LABELS: Record<PersonalRelationType, string> = {
   parent: 'Anne / Baba',
   child: 'Çocuk',
   in_law: 'Kayın Ailesi',
-  relative: 'Akraba',
-  close_friend: 'Yakın Arkadaş',
+  relative: 'Aile',
+  close_friend: 'Arkadaş & Çevre',
 };
 
 export const VISIBILITY_META: Record<

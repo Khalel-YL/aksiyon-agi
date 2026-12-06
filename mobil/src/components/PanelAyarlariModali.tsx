@@ -73,7 +73,7 @@ export function PanelAyarlariModali({
     setFinansAcik(panel.finans_katmani_aktif !== false);
 
     const mevcutEtiket = panel.etiket_basligi?.trim() || '';
-    if (!mevcutEtiket) {
+    if (!mevcutEtiket || mevcutEtiket === VARSAYILAN_EK_BILGI) {
       setEtiketBasligi(VARSAYILAN_EK_BILGI);
       setOzelEkBilgi('');
     } else if (
@@ -190,7 +190,14 @@ export function PanelAyarlariModali({
         />
 
         <Text style={styles.alanEtiketi}>Bu Panelde Neler Yapılacak?</Text>
-        <View style={{ gap: 8, marginBottom: 12 }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            gap: 8,
+            marginBottom: 12,
+          }}
+        >
           {CATI_ARKETIP_SECENEKLERI.map((ark) => {
             const aktifMi = seciliArketipler.includes(ark.deger);
             return (
@@ -199,12 +206,13 @@ export function PanelAyarlariModali({
                 activeOpacity={0.85}
                 onPress={() => arketipDegistir(ark.deger)}
                 style={{
+                  width: '48.5%',
                   flexDirection: 'row',
                   alignItems: 'center',
-                  gap: 10,
-                  paddingHorizontal: 13,
-                  paddingVertical: 11,
-                  borderRadius: 14,
+                  gap: 8,
+                  paddingHorizontal: 10,
+                  paddingVertical: 10,
+                  borderRadius: 13,
                   borderWidth: aktifMi ? 1.5 : tema.koyuMu ? 1 : 1.2,
                   borderColor: !tema.koyuMu
                     ? aktifMi
@@ -220,66 +228,37 @@ export function PanelAyarlariModali({
                     : tema.ikincilYuzey,
                 }}
               >
-                <View
-                  style={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: 10,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: !tema.koyuMu
+                <Ionicons
+                  name={ark.ikon}
+                  size={16}
+                  color={
+                    !tema.koyuMu
                       ? aktifMi
-                        ? 'rgba(255, 255, 255, 0.16)'
-                        : '#FFFFFF'
+                        ? '#FFFFFF'
+                        : '#1E293B'
                       : aktifMi
-                      ? tema.ikincilYuzey
-                      : tema.kart,
+                      ? seciliCerceveRengi
+                      : tema.solukMetin
+                  }
+                />
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    flex: 1,
+                    fontSize: 12.5,
+                    fontWeight: '700',
+                    color: !tema.koyuMu
+                      ? aktifMi
+                        ? '#FFFFFF'
+                        : '#1E293B'
+                      : tema.metin,
                   }}
                 >
-                  <Ionicons
-                    name={ark.ikon}
-                    size={17}
-                    color={
-                      !tema.koyuMu
-                        ? aktifMi
-                          ? '#FFFFFF'
-                          : '#1E293B'
-                        : aktifMi
-                        ? seciliCerceveRengi
-                        : tema.solukMetin
-                    }
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text
-                    style={{
-                      fontSize: 13.5,
-                      fontWeight: '700',
-                      color: !tema.koyuMu
-                        ? aktifMi
-                          ? '#FFFFFF'
-                          : '#1E293B'
-                        : tema.metin,
-                    }}
-                  >
-                    {KURUMSAL_ARKETIP_ETIKETLERI[ark.deger]}
-                  </Text>
-                  <Text
-                    style={{
-                      fontSize: 11.5,
-                      color:
-                        !tema.koyuMu && aktifMi
-                          ? 'rgba(255, 255, 255, 0.78)'
-                          : tema.ikincilMetin,
-                      marginTop: 1,
-                    }}
-                  >
-                    {ark.aciklama}
-                  </Text>
-                </View>
+                  {KURUMSAL_ARKETIP_ETIKETLERI[ark.deger]}
+                </Text>
                 <Ionicons
                   name={aktifMi ? 'checkbox' : 'square-outline'}
-                  size={20}
+                  size={17}
                   color={
                     !tema.koyuMu
                       ? aktifMi
@@ -334,7 +313,15 @@ export function PanelAyarlariModali({
               <TouchableOpacity
                 key={cip}
                 style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
-                onPress={() => setEtiketBasligi(cip)}
+                onPress={() => {
+                  setEtiketBasligi(cip);
+                  if (
+                    cip === 'Özel Bilgi' &&
+                    ozelEkBilgi.trim() === VARSAYILAN_EK_BILGI
+                  ) {
+                    setOzelEkBilgi('');
+                  }
+                }}
               >
                 <Text
                   style={[
@@ -354,7 +341,7 @@ export function PanelAyarlariModali({
             style={[styles.girdi, { marginTop: 8, marginBottom: 0 }]}
             value={ozelEkBilgi}
             onChangeText={setOzelEkBilgi}
-            placeholder="Örn: Oda No / Sicil No / Plaka"
+            placeholder="Örn: Plaka, Öğrenci No, Müşteri Kodu"
             placeholderTextColor={tema.solukMetin}
           />
         ) : null}
