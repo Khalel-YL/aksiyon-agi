@@ -13,7 +13,6 @@ import { Tema } from '../theme';
 import {
   GelenPanelDaveti,
   GorunumModu,
-  HareketKaydi,
   KART_DURUM_ETIKETLERI,
   KartDurumu,
   KartKaydi,
@@ -36,7 +35,6 @@ interface KartlarSekmesiProps {
   kullanici: KullaniciKaydi;
   kartlar: KartKaydi[];
   paneller: PanelGorunumu[];
-  hareketler: HareketKaydi[];
   kullaniciAdlari: Record<string, string>;
   panelEtiketleri: Record<string, string>;
   gorunumModu: GorunumModu;
@@ -44,22 +42,17 @@ interface KartlarSekmesiProps {
   setKartYonFiltresi: (filtre: KartYonFiltresi) => void;
   seciliPanelFiltresi: string | null;
   setSeciliPanelFiltresi: (panelId: string | null) => void;
-  islemdekiKartId: string | null;
   tema: Tema;
   styles: UygulamaStilleri;
-  onKartIslemYap: (kart: KartKaydi) => void;
-  onDuzeltmeKaydiAc: (kart: KartKaydi) => void;
   onKartDetayAc: (kart: KartKaydi) => void;
   onYeniPanelAc: () => void;
   onModSifirla: () => void;
   izoleKartlar?: PrivateCardWithMembers[];
-  bekleyenDavetSayisi?: number;
   hata?: string | null;
   akisSegmenti?: 'aktif' | 'tamamlanan';
   setAkisSegmenti?: (seg: 'aktif' | 'tamamlanan') => void;
   onTekrarDene?: () => void;
   onIzoleKartDetayAc?: (kart: PrivateCardWithMembers) => void;
-  onCemberAc?: () => void;
   aktifAuthUserId?: string;
   onayliEsAdi?: string | null;
   aramaAcik?: boolean;
@@ -107,7 +100,6 @@ export function KartlarSekmesi({
   onYeniPanelAc,
   onModSifirla,
   izoleKartlar = [],
-  bekleyenDavetSayisi = 0,
   hata = null,
   akisSegmenti: disAkisSegmenti,
   setAkisSegmenti: disSetAkisSegmenti,
@@ -201,7 +193,10 @@ export function KartlarSekmesi({
       const aktif: PrivateCardWithMembers[] = [];
       const tamamlanan: PrivateCardWithMembers[] = [];
       for (const izole of izoleKartlar) {
-        if (hizliSuzgec === 'acil' || hizliSuzgec === 'teyit') {
+        if (hizliSuzgec === 'acil' && (!izole.acil_mi || izole.status === 'completed')) {
+          continue;
+        }
+        if (hizliSuzgec === 'teyit' && izole.status !== 'pending_confirm') {
           continue;
         }
         if (kartYonFiltresi === 'gonderdiklerim') {
@@ -393,6 +388,10 @@ export function KartlarSekmesi({
               {
                 backgroundColor: tamamlandi
                   ? tema.basariYumusak
+                  : izole.status === 'disputed'
+                  ? 'rgba(239, 68, 68, 0.14)'
+                  : izole.status === 'pending_confirm'
+                  ? tema.uyariYumusak
                   : tema.ikincilYuzey,
               },
             ]}
@@ -400,10 +399,24 @@ export function KartlarSekmesi({
             <Text
               style={[
                 styles.durumRozetYazi,
-                { color: tamamlandi ? tema.basari : tema.solukMetin },
+                {
+                  color: tamamlandi
+                    ? tema.basari
+                    : izole.status === 'disputed'
+                    ? tema.hata
+                    : izole.status === 'pending_confirm'
+                    ? tema.uyari
+                    : tema.solukMetin,
+                },
               ]}
             >
-              {tamamlandi ? 'Tamamlandı' : 'İşlemde'}
+              {tamamlandi
+                ? 'Tamamlandı'
+                : izole.status === 'disputed'
+                ? 'İhtilaflı'
+                : izole.status === 'pending_confirm'
+                ? 'Onay Bekliyor'
+                : 'Aktif'}
             </Text>
           </View>
         </View>

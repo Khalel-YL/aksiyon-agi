@@ -86,13 +86,12 @@ export function PrivacyControlModal({
     setKaydediliyor(false);
   }, [visible, connection]);
 
-  if (!connection) return null;
-
-  const iliskiEtiketi =
-    RELATION_LABELS[connection.connection.relation_type] ?? 'Bağlantı';
+  const iliskiEtiketi = connection
+    ? RELATION_LABELS[connection.connection.relation_type] ?? 'Bağlantı'
+    : 'Bağlantı';
 
   const kaydet = async () => {
-    if (kaydediliyor) return;
+    if (!connection || kaydediliyor) return;
     setHataMesaji('');
 
     if (visibilityMode === 'time_window') {
@@ -137,13 +136,15 @@ export function PrivacyControlModal({
 
   return (
     <BottomSheetKapsayici
-      acikMi={visible}
+      acikMi={Boolean(visible && connection)}
       onKapat={onClose}
       tema={tema}
       styles={styles}
       blurTargetRef={blurTargetRef}
       klavyeKorumali
     >
+      {connection ? (
+      <>
       <View style={styles.modalUst}>
         <View style={{ flex: 1 }}>
           <Text style={styles.modalBaslik} numberOfLines={1}>
@@ -393,6 +394,8 @@ export function PrivacyControlModal({
           </Text>
         </TouchableOpacity>
       </ScrollView>
+      </>
+      ) : null}
     </BottomSheetKapsayici>
   );
 }

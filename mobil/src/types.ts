@@ -799,14 +799,14 @@ export interface PersonalGroupRow {
 export interface PrivateCardAttachmentRow {
   id: string;
   card_id: string;
-  yukleyen_id: string;
-  ek_tipi: 'gorsel' | 'dekont' | 'belge';
+  uploader_auth_id: string;
+  ek_tipi: 'foto' | 'dekont' | 'belge';
   dosya_yolu: string;
   dosya_boyutu: number;
   mime_tipi: string;
   kvkk_onayli: boolean;
   sansur_uygulandi: boolean;
-  olusturulma_tarihi: string;
+  created_at: string;
   imzali_url?: string | null;
 }
 

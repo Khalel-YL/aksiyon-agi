@@ -19,6 +19,7 @@ import {
   SapkaKodu,
   UYE_KIMLIK_BASLIGI_SECENEKLERI,
 } from '../types';
+import { kullaniciDostuHataMesaji } from '../utils/helpers';
 import { BottomSheetKapsayici } from './BottomSheetKapsayici';
 
 export interface YeniPanelGirdisi {
@@ -192,7 +193,7 @@ export function YeniPanelModali({
       await onOlustur({
         ad: yeniPanelAdi.trim(),
         sapka: bireyselMi ? 'ev_aile' : 'is_mesai',
-        sapkaEtiketi: bireyselMi ? 'Ev / Aile' : 'İş / Mesai',
+        sapkaEtiketi: bireyselMi ? 'ev_aile' : 'is_mesai',
         bagTipi: bireyselMi ? 'ortak_havuz' : yeniPanelBagTipi,
         etiketBasligi: temizBaslik,
         tip: bireyselMi ? 'kisisel' : 'bagimsiz_birim',
@@ -203,7 +204,9 @@ export function YeniPanelModali({
       setYeniPanelAdi('');
       setPanelFormHatasi('');
     } catch (e: any) {
-      setPanelFormHatasi('Panel hatası: ' + (e?.message ?? String(e)));
+      setPanelFormHatasi(
+        kullaniciDostuHataMesaji(e, 'Panel oluşturulamadı.')
+      );
     }
   };
 

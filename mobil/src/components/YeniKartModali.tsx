@@ -25,7 +25,6 @@ import {
   uploadPrivateCardAttachment,
 } from '../services/personalPrivacyService';
 import {
-  TopluTahsilatGirdisi,
   disBaglantilariGetir,
   evrenselKartOlusturRpc,
   kartAltMaddeleriEkleRpc,
@@ -647,6 +646,19 @@ export function YeniKartModali({
         : '';
       const temizTarih = ggAaYyyyToIso(hamTarih);
 
+      const izoleOzelAlanlar: Record<string, unknown> = {};
+      for (const alan of dinamikAlanlar) {
+        const ham = ozelAlanDegerleri[alan.anahtar];
+        if (ham !== undefined && ham !== null && String(ham).trim() !== '') {
+          izoleOzelAlanlar[alan.anahtar] =
+            alan.tip === 'sayi'
+              ? Number(String(ham).replace(',', '.'))
+              : alan.tip === 'tarih'
+              ? ggAaYyyyToIso(String(ham))
+              : String(ham).trim();
+        }
+      }
+
       const content: Record<string, unknown> = {
         tur: standartArketip,
         alt_tur: seciliAltBolumObj?.kod ?? seciliAltTur,
@@ -654,6 +666,9 @@ export function YeniKartModali({
       };
       if (yeniOzet.trim()) content.not = yeniOzet.trim();
       if (temizTarih) content.tarih = temizTarih;
+      if (Object.keys(izoleOzelAlanlar).length > 0) {
+        content.ozel_alanlar = izoleOzelAlanlar;
+      }
       if (etkinAltMaddeler.length > 0) {
         content.maddeler = etkinAltMaddeler.map((b) => ({
           baslik: b,
@@ -701,6 +716,7 @@ export function YeniKartModali({
           mesaj:
             ozetKopya ||
             `${kullanici.ad_soyad} sana özel bir kart paylaştı.`,
+          acilMi,
           tip: 'izole_kart',
         });
         formuSifirla();
@@ -815,9 +831,12 @@ export function YeniKartModali({
         return;
       }
 
-      const seciliHedefId = seciliDisBaglantiId
-        ? null
-        : hedefKullaniciId || kullanici.id;
+      const seciliHedefId =
+        bireyselMi && bireyselHedefTipi === 'kendime'
+          ? kullanici.id
+          : seciliDisBaglantiId
+          ? null
+          : hedefKullaniciId || kullanici.id;
       const sonuc = await evrenselKartOlusturRpc({
         panelId: seciliYeniPanelId,
         baslik: yeniBaslik.trim(),
@@ -904,8 +923,16 @@ export function YeniKartModali({
       const baslikKopya = yeniBaslik.trim();
       const ozetKopya = yeniOzet.trim();
       if (!sonuc.kuyrugaAlindi && !kendimeMi) {
+        const bildirimHedefleri =
+          seciliKapanis === 'cogunluk_onayi'
+            ? seciliTopluUyeler
+            : seciliKapanis === 'havuz_secim'
+            ? null
+            : seciliHedefId
+            ? [seciliHedefId]
+            : null;
         void olayBildirimiTetikle({
-          hedefKullaniciIdleri: seciliHedefId ? [seciliHedefId] : null,
+          hedefKullaniciIdleri: bildirimHedefleri,
           panelId: seciliYeniPanelId,
           baslik: acilMi ? `🚨 Acil: ${baslikKopya}` : baslikKopya,
           mesaj:

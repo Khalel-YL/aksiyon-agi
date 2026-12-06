@@ -37,6 +37,7 @@ import {
 import {
   altMaddeKonfigurasyonuGetir,
   kullaniciDostuHataMesaji,
+  tutarBicimle,
 } from '../utils/helpers';
 import {
   HazirlananGorsel,
@@ -59,6 +60,15 @@ const IZOLE_SABLON_ETIKETI: Record<PrivateCardTemplate, string> = {
   spouse_only: 'Sadece Eş',
   family_plan: 'Aile Planı',
   custom_group: 'Özel Çember',
+};
+
+const OZEL_ALAN_ETIKETLERI: Record<string, string> = {
+  saat: 'Saat',
+  yer_mekan: 'Yer / Mekan',
+  takip_dongusu: 'Takip Döngüsü',
+  bakim_konusu: 'Bakım Konusu',
+  belge_konu: 'Belge Konusu',
+  referans_no: 'Referans No',
 };
 
 export function IzoleKartDetayModali({
@@ -188,29 +198,29 @@ export function IzoleKartDetayModali({
     };
   }, [kart?.id, notlariYukle, ekleriYukle]);
 
-  if (!kart) {
-    return null;
-  }
-
-  const kartDurumu = kart.status ?? 'active';
+  const kartDurumu = kart?.status ?? 'active';
   const tamamlandiMi = kartDurumu === 'completed';
   const onayBekliyorMu = kartDurumu === 'pending_confirm';
   const ihtilafliMi = kartDurumu === 'disputed';
-  const ikiliMutabakatMi = kart.kapanis === 'ikili_mutabakat';
+  const ikiliMutabakatMi = kart?.kapanis === 'ikili_mutabakat';
   const olusturanBenMiyim = Boolean(
-    aktifAuthUserId && kart.creator_id === aktifAuthUserId
+    aktifAuthUserId && kart && kart.creator_id === aktifAuthUserId
   );
-  const icerik = (kart.content ?? {}) as {
+  const icerik = (kart?.content ?? {}) as {
     not?: unknown;
     tarih?: unknown;
+    ozel_alanlar?: Record<string, unknown>;
   };
   const aciklamaMetni =
     typeof icerik.not === 'string' ? icerik.not.trim() : '';
   const tarihMetni =
     typeof icerik.tarih === 'string' ? icerik.tarih.trim() : '';
+  const ozelAlanGirdileri = Object.entries(icerik.ozel_alanlar ?? {}).filter(
+    ([, deger]) => deger !== null && deger !== undefined && String(deger).trim() !== ''
+  );
 
   const maddeDurumDegistir = async (indeks: number) => {
-    if (maddeIslemIndex !== null || islemSuruyor || tamamlandiMi) return;
+    if (!kart || maddeIslemIndex !== null || islemSuruyor || tamamlandiMi) return;
     const guncelListe = maddeler.map((m, i) =>
       i === indeks ? { ...m, tamamlandi: !m.tamamlandi } : m
     );
@@ -229,7 +239,7 @@ export function IzoleKartDetayModali({
   };
 
   const maddeMazeretKaydet = async (indeks: number) => {
-    if (maddeIslemIndex !== null || islemSuruyor || tamamlandiMi) return;
+    if (!kart || maddeIslemIndex !== null || islemSuruyor || tamamlandiMi) return;
     const guncelListe = maddeler.map((m, i) =>
       i === indeks
         ? { ...m, tamamlandi: false, mazeret_notu: mazeretGirdisi.trim() || null }
@@ -253,7 +263,7 @@ export function IzoleKartDetayModali({
 
   const notuKaydet = async () => {
     const temiz = yanitNotu.trim();
-    if (!temiz || islemSuruyor) return;
+    if (!kart || !temiz || islemSuruyor) return;
     setIslemSuruyor(true);
     setHataMesaji('');
     try {
@@ -289,6 +299,7 @@ export function IzoleKartDetayModali({
   };
 
   const ekYuklemeyiTamamla = async (hazirEk: HazirKartEki) => {
+    if (!kart) return;
     setDuzenlenecekGorsel(null);
     setEkYukleniyor(true);
     setHataMesaji('');
@@ -333,7 +344,7 @@ export function IzoleKartDetayModali({
     aksiyon: 'complete' | 'confirm' | 'dispute' | 'reopen',
     not?: string | null
   ) => {
-    if (islemSuruyor) return;
+    if (!kart || islemSuruyor) return;
     setIslemSuruyor(true);
     setHataMesaji('');
     try {
@@ -378,7 +389,7 @@ export function IzoleKartDetayModali({
   };
 
   const kartiSilOnayli = () => {
-    if (islemSuruyor) return;
+    if (!kart || islemSuruyor) return;
     Alert.alert(
       'İzole Kartı Sil',
       'Bu izole kart ve tüm yanıt notları kalıcı olarak silinecek. Emin misin?',
@@ -414,7 +425,7 @@ export function IzoleKartDetayModali({
     <KvkkGorselModali
       acikMi={Boolean(duzenlenecekGorsel)}
       gorsel={duzenlenecekGorsel}
-      ekTipi={kart.tutar && kart.tutar > 0 ? 'dekont' : 'belge'}
+      ekTipi={kart?.tutar && kart.tutar > 0 ? 'dekont' : 'belge'}
       tema={tema}
       modalOlmadan
       onKapat={() => setDuzenlenecekGorsel(null)}
@@ -442,7 +453,8 @@ export function IzoleKartDetayModali({
             Kapat
           </Text>
         </TouchableOpacity>
-        {olusturanBenMiyim ? (
+        {olusturanBenMiyim ||
+        (aktifAuthUserId && onizlemeEki.uploader_auth_id === aktifAuthUserId) ? (
           <TouchableOpacity
             onPress={() => ekiSilOnayli(onizlemeEki)}
             disabled={siliniyorEkId === onizlemeEki.id}
@@ -481,6 +493,8 @@ export function IzoleKartDetayModali({
         setOnizlemeEki(null);
       }}
     >
+      {kart ? (
+      <>
       <View style={styles.modalUst}>
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View
@@ -573,6 +587,67 @@ export function IzoleKartDetayModali({
             }}
           >
             <Text style={styles.kartOzet}>{aciklamaMetni}</Text>
+          </View>
+        ) : null}
+
+        {(kart.tutar && kart.tutar > 0) || ozelAlanGirdileri.length > 0 ? (
+          <View
+            style={{
+              padding: 12,
+              borderRadius: 12,
+              backgroundColor: tema.ikincilYuzey,
+              borderWidth: 1,
+              borderColor: tema.sinir,
+              gap: 6,
+            }}
+          >
+            {kart.tutar && kart.tutar > 0 ? (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={styles.panelEtiket}>Tutar</Text>
+                <Text
+                  style={{
+                    fontSize: 15,
+                    fontWeight: '800',
+                    color: tema.metin,
+                  }}
+                >
+                  {tutarBicimle(kart.tutar, 'TRY')}
+                </Text>
+              </View>
+            ) : null}
+            {ozelAlanGirdileri.map(([anahtar, deger]) => (
+              <View
+                key={anahtar}
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 10,
+                }}
+              >
+                <Text style={styles.panelEtiket}>
+                  {OZEL_ALAN_ETIKETLERI[anahtar] ??
+                    anahtar.replace(/_/g, ' ')}
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 13,
+                    fontWeight: '600',
+                    color: tema.metin,
+                    flexShrink: 1,
+                    textAlign: 'right',
+                  }}
+                >
+                  {String(deger)}
+                </Text>
+              </View>
+            ))}
           </View>
         ) : null}
 
@@ -1255,6 +1330,8 @@ export function IzoleKartDetayModali({
           </TouchableOpacity>
         ) : null}
       </View>
+      </>
+      ) : null}
     </BottomSheetKapsayici>
   );
 }

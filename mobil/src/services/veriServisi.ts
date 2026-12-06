@@ -1,5 +1,4 @@
 import { PaneleKatilGirdisi } from '../components/KodaGoreKatilModali';
-import { YeniKartGirdisi } from '../components/YeniKartModali';
 import { YeniPanelGirdisi } from '../components/YeniPanelModali';
 import { supabase } from '../supabase';
 import {
@@ -436,60 +435,6 @@ export async function kartDuzeltmeAc(kart: KartKaydi, kullaniciId: string) {
     karsi_onay_durumu: 'gerekmiyor',
   });
   if (hareketHata) throw new Error(hareketHata.message);
-}
-
-export async function yeniKartEkle(girdi: YeniKartGirdisi, kullaniciId: string) {
-  const temizIban = ibanTemizle(girdi.iban) || null;
-  const { data: olusanKart, error: ekleHata } = await supabase
-    .from('kartlar')
-    .insert({
-      panel_id: girdi.panelId,
-      gonderen_kullanici_id: kullaniciId,
-      hedef_kullanici_id: girdi.hedefKullaniciId,
-      kalip: girdi.kalip,
-      durum: 'iletilen',
-      bildirim_kademesi: 'standart',
-      acil_mi: Boolean(girdi.acilMi),
-      baslik: girdi.baslik,
-      aciklama: girdi.aciklama,
-      tutar: girdi.tutar,
-      para_birimi: 'TRY',
-      iban: girdi.kalip === 'tahsilat_odeme' ? temizIban : null,
-      alici_adi:
-        girdi.kalip === 'tahsilat_odeme' ? girdi.aliciAdi?.trim() || null : null,
-      banka_adi:
-        girdi.kalip === 'tahsilat_odeme' ? girdi.bankaAdi?.trim() || null : null,
-      vade_tarihi:
-        girdi.kalip === 'tahsilat_odeme' ? girdi.vadeTarihi || null : null,
-      odeme_aciklamasi:
-        girdi.kalip === 'tahsilat_odeme'
-          ? girdi.odemeAciklamasi?.trim() || girdi.baslik
-          : null,
-      suresi_dolunca_kilitle: false,
-      kismi_islem_acik_mi: false,
-      anonim_mi: false,
-      fiziksel_kod_zorunlu_mi: false,
-    })
-    .select('id, baslik')
-    .single();
-  if (ekleHata || !olusanKart) {
-    throw new Error(ekleHata?.message ?? 'Kart kaydedilemedi');
-  }
-
-  const { error: hareketHata } = await supabase.from('kayit_hareketleri').insert({
-    kart_id: olusanKart.id,
-    yapan_kullanici_id: kullaniciId,
-    kanal: 'mobil',
-    aksiyon_etiketi: 'kart_olusturuldu',
-    aciklama_notu: `Yeni kart yayınlandı: ${olusanKart.baslik}`,
-    onay_gerektirir_mi: false,
-    karsi_onay_durumu: 'gerekmiyor',
-  });
-  if (hareketHata && __DEV__) {
-    console.warn('[veriServisi] yeniKartEkle kayit_hareketleri eklenemedi:', hareketHata.message);
-  }
-
-  return olusanKart.id as string;
 }
 
 export async function yeniPanelEkle(
@@ -1580,7 +1525,7 @@ export async function panelAyarlariGuncelleRpc(params: {
 export async function panelUyeRolGuncelleRpc(params: {
   panelId: string;
   hedefKullaniciId: string;
-  yeniRol: 'yedek_sahip' | 'admin' | 'uye';
+  yeniRol: 'yedek_sahip' | 'saha_gorevlisi' | 'katilimci' | 'mali_musavir_denetci';
 }): Promise<void> {
   const { error } = await supabase.rpc('panel_uye_rol_guncelle', {
     p_panel_id: params.panelId,

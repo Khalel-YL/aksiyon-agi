@@ -92,6 +92,7 @@ export function PanelSessizSaatModali({
       tema={tema}
       styles={styles}
       blurTargetRef={blurTargetRef}
+      klavyeKorumali
     >
       <View style={styles.modalUst}>
         <View style={{ flex: 1, paddingRight: 8 }}>

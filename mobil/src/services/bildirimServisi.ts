@@ -33,6 +33,8 @@ export interface BildirimTeshisDurumu {
   etiket: string;
   sebep: string;
   guncellenmeZamani: number;
+  tokenOzet?: string | null;
+  sonGonderimDurumu?: string | null;
 }
 
 let sonBildirimTeshisi: BildirimTeshisDurumu = {
@@ -40,18 +42,33 @@ let sonBildirimTeshisi: BildirimTeshisDurumu = {
   etiket: 'Kontrol Edilmedi',
   sebep: 'Push token durumu henüz kontrol edilmedi.',
   guncellenmeZamani: 0,
+  tokenOzet: null,
+  sonGonderimDurumu: null,
 };
+
+function tokenOzetOlustur(token: string | null | undefined): string | null {
+  if (!token) return null;
+  const temiz = token.trim();
+  if (!temiz) return null;
+  return temiz.length > 24 ? `${temiz.slice(0, 24)}...` : temiz;
+}
 
 function bildirimTeshisGuncelle(
   aktifMi: boolean,
   etiket: string,
-  sebep: string
+  sebep: string,
+  ek?: { tokenOzet?: string | null; sonGonderimDurumu?: string | null }
 ): void {
   sonBildirimTeshisi = {
     aktifMi,
     etiket,
     sebep,
     guncellenmeZamani: Date.now(),
+    tokenOzet: ek?.tokenOzet !== undefined ? ek.tokenOzet : sonBildirimTeshisi.tokenOzet ?? null,
+    sonGonderimDurumu:
+      ek?.sonGonderimDurumu !== undefined
+        ? ek.sonGonderimDurumu
+        : sonBildirimTeshisi.sonGonderimDurumu ?? null,
   };
 }
 
@@ -173,8 +190,16 @@ export async function bildirimIzniVeTokenAl(): Promise<string | null> {
       : await Notifications.getExpoPushTokenAsync();
 
     const sonucToken = tokenYaniti.data || null;
-    if (sonucToken && __DEV__) {
-      console.info('[Bildirim] Expo push token alındı.');
+    if (sonucToken) {
+      if (__DEV__) {
+        console.info('[Bildirim] Expo push token alındı.');
+      }
+      bildirimTeshisGuncelle(
+        sonBildirimTeshisi.aktifMi,
+        sonBildirimTeshisi.etiket,
+        sonBildirimTeshisi.sebep,
+        { tokenOzet: tokenOzetOlustur(sonucToken) }
+      );
     }
 
     if (!sonucToken) {
@@ -185,13 +210,15 @@ export async function bildirimIzniVeTokenAl(): Promise<string | null> {
         bildirimTeshisGuncelle(
           false,
           'Android FCM (google-services.json) Eksik',
-          'Android cihazda uzaktan push token için Firebase FCM yapılandırması gerekli.'
+          'Android cihazda uzaktan push token için Firebase FCM yapılandırması gerekli.',
+          { tokenOzet: null }
         );
       } else {
         bildirimTeshisGuncelle(
           false,
           'Push Token Alınamadı',
-          'Expo push token boş döndü.'
+          'Expo push token boş döndü.',
+          { tokenOzet: null }
         );
       }
     }
@@ -203,7 +230,9 @@ export async function bildirimIzniVeTokenAl(): Promise<string | null> {
         : '[Bildirim] Push token alınamadı (yerel bildirim fallback aktif):',
       hata
     );
-    const hamMesaj = String(hata?.message ?? hata ?? '').toLowerCase();
+    const hamStr = String(hata?.message ?? hata ?? 'Bilinmeyen hata').trim();
+    const kisaOzet = hamStr.length > 140 ? `${hamStr.slice(0, 137)}...` : hamStr;
+    const hamMesaj = hamStr.toLowerCase();
     if (
       Platform.OS === 'android' &&
       (hamMesaj.includes('fcm') ||
@@ -214,15 +243,18 @@ export async function bildirimIzniVeTokenAl(): Promise<string | null> {
       bildirimTeshisGuncelle(
         false,
         'Android FCM (google-services.json) Eksik',
-        'Firebase FCM yapılandırması olmadığı için Android push token alınamadı.'
+        `FCM Hatası: ${kisaOzet}`,
+        { tokenOzet: null }
       );
     } else {
       bildirimTeshisGuncelle(
         false,
         'Push Token Alınamadı',
-        Platform.OS === 'android'
-          ? 'Android push token alınamadı (FCM yapılandırması veya ağ hatası).'
-          : 'Push token alınamadı (yerel bildirim fallback aktif).'
+        kisaOzet ||
+          (Platform.OS === 'android'
+            ? 'Android push token alınamadı (FCM yapılandırması veya ağ hatası).'
+            : 'Push token alınamadı (yerel bildirim fallback aktif).'),
+        { tokenOzet: null }
       );
     }
     return null;
@@ -247,7 +279,8 @@ export async function kullaniciPushTokeniniKaydet(): Promise<string | null> {
       bildirimTeshisGuncelle(
         false,
         'Token Kaydedilemedi',
-        'Token alındı ancak sunucuya kaydedilemedi.'
+        `Token alındı ancak sunucuya kaydedilemedi (${error.message}).`,
+        { tokenOzet: tokenOzetOlustur(token) }
       );
       return null;
     }
@@ -255,7 +288,8 @@ export async function kullaniciPushTokeniniKaydet(): Promise<string | null> {
     bildirimTeshisGuncelle(
       true,
       'Aktif (Push Token Kayıtlı)',
-      `${Platform.OS === 'ios' ? 'iOS' : 'Android'} cihaz bildirimleri aktif.`
+      `${Platform.OS === 'ios' ? 'iOS' : 'Android'} cihaz bildirimleri aktif.`,
+      { tokenOzet: tokenOzetOlustur(token) }
     );
 
     if (__DEV__) {
@@ -354,7 +388,7 @@ async function expoPushPaketleriniGonder(
     acilMi?: boolean;
     veri: BildirimVerisi;
   }
-): Promise<void> {
+): Promise<{ basarili: boolean; durum: string }> {
   const acilMi = Boolean(params.acilMi);
   let sessizAtlananSayisi = 0;
 
@@ -386,7 +420,7 @@ async function expoPushPaketleriniGonder(
         '[Bildirim] Gönderilecek aktif uzaktan push tokenı bulunamadı; ana akış kesilmeden devam ediyor.'
       );
     }
-    return;
+    return { basarili: false, durum: 'Hedef push token bulunamadı' };
   }
 
   const kanalId = kanalIdGetir(acilMi);
@@ -413,8 +447,10 @@ async function expoPushPaketleriniGonder(
   });
 
   if (!yanit.ok) {
+    const durumMesaji = `error: HTTP ${yanit.status}`;
     console.warn('[Bildirim] Expo Push API yanıt hatası:', yanit.status);
-    return;
+    sonBildirimTeshisi = { ...sonBildirimTeshisi, sonGonderimDurumu: durumMesaji };
+    return { basarili: false, durum: durumMesaji };
   }
 
   const yanitVerisi = (await yanit.json().catch(() => null)) as {
@@ -425,9 +461,12 @@ async function expoPushPaketleriniGonder(
     }>;
   } | null;
 
+  let ilkHata: string | null = null;
   if (Array.isArray(yanitVerisi?.data)) {
     for (const bilet of yanitVerisi.data) {
       if (bilet?.status === 'error') {
+        const detay = bilet.details?.error || bilet.message || 'Bilinmeyen bilet hatası';
+        if (!ilkHata) ilkHata = detay;
         console.warn('[Bildirim] Expo Push teslimat hatası:', {
           message: bilet.message,
           error: bilet.details?.error,
@@ -436,11 +475,16 @@ async function expoPushPaketleriniGonder(
     }
   }
 
+  const sonDurum = ilkHata ? `error: ${ilkHata}` : 'ok';
+  sonBildirimTeshisi = { ...sonBildirimTeshisi, sonGonderimDurumu: sonDurum };
+
   if (__DEV__) {
     console.info(
-      `[Bildirim] ${gonderilecekTokenlar.length} hedef cihaza push gönderildi (kanal: ${kanalId}, ses: ${ses}).`
+      `[Bildirim] ${gonderilecekTokenlar.length} hedef cihaza push gönderildi (kanal: ${kanalId}, ses: ${ses}, durum: ${sonDurum}).`
     );
   }
+
+  return { basarili: !ilkHata, durum: sonDurum };
 }
 
 /** Hedef kullanıcılara Expo Push API üzerinden bildirim gönderir; ana iş akışını asla engellemez. */
@@ -490,9 +534,11 @@ export async function izoleKartBildirimiTetikle(params: {
   izoleKartId: string;
   baslik: string;
   mesaj: string;
+  acilMi?: boolean;
   tip?: BildirimOlayTipi;
 }): Promise<void> {
   try {
+    const acilMi = Boolean(params.acilMi);
     const { data, error } = await supabase.rpc(
       'izole_kart_push_tokenlarini_getir',
       {
@@ -511,15 +557,74 @@ export async function izoleKartBildirimiTetikle(params: {
     await expoPushPaketleriniGonder((data ?? []) as HedefPushTokenKaydi[], {
       baslik: params.baslik,
       mesaj: params.mesaj,
-      acilMi: false,
+      acilMi,
       veri: {
         izoleKartId: params.izoleKartId,
-        acilMi: false,
+        acilMi,
         tip: params.tip ?? 'izole_kart',
       },
     });
   } catch (hata) {
     console.warn('[Bildirim] İzole kart push gönderimi sırasında hata:', hata);
+  }
+}
+
+/** Mevcut cihazın Expo Push Token'ına doğrudan canlı test push isteği atar ve gerçek bilet sonucunu döner. */
+export async function kendiCihazimaTestPushGonder(): Promise<{
+  basarili: boolean;
+  mesaj: string;
+}> {
+  try {
+    const token = await bildirimIzniVeTokenAl();
+    if (!token) {
+      return {
+        basarili: false,
+        mesaj: sonBildirimTeshisi.sebep || 'Push token alınamadı.',
+      };
+    }
+
+    if (!gecerliExpoTokenMu(token)) {
+      return {
+        basarili: false,
+        mesaj: `Geçersiz Expo push token formatı: ${tokenOzetOlustur(token) ?? ''}`,
+      };
+    }
+
+    const sonuc = await expoPushPaketleriniGonder(
+      [
+        {
+          kullanici_id: 'self',
+          expo_push_token: token,
+          platform: Platform.OS,
+          sessiz_saat_engelli: false,
+          sessiz_saat_aktif: false,
+          sessiz_baslangic: '22:00',
+          sessiz_bitis: '08:00',
+          hafta_sonu_sessiz: false,
+        },
+      ],
+      {
+        baslik: 'Aksiyon Ağı • Test Bildirimi',
+        mesaj: 'Canlı Android/iOS push bağlantısı başarıyla doğrulandı.',
+        acilMi: true,
+        veri: { acilMi: true },
+      }
+    );
+
+    if (sonuc.basarili) {
+      return { basarili: true, mesaj: 'Test push gönderildi (ok)' };
+    }
+    return {
+      basarili: false,
+      mesaj: `Expo Push Hatası: ${sonuc.durum.replace(/^error:\s*/i, '')}`,
+    };
+  } catch (hata: any) {
+    const mesaj = String(hata?.message ?? hata ?? 'Bilinmeyen hata');
+    sonBildirimTeshisi = {
+      ...sonBildirimTeshisi,
+      sonGonderimDurumu: `error: ${mesaj}`,
+    };
+    return { basarili: false, mesaj: `Expo Push Hatası: ${mesaj}` };
   }
 }
 

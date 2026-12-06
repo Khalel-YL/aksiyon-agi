@@ -72,7 +72,10 @@ export function ToastBildirim({ mesaj, tema, onKapat }: ToastBildirimProps) {
 
   if (!mesaj) return null;
 
-  const hataMi = /hata|olamadı|gir|eksik|uyarı|bekleniyor/i.test(mesaj);
+  const hataMi =
+    /hata|olamadı|edilemedi|alınamadı|bulunamadı|silinemedi|reddedildi|geçersiz|iptal|yetki|eksik|uyarı|bekleniyor|yok|gir/i.test(
+      mesaj
+    );
   const ikonAdi: keyof typeof Ionicons.glyphMap = hataMi
     ? 'alert-circle-outline'
     : 'checkmark-circle-outline';

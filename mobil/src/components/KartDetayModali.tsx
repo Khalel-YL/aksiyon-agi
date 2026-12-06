@@ -66,7 +66,6 @@ import {
   ibanTemizle,
   kalipBilgisi,
   kullaniciDostuHataMesaji,
-  karsiTarafOnayiBekleniyorMu,
   kisiAdiBul,
   kisiAdiVeEtiketiBul,
   panelAdiBul,
@@ -96,7 +95,6 @@ interface KartDetayModaliProps {
   styles: UygulamaStilleri;
   blurTargetRef?: RefObject<ComponentRef<typeof View> | null>;
   onKapat: () => void;
-  onKartIslemYap: (kart: KartKaydi) => void;
   onDuzeltmeKaydiAc: (kart: KartKaydi) => void;
   onKartYenile?: (bilgiMesaji?: string) => Promise<void>;
 }
@@ -180,7 +178,6 @@ export function KartDetayModali({
   styles,
   blurTargetRef,
   onKapat,
-  onKartIslemYap,
   onDuzeltmeKaydiAc,
   onKartYenile,
 }: KartDetayModaliProps) {
@@ -878,53 +875,6 @@ export function KartDetayModali({
     }
   };
 
-  const ekYuklemeyiTamamla = async (hazirEk: HazirKartEki) => {
-    setDuzenlenecekGorsel(null);
-    setEkYukleniyor(true);
-    setEkHatasi('');
-    try {
-      await kartEkiYukle({
-        panelId: kart.panel_id,
-        kartId: kart.id,
-        ek: hazirEk,
-      });
-      const guncelListe = await kartEkleriniGetir(kart.id);
-      setEkler(guncelListe);
-    } catch (e: unknown) {
-      setEkHatasi(kullaniciDostuHataMesaji(e, 'Ek yüklenemedi.'));
-    } finally {
-      setEkYukleniyor(false);
-    }
-  };
-
-  const ekSilOnay = (ek: KartEkiKaydi) => {
-    Alert.alert(
-      'KVKK Gereği Kalıcı Sil',
-      'Bu ek hem veritabanından hem de gizli depolamadan kalıcı olarak silinecektir. Devam edilsin mi?',
-      [
-        { text: 'Vazgeç', style: 'cancel' },
-        {
-          text: 'Kalıcı Sil',
-          style: 'destructive',
-          onPress: async () => {
-            setSiliniyorId(ek.id);
-            try {
-              await kartEkiKaliciSil(ek.id);
-              await Haptics.notificationAsync(
-                Haptics.NotificationFeedbackType.Success
-              );
-              setEkler((onceki) => onceki.filter((x) => x.id !== ek.id));
-              setOnizlemeEki(null);
-            } catch (e: unknown) {
-              setEkHatasi(kullaniciDostuHataMesaji(e, 'Ek silinemedi.'));
-            } finally {
-              setSiliniyorId(null);
-            }
-          },
-        },
-      ]
-    );
-  };
   const kalipRenk = gercekMaliKartMi
     ? tema.koyuMu
       ? KALIP_GORSELLERI.tahsilat_odeme.renkKoyu
@@ -1010,11 +960,6 @@ export function KartDetayModali({
   const tamamlandi = kart.durum === 'tamamlandi';
   const teyitBekliyor = kart.durum === 'teyit_bekliyor';
   const ihtilafliMi = kart.durum === 'ihtilafli';
-  const karsiOnayKilidi = karsiTarafOnayiBekleniyorMu(
-    kart,
-    kullanici.id,
-    hareketler
-  );
   const mesgul = islemdekiKartId === kart.id;
 
   const durumArkaPlan = tamamlandi

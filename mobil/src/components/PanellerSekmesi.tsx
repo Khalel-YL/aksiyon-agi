@@ -1,10 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useMemo, useState } from 'react';
+import React, { ComponentRef, RefObject, useMemo, useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { UygulamaStilleri } from '../styles';
 import { Tema } from '../theme';
 import {
-  BAG_TIPI_ETIKETLERI,
   GelenPanelDaveti,
   GorunumModu,
   KartKaydi,
@@ -24,6 +23,7 @@ interface PanellerSekmesiProps {
   gorunumModu: GorunumModu;
   tema: Tema;
   styles: UygulamaStilleri;
+  blurTargetRef?: RefObject<ComponentRef<typeof View> | null>;
   hata?: string | null;
   onTekrarDene?: () => void;
   onYeniPanelAc: () => void;
@@ -50,6 +50,7 @@ export function PanellerSekmesi({
   gorunumModu,
   tema,
   styles,
+  blurTargetRef,
   hata = null,
   onTekrarDene,
   onYeniPanelAc,
@@ -273,6 +274,7 @@ export function PanellerSekmesi({
     onPanelUyeleriAc,
     onPanelKoduPaylas,
     onPanelKopruleriAc,
+    onPanelAyarlariAc,
     onPanelKaldirVeyaArsivle,
   ]);
 
@@ -555,6 +557,7 @@ export function PanellerSekmesi({
         onKapat={() => setYonetilenPanel(null)}
         tema={tema}
         styles={styles}
+        blurTargetRef={blurTargetRef}
       >
         <View style={styles.modalUst}>
           <View style={{ flex: 1 }}>

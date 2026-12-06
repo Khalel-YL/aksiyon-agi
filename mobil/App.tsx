@@ -61,6 +61,7 @@ import {
   bildirimdenHedefAl,
   bildirimIsleyiciyiKur,
   bildirimTeshisDurumuGetir,
+  kendiCihazimaTestPushGonder,
   kullaniciPushTokeniniKaydet,
   kullaniciPushTokeniniSil,
   olayBildirimiTetikle,
@@ -176,6 +177,11 @@ function UygulamaKok() {
     bildirimTeshisDurumuGetir()
   );
   const [bildirimYenileniyor, setBildirimYenileniyor] = useState(false);
+  const [testPushGonderiliyor, setTestPushGonderiliyor] = useState(false);
+  const [testPushSonucu, setTestPushSonucu] = useState<{
+    basarili: boolean;
+    mesaj: string;
+  } | null>(null);
 
   const [bireyselBaglantilar, setBireyselBaglantilar] =
     useState<ConnectionsWithPrivacyResult>({
@@ -198,6 +204,7 @@ function UygulamaKok() {
   const [kisiselQrTarayiciAcik, setKisiselQrTarayiciAcik] = useState(false);
   const [seciliGizlilikBaglanti, setSeciliGizlilikBaglanti] =
     useState<EnrichedConnection | null>(null);
+  const gizlilikCemberModaldanAcildiMiRef = useRef(false);
   const [cemberRefreshKey, setCemberRefreshKey] = useState(0);
 
   const [kisiselSessizAktif, setKisiselSessizAktif] = useState(false);
@@ -437,6 +444,10 @@ function UygulamaKok() {
         setUyelerModaliPaneli(null);
         return true;
       }
+      if (ayarlarModaliPaneli) {
+        setAyarlarModaliPaneli(null);
+        return true;
+      }
       if (kopruModaliPaneli) {
         setKopruModaliPaneli(null);
         return true;
@@ -506,6 +517,7 @@ function UygulamaKok() {
     yeniPanelModalAcik,
     katilModalAcik,
     uyelerModaliPaneli,
+    ayarlarModaliPaneli,
     kopruModaliPaneli,
     ibanModaliPaneli,
     sessizModaliPaneli,
@@ -993,8 +1005,15 @@ function UygulamaKok() {
         bireyselAcikKartlar.length +
         bireyselAcikIzoleSayisi +
         bireyselBaglantilar.incomingPending.length,
-      kurumsalBekleyenSayisi: kurumsalAcikKartlar.length + bekleyenKopruToplam,
-      bireyselAcilVarMi: bireyselAcikKartlar.some((k) => k.acil_mi === true),
+      kurumsalBekleyenSayisi:
+        kurumsalAcikKartlar.length +
+        bekleyenKopruToplam +
+        gelenPanelDavetleri.length,
+      bireyselAcilVarMi:
+        bireyselAcikKartlar.some((k) => k.acil_mi === true) ||
+        izoleKartlar.some(
+          (i) => i.status !== 'completed' && i.acil_mi === true
+        ),
       kurumsalAcilVarMi: kurumsalAcikKartlar.some((k) => k.acil_mi === true),
     };
   }, [
@@ -1003,6 +1022,7 @@ function UygulamaKok() {
     izoleKartlar,
     bireyselBaglantilar.incomingPending.length,
     bekleyenKopruSayilari,
+    gelenPanelDavetleri.length,
   ]);
 
   useEffect(() => {
@@ -1187,6 +1207,12 @@ function UygulamaKok() {
     setBekleyenKisiselDavetKodu(null);
     setKisiselQrTarayiciAcik(false);
     setSeciliGizlilikBaglanti(null);
+    gizlilikCemberModaldanAcildiMiRef.current = false;
+    setProfilAdDuzenleniyor(false);
+    setProfilAdGirdisi('');
+    setProfilAdHatasi('');
+    setKisiselSessizAktif(false);
+    setKisiselSessizHata('');
     setBekleyenKuyrukSayisi(0);
     setCevrimdisiMi(false);
     setBekleyenKopruSayilari({});
@@ -1202,8 +1228,12 @@ function UygulamaKok() {
       etiket: 'Kontrol Edilmedi',
       sebep: 'Push token durumu henüz kontrol edilmedi.',
       guncellenmeZamani: 0,
+      tokenOzet: null,
+      sonGonderimDurumu: null,
     });
     setBildirimYenileniyor(false);
+    setTestPushGonderiliyor(false);
+    setTestPushSonucu(null);
     bagliAdOnbelleginiSifirla();
     void AsyncStorage.removeItem('aksiyon_agi_bagli_adlar_v1');
     void AsyncStorage.getAllKeys()
@@ -1789,7 +1819,6 @@ function UygulamaKok() {
                 kullanici={kullanici}
                 kartlar={modKartlari}
                 paneller={modPanelleri}
-                hareketler={hareketler}
                 kullaniciAdlari={kullaniciAdlari}
                 panelEtiketleri={panelEtiketleri}
                 gorunumModu={gorunumModu}
@@ -1797,11 +1826,8 @@ function UygulamaKok() {
                 setKartYonFiltresi={setKartYonFiltresi}
                 seciliPanelFiltresi={seciliPanelFiltresi}
                 setSeciliPanelFiltresi={setSeciliPanelFiltresi}
-                islemdekiKartId={islemdekiKartId}
                 tema={tema}
                 styles={styles}
-                onKartIslemYap={kartIslemYap}
-                onDuzeltmeKaydiAc={duzeltmeKaydiAc}
                 onKartDetayAc={(kart) => setDetayKartId(kart.id)}
                 onYeniPanelAc={() => setYeniPanelModalAcik(true)}
                 onModSifirla={() =>
@@ -1810,13 +1836,11 @@ function UygulamaKok() {
                   )
                 }
                 izoleKartlar={izoleKartlar}
-                bekleyenDavetSayisi={bireyselBaglantilar.incomingPending.length}
                 hata={veriYuklemeHatasi}
                 akisSegmenti={akisSegmenti}
                 setAkisSegmenti={setAkisSegmenti}
                 onTekrarDene={() => void yenile()}
                 onIzoleKartDetayAc={(izole) => setDetayIzoleKartId(izole.id)}
-                onCemberAc={() => setCemberModalAcik(true)}
                 aktifAuthUserId={kullanici.auth_user_id}
                 onayliEsAdi={
                   bireyselBaglantilar?.accepted?.find(
@@ -1846,6 +1870,7 @@ function UygulamaKok() {
                   styles={styles}
                   refreshKey={cemberRefreshKey}
                   onOpenPrivacy={(baglanti) => {
+                    gizlilikCemberModaldanAcildiMiRef.current = false;
                     setSeciliGizlilikBaglanti(baglanti);
                   }}
                   onOpenInviteCreate={() => {
@@ -1867,6 +1892,7 @@ function UygulamaKok() {
                   gorunumModu={gorunumModu}
                   tema={tema}
                   styles={styles}
+                  blurTargetRef={blurTargetRef}
                   hata={veriYuklemeHatasi}
                   onTekrarDene={() => void yenile()}
                   onYeniPanelAc={() => setYeniPanelModalAcik(true)}
@@ -1991,7 +2017,6 @@ function UygulamaKok() {
         styles={styles}
         blurTargetRef={blurTargetRef}
         onKapat={() => setDetayKartId(null)}
-        onKartIslemYap={kartIslemYap}
         onDuzeltmeKaydiAc={duzeltmeKaydiAc}
         onKartYenile={async (bilgiMesaji) => {
           if (bilgiMesaji) setDurumNotu(bilgiMesaji);
@@ -2089,6 +2114,7 @@ function UygulamaKok() {
             styles={styles}
             refreshKey={cemberRefreshKey}
             onOpenPrivacy={(baglanti) => {
+              gizlilikCemberModaldanAcildiMiRef.current = true;
               setCemberModalAcik(false);
               setSeciliGizlilikBaglanti(baglanti);
             }}
@@ -2152,7 +2178,10 @@ function UygulamaKok() {
         connection={seciliGizlilikBaglanti}
         onClose={() => {
           setSeciliGizlilikBaglanti(null);
-          setCemberModalAcik(true);
+          if (gizlilikCemberModaldanAcildiMiRef.current) {
+            gizlilikCemberModaldanAcildiMiRef.current = false;
+            setCemberModalAcik(true);
+          }
         }}
         onSaved={() => {
           setCemberRefreshKey((onceki) => onceki + 1);
@@ -2431,38 +2460,115 @@ function UygulamaKok() {
                   >
                     {bildirimDurumu.etiket}
                   </Text>
+                  {!!bildirimDurumu.sebep && (
+                    <Text
+                      style={[
+                        styles.panelEtiket,
+                        { fontSize: 11, marginTop: 2 },
+                      ]}
+                      numberOfLines={3}
+                    >
+                      {bildirimDurumu.sebep}
+                    </Text>
+                  )}
+                  {!!bildirimDurumu.tokenOzet && (
+                    <Text
+                      style={[
+                        styles.panelEtiket,
+                        { fontSize: 10, marginTop: 2, opacity: 0.75 },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      Token: {bildirimDurumu.tokenOzet}
+                    </Text>
+                  )}
+                  {testPushSonucu ? (
+                    <Text
+                      style={[
+                        styles.panelEtiket,
+                        {
+                          fontSize: 11,
+                          marginTop: 4,
+                          fontWeight: '600',
+                          color: testPushSonucu.basarili
+                            ? tema.basari
+                            : tema.hata,
+                        },
+                      ]}
+                      numberOfLines={3}
+                    >
+                      {testPushSonucu.mesaj}
+                    </Text>
+                  ) : null}
                 </View>
-                <TouchableOpacity
-                  onPress={() => {
-                    if (bildirimYenileniyor) return;
-                    setBildirimYenileniyor(true);
-                    void kullaniciPushTokeniniKaydet()
-                      .then((token) => {
-                        if (token) {
-                          aktifPushTokenRef.current = token;
-                        }
-                        setBildirimDurumu(bildirimTeshisDurumuGetir());
-                      })
-                      .finally(() => {
-                        setBildirimYenileniyor(false);
-                      });
-                  }}
-                  disabled={bildirimYenileniyor}
-                  style={[
-                    styles.uyelerButon,
-                    { paddingHorizontal: 10, paddingVertical: 6 },
-                    bildirimYenileniyor && { opacity: 0.6 },
-                  ]}
-                >
-                  <Ionicons
-                    name="refresh-outline"
-                    size={14}
-                    color={tema.vurgu}
-                  />
-                  <Text style={styles.uyelerButonYazi}>
-                    {bildirimYenileniyor ? 'Kontrol...' : 'Yenile'}
-                  </Text>
-                </TouchableOpacity>
+                <View style={{ gap: 6, alignItems: 'flex-end' }}>
+                  <TouchableOpacity
+                    onPress={() => {
+                      if (bildirimYenileniyor) return;
+                      setBildirimYenileniyor(true);
+                      setTestPushSonucu(null);
+                      void kullaniciPushTokeniniKaydet()
+                        .then((token) => {
+                          if (token) {
+                            aktifPushTokenRef.current = token;
+                          }
+                          setBildirimDurumu(bildirimTeshisDurumuGetir());
+                        })
+                        .finally(() => {
+                          setBildirimYenileniyor(false);
+                        });
+                    }}
+                    disabled={bildirimYenileniyor || testPushGonderiliyor}
+                    style={[
+                      styles.uyelerButon,
+                      { paddingHorizontal: 10, paddingVertical: 6 },
+                      (bildirimYenileniyor || testPushGonderiliyor) && {
+                        opacity: 0.6,
+                      },
+                    ]}
+                  >
+                    <Ionicons
+                      name="refresh-outline"
+                      size={14}
+                      color={tema.vurgu}
+                    />
+                    <Text style={styles.uyelerButonYazi}>
+                      {bildirimYenileniyor ? 'Kontrol...' : 'Yenile'}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => {
+                      if (testPushGonderiliyor) return;
+                      setTestPushGonderiliyor(true);
+                      setTestPushSonucu(null);
+                      void kendiCihazimaTestPushGonder()
+                        .then((sonuc) => {
+                          setTestPushSonucu(sonuc);
+                          setBildirimDurumu(bildirimTeshisDurumuGetir());
+                        })
+                        .finally(() => {
+                          setTestPushGonderiliyor(false);
+                        });
+                    }}
+                    disabled={testPushGonderiliyor || bildirimYenileniyor}
+                    style={[
+                      styles.uyelerButon,
+                      { paddingHorizontal: 10, paddingVertical: 6 },
+                      (testPushGonderiliyor || bildirimYenileniyor) && {
+                        opacity: 0.6,
+                      },
+                    ]}
+                  >
+                    <Ionicons
+                      name="paper-plane-outline"
+                      size={13}
+                      color={tema.vurgu}
+                    />
+                    <Text style={styles.uyelerButonYazi}>
+                      {testPushGonderiliyor ? 'Gönderiliyor...' : 'Test Gönder'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             </View>
 

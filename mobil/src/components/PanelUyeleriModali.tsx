@@ -413,8 +413,9 @@ export function PanelUyeleriModali({
                         {(
                           [
                             ['yedek_sahip', 'Yedek Sahip'],
-                            ['admin', 'Yönetici'],
-                            ['uye', 'Üye'],
+                            ['saha_gorevlisi', 'Saha Görevlisi'],
+                            ['katilimci', 'Katılımcı'],
+                            ['mali_musavir_denetci', 'Denetçi'],
                           ] as const
                         ).map(([rolKod, rolAd]) => {
                           const aktifRolMu = uye.rol === rolKod;
@@ -676,6 +677,14 @@ export function PanelUyeleriModali({
                 <Text style={styles.hataYazi}>{cemberDavetHatasi}</Text>
               ) : null}
               {acceptedConnections.map((bag) => {
+                const normalizeAd = (ad?: string | null) =>
+                  (ad ?? '').trim().toLocaleLowerCase('tr-TR');
+                const zatenUye = uyeler.some(
+                  (u) =>
+                    u.kullanici_id === bag.otherAuthUserId ||
+                    (normalizeAd(u.ad_soyad) !== '' &&
+                      normalizeAd(u.ad_soyad) === normalizeAd(bag.otherFullName))
+                );
                 const davetEdildi = davetEdilenIdler.includes(
                   bag.otherAuthUserId
                 );
@@ -713,31 +722,42 @@ export function PanelUyeleriModali({
                           'Bağlantı'}
                       </Text>
                     </View>
-                    <TouchableOpacity
-                      disabled={davetEdildi || Boolean(davetGonderilenId)}
-                      onPress={() => void cemberdenDavetGonder(bag)}
-                      style={[
-                        davetEdildi
-                          ? styles.ikincilButon
-                          : styles.monokromHapButon,
-                        { paddingHorizontal: 12, paddingVertical: 7 },
-                        (davetEdildi || gonderiliyor) && { opacity: 0.65 },
-                      ]}
-                    >
-                      <Text
-                        style={
-                          davetEdildi
-                            ? styles.ikincilButonYazi
-                            : styles.monokromHapButonYazi
-                        }
+                    {zatenUye ? (
+                      <View
+                        style={[
+                          styles.rolRozet,
+                          { paddingHorizontal: 10, paddingVertical: 5, opacity: 0.75 },
+                        ]}
                       >
-                        {gonderiliyor
-                          ? 'Gönderiliyor...'
-                          : davetEdildi
-                          ? 'Davet Gönderildi ✓'
-                          : 'Davet Et'}
-                      </Text>
-                    </TouchableOpacity>
+                        <Text style={styles.rolRozetYazi}>Üye</Text>
+                      </View>
+                    ) : (
+                      <TouchableOpacity
+                        disabled={davetEdildi || Boolean(davetGonderilenId)}
+                        onPress={() => void cemberdenDavetGonder(bag)}
+                        style={[
+                          davetEdildi
+                            ? styles.ikincilButon
+                            : styles.monokromHapButon,
+                          { paddingHorizontal: 12, paddingVertical: 7 },
+                          (davetEdildi || gonderiliyor) && { opacity: 0.65 },
+                        ]}
+                      >
+                        <Text
+                          style={
+                            davetEdildi
+                              ? styles.ikincilButonYazi
+                              : styles.monokromHapButonYazi
+                          }
+                        >
+                          {gonderiliyor
+                            ? 'Gönderiliyor...'
+                            : davetEdildi
+                            ? 'Davet Gönderildi ✓'
+                            : 'Davet Et'}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
                   </View>
                 );
               })}
