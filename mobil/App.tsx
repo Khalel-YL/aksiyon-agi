@@ -1128,7 +1128,7 @@ function UygulamaKok() {
       );
       if (sonuc.onayBekliyor || !sonuc.user) {
         setDurumNotu(
-          'Hesap oluştu ama oturum açılmadı. Supabase panelinden kullanıcıyı onaylayıp tekrar dene.'
+          'Hesap oluşturuldu ancak doğrulama tamamlanmadı. Lütfen tekrar dene veya destekle iletişime geç.'
         );
         return;
       }
@@ -1566,11 +1566,11 @@ function UygulamaKok() {
     ? 'Sıfır Sohbet • Net Aksiyon'
     : `${modEtiketi} ${
         aktifSekme === 'gelenler'
-          ? 'Akışı'
+          ? 'Akış'
           : aktifSekme === 'paneller'
-          ? 'Görünümü'
+          ? 'Görünüm'
           : aktifSekme === 'ozet'
-          ? 'Özeti'
+          ? 'Özet'
           : 'Kayıtları'
       }`;
 
@@ -1624,59 +1624,6 @@ function UygulamaKok() {
 
           {kullanici ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-              {aktifSekme !== 'gecmis' ? (
-                <TouchableOpacity
-                  style={styles.avatarButon}
-                  activeOpacity={0.8}
-                  onPress={() => {
-                    if (gorunumModu === 'bireysel') {
-                      if (bireyselBaglantilar.incomingPending.length > 0) {
-                        setAktifSekme('paneller');
-                      } else {
-                        setKisiselDavetSekme('olustur');
-                        setKisiselDavetModalAcik(true);
-                      }
-                    } else {
-                      const yoneticiPanel =
-                        (seciliPanelFiltresi
-                          ? modPanelleri.find(
-                              (p) =>
-                                p.id === seciliPanelFiltresi &&
-                                panelYoneticiMi(p.rol)
-                            )
-                          : null) ??
-                        modPanelleri.find((p) => panelYoneticiMi(p.rol));
-                      if (yoneticiPanel) {
-                        setDavetModaliPaneli(yoneticiPanel);
-                      } else {
-                        setKatilModalAcik(true);
-                      }
-                    }
-                  }}
-                >
-                  <Ionicons
-                    name="person-add-outline"
-                    size={17}
-                    color={tema.metin}
-                  />
-                  {gorunumModu === 'bireysel' &&
-                  bireyselBaglantilar.incomingPending.length > 0 ? (
-                    <View
-                      pointerEvents="none"
-                      style={{
-                        position: 'absolute',
-                        top: 5,
-                        right: 5,
-                        width: 7,
-                        height: 7,
-                        borderRadius: 3.5,
-                        backgroundColor: '#FF3B6B',
-                      }}
-                    />
-                  ) : null}
-                </TouchableOpacity>
-              ) : null}
-
               {aktifSekme === 'gelenler' ? (
                 <TouchableOpacity
                   style={[
@@ -1697,16 +1644,6 @@ function UygulamaKok() {
                         : tema.metin
                     }
                   />
-                </TouchableOpacity>
-              ) : null}
-
-              {aktifSekme !== 'gecmis' ? (
-                <TouchableOpacity
-                  style={styles.avatarButon}
-                  activeOpacity={0.8}
-                  onPress={() => setAktifSekme('gecmis')}
-                >
-                  <Ionicons name="time-outline" size={17} color={tema.metin} />
                 </TouchableOpacity>
               ) : null}
 
@@ -1944,6 +1881,7 @@ function UygulamaKok() {
                   tema={tema}
                   styles={styles}
                   blurTargetRef={blurTargetRef}
+                  onGecmisAc={() => setAktifSekme('gecmis')}
                   onVeriYenile={async () => {
                     if (kullanici) {
                       await verileriYukle(kullanici);
@@ -1962,6 +1900,7 @@ function UygulamaKok() {
                   onKartDetayAc={(kart) => setDetayKartId(kart.id)}
                   onIzoleKartDetayAc={(izole) => setDetayIzoleKartId(izole.id)}
                   onCemberAc={() => setAktifSekme('paneller')}
+                  onGecmisAc={() => setAktifSekme('gecmis')}
                   onAktifKartlarAc={() => {
                     setAkisSegmenti('aktif');
                     setAktifSekme('gelenler');
@@ -2341,6 +2280,7 @@ function UygulamaKok() {
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             style={{ maxHeight: 540 }}
+            contentContainerStyle={{ paddingBottom: 40 }}
           >
             <View style={styles.detayBilgiKutu}>
               <View style={styles.detayBilgiSatir}>
@@ -2467,48 +2407,28 @@ function UygulamaKok() {
                         fontWeight: '600',
                       },
                     ]}
-                    numberOfLines={2}
+                    numberOfLines={1}
                   >
                     {bildirimDurumu.etiket}
                   </Text>
-                  {!!bildirimDurumu.sebep && (
-                    <Text
-                      style={[
-                        styles.panelEtiket,
-                        { fontSize: 11, marginTop: 2 },
-                      ]}
-                      numberOfLines={3}
-                    >
-                      {bildirimDurumu.sebep}
-                    </Text>
-                  )}
-                  {!!bildirimDurumu.tokenOzet && (
-                    <Text
-                      style={[
-                        styles.panelEtiket,
-                        { fontSize: 10, marginTop: 2, opacity: 0.75 },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      Token: {bildirimDurumu.tokenOzet}
-                    </Text>
-                  )}
                   {testPushSonucu ? (
                     <Text
                       style={[
                         styles.panelEtiket,
                         {
                           fontSize: 11,
-                          marginTop: 4,
+                          marginTop: 3,
                           fontWeight: '600',
                           color: testPushSonucu.basarili
                             ? tema.basari
-                            : tema.hata,
+                            : tema.uyari,
                         },
                       ]}
-                      numberOfLines={3}
+                      numberOfLines={2}
                     >
-                      {testPushSonucu.mesaj}
+                      {testPushSonucu.basarili
+                        ? testPushSonucu.mesaj
+                        : 'Anlık bildirim şu an gönderilemedi (detaylar Tanı Kayıtları’nda).'}
                     </Text>
                   ) : null}
                 </View>
@@ -2653,7 +2573,7 @@ function UygulamaKok() {
                 );
               })()}
 
-              <View style={styles.filtreSatir}>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
                 {SESSIZ_SAAT_SABLONLARI.map((sablon) => {
                   const seciliMi =
                     kisiselSessizBaslangic === sablon.baslangic &&
@@ -2663,6 +2583,12 @@ function UygulamaKok() {
                       key={sablon.etiket}
                       style={[
                         styles.filtreHap,
+                        {
+                          flex: 1,
+                          paddingHorizontal: 6,
+                          paddingVertical: 7,
+                          justifyContent: 'center',
+                        },
                         seciliMi && styles.aktifFiltreHap,
                       ]}
                       onPress={() => {
@@ -2672,12 +2598,14 @@ function UygulamaKok() {
                       }}
                     >
                       <Text
+                        numberOfLines={1}
                         style={[
                           styles.filtreYazi,
+                          { fontSize: 11.5, textAlign: 'center' },
                           seciliMi && styles.aktifFiltreYazi,
                         ]}
                       >
-                        {sablon.baslangic} – {sablon.bitis}
+                        {sablon.baslangic}–{sablon.bitis}
                       </Text>
                     </TouchableOpacity>
                   );

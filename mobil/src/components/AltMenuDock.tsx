@@ -61,11 +61,11 @@ export function AltMenuDock({
 }: AltMenuDockProps) {
   const modBilgi = MOD_BILGILERI[gorunumModu];
   const aktifBireyselMi = gorunumModu === 'bireysel';
-  const aktifNabizRenk = aktifBireyselMi ? '#FF3B6B' : '#2563EB';
-  const aktifGolgeRenk = aktifBireyselMi ? '#D946EF' : '#2563EB';
+  const aktifNabizRenk = aktifBireyselMi ? '#F46A84' : '#5B7CFA';
+  const aktifGolgeRenk = aktifBireyselMi ? '#F46A84' : '#5B7CFA';
   const orbRenkleri: [string, string, string, string] = aktifBireyselMi
-    ? ['#FF4D8D', '#D946EF', '#1E3A8A', '#1D4ED8']
-    : ['#9D174D', '#6D28D9', '#2563EB', '#06B6D4'];
+    ? ['#F46A84', '#C084FC', '#1E293B', '#3B5BDB']
+    : ['#9D174D', '#4338CA', '#5B7CFA', '#38BDF8'];
   const orbKonumlari: [number, number, number, number] = aktifBireyselMi
     ? [0, 0.44, 0.68, 1]
     : [0, 0.32, 0.56, 1];
@@ -577,26 +577,26 @@ export function AltMenuDock({
                   </LinearGradient>
                 </TouchableOpacity>
 
-                {/* Zarif Bildirim Rozetleri */}
+                {/* Zarif Bildirim Rozetleri — Dış Çembere Hizalı */}
                 {bireyselBekleyenSayisi > 0 ? (
                   <View
                     pointerEvents="none"
                     style={{
                       position: 'absolute',
-                      top: -4,
-                      left: -7,
+                      top: -6,
+                      left: -10,
                       minWidth: 18,
                       height: 18,
                       paddingHorizontal: 4,
                       borderRadius: 9,
                       backgroundColor: bireyselAcilVarMi
-                        ? '#FF385C'
-                        : '#FF4D8D',
+                        ? '#EF4444'
+                        : '#F46A84',
                       borderWidth: 1.5,
                       borderColor: tema.zemin,
                       alignItems: 'center',
                       justifyContent: 'center',
-                      opacity: aktifBireyselMi ? 0.88 : 1,
+                      opacity: aktifBireyselMi ? 0.92 : 1,
                     }}
                   >
                     <Text
@@ -616,20 +616,20 @@ export function AltMenuDock({
                     pointerEvents="none"
                     style={{
                       position: 'absolute',
-                      top: -4,
-                      right: -7,
+                      top: -6,
+                      right: -10,
                       minWidth: 18,
                       height: 18,
                       paddingHorizontal: 4,
                       borderRadius: 9,
                       backgroundColor: kurumsalAcilVarMi
-                        ? '#FF385C'
-                        : '#2563EB',
+                        ? '#EF4444'
+                        : '#5B7CFA',
                       borderWidth: 1.5,
                       borderColor: tema.zemin,
                       alignItems: 'center',
                       justifyContent: 'center',
-                      opacity: !aktifBireyselMi ? 0.88 : 1,
+                      opacity: !aktifBireyselMi ? 0.92 : 1,
                     }}
                   >
                     <Text

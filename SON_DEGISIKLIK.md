@@ -1,29 +1,20 @@
 # Son Değişiklik Kaydı
 
 ## Tarih ve Özet
-- **Tarih:** 2026-12-06 (Paket 9)
-- `supabase/25_paket9_sistem_loglari.sql` ile `public.sistem_loglari` tablosu, yalnızca kendi kaydına INSERT/SELECT izinli RLS kuralları ve `sistem_log_kaydet` `SECURITY DEFINER` RPC'si eklendi.
-- `mobil/src/services/logServisi.ts` oluşturularak cihaz içi 150 kayıtlık AsyncStorage halka tamponu ve `warn`/`error` kayıtlarının sessizce sunucuya iletilmesi sağlandı; `HataSiniri.tsx`, `veriServisi.ts`, `bildirimServisi.ts` ve `personalPrivacyService.ts` hata/yavaş (>2500 ms) RPC noktalarına entegre edildi. `App.tsx` Tek Kimlik Hesabım modalının en altına "Tanı Kayıtları" (sayı, Kopyala/Paylaş, Temizle) eklendi.
-- `mobil/src/components/AkilliTurSecici.tsx` (2×2 ana tür ızgarası → tek satır başlık + 2×2 alt tür → tek satır yol çubuğu) ve `mobil/src/components/PremiumTarihSaatSecici.tsx` (minimalist aylık takvim + snap-to-interval Saat:Dakika tekerleği + süre gerektiren türlerde `Süre (dk)`) yazıldı ve `YeniKartModali.tsx` içine entegre edildi; gereksiz tarih kısayolları ve dolgu alanları temizlendi.
-- `KartDetayModali.tsx` ve `IzoleKartDetayModali.tsx` 3 katmanlı sakin düzene geçirildi: iç sistem terimleri (`Tekil`, `Karşı Onaylı`, `İhtilaflı` vb.) insan diliyle sadeleştirildi, varsayılan serbest "Yanıt Notu" kutusu kaldırıldı (yalnızca `Sorun Bildir` gerekçesi veya eksik alt maddede açılır) ve panel/oluşturan/işlem geçmişi varsayılan kapalı `Kayıt ve İşlem Geçmişi (N)` çekmecesine alındı.
+- **Tarih:** 2026-12-06 — Paket 10: Premium Obsidyen Tema, 4 Katmanlı Çemberim, Akıllı Akış Motoru ve Canlı Test Onarımları.
+- **Obsidyen & Mikro-Renk Tasarım Dili (`theme.ts`, `styles.ts`, `AltMenuDock.tsx`):** Koyu tema Derin Obsidyen (`#090A0F`), Grafit (`#13151E`/`#1A1D29`), cam kenarlıklar, Bireysel Mercan/Gül Altını (`#F46A84`), Kurumsal Safir İndigo (`#5B7CFA`) ve `Tema.arketipRenkleri` mikro-renkleri uygulandı; ortadaki mod küresi ve rozet konumları yenilendi.
+- **Model A Akıllı Tür Seçici & Akıllı Akış Motoru (`AkilliTurSecici.tsx`, `akisKurallariMotoru.ts`, `YeniKartModali.tsx`):** Açılışta nötr ana kartlar ve mikro-renkli ikonlar, alt tür seçilince tamamen katlanan yol çubuğu eklendi; `uygunAkisKurallariniGetir` saf TS motoru ve zaman odaklı türler için ana formda `PremiumTarihSaatSecici` bağlandı.
+- **4 Katmanlı Çemberim (`PersonalConnectionsPanel.tsx`, `PersonalInviteModal.tsx`, `helpers.ts`, `supabase/26_paket10_cember_katmanlari.sql`):** Çekirdek Aile, Geniş Aile, Arkadaşlar ve Özel Gruplarım katmanları kuruldu; `YeniKartModali` kişi seçimi katmanlandı.
+- **Üst Başlık Sadeleştirme & Canlı Test Onarımları (`App.tsx`, `KisiselOzetSekmesi.tsx`, `KurumsalOzetSekmesi.tsx`, `ToastBildirim.tsx`):** Üst sağ bar sadeleştirildi, Özet sekmelerine "İşlem Geçmişi" kartı eklendi, `ToastBildirim` dock üstüne (`pointerEvents="none"`) alındı, Hesabım modalı FCM/Sessiz Saatler düzenlendi ve metinler (`Bireysel Özet`, `Özel Paylaşım`) düzeltildi.
 
 ## Doğrulama
-- `mobil` klasöründe `npx tsc --noEmit` çalıştırıldı ve **0 hata** ile geçti.
-- Ölü kod/buton, çıkışta/modal kapanışında state sızıntısı, açık/koyu tema kontrastı ve SQL ↔ TypeScript şema/RPC eşleşmesi kontrol edildi.
+- `mobil/` dizininde `npx tsc --noEmit`: **0 hata** ile geçti.
 
 ## Değişen Dosyalar
-- `supabase/25_paket9_sistem_loglari.sql` (yeni)
-- `mobil/src/services/logServisi.ts` (yeni)
-- `mobil/src/components/AkilliTurSecici.tsx` (yeni)
-- `mobil/src/components/PremiumTarihSaatSecici.tsx` (yeni)
-- `mobil/src/components/HataSiniri.tsx`
-- `mobil/src/services/veriServisi.ts`
-- `mobil/src/services/bildirimServisi.ts`
-- `mobil/src/services/personalPrivacyService.ts`
-- `mobil/src/utils/helpers.ts`
-- `mobil/src/components/YeniKartModali.tsx`
-- `mobil/src/components/KartDetayModali.tsx`
-- `mobil/src/components/IzoleKartDetayModali.tsx`
-- `mobil/App.tsx`
-- `ortak/PROJE_DURUMU.md`
-- `SON_DEGISIKLIK.md`
+- `mobil/src/theme.ts`, `mobil/src/styles.ts`, `mobil/src/types.ts`
+- `mobil/src/utils/akisKurallariMotoru.ts` (yeni), `mobil/src/utils/helpers.ts`
+- `mobil/src/components/AkilliTurSecici.tsx`, `mobil/src/components/YeniKartModali.tsx`
+- `mobil/src/components/PersonalConnectionsPanel.tsx`, `mobil/src/components/PersonalInviteModal.tsx`
+- `mobil/src/components/KisiselOzetSekmesi.tsx`, `mobil/src/components/KurumsalOzetSekmesi.tsx`
+- `mobil/src/components/ToastBildirim.tsx`, `mobil/src/components/AltMenuDock.tsx`, `mobil/App.tsx`
+- `supabase/26_paket10_cember_katmanlari.sql` (yeni), `ortak/PROJE_DURUMU.md`, `SON_DEGISIKLIK.md`

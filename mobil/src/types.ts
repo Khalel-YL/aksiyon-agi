@@ -902,8 +902,8 @@ export const RELATION_LABELS: Record<PersonalRelationType, string> = {
   parent: 'Anne / Baba',
   child: 'Çocuk',
   in_law: 'Kayın Ailesi',
-  relative: 'Aile',
-  close_friend: 'Arkadaş & Çevre',
+  relative: 'Geniş Aile / Akraba',
+  close_friend: 'Arkadaş',
 };
 
 export const VISIBILITY_META: Record<

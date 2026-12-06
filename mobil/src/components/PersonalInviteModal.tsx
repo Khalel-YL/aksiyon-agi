@@ -63,6 +63,9 @@ const SURE_SECENEKLERI = [
 
 const YAKINLIK_TURLERI: PersonalRelationType[] = [
   'spouse',
+  'parent',
+  'child',
+  'sibling',
   'relative',
   'close_friend',
 ];

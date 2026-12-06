@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useRef } from 'react';
-import { Animated, Platform, StatusBar, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, Platform, Text, View } from 'react-native';
 import { Tema } from '../theme';
 
 interface ToastBildirimProps {
@@ -11,7 +11,7 @@ interface ToastBildirimProps {
 
 export function ToastBildirim({ mesaj, tema, onKapat }: ToastBildirimProps) {
   const gorunurluk = useRef(new Animated.Value(0)).current;
-  const kaymaY = useRef(new Animated.Value(-24)).current;
+  const kaymaY = useRef(new Animated.Value(20)).current;
   const zamanlayiciRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const kapaniyorRef = useRef(false);
 
@@ -29,7 +29,7 @@ export function ToastBildirim({ mesaj, tema, onKapat }: ToastBildirimProps) {
         useNativeDriver: true,
       }),
       Animated.timing(kaymaY, {
-        toValue: -20,
+        toValue: 20,
         duration: 200,
         useNativeDriver: true,
       }),
@@ -42,7 +42,7 @@ export function ToastBildirim({ mesaj, tema, onKapat }: ToastBildirimProps) {
     if (!mesaj) return;
     kapaniyorRef.current = false;
     gorunurluk.setValue(0);
-    kaymaY.setValue(-24);
+    kaymaY.setValue(20);
 
     Animated.parallel([
       Animated.spring(kaymaY, {
@@ -83,10 +83,10 @@ export function ToastBildirim({ mesaj, tema, onKapat }: ToastBildirimProps) {
 
   return (
     <View
-      pointerEvents="box-none"
+      pointerEvents="none"
       style={{
         position: 'absolute',
-        top: Platform.OS === 'ios' ? 56 : (StatusBar.currentHeight ?? 24) + 10,
+        bottom: Platform.OS === 'ios' ? 124 : 108,
         left: 16,
         right: 16,
         alignItems: 'center',
@@ -94,15 +94,14 @@ export function ToastBildirim({ mesaj, tema, onKapat }: ToastBildirimProps) {
       }}
     >
       <Animated.View
+        pointerEvents="none"
         style={{
           opacity: gorunurluk,
           transform: [{ translateY: kaymaY }],
           maxWidth: '94%',
         }}
       >
-        <TouchableOpacity
-          activeOpacity={0.9}
-          onPress={kapatAnimasyonlu}
+        <View
           style={{
             flexDirection: 'row',
             alignItems: 'center',
@@ -112,14 +111,14 @@ export function ToastBildirim({ mesaj, tema, onKapat }: ToastBildirimProps) {
             borderRadius: 999,
             borderWidth: 1,
             borderColor: tema.koyuMu
-              ? 'rgba(255, 255, 255, 0.22)'
-              : 'rgba(255, 255, 255, 0.24)',
+              ? 'rgba(255, 255, 255, 0.16)'
+              : 'rgba(23, 26, 32, 0.12)',
             backgroundColor: tema.koyuMu
-              ? 'rgba(17, 19, 24, 0.97)'
-              : 'rgba(23, 26, 32, 0.97)',
+              ? 'rgba(19, 21, 30, 0.96)'
+              : 'rgba(23, 26, 32, 0.95)',
             shadowColor: '#000000',
             shadowOffset: { width: 0, height: 8 },
-            shadowOpacity: 0.28,
+            shadowOpacity: 0.3,
             shadowRadius: 16,
             elevation: 10,
           }}
@@ -137,7 +136,7 @@ export function ToastBildirim({ mesaj, tema, onKapat }: ToastBildirimProps) {
           >
             {mesaj}
           </Text>
-        </TouchableOpacity>
+        </View>
       </Animated.View>
     </View>
   );

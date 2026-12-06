@@ -4,7 +4,7 @@
 - **Tek Telefon = Tek Kimlik:** Bireysel ve kurumsal hesap ayrımı yoktur; tek telefon numarasıyla tüm panellerde yer alınır (SMS bağlanana kadar geliştirme akışında `telefonToDevEmail` + 6 haneli kod kullanılır, bu akış bozulmaz).
 - **Sıfır Sohbet & Aksiyon Kartı Mimarisi:** Serbest sohbet yoktur; tüm iletişim 5 evrensel kalıptaki (`bilgi_duyuru`, `gorev_havuz`, `onay_mutabakat`, `tahsilat_odeme`, `karar_katilim`) yapılandırılmış **Aksiyon Kartları** ile yürür.
 - **Kayıt Disiplini:** Geri al/silme yerine **Düzeltme Kaydı** açılır; kritik kartlarda (`onay_mutabakat`, `tahsilat_odeme`) iki adımlı **Karşılıklı Teyit Kilidi** çalışır.
-- **Arayüz, Tema ve Görünüm Modu:** Tamamen sade Türkçe etiketler, `useColorScheme()` ile sistem temasına duyarlı Airbnb × Tesla monokrom açık-koyu paleti (`#FFFFFF` / `#060709` zemin, `#FFFFFF` / `#111318` kart), monokrom hap aksiyon butonları ve `expo-blur` (`BlurTargetView` + `blurMethod="dimezisBlurView"`) + `expo-linear-gradient` + `expo-haptics` destekli cam yüzeyler kullanılır. `gorunumModu` (`bireysel`: Mercan `#FF385C`, `kurumsal`: Safir `#3E6AE1`) çekirdek geometri ve göstergeleri yönetir.
+- **Arayüz, Tema ve Görünüm Modu:** Tamamen sade Türkçe etiketler, `useColorScheme()` ile sistem temasına duyarlı Premium Obsidyen koyu (`#090A0F` zemin, `#13151E` / `#1A1D29` grafit kartlar, `rgba(255,255,255,0.08)` cam kenarlık) ve yüksek kontrastlı açık tema (`#FFFFFF` zemin) paleti, `Tema.arketipRenkleri` mikro-renk imzaları (`surec_gorev` Zümrüt, `zaman_kaynak` İndigo, `varlik_dongu` Kehribar, `transfer_deger` Mercan), monokrom hap aksiyon butonları ve `expo-blur` (`BlurTargetView` + `blurMethod="dimezisBlurView"`) + `expo-linear-gradient` + `expo-haptics` destekli cam yüzeyler kullanılır. `gorunumModu` (`bireysel`: Mercan/Gül Altını `#F46A84`, `kurumsal`: Derin Safir İndigo `#5B7CFA`) çekirdek geometri ve göstergeleri yönetir.
 - **Mimari ve Güvenlik Sınırı:** Giriş noktası `mobil/index.ts` -> `mobil/App.tsx` + `mobil/src/` modülleridir (**Expo Router / `src/app/` kullanılmaz**). `.env` ve `mobil/.env` dosyaları asla okunmaz, değiştirilmez ve Git'e eklenmez.
 
 ## 2. Aktif Veritabanı Tabloları ve Supabase RPC'leri
@@ -137,8 +137,10 @@
 - `mobil/src/components/PanelAyarlariModali.tsx`: Kurumsal panel adı, aktif modüller, finans katmanı ve katılımcı ek bilgi ayarları modalı (`panel_ayarlari_guncelle`).
 - `supabase/25_paket9_sistem_loglari.sql`: Paket 9 — `public.sistem_loglari` tablosu, RLS ve `sistem_log_kaydet` `SECURITY DEFINER` RPC'si (`NOTIFY pgrst, 'reload schema'`).
 - `mobil/src/services/logServisi.ts`: Cihaz içi 150 kayıtlık AsyncStorage halka tamponu, yavaş (>2500 ms) RPC/hata izleyici (`izlemeliRpc`) ve sessiz uzak log gönderimi.
-- `mobil/src/components/AkilliTurSecici.tsx`: Model A 2×2 ana tür -> tek satır başlık + 2×2 alt tür -> yol çubuğu seçicisi.
+- `mobil/src/components/AkilliTurSecici.tsx`: Model A 2×2 nötr ana tür (mikro-renkli ikon) -> tek satır başlık + 2×2 alt tür -> alt tür seçilince tamamen katlanan ince yol çubuğu seçicisi.
 - `mobil/src/components/PremiumTarihSaatSecici.tsx`: Saf RN minimalist aylık takvim, snap-to-interval Saat:Dakika tekerleği ve süre gerektiren türlerde `Süre (dk)` alanı.
+- `mobil/src/utils/akisKurallariMotoru.ts`: Bireysel ve Kurumsal tüm alt türler için `aliciTipi` (`kendime` | `tek_kisi` | `coklu`) eksenli akıllı akış kuralı motoru (`uygunAkisKurallariniGetir`).
+- `supabase/26_paket10_cember_katmanlari.sql`: Paket 10 — 4 katmanlı Çemberim (`Çekirdek Aile`, `Geniş Aile`, `Arkadaşlar`, `Özel Gruplarım`) için idempotent `relation_type` veri eşlemesi ve şema yenilemesi.
 
 ## 5. Aşama Durumu (6/6 Tamamlandı ve Mühürlü)
 - **Aşama 1–6 + Ağ Omurgası & Köprü Protokolü:** Tamamlandı ve mühürlendi.

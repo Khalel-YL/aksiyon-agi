@@ -1149,3 +1149,37 @@ export function altMaddeKonfigurasyonuGetir(
     olusturmadaOneCikar: false,
   };
 }
+
+export type CemberKatmanKodu = 'cekirdek_aile' | 'genis_aile' | 'arkadaslar';
+
+export const CEMBER_KATMAN_ETIKETLERI: Record<CemberKatmanKodu, string> = {
+  cekirdek_aile: 'Çekirdek Aile',
+  genis_aile: 'Geniş Aile',
+  arkadaslar: 'Arkadaşlar',
+};
+
+/** Eski veya yeni yakınlık kodlarını 3 kişi katmanından birine güvenli eşler */
+export function cemberKatmaniBul(relationType?: string | null): CemberKatmanKodu {
+  const kod = String(relationType ?? '').trim().toLowerCase();
+  if (
+    kod === 'spouse' ||
+    kod === 'parent' ||
+    kod === 'child' ||
+    kod === 'sibling' ||
+    kod === 'es' ||
+    kod === 'aile' ||
+    kod === 'core_family'
+  ) {
+    return 'cekirdek_aile';
+  }
+  if (
+    kod === 'relative' ||
+    kod === 'in_law' ||
+    kod === 'akraba' ||
+    kod === 'genis_aile' ||
+    kod === 'extended_family'
+  ) {
+    return 'genis_aile';
+  }
+  return 'arkadaslar';
+}

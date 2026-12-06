@@ -512,23 +512,23 @@ export function createStyles(tema: Tema) {
     },
     yildizRozet: {
       backgroundColor: tema.koyuMu
-        ? 'rgba(62, 106, 225, 0.20)'
-        : 'rgba(62, 106, 225, 0.10)',
+        ? 'rgba(91, 124, 250, 0.18)'
+        : 'rgba(91, 124, 250, 0.10)',
     },
     ortakHavuzRozet: {
       backgroundColor: tema.koyuMu
-        ? 'rgba(255, 56, 92, 0.18)'
-        : 'rgba(255, 56, 92, 0.10)',
+        ? 'rgba(244, 106, 132, 0.16)'
+        : 'rgba(225, 29, 72, 0.10)',
     },
     bagTipiRozetYazi: {
       fontSize: 11.5,
       fontWeight: '700',
     },
     yildizRozetYazi: {
-      color: tema.koyuMu ? '#7CA1F5' : '#2447B2',
+      color: tema.koyuMu ? '#DCE6FF' : '#3B5BDB',
     },
     ortakHavuzRozetYazi: {
-      color: '#FF385C',
+      color: tema.koyuMu ? '#F46A84' : '#E11D48',
     },
     bosModKart: {
       backgroundColor: tema.kart,

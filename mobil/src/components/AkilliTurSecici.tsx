@@ -64,10 +64,12 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
   onAltTurSec,
 }) => {
   const [adim, setAdim] = useState<SeciciAdimi>('ana_tur');
+  const [secimYapildiMi, setSecimYapildiMi] = useState(false);
   const bireyselMi = gorunumModu === 'bireysel';
 
   useEffect(() => {
     setAdim('ana_tur');
+    setSecimYapildiMi(false);
   }, [acilisSayaci]);
 
   const gosterilecekAnaTurler = finansAktifMi
@@ -98,6 +100,7 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
   const altTurSecildi = (altKod: string) => {
     void Haptics.selectionAsync();
     yumusakGecisTetikle();
+    setSecimYapildiMi(true);
     onAltTurSec(altKod);
     setAdim('ozet');
   };
@@ -114,44 +117,57 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
     setAdim('alt_tur');
   };
 
+  const aktifMikroRenk = tema.arketipRenkleri[seciliArketip];
+
   if (adim === 'ozet') {
     return (
-      <View
+      <TouchableOpacity
+        activeOpacity={0.82}
+        onPress={altTureDon}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
           backgroundColor: tema.ikincilYuzey,
           borderWidth: 1,
-          borderColor: tema.sinir,
+          borderColor: tema.aktifOdakSinir,
           borderRadius: 14,
-          paddingHorizontal: 14,
-          paddingVertical: 11,
+          paddingHorizontal: 12,
+          paddingVertical: 10,
           marginBottom: 14,
           gap: 10,
         }}
       >
-        <TouchableOpacity
-          activeOpacity={0.75}
-          onPress={anaTureDon}
+        <View
           style={{
             flex: 1,
             flexDirection: 'row',
             alignItems: 'center',
-            gap: 6,
-            flexWrap: 'wrap',
+            gap: 8,
           }}
         >
-          <Ionicons
-            name={anaTurIkonuBul(seciliArketip)}
-            size={15}
-            color={tema.vurgu}
-          />
+          <View
+            style={{
+              width: 26,
+              height: 26,
+              borderRadius: 8,
+              backgroundColor: aktifMikroRenk.zemin,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Ionicons
+              name={anaTurIkonuBul(seciliArketip)}
+              size={14}
+              color={aktifMikroRenk.ana}
+            />
+          </View>
           <Text
             style={{
               fontSize: 13.5,
               fontWeight: '700',
               color: tema.metin,
+              flexShrink: 1,
             }}
             numberOfLines={1}
           >
@@ -162,13 +178,14 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
             style={{
               fontSize: 13.5,
               fontWeight: '600',
-              color: tema.ikincilMetin,
+              color: aktifMikroRenk.ana,
+              flexShrink: 1,
             }}
             numberOfLines={1}
           >
             {seciliAltObj?.etiket ?? 'Alt Tür'}
           </Text>
-        </TouchableOpacity>
+        </View>
 
         <TouchableOpacity
           activeOpacity={0.75}
@@ -178,20 +195,20 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
             paddingHorizontal: 10,
             paddingVertical: 4,
             borderRadius: 999,
-            backgroundColor: tema.vurguYumusak,
+            backgroundColor: aktifMikroRenk.zemin,
           }}
         >
           <Text
             style={{
               fontSize: 12,
               fontWeight: '700',
-              color: tema.vurgu,
+              color: aktifMikroRenk.ana,
             }}
           >
             Değiştir
           </Text>
         </TouchableOpacity>
-      </View>
+      </TouchableOpacity>
     );
   }
 
@@ -215,11 +232,22 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
           }}
         >
           <Ionicons name="arrow-back" size={16} color={tema.metin} />
-          <Ionicons
-            name={anaTurIkonuBul(seciliArketip)}
-            size={15}
-            color={tema.vurgu}
-          />
+          <View
+            style={{
+              width: 24,
+              height: 24,
+              borderRadius: 7,
+              backgroundColor: aktifMikroRenk.zemin,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Ionicons
+              name={anaTurIkonuBul(seciliArketip)}
+              size={14}
+              color={aktifMikroRenk.ana}
+            />
+          </View>
           <Text
             style={{
               flex: 1,
@@ -231,7 +259,7 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
           >
             {anaTurEtiketleri[seciliArketip]}
           </Text>
-          <Text style={{ fontSize: 11.5, color: tema.solukMetin }}>
+          <Text style={{ fontSize: 11.5, fontWeight: '600', color: tema.solukMetin }}>
             Değiştir
           </Text>
         </TouchableOpacity>
@@ -245,7 +273,7 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
           }}
         >
           {altTurListesi.map((alt) => {
-            const aktifMi = seciliAltTur === alt.kod;
+            const aktifMi = secimYapildiMi && seciliAltTur === alt.kod;
             return (
               <TouchableOpacity
                 key={alt.kod}
@@ -256,8 +284,8 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
                   minHeight: 54,
                   borderRadius: 14,
                   borderWidth: 1,
-                  borderColor: aktifMi ? tema.vurgu : tema.sinir,
-                  backgroundColor: aktifMi ? tema.vurguYumusak : tema.kart,
+                  borderColor: aktifMi ? aktifMikroRenk.ana : tema.sinir,
+                  backgroundColor: aktifMi ? aktifMikroRenk.zemin : tema.kart,
                   paddingHorizontal: 12,
                   paddingVertical: 11,
                   justifyContent: 'center',
@@ -268,7 +296,7 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
                   style={{
                     fontSize: 13,
                     fontWeight: aktifMi ? '700' : '600',
-                    color: aktifMi ? tema.vurgu : tema.metin,
+                    color: aktifMi ? aktifMikroRenk.ana : tema.metin,
                     textAlign: 'center',
                   }}
                 >
@@ -293,7 +321,8 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
       }}
     >
       {gosterilecekAnaTurler.map((arkKod) => {
-        const aktifMi = seciliArketip === arkKod;
+        const mikroRenk = tema.arketipRenkleri[arkKod];
+        const aktifMi = secimYapildiMi && seciliArketip === arkKod;
         const paneldeAcikMi = gorunenArketipler.includes(arkKod);
         return (
           <TouchableOpacity
@@ -302,30 +331,41 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
             onPress={() => anaTurSecildi(arkKod)}
             style={{
               width: '48.5%',
-              minHeight: 74,
+              minHeight: 82,
               borderRadius: 16,
               borderWidth: 1,
-              borderColor: aktifMi ? tema.vurgu : tema.sinir,
-              backgroundColor: aktifMi ? tema.vurguYumusak : tema.kart,
+              borderColor: aktifMi ? tema.aktifOdakSinir : tema.sinir,
+              backgroundColor: aktifMi ? tema.ikincilYuzey : tema.kart,
               paddingHorizontal: 12,
               paddingVertical: 14,
               alignItems: 'center',
               justifyContent: 'center',
-              gap: 7,
+              gap: 8,
               opacity: paneldeAcikMi ? 1 : 0.6,
             }}
           >
-            <Ionicons
-              name={anaTurIkonuBul(arkKod)}
-              size={20}
-              color={aktifMi ? tema.vurgu : tema.metin}
-            />
+            <View
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 11,
+                backgroundColor: mikroRenk.zemin,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons
+                name={anaTurIkonuBul(arkKod)}
+                size={19}
+                color={mikroRenk.ana}
+              />
+            </View>
             <Text
               numberOfLines={1}
               style={{
                 fontSize: 13.5,
                 fontWeight: '700',
-                color: aktifMi ? tema.vurgu : tema.metin,
+                color: tema.metin,
                 textAlign: 'center',
               }}
             >

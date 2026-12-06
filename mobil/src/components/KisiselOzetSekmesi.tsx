@@ -30,6 +30,7 @@ interface KisiselOzetSekmesiProps {
   onCemberAc: () => void;
   onAktifKartlarAc: () => void;
   onTamamlananKartlarAc: () => void;
+  onGecmisAc?: () => void;
 }
 
 export function KisiselOzetSekmesi({
@@ -45,6 +46,7 @@ export function KisiselOzetSekmesi({
   onCemberAc,
   onAktifKartlarAc,
   onTamamlananKartlarAc,
+  onGecmisAc,
 }: KisiselOzetSekmesiProps) {
   const {
     aktifKartlar,
@@ -308,7 +310,7 @@ export function KisiselOzetSekmesi({
               >
                 <View style={{ flex: 1, gap: 2 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                    <Ionicons name="lock-closed" size={12} color="#FF385C" />
+                    <Ionicons name="lock-closed" size={12} color={tema.vurgu} />
                     <Text
                       style={{ fontSize: 13.5, fontWeight: '700', color: tema.metin, flex: 1 }}
                       numberOfLines={1}
@@ -317,7 +319,7 @@ export function KisiselOzetSekmesi({
                     </Text>
                   </View>
                   <Text style={styles.panelEtiket} numberOfLines={1}>
-                    İzole Paylaşım
+                    Özel Paylaşım
                     {typeof izole.content?.tarih === 'string' &&
                     izole.content.tarih.trim()
                       ? ` • ${izoleTarihBicimle(izole.content.tarih)}`
@@ -327,11 +329,11 @@ export function KisiselOzetSekmesi({
                 <View
                   style={[
                     styles.durumRozet,
-                    { backgroundColor: 'rgba(255, 56, 92, 0.12)' },
+                    { backgroundColor: tema.vurguYumusak },
                   ]}
                 >
-                  <Text style={[styles.durumRozetYazi, { color: '#FF385C' }]}>
-                    İzole
+                  <Text style={[styles.durumRozetYazi, { color: tema.vurgu }]}>
+                    Özel
                   </Text>
                 </View>
               </TouchableOpacity>
@@ -385,6 +387,48 @@ export function KisiselOzetSekmesi({
           </>
         )}
       </View>
+
+      {/* İşlem Geçmişi Erişimi */}
+      {onGecmisAc ? (
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={onGecmisAc}
+          style={[
+            styles.kart,
+            {
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingVertical: 14,
+              paddingHorizontal: 16,
+              marginBottom: 0,
+              gap: 12,
+            },
+          ]}
+        >
+          <View
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 11,
+              backgroundColor: tema.ikincilYuzey,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Ionicons name="time-outline" size={18} color={tema.vurgu} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ fontSize: 14, fontWeight: '700', color: tema.metin }}>
+              İşlem Geçmişi
+            </Text>
+            <Text style={styles.panelEtiket} numberOfLines={1}>
+              Tüm hareketler, onaylar ve düzeltme kayıtları
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={tema.solukMetin} />
+        </TouchableOpacity>
+      ) : null}
     </View>
   );
 }

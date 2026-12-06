@@ -46,6 +46,7 @@ interface KurumsalOzetSekmesiProps {
   styles: UygulamaStilleri;
   blurTargetRef?: RefObject<ComponentRef<typeof View> | null>;
   onVeriYenile?: () => Promise<void>;
+  onGecmisAc?: () => void;
 }
 
 function tlBicimle(deger: number): string {
@@ -77,6 +78,7 @@ export function KurumsalOzetSekmesi({
   styles,
   blurTargetRef,
   onVeriYenile,
+  onGecmisAc,
 }: KurumsalOzetSekmesiProps) {
   const finansPanelleri = useMemo(
     () =>
@@ -306,6 +308,47 @@ export function KurumsalOzetSekmesi({
             Değer arketipiyle finans takibini etkinleştirebilirsiniz.
           </Text>
         </View>
+
+        {onGecmisAc ? (
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={onGecmisAc}
+            style={[
+              styles.kart,
+              {
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingVertical: 14,
+                paddingHorizontal: 16,
+                marginBottom: 0,
+                gap: 12,
+              },
+            ]}
+          >
+            <View
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 11,
+                backgroundColor: tema.ikincilYuzey,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="time-outline" size={18} color={tema.vurgu} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontSize: 14, fontWeight: '700', color: tema.metin }}>
+                İşlem Geçmişi
+              </Text>
+              <Text style={styles.panelEtiket} numberOfLines={1}>
+                Tüm hareketler, onaylar ve düzeltme kayıtları
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={tema.solukMetin} />
+          </TouchableOpacity>
+        ) : null}
       </View>
     );
   }
@@ -872,6 +915,47 @@ export function KurumsalOzetSekmesi({
               })
             )}
           </View>
+
+          {onGecmisAc ? (
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={onGecmisAc}
+              style={[
+                styles.kart,
+                {
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  paddingVertical: 14,
+                  paddingHorizontal: 16,
+                  marginBottom: 0,
+                  gap: 12,
+                },
+              ]}
+            >
+              <View
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 11,
+                  backgroundColor: tema.ikincilYuzey,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons name="time-outline" size={18} color={tema.vurgu} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: tema.metin }}>
+                  İşlem Geçmişi
+                </Text>
+                <Text style={styles.panelEtiket} numberOfLines={1}>
+                  Tüm hareketler, onaylar ve düzeltme kayıtları
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={tema.solukMetin} />
+            </TouchableOpacity>
+          ) : null}
         </>
       ) : null}
 
