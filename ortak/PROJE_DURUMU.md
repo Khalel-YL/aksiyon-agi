@@ -130,6 +130,7 @@
 - `supabase/20_paket3_cember_gruplar_kopru_ve_panel_yonetimi.sql`: Paket 3 — `private_card_erisimi_var_mi(uuid)` ön koşul fonksiyonu, güvenli UUID cast'li `kart-ekleri` `private/` storage politikaları, `personal_groups` ve `personal_group_members` tabloları + RPC'leri, `private_cards` v2 alanları + RPC'leri (`create_isolated_card_v2`, `private_card_action`, ek RPC'leri), kurumsal yönetim RPC'leri ve `NOTIFY pgrst, 'reload schema'`.
 - `supabase/21_paket5_cemberden_panel_daveti_ve_onarim.sql`: Paket 5 — `panel_davet_talepleri` tablosu, RLS, Realtime yayını ve 3 `SECURITY DEFINER` RPC (`cemberden_panele_davet_et`, `gelen_panel_davetlerimi_getir`, `panel_davetine_yanit_ver`).
 - `supabase/22_paket6_sql_enum_ve_kart_onarim.sql`: Paket 6 — `create_isolated_card_v2`, `cemberden_panele_davet_et`, `panel_davetine_yanit_ver` (`RETURNS text`) ve `evrensel_kart_olustur` fonksiyonlarının `jsonb_populate_record` / `::text` ile ENUM-güvenli tam onarımı ve `NOTIFY pgrst, 'reload schema'`.
+- `supabase/23_paket7_izole_aksiyon_ve_davet_onarim.sql`: Paket 7 — `panel_davetine_yanit_ver` (`sapka_etiketi` NOT NULL koruması), `private_card_action` (`complete`, `confirm`, `approve`, `dispute`, `reject`, `reopen` tam eşitlemesi), `kart_aksiyon_isle` (`jsonb_populate_record` ile ENUM-güvenli durum yazımı) ve `NOTIFY pgrst, 'reload schema'`.
 - `mobil/src/components/PanelAyarlariModali.tsx`: Kurumsal panel adı, aktif modüller, finans katmanı ve katılımcı ek bilgi ayarları modalı (`panel_ayarlari_guncelle`).
 
 ## 5. Aşama Durumu (6/6 Tamamlandı ve Mühürlü)

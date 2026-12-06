@@ -56,9 +56,11 @@ import {
   YeniPanelModali,
 } from './src/components/YeniPanelModali';
 import {
+  BildirimTeshisDurumu,
   androidKanallariniHazirla,
   bildirimdenHedefAl,
   bildirimIsleyiciyiKur,
+  bildirimTeshisDurumuGetir,
   kullaniciPushTokeniniKaydet,
   kullaniciPushTokeniniSil,
   olayBildirimiTetikle,
@@ -170,6 +172,10 @@ function UygulamaKok() {
   const [bekleyenBildirimKartId, setBekleyenBildirimKartId] = useState<string | null>(null);
   const [bekleyenBildirimIzoleKartId, setBekleyenBildirimIzoleKartId] = useState<string | null>(null);
   const [hesapModaliAcik, setHesapModaliAcik] = useState(false);
+  const [bildirimDurumu, setBildirimDurumu] = useState<BildirimTeshisDurumu>(
+    bildirimTeshisDurumuGetir()
+  );
+  const [bildirimYenileniyor, setBildirimYenileniyor] = useState(false);
 
   const [bireyselBaglantilar, setBireyselBaglantilar] =
     useState<ConnectionsWithPrivacyResult>({
@@ -804,8 +810,11 @@ function UygulamaKok() {
     let iptal = false;
 
     kullaniciPushTokeniniKaydet().then((token) => {
-      if (!iptal && token) {
-        aktifPushTokenRef.current = token;
+      if (!iptal) {
+        if (token) {
+          aktifPushTokenRef.current = token;
+        }
+        setBildirimDurumu(bildirimTeshisDurumuGetir());
       }
     });
 
@@ -1188,6 +1197,13 @@ function UygulamaKok() {
     setPanelYasamModalPaneli(null);
     setPanelYasamKontrolSonucu(null);
     setArsivPaneller([]);
+    setBildirimDurumu({
+      aktifMi: false,
+      etiket: 'Kontrol Edilmedi',
+      sebep: 'Push token durumu henüz kontrol edilmedi.',
+      guncellenmeZamani: 0,
+    });
+    setBildirimYenileniyor(false);
     bagliAdOnbelleginiSifirla();
     void AsyncStorage.removeItem('aksiyon_agi_bagli_adlar_v1');
     void AsyncStorage.getAllKeys()
@@ -2382,6 +2398,71 @@ function UygulamaKok() {
               <View style={styles.detayBilgiSatir}>
                 <Text style={styles.detayEtiket}>Üye Olunan Panel</Text>
                 <Text style={styles.detayDeger}>{paneller.length}</Text>
+              </View>
+            </View>
+
+            <View
+              style={[
+                styles.detayBilgiKutu,
+                { marginTop: 12, gap: 6 },
+              ]}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.kartBaslik}>Bildirim Durumu</Text>
+                  <Text
+                    style={[
+                      styles.kisiSatiri,
+                      {
+                        color: bildirimDurumu.aktifMi
+                          ? tema.basari
+                          : tema.uyari,
+                        fontWeight: '600',
+                      },
+                    ]}
+                    numberOfLines={2}
+                  >
+                    {bildirimDurumu.etiket}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => {
+                    if (bildirimYenileniyor) return;
+                    setBildirimYenileniyor(true);
+                    void kullaniciPushTokeniniKaydet()
+                      .then((token) => {
+                        if (token) {
+                          aktifPushTokenRef.current = token;
+                        }
+                        setBildirimDurumu(bildirimTeshisDurumuGetir());
+                      })
+                      .finally(() => {
+                        setBildirimYenileniyor(false);
+                      });
+                  }}
+                  disabled={bildirimYenileniyor}
+                  style={[
+                    styles.uyelerButon,
+                    { paddingHorizontal: 10, paddingVertical: 6 },
+                    bildirimYenileniyor && { opacity: 0.6 },
+                  ]}
+                >
+                  <Ionicons
+                    name="refresh-outline"
+                    size={14}
+                    color={tema.vurgu}
+                  />
+                  <Text style={styles.uyelerButonYazi}>
+                    {bildirimYenileniyor ? 'Kontrol...' : 'Yenile'}
+                  </Text>
+                </TouchableOpacity>
               </View>
             </View>
 

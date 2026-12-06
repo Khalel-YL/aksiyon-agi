@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useRef } from 'react';
-import { Animated, Text, TouchableOpacity, View } from 'react-native';
-import { UST_BOSLUK } from '../styles';
+import { Animated, Platform, StatusBar, Text, TouchableOpacity, View } from 'react-native';
 import { Tema } from '../theme';
 
 interface ToastBildirimProps {
@@ -84,7 +83,7 @@ export function ToastBildirim({ mesaj, tema, onKapat }: ToastBildirimProps) {
       pointerEvents="box-none"
       style={{
         position: 'absolute',
-        top: UST_BOSLUK + 4,
+        top: Platform.OS === 'ios' ? 56 : (StatusBar.currentHeight ?? 24) + 10,
         left: 16,
         right: 16,
         alignItems: 'center',

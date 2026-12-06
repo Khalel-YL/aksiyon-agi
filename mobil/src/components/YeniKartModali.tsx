@@ -599,7 +599,10 @@ export function YeniKartModali({
   };
 
   const formuGonder = async () => {
-    if (!kullanici) return;
+    if (!kullanici) {
+      setFormHatasi('Kullanıcı oturumu bulunamadı. Lütfen tekrar giriş yapın.');
+      return;
+    }
     if (denetciMi) {
       setFormHatasi('Mali Müşavir / Denetçi rolünde kart oluşturulamaz.');
       return;
@@ -615,7 +618,15 @@ export function YeniKartModali({
         ? [...altMaddeler, bekleyenAltMadde]
         : altMaddeler;
 
-    if (bireyselMi && izoleHedefModu !== 'yok') {
+    if (bireyselMi && bireyselHedefTipi !== 'kendime') {
+      if (izoleHedefModu === 'yok') {
+        setFormHatasi(
+          bireyselHedefTipi === 'kisi'
+            ? 'Paylaşmak için çemberden bir kişi seçiniz.'
+            : 'Paylaşmak için bir grup veya en az bir kişi seçiniz.'
+        );
+        return;
+      }
       if (
         izoleHedefModu === 'custom_group' &&
         seciliCemberUyeleri.length === 0
@@ -1085,6 +1096,55 @@ export function YeniKartModali({
           })}
         </View>
 
+        {/* Alt Tür (4 Ana Çatının Hemen Altında Tek Satır Yatay Kaydırmalı Şerit) */}
+        <View style={{ marginBottom: 12 }}>
+          <Text style={[styles.alanEtiketi, { flexShrink: 0, lineHeight: 18 }]}>
+            Alt Tür
+          </Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            overScrollMode="never"
+            contentContainerStyle={{ gap: 8, paddingVertical: 2, paddingRight: 16 }}
+          >
+            {altBolumListesi.map((alt) => {
+              const aktifMi = seciliAltTur === alt.kod;
+              return (
+                <TouchableOpacity
+                  key={alt.kod}
+                  style={[
+                    styles.filtreHap,
+                    {
+                      paddingVertical: 8,
+                      paddingHorizontal: 13,
+                    },
+                    !aktifMi &&
+                      tema.koyuMu && {
+                        backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                        borderColor: 'rgba(255, 255, 255, 0.2)',
+                      },
+                    aktifMi && styles.aktifFiltreHap,
+                  ]}
+                  onPress={() => altBolumSec(alt.kod)}
+                >
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.filtreYazi,
+                      !aktifMi && {
+                        color: tema.koyuMu ? '#F1F5F9' : '#1E293B',
+                      },
+                      aktifMi && styles.aktifFiltreYazi,
+                    ]}
+                  >
+                    {alt.etiket}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+
         {/* 2) Başlık (+ Tahsilat ise hemen altında Tutar) */}
         <Text style={styles.alanEtiketi}>Başlık</Text>
         <TextInput
@@ -1515,51 +1575,6 @@ export function YeniKartModali({
             {uyeCevrimdisiNotu}
           </Text>
         ) : null}
-
-        {/* Alt Tür (Kompakt Tek Satır Yatay Çipler) */}
-        <View style={{ marginBottom: 10 }}>
-          <Text style={[styles.alanEtiketi, { flexShrink: 0 }]}>Alt Tür</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            overScrollMode="never"
-            contentContainerStyle={{ gap: 8, paddingVertical: 2 }}
-          >
-            {altBolumListesi.map((alt) => {
-              const aktifMi = seciliAltTur === alt.kod;
-              return (
-                <TouchableOpacity
-                  key={alt.kod}
-                  style={[
-                    styles.filtreHap,
-                    {
-                      paddingVertical: 8,
-                      paddingHorizontal: 13,
-                    },
-                    !aktifMi &&
-                      tema.koyuMu && {
-                        backgroundColor: 'rgba(255, 255, 255, 0.06)',
-                        borderColor: 'rgba(255, 255, 255, 0.16)',
-                      },
-                    aktifMi && styles.aktifFiltreHap,
-                  ]}
-                  onPress={() => altBolumSec(alt.kod)}
-                >
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      styles.filtreYazi,
-                      !aktifMi && tema.koyuMu && { color: '#E2E8F0' },
-                      aktifMi && styles.aktifFiltreYazi,
-                    ]}
-                  >
-                    {alt.etiket}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        </View>
 
         {/* Tek Açılır Çekmece: Detay Ekle / Detayları Gizle (Varsayılan KAPALI) */}
         <TouchableOpacity

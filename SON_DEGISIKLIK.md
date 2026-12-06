@@ -1,20 +1,24 @@
 # Son Değişiklik Kaydı
 
 ## Tarih ve Özet
-- **Tarih:** 2026-12-06 — Paket 6: Orijinal 3D Split-Aura Orb & Yaka/Kravat Polish, SQL 22 ENUM/Kart/Davet Tam Onarımı ve Premium Üst Bar
-- **Orijinal 3D Split-Aura Orb:** `AltMenuDock.tsx` içinde `0131569` sürümündeki iki yarımküreli 3D Split-Aura Orb geri yüklendi; aktif aura opaklığı (`0.24–0.54`), metalik gümüş-lacivert ceket (`#94A3B8`–`#334155`), temiz beyaz V-yaka + `#E2E8F0` lapel konturu ve parlak safir 3D kravat (`#7DD3FC`–`#1E3A8A`) ile netleştirildi, `Çemberim` sekmesi/rozetleri korundu.
-- **SQL 22 Tam Onarımı:** `supabase/22_paket6_sql_enum_ve_kart_onarim.sql` ile `create_isolated_card_v2`, `cemberden_panele_davet_et`, `panel_davetine_yanit_ver` (`RETURNS text`) ve `evrensel_kart_olustur` fonksiyonları `jsonb_populate_record` ve `::text` karşılaştırmalarıyla ENUM-güvenli hale getirildi.
-- **Mobil Hata & Davet Rozetleri:** `veriServisi.ts` (`panelDavetineYanitVerRpc`) yeni `text` dönüşe uyumlu hale getirildi; `PanelUyeleriModali` ve `PanelDavetModali` içinde davet edilen kişiler `"Davet Gönderildi ✓"` rozetine çevrildi.
-- **Premium Üst Bar & 1 Tıkla Kişi Ekleme:** `App.tsx` ve `styles.ts` içinde Geçmiş ekranına `<` geri butonu eklendi (saat ikonu gizlendi), ana ekrana mod-duyarlı `person-add-outline` (Bireysel: bekleyen davet varsa Çemberim, yoksa `PersonalInviteModal`; Kurumsal: yönetici paneli varsa `PanelDavetModali`, yoksa `KodaGoreKatilModali`) ve aktif mod halkalı `İY` avatar eklendi.
+- **2026-12-06 — Paket 7 Tam Hata Temizliği:**
+- `supabase/23_paket7_izole_aksiyon_ve_davet_onarim.sql` eklendi: `panel_davetine_yanit_ver` içinde `sapka_etiketi` NOT NULL hatası giderildi, `private_card_action` tüm mobil aksiyon adlarını (`complete`, `confirm`, `approve`, `dispute`, `reject`, `reopen`) destekleyecek şekilde güncellendi ve `kart_aksiyon_isle` ENUM-güvenli durum yazımıyla onarıldı.
+- `YeniKartModali.tsx` içinde `Alt Tür` seçimi 4 ana çatının hemen altına tek satır yatay kaydırmalı çip şeridine taşındı; 6 oluşturma senaryosundaki sessiz `return` açık `formHatasi` ile değiştirildi; `helpers.ts` içinde ham PostgreSQL hatalarını Türkçe mesajlara çeviren hata çevirici güçlendirildi.
+- `IzoleKartDetayModali.tsx` ve `KartDetayModali.tsx` içinde ek madde not girişi açıkken üst satırdaki `Not` butonu gizlendi, `Kaydet` yanına kapat ikonu eklendi ve kaydırma sırasında başlık kırpılması giderildi; izole kart aksiyon/onay butonları SQL akışıyla birebir hizalandı.
+- `ToastBildirim.tsx` içinde iOS toast konumu `top: 56` olarak ayarlandı; `bildirimServisi.ts` ve `App.tsx` (Tek Kimlik Hesabım) içine canlı **Bildirim Durumu** teşhisi ve **Yenile** kontrolü eklendi (`mobil/google-services.json` diskte bulunmadığı doğrulandı).
 
 ## Doğrulama
-- `cd mobil; npx tsc --noEmit` -> **0 hata**
-- `git status --short` -> `.env` ve `mobil/.env` izlenmiyor.
+- `cd mobil; npx tsc --noEmit`: **0 hata** ile geçti.
+- `AltMenuDock.tsx` 3D Split-Aura Orb açık/koyu tema uyumu, `cikisYap()` state sıfırlaması, ölü buton/prop yokluğu ve `.env` gizliliği doğrulandı.
 
 ## Değişen Dosyalar
-- `mobil/src/components/AltMenuDock.tsx`
-- `supabase/22_paket6_sql_enum_ve_kart_onarim.sql` (yeni)
-- `mobil/src/services/veriServisi.ts`
-- `mobil/src/components/PanelUyeleriModali.tsx`, `mobil/src/components/PanelDavetModali.tsx`
-- `mobil/App.tsx`, `mobil/src/styles.ts`
-- `ortak/PROJE_DURUMU.md`, `SON_DEGISIKLIK.md`
+- `supabase/23_paket7_izole_aksiyon_ve_davet_onarim.sql` (yeni)
+- `mobil/src/utils/helpers.ts`
+- `mobil/src/components/YeniKartModali.tsx`
+- `mobil/src/components/IzoleKartDetayModali.tsx`
+- `mobil/src/components/KartDetayModali.tsx`
+- `mobil/src/components/ToastBildirim.tsx`
+- `mobil/src/services/bildirimServisi.ts`
+- `mobil/App.tsx`
+- `ortak/PROJE_DURUMU.md`
+- `SON_DEGISIKLIK.md`

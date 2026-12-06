@@ -444,7 +444,39 @@ export const kullaniciDostuHataMesaji = (
       ? String((err as { message?: unknown }).message ?? '')
       : String(err ?? '');
   const temiz = ham.trim();
-  return temiz || varsayilan;
+  if (!temiz) return varsayilan;
+
+  const kucuk = temiz.toLowerCase();
+  if (
+    kucuk.includes('violates not-null constraint') ||
+    kucuk.includes('null value in column')
+  ) {
+    return 'Zorunlu bir bilgi alanı eksik kaldı. Lütfen bilgileri kontrol edip tekrar deneyin.';
+  }
+  if (
+    kucuk.includes('could not find the function') ||
+    kucuk.includes('schema cache') ||
+    kucuk.includes('does not exist')
+  ) {
+    return 'Sistem şeması henüz güncellenmemiş. Lütfen güncel SQL paketinin uygulandığından emin olun.';
+  }
+  if (kucuk.includes('invalid input value for enum')) {
+    return 'Seçilen tür veya durum bilgisi sunucuyla uyuşmuyor. Lütfen tekrar deneyin.';
+  }
+  if (kucuk.includes('row-level security') || kucuk.includes('permission denied')) {
+    return 'Bu işlemi gerçekleştirmek için yetkiniz bulunmuyor.';
+  }
+  if (kucuk.includes('duplicate key') || kucuk.includes('unique constraint')) {
+    return 'Bu kayıt zaten mevcut.';
+  }
+  if (kucuk.includes('violates foreign key constraint')) {
+    return 'İlişkili kayıt bulunamadı veya silinmiş.';
+  }
+  if (kucuk.includes('violates check constraint')) {
+    return 'Girilen değer izin verilen kurallara uymuyor.';
+  }
+
+  return temiz;
 };
 
 export interface DinamikAltTurTanimi {

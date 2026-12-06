@@ -28,6 +28,38 @@ export const OZEL_SESLER = {
 
 let handlerKuruldu = false;
 
+export interface BildirimTeshisDurumu {
+  aktifMi: boolean;
+  etiket: string;
+  sebep: string;
+  guncellenmeZamani: number;
+}
+
+let sonBildirimTeshisi: BildirimTeshisDurumu = {
+  aktifMi: false,
+  etiket: 'Kontrol Edilmedi',
+  sebep: 'Push token durumu henüz kontrol edilmedi.',
+  guncellenmeZamani: 0,
+};
+
+function bildirimTeshisGuncelle(
+  aktifMi: boolean,
+  etiket: string,
+  sebep: string
+): void {
+  sonBildirimTeshisi = {
+    aktifMi,
+    etiket,
+    sebep,
+    guncellenmeZamani: Date.now(),
+  };
+}
+
+/** En son push token kayıt / izin teşhis sonucunu döndürür. */
+export function bildirimTeshisDurumuGetir(): BildirimTeshisDurumu {
+  return sonBildirimTeshisi;
+}
+
 /** Acil durum bilgisine göre özel ses dosyasını veya güvenli `'default'` sesini döner. */
 export function bildirimSesiGetir(acilMi = false): string {
   const secim = acilMi ? OZEL_SESLER.acil : OZEL_SESLER.genel;
@@ -78,7 +110,7 @@ export async function androidKanallariniHazirla(): Promise<void> {
 
     await Notifications.setNotificationChannelAsync(GENEL_KANAL_ID, {
       name: 'Genel Bildirimler',
-      importance: Notifications.AndroidImportance.HIGH,
+      importance: Notifications.AndroidImportance.MAX,
       vibrationPattern: [0, 200, 100, 200],
       sound: bildirimSesiGetir(false),
       enableVibrate: true,
@@ -91,7 +123,10 @@ export async function androidKanallariniHazirla(): Promise<void> {
 
 /** Bildirim izni ister ve mümkünse Expo push token'ı döner; hata durumunda null döner. */
 export async function bildirimIzniVeTokenAl(): Promise<string | null> {
-  if (Platform.OS === 'web') return null;
+  if (Platform.OS === 'web') {
+    bildirimTeshisGuncelle(false, 'Web Ortamı', 'Web tarayıcısında mobil push desteklenmiyor.');
+    return null;
+  }
 
   try {
     bildirimIsleyiciyiKur();
@@ -109,6 +144,11 @@ export async function bildirimIzniVeTokenAl(): Promise<string | null> {
       if (__DEV__) {
         console.info('[Bildirim] Bildirim izni verilmedi:', sonDurum);
       }
+      bildirimTeshisGuncelle(
+        false,
+        'Bildirim İzni Kapalı',
+        'Cihaz ayarlarından bildirim iznini açmanız gerekiyor.'
+      );
       return null;
     }
 
@@ -116,6 +156,11 @@ export async function bildirimIzniVeTokenAl(): Promise<string | null> {
       if (__DEV__) {
         console.info('[Bildirim] Fiziksel cihaz olmadığı için uzaktan push token atlandı.');
       }
+      bildirimTeshisGuncelle(
+        false,
+        'Simülatör / Emülatör',
+        'Uzaktan push token yalnızca fiziksel cihazlarda alınabilir.'
+      );
       return null;
     }
 
@@ -132,19 +177,54 @@ export async function bildirimIzniVeTokenAl(): Promise<string | null> {
       console.info('[Bildirim] Expo push token alındı.');
     }
 
-    if (!sonucToken && Platform.OS === 'android') {
-      console.warn(
-        '[Bildirim] Android fiziksel cihazda Expo push token boş döndü (FCM / google-services.json yapılandırması eksik olabilir).'
-      );
+    if (!sonucToken) {
+      if (Platform.OS === 'android') {
+        console.warn(
+          '[Bildirim] Android fiziksel cihazda Expo push token boş döndü (FCM / google-services.json yapılandırması eksik olabilir).'
+        );
+        bildirimTeshisGuncelle(
+          false,
+          'Android FCM (google-services.json) Eksik',
+          'Android cihazda uzaktan push token için Firebase FCM yapılandırması gerekli.'
+        );
+      } else {
+        bildirimTeshisGuncelle(
+          false,
+          'Push Token Alınamadı',
+          'Expo push token boş döndü.'
+        );
+      }
     }
     return sonucToken;
-  } catch (hata) {
+  } catch (hata: any) {
     console.warn(
       Platform.OS === 'android'
         ? '[Bildirim] Android push token alınamadı (FCM eksikliği veya izin reddi):'
         : '[Bildirim] Push token alınamadı (yerel bildirim fallback aktif):',
       hata
     );
+    const hamMesaj = String(hata?.message ?? hata ?? '').toLowerCase();
+    if (
+      Platform.OS === 'android' &&
+      (hamMesaj.includes('fcm') ||
+        hamMesaj.includes('firebase') ||
+        hamMesaj.includes('google-services') ||
+        hamMesaj.includes('default firebaseapp'))
+    ) {
+      bildirimTeshisGuncelle(
+        false,
+        'Android FCM (google-services.json) Eksik',
+        'Firebase FCM yapılandırması olmadığı için Android push token alınamadı.'
+      );
+    } else {
+      bildirimTeshisGuncelle(
+        false,
+        'Push Token Alınamadı',
+        Platform.OS === 'android'
+          ? 'Android push token alınamadı (FCM yapılandırması veya ağ hatası).'
+          : 'Push token alınamadı (yerel bildirim fallback aktif).'
+      );
+    }
     return null;
   }
 }
@@ -164,8 +244,19 @@ export async function kullaniciPushTokeniniKaydet(): Promise<string | null> {
 
     if (error) {
       console.warn('[Bildirim] Token veritabanına kaydedilemedi:', error.message);
+      bildirimTeshisGuncelle(
+        false,
+        'Token Kaydedilemedi',
+        'Token alındı ancak sunucuya kaydedilemedi.'
+      );
       return null;
     }
+
+    bildirimTeshisGuncelle(
+      true,
+      'Aktif (Push Token Kayıtlı)',
+      `${Platform.OS === 'ios' ? 'iOS' : 'Android'} cihaz bildirimleri aktif.`
+    );
 
     if (__DEV__) {
       console.info('[Bildirim] Push token veritabanına kaydedildi.');

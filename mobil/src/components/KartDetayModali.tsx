@@ -1053,7 +1053,10 @@ export function KartDetayModali({
         </TouchableOpacity>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={{ paddingTop: 8, paddingBottom: 16 }}
+        showsVerticalScrollIndicator={false}
+      >
         {denetciMi ? (
           <View
             style={{
@@ -1075,7 +1078,12 @@ export function KartDetayModali({
           </View>
         ) : null}
 
-        <Text style={[styles.ekranBaslik, { fontSize: 21, marginBottom: 4 }]}>
+        <Text
+          style={[
+            styles.ekranBaslik,
+            { fontSize: 21, lineHeight: 28, marginBottom: 4 },
+          ]}
+        >
           {kart.baslik}
         </Text>
 
@@ -1752,16 +1760,11 @@ export function KartDetayModali({
                         </Text>
                       </TouchableOpacity>
 
-                      {!madde.tamamlandi && !saltOkunurMu ? (
+                      {!madde.tamamlandi && !saltOkunurMu && !mazeretAcikMi ? (
                         <TouchableOpacity
                           onPress={() => {
-                            if (mazeretAcikMi) {
-                              setMazeretAcikMaddeId(null);
-                              setMazeretGirdisi('');
-                            } else {
-                              setMazeretAcikMaddeId(madde.id);
-                              setMazeretGirdisi(madde.mazeret_notu ?? '');
-                            }
+                            setMazeretAcikMaddeId(madde.id);
+                            setMazeretGirdisi(madde.mazeret_notu ?? '');
                           }}
                           style={{
                             flexDirection: 'row',
@@ -1855,6 +1858,26 @@ export function KartDetayModali({
                           >
                             Kaydet
                           </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={() => {
+                            setMazeretAcikMaddeId(null);
+                            setMazeretGirdisi('');
+                          }}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          style={{
+                            padding: 6,
+                            borderRadius: 999,
+                            backgroundColor: tema.ikincilYuzey,
+                            borderWidth: 1,
+                            borderColor: tema.sinir,
+                          }}
+                        >
+                          <Ionicons
+                            name="close"
+                            size={15}
+                            color={tema.ikincilMetin}
+                          />
                         </TouchableOpacity>
                       </View>
                     ) : null}

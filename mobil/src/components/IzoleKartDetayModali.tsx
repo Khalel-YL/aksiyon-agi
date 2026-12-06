@@ -34,7 +34,10 @@ import {
   PrivateCardTemplate,
   PrivateCardWithMembers,
 } from '../types';
-import { altMaddeKonfigurasyonuGetir } from '../utils/helpers';
+import {
+  altMaddeKonfigurasyonuGetir,
+  kullaniciDostuHataMesaji,
+} from '../utils/helpers';
 import {
   HazirlananGorsel,
   kameraVeyaGaleridenGorselSec,
@@ -366,7 +369,9 @@ export function IzoleKartDetayModali({
       await onGuncellendi(bildirimMesaj);
       onKapat();
     } catch (err: any) {
-      setHataMesaji(err?.message ?? 'İşlem tamamlanamadı.');
+      setHataMesaji(
+        kullaniciDostuHataMesaji(err, 'İşlem tamamlanamadı.')
+      );
     } finally {
       setIslemSuruyor(false);
     }
@@ -500,6 +505,10 @@ export function IzoleKartDetayModali({
               {
                 backgroundColor: tamamlandiMi
                   ? tema.basariYumusak
+                  : ihtilafliMi
+                  ? 'rgba(239, 68, 68, 0.14)'
+                  : onayBekliyorMu
+                  ? tema.uyariYumusak
                   : tema.ikincilYuzey,
               },
             ]}
@@ -507,10 +516,24 @@ export function IzoleKartDetayModali({
             <Text
               style={[
                 styles.durumRozetYazi,
-                { color: tamamlandiMi ? tema.basari : tema.solukMetin },
+                {
+                  color: tamamlandiMi
+                    ? tema.basari
+                    : ihtilafliMi
+                    ? tema.hata
+                    : onayBekliyorMu
+                    ? tema.uyari
+                    : tema.solukMetin,
+                },
               ]}
             >
-              {tamamlandiMi ? 'Tamamlandı' : 'Aktif'}
+              {tamamlandiMi
+                ? 'Tamamlandı'
+                : ihtilafliMi
+                ? 'İhtilaflı'
+                : onayBekliyorMu
+                ? 'Onay Bekliyor'
+                : 'Aktif'}
             </Text>
           </View>
         </View>
@@ -521,10 +544,12 @@ export function IzoleKartDetayModali({
 
       <ScrollView
         style={{ flexShrink: 1 }}
-        contentContainerStyle={{ paddingBottom: 16, gap: 12 }}
+        contentContainerStyle={{ paddingTop: 8, paddingBottom: 16, gap: 12 }}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={[styles.modalBaslik, { fontSize: 19 }]}>{kart.title}</Text>
+        <Text style={[styles.modalBaslik, { fontSize: 19, lineHeight: 26 }]}>
+          {kart.title}
+        </Text>
 
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
           <Text style={styles.panelEtiket}>
@@ -638,16 +663,11 @@ export function IzoleKartDetayModali({
                       </Text>
                     </TouchableOpacity>
 
-                    {!madde.tamamlandi && !tamamlandiMi ? (
+                    {!madde.tamamlandi && !tamamlandiMi && !mazeretAcikMi ? (
                       <TouchableOpacity
                         onPress={() => {
-                          if (mazeretAcikMi) {
-                            setMazeretAcikIndex(null);
-                            setMazeretGirdisi('');
-                          } else {
-                            setMazeretAcikIndex(idx);
-                            setMazeretGirdisi(madde.mazeret_notu ?? '');
-                          }
+                          setMazeretAcikIndex(idx);
+                          setMazeretGirdisi(madde.mazeret_notu ?? '');
                         }}
                         style={{
                           flexDirection: 'row',
@@ -741,6 +761,26 @@ export function IzoleKartDetayModali({
                         >
                           Kaydet
                         </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => {
+                          setMazeretAcikIndex(null);
+                          setMazeretGirdisi('');
+                        }}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        style={{
+                          padding: 6,
+                          borderRadius: 999,
+                          backgroundColor: tema.ikincilYuzey,
+                          borderWidth: 1,
+                          borderColor: tema.sinir,
+                        }}
+                      >
+                        <Ionicons
+                          name="close"
+                          size={15}
+                          color={tema.ikincilMetin}
+                        />
                       </TouchableOpacity>
                     </View>
                   ) : null}
@@ -976,7 +1016,7 @@ export function IzoleKartDetayModali({
             ) : null}
           </View>
         ) : onayBekliyorMu ? (
-          !olusturanBenMiyim ? (
+          olusturanBenMiyim ? (
             <View style={{ gap: 8 }}>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <TouchableOpacity
@@ -1054,10 +1094,129 @@ export function IzoleKartDetayModali({
               <Text
                 style={{ fontSize: 12.5, fontWeight: '700', color: tema.uyari }}
               >
-                Karşı Tarafın Onayı Bekleniyor
+                Gönderenin Son Onayı Bekleniyor
               </Text>
             </View>
           )
+        ) : tamamlandiMi ? (
+          olusturanBenMiyim ? (
+            <TouchableOpacity
+              style={[
+                styles.anaButon,
+                { marginTop: 0 },
+                islemSuruyor && { opacity: 0.7 },
+              ]}
+              onPress={() => void izoleAksiyonCalistir('reopen')}
+              disabled={islemSuruyor}
+            >
+              <Ionicons
+                name="refresh-circle-outline"
+                size={18}
+                color={tema.monokromButonYazi}
+              />
+              <Text style={styles.anaButonYazi}>
+                {islemSuruyor ? 'İşleniyor...' : 'Tekrar Aç'}
+              </Text>
+            </TouchableOpacity>
+          ) : (
+            <View
+              style={{
+                padding: 12,
+                borderRadius: 12,
+                backgroundColor: tema.basariYumusak,
+                alignItems: 'center',
+              }}
+            >
+              <Text
+                style={{ fontSize: 12.5, fontWeight: '700', color: tema.basari }}
+              >
+                Kart Tamamlandı
+              </Text>
+            </View>
+          )
+        ) : ikiliMutabakatMi && olusturanBenMiyim ? (
+          <View
+            style={{
+              padding: 12,
+              borderRadius: 12,
+              backgroundColor: tema.uyariYumusak,
+              alignItems: 'center',
+            }}
+          >
+            <Text
+              style={{ fontSize: 12.5, fontWeight: '700', color: tema.uyari }}
+            >
+              Karşı Tarafın Onayı Bekleniyor
+            </Text>
+          </View>
+        ) : ikiliMutabakatMi && !olusturanBenMiyim ? (
+          <View style={{ gap: 8 }}>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TouchableOpacity
+                style={[
+                  styles.anaButon,
+                  { flex: 1, marginTop: 0 },
+                  islemSuruyor && { opacity: 0.7 },
+                ]}
+                onPress={() => void izoleAksiyonCalistir('complete')}
+                disabled={islemSuruyor}
+              >
+                <Ionicons
+                  name="checkmark-circle-outline"
+                  size={18}
+                  color={tema.monokromButonYazi}
+                />
+                <Text style={styles.anaButonYazi}>
+                  {islemSuruyor ? 'İşleniyor...' : 'Tamamladım'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.ikincilButon,
+                  { flex: 1, borderColor: tema.hata },
+                ]}
+                onPress={() => setItirazFormAcik((o) => !o)}
+                disabled={islemSuruyor}
+              >
+                <Text style={[styles.ikincilButonYazi, { color: tema.hata }]}>
+                  İtiraz Et
+                </Text>
+              </TouchableOpacity>
+            </View>
+            {itirazFormAcik ? (
+              <View style={{ gap: 8 }}>
+                <TextInput
+                  style={[styles.girdi, { marginBottom: 0 }]}
+                  value={itirazGerekce}
+                  onChangeText={setItirazGerekce}
+                  placeholder="İtiraz gerekçesi (zorunlu)..."
+                  placeholderTextColor={tema.placeholder}
+                />
+                <TouchableOpacity
+                  disabled={!itirazGerekce.trim() || islemSuruyor}
+                  onPress={() =>
+                    void izoleAksiyonCalistir('dispute', itirazGerekce.trim())
+                  }
+                  style={[
+                    styles.monokromHapButon,
+                    { backgroundColor: tema.hata },
+                    (!itirazGerekce.trim() || islemSuruyor) && {
+                      opacity: 0.55,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.monokromHapButonYazi,
+                      { color: '#FFFFFF' },
+                    ]}
+                  >
+                    İtirazı Gönder
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+          </View>
         ) : (
           <TouchableOpacity
             style={[
@@ -1065,28 +1224,16 @@ export function IzoleKartDetayModali({
               { marginTop: 0 },
               islemSuruyor && { opacity: 0.7 },
             ]}
-            onPress={() =>
-              void izoleAksiyonCalistir(tamamlandiMi ? 'reopen' : 'complete')
-            }
+            onPress={() => void izoleAksiyonCalistir('complete')}
             disabled={islemSuruyor}
           >
             <Ionicons
-              name={
-                tamamlandiMi
-                  ? 'refresh-circle-outline'
-                  : 'checkmark-circle-outline'
-              }
+              name="checkmark-circle-outline"
               size={18}
               color={tema.monokromButonYazi}
             />
             <Text style={styles.anaButonYazi}>
-              {islemSuruyor
-                ? 'İşleniyor...'
-                : tamamlandiMi
-                ? 'Tekrar Aç'
-                : ikiliMutabakatMi
-                ? 'Tamamladım (Onaya Gönder)'
-                : 'Tamamladım'}
+              {islemSuruyor ? 'İşleniyor...' : 'Tamamladım'}
             </Text>
           </TouchableOpacity>
         )}
