@@ -16,6 +16,7 @@ import {
   tarihKisaBicimle,
   tutarBicimle,
 } from '../utils/helpers';
+import { TepkiliKart } from './TepkiliKart';
 
 interface KisiselOzetSekmesiProps {
   paneller: PanelGorunumu[];
@@ -109,12 +110,12 @@ export function KisiselOzetSekmesi({
     <View style={{ gap: 12, paddingBottom: 20 }}>
       {/* 4'lü Tıklanabilir Kişisel Özet Izgarası */}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        <TouchableOpacity
-          activeOpacity={0.85}
+        <TepkiliKart
+          kapsayiciStyle={{ width: '48%' }}
           onPress={onAktifKartlarAc}
           style={[
             styles.kart,
-            { width: '48%', padding: 14, gap: 4, marginBottom: 0 },
+            { padding: 14, gap: 4, marginBottom: 0 },
           ]}
         >
           <View
@@ -134,14 +135,14 @@ export function KisiselOzetSekmesi({
           <Text style={{ fontSize: 22, fontWeight: '800', color: tema.metin }}>
             {aktifKartlar.length + aktifIzoleSayisi}
           </Text>
-        </TouchableOpacity>
+        </TepkiliKart>
 
-        <TouchableOpacity
-          activeOpacity={0.85}
+        <TepkiliKart
+          kapsayiciStyle={{ width: '48%' }}
           onPress={onTamamlananKartlarAc}
           style={[
             styles.kart,
-            { width: '48%', padding: 14, gap: 4, marginBottom: 0 },
+            { padding: 14, gap: 4, marginBottom: 0 },
           ]}
         >
           <View
@@ -161,14 +162,14 @@ export function KisiselOzetSekmesi({
           <Text style={{ fontSize: 22, fontWeight: '800', color: tema.basari }}>
             {tamamlananSayisi}
           </Text>
-        </TouchableOpacity>
+        </TepkiliKart>
 
-        <TouchableOpacity
-          activeOpacity={0.85}
+        <TepkiliKart
+          kapsayiciStyle={{ width: '48%' }}
           onPress={onAktifKartlarAc}
           style={[
             styles.kart,
-            { width: '48%', padding: 14, gap: 4, marginBottom: 0 },
+            { padding: 14, gap: 4, marginBottom: 0 },
           ]}
         >
           <View
@@ -188,14 +189,14 @@ export function KisiselOzetSekmesi({
           <Text style={{ fontSize: 22, fontWeight: '800', color: tema.metin }}>
             {banaOzelSayisi}
           </Text>
-        </TouchableOpacity>
+        </TepkiliKart>
 
-        <TouchableOpacity
-          activeOpacity={0.85}
+        <TepkiliKart
+          kapsayiciStyle={{ width: '48%' }}
           onPress={onCemberAc}
           style={[
             styles.kart,
-            { width: '48%', padding: 14, gap: 4, marginBottom: 0 },
+            { padding: 14, gap: 4, marginBottom: 0 },
           ]}
         >
           <View
@@ -240,13 +241,12 @@ export function KisiselOzetSekmesi({
               </View>
             ) : null}
           </View>
-        </TouchableOpacity>
+        </TepkiliKart>
       </View>
 
       {/* Tek Satırlık Hesaplaşma Özeti (Yalnızca aktif Hesap/Paylaşım kartı varsa) */}
       {hesaplasmaOzeti.adet > 0 ? (
-        <TouchableOpacity
-          activeOpacity={0.85}
+        <TepkiliKart
           onPress={onAktifKartlarAc}
           style={[
             styles.kart,
@@ -274,7 +274,7 @@ export function KisiselOzetSekmesi({
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={15} color={tema.solukMetin} />
-        </TouchableOpacity>
+        </TepkiliKart>
       ) : null}
 
       {/* Aktif Kişisel Hatırlatmalar ve Görevler */}
@@ -390,8 +390,7 @@ export function KisiselOzetSekmesi({
 
       {/* İşlem Geçmişi Erişimi */}
       {onGecmisAc ? (
-        <TouchableOpacity
-          activeOpacity={0.85}
+        <TepkiliKart
           onPress={onGecmisAc}
           style={[
             styles.kart,
@@ -427,7 +426,7 @@ export function KisiselOzetSekmesi({
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={16} color={tema.solukMetin} />
-        </TouchableOpacity>
+        </TepkiliKart>
       ) : null}
     </View>
   );

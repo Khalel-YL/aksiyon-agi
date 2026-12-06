@@ -460,7 +460,11 @@ export const kullaniciDostuHataMesaji = (
   ) {
     return 'Sistem şeması henüz güncellenmemiş. Lütfen güncel SQL paketinin uygulandığından emin olun.';
   }
-  if (kucuk.includes('invalid input value for enum')) {
+  if (
+    kucuk.includes('is of type') ||
+    kucuk.includes('but expression is of type') ||
+    kucuk.includes('invalid input value for enum')
+  ) {
     return 'Seçilen tür veya durum bilgisi sunucuyla uyuşmuyor. Lütfen tekrar deneyin.';
   }
   if (kucuk.includes('row-level security') || kucuk.includes('permission denied')) {

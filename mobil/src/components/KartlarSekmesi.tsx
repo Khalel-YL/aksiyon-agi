@@ -30,6 +30,7 @@ import {
   sessizSaatteMi,
   tutarBicimle,
 } from '../utils/helpers';
+import { TepkiliKart } from './TepkiliKart';
 
 interface KartlarSekmesiProps {
   kullanici: KullaniciKaydi;
@@ -340,9 +341,8 @@ export function KartlarSekmesi({
       : `Gönderen: ${izole.creatorFullName?.trim() || 'Kullanıcı'}`;
 
     return (
-      <TouchableOpacity
+      <TepkiliKart
         key={`izole-${izole.id}`}
-        activeOpacity={0.86}
         onPress={() => onIzoleKartDetayAc?.(izole)}
         style={[
           styles.kart,
@@ -446,7 +446,7 @@ export function KartlarSekmesi({
             <Text style={styles.panelEtiket}>{tarihMetni}</Text>
           ) : null}
         </View>
-      </TouchableOpacity>
+      </TepkiliKart>
     );
   };
 
@@ -985,10 +985,9 @@ export function KartlarSekmesi({
           : `${karsiTarafMetni} → Sen`;
 
         return (
-          <TouchableOpacity
+          <TepkiliKart
             key={kart.id}
             style={[styles.kart, { gap: 8 }]}
-            activeOpacity={0.86}
             onPress={() => onKartDetayAc(kart)}
           >
             {/* Üst Satır: Zarif Yön Rozeti + Alt Tür Etiketi */}
@@ -1101,7 +1100,7 @@ export function KartlarSekmesi({
                 </Text>
               </View>
             </View>
-          </TouchableOpacity>
+          </TepkiliKart>
         );
       })}
     </>

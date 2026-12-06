@@ -51,6 +51,7 @@ import { PersonalInviteModal } from './src/components/PersonalInviteModal';
 import { PrivacyControlModal } from './src/components/PrivacyControlModal';
 import { QrTarayiciModali } from './src/components/QrTarayiciModali';
 import { ToastBildirim } from './src/components/ToastBildirim';
+import { YasayanAtmosferArkaPlan } from './src/components/YasayanAtmosferArkaPlan';
 import { YeniKartModali } from './src/components/YeniKartModali';
 import {
   YeniPanelGirdisi,
@@ -105,7 +106,7 @@ import {
 } from './src/services/veriServisi';
 import { createStyles } from './src/styles';
 import { supabase } from './src/supabase';
-import { MOD_BILGILERI, useUygulamaTemasi } from './src/theme';
+import { MOD_BILGILERI, TemaTercihi, useUygulamaTemasi } from './src/theme';
 import {
   ArsivPanelKaydi,
   ConnectionsWithPrivacyResult,
@@ -245,6 +246,7 @@ function UygulamaKok() {
   const [profilAdGirdisi, setProfilAdGirdisi] = useState('');
   const [profilAdHatasi, setProfilAdHatasi] = useState('');
   const [profilAdKaydediliyor, setProfilAdKaydediliyor] = useState(false);
+  const [temaTercihi, setTemaTercihi] = useState<TemaTercihi>('sistem');
 
   const blurTargetRef = useRef<ComponentRef<typeof View> | null>(null);
   const aktifPushTokenRef = useRef<string | null>(null);
@@ -255,7 +257,26 @@ function UygulamaKok() {
     panellerRef.current = paneller;
   }, [paneller]);
 
-  const tema = useUygulamaTemasi(gorunumModu);
+  useEffect(() => {
+    AsyncStorage.getItem('aksiyon_tema_tercihi')
+      .then((kayitli) => {
+        if (kayitli === 'sistem' || kayitli === 'acik' || kayitli === 'koyu') {
+          setTemaTercihi(kayitli);
+        }
+      })
+      .catch((err) => {
+        console.warn('[App] Tema tercihi okunamadı:', err?.message ?? err);
+      });
+  }, []);
+
+  const temaTercihiSec = useCallback((secim: TemaTercihi) => {
+    setTemaTercihi(secim);
+    AsyncStorage.setItem('aksiyon_tema_tercihi', secim).catch((err) => {
+      console.warn('[App] Tema tercihi kaydedilemedi:', err?.message ?? err);
+    });
+  }, []);
+
+  const tema = useUygulamaTemasi(gorunumModu, temaTercihi);
   const styles = useMemo(() => createStyles(tema), [tema]);
 
   const bireyselVerileriYukle = useCallback(async () => {
@@ -1591,6 +1612,7 @@ function UygulamaKok() {
   return (
     <SafeAreaView style={styles.kapsayici}>
       <StatusBar barStyle={tema.koyuMu ? 'light-content' : 'dark-content'} />
+      <YasayanAtmosferArkaPlan tema={tema} />
 
       <BlurTargetView ref={blurTargetRef} style={styles.blurHedefKapsayici}>
         <View style={styles.ustBar}>
@@ -2378,6 +2400,92 @@ function UygulamaKok() {
               <View style={styles.detayBilgiSatir}>
                 <Text style={styles.detayEtiket}>Üye Olunan Panel</Text>
                 <Text style={styles.detayDeger}>{paneller.length}</Text>
+              </View>
+            </View>
+
+            {/* Görünüm Teması Seçici (Sistem · Açık · Koyu) */}
+            <View
+              style={[
+                styles.detayBilgiKutu,
+                { marginTop: 12, gap: 8 },
+              ]}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <Text style={styles.kartBaslik}>Görünüm Teması</Text>
+                <Text style={[styles.detayEtiket, { color: tema.vurgu }]}>
+                  {temaTercihi === 'sistem'
+                    ? 'Sistem'
+                    : temaTercihi === 'acik'
+                    ? 'Açık'
+                    : 'Koyu'}
+                </Text>
+              </View>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  gap: 6,
+                  padding: 4,
+                  borderRadius: 12,
+                  backgroundColor: tema.ikincilYuzey,
+                  borderWidth: 1,
+                  borderColor: tema.sinir,
+                }}
+              >
+                {(
+                  [
+                    { kod: 'sistem', etiket: 'Sistem', ikon: 'phone-portrait-outline' },
+                    { kod: 'acik', etiket: 'Açık', ikon: 'sunny-outline' },
+                    { kod: 'koyu', etiket: 'Koyu', ikon: 'moon-outline' },
+                  ] as const
+                ).map((secenek) => {
+                  const seciliMi = temaTercihi === secenek.kod;
+                  return (
+                    <TouchableOpacity
+                      key={secenek.kod}
+                      activeOpacity={0.8}
+                      onPress={() => temaTercihiSec(secenek.kod)}
+                      style={{
+                        flex: 1,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 5,
+                        paddingVertical: 8,
+                        borderRadius: 9,
+                        backgroundColor: seciliMi
+                          ? tema.monokromButonZemin
+                          : 'transparent',
+                      }}
+                    >
+                      <Ionicons
+                        name={secenek.ikon}
+                        size={14}
+                        color={
+                          seciliMi
+                            ? tema.monokromButonYazi
+                            : tema.ikincilMetin
+                        }
+                      />
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: seciliMi ? '700' : '600',
+                          color: seciliMi
+                            ? tema.monokromButonYazi
+                            : tema.ikincilMetin,
+                        }}
+                      >
+                        {secenek.etiket}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
             </View>
 

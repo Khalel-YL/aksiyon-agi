@@ -15,7 +15,7 @@ export function createStyles(tema: Tema) {
     },
     blurHedefKapsayici: {
       flex: 1,
-      backgroundColor: tema.zemin,
+      backgroundColor: 'transparent',
     },
     ustBar: {
       paddingHorizontal: 18,
@@ -24,7 +24,7 @@ export function createStyles(tema: Tema) {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      backgroundColor: tema.zemin,
+      backgroundColor: 'transparent',
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: tema.sinir,
     },

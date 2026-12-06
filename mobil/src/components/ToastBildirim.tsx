@@ -11,7 +11,7 @@ interface ToastBildirimProps {
 
 export function ToastBildirim({ mesaj, tema, onKapat }: ToastBildirimProps) {
   const gorunurluk = useRef(new Animated.Value(0)).current;
-  const kaymaY = useRef(new Animated.Value(20)).current;
+  const kaymaY = useRef(new Animated.Value(-24)).current;
   const zamanlayiciRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const kapaniyorRef = useRef(false);
 
@@ -25,12 +25,12 @@ export function ToastBildirim({ mesaj, tema, onKapat }: ToastBildirimProps) {
     Animated.parallel([
       Animated.timing(gorunurluk, {
         toValue: 0,
-        duration: 200,
+        duration: 190,
         useNativeDriver: true,
       }),
       Animated.timing(kaymaY, {
-        toValue: 20,
-        duration: 200,
+        toValue: -24,
+        duration: 190,
         useNativeDriver: true,
       }),
     ]).start(({ finished }) => {
@@ -42,18 +42,18 @@ export function ToastBildirim({ mesaj, tema, onKapat }: ToastBildirimProps) {
     if (!mesaj) return;
     kapaniyorRef.current = false;
     gorunurluk.setValue(0);
-    kaymaY.setValue(20);
+    kaymaY.setValue(-24);
 
     Animated.parallel([
       Animated.spring(kaymaY, {
         toValue: 0,
-        tension: 75,
+        tension: 80,
         friction: 11,
         useNativeDriver: true,
       }),
       Animated.timing(gorunurluk, {
         toValue: 1,
-        duration: 220,
+        duration: 210,
         useNativeDriver: true,
       }),
     ]).start();
@@ -86,7 +86,7 @@ export function ToastBildirim({ mesaj, tema, onKapat }: ToastBildirimProps) {
       pointerEvents="none"
       style={{
         position: 'absolute',
-        bottom: Platform.OS === 'ios' ? 124 : 108,
+        top: Platform.OS === 'ios' ? 54 : 42,
         left: 16,
         right: 16,
         alignItems: 'center',
@@ -98,41 +98,38 @@ export function ToastBildirim({ mesaj, tema, onKapat }: ToastBildirimProps) {
         style={{
           opacity: gorunurluk,
           transform: [{ translateY: kaymaY }],
-          maxWidth: '94%',
+          maxWidth: '92%',
         }}
       >
         <View
           style={{
             flexDirection: 'row',
             alignItems: 'center',
-            gap: 9,
-            paddingHorizontal: 16,
-            paddingVertical: 11,
+            gap: 8,
+            paddingHorizontal: 14,
+            paddingVertical: 9,
             borderRadius: 999,
             borderWidth: 1,
-            borderColor: tema.koyuMu
-              ? 'rgba(255, 255, 255, 0.16)'
-              : 'rgba(23, 26, 32, 0.12)',
+            borderColor: tema.camKenarlik,
             backgroundColor: tema.koyuMu
-              ? 'rgba(19, 21, 30, 0.96)'
-              : 'rgba(23, 26, 32, 0.95)',
-            shadowColor: '#000000',
-            shadowOffset: { width: 0, height: 8 },
-            shadowOpacity: 0.3,
-            shadowRadius: 16,
-            elevation: 10,
+              ? 'rgba(18, 20, 32, 0.94)'
+              : 'rgba(255, 255, 255, 0.95)',
+            shadowColor: tema.golgeRenk,
+            shadowOffset: { width: 0, height: 6 },
+            shadowOpacity: tema.koyuMu ? 0.38 : 0.14,
+            shadowRadius: 14,
+            elevation: 12,
           }}
         >
-          <Ionicons name={ikonAdi} size={17} color={ikonRengi} />
+          <Ionicons name={ikonAdi} size={16} color={ikonRengi} />
           <Text
+            numberOfLines={2}
             style={{
-              color: '#F8FAFC',
-              fontSize: 13,
+              color: tema.metin,
+              fontSize: 12.5,
               fontWeight: '600',
-              lineHeight: 18,
               flexShrink: 1,
             }}
-            numberOfLines={2}
           >
             {mesaj}
           </Text>

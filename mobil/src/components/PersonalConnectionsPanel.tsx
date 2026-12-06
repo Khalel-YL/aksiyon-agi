@@ -32,6 +32,7 @@ import {
   kullaniciDostuHataMesaji,
   saatMetniFormatla,
 } from '../utils/helpers';
+import { TepkiliKart } from './TepkiliKart';
 
 interface PersonalConnectionsPanelProps {
   tema?: Tema;
@@ -464,9 +465,8 @@ export function PersonalConnectionsPanel({
             const sessizMi = Boolean(item.privacyControl?.mute_notifications);
 
             return (
-              <TouchableOpacity
+              <TepkiliKart
                 key={item.connection.id}
-                activeOpacity={0.86}
                 onPress={() => onOpenPrivacy?.(item)}
                 style={[styles.kart, { gap: 10 }]}
               >
@@ -575,7 +575,7 @@ export function PersonalConnectionsPanel({
                     </Text>
                   </TouchableOpacity>
                 </View>
-              </TouchableOpacity>
+              </TepkiliKart>
             );
           })}
         </View>

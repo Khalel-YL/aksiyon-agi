@@ -259,8 +259,16 @@ export function YeniKartModali({
   const modPanelleri = paneller.filter((p) =>
     bireyselMi ? p.tip === 'kisisel' : p.tip !== 'kisisel'
   );
-  const seciliPanel =
+  const sahipOlunanKisiselPanel =
+    modPanelleri.find(
+      (p) => p.tip === 'kisisel' && (p.rol === 'sahip' || p.rol === 'yedek_sahip')
+    ) ?? modPanelleri[0];
+  const seciliPanelAday =
     modPanelleri.find((p) => p.id === yeniPanelId) ?? modPanelleri[0];
+  const seciliPanel =
+    bireyselMi && bireyselHedefTipi === 'kendime'
+      ? sahipOlunanKisiselPanel ?? seciliPanelAday
+      : seciliPanelAday;
   const seciliYeniPanelId = seciliPanel?.id ?? '';
   const finansAktifMi = seciliPanel?.finans_katmani_aktif !== false;
   const denetciMi = seciliPanel?.rol === 'mali_musavir_denetci';
@@ -387,16 +395,32 @@ export function YeniKartModali({
     if (acikMi) {
       formuSifirla();
       setAcilisSayaci((s) => s + 1);
+      const hedefVarsayilan = bireyselMi
+        ? sahipOlunanKisiselPanel
+        : modPanelleri[0];
       if (
-        modPanelleri.length > 0 &&
-        !modPanelleri.some((p) => p.id === yeniPanelId)
+        hedefVarsayilan &&
+        (!modPanelleri.some((p) => p.id === yeniPanelId) ||
+          (bireyselMi && yeniPanelId !== hedefVarsayilan.id))
       ) {
-        setYeniPanelId(modPanelleri[0].id);
+        setYeniPanelId(hedefVarsayilan.id);
       }
     } else {
       formuSifirla();
     }
   }, [acikMi, gorunumModu]);
+
+  useEffect(() => {
+    if (!acikMi) return;
+    if (
+      bireyselMi &&
+      bireyselHedefTipi === 'kendime' &&
+      sahipOlunanKisiselPanel &&
+      yeniPanelId !== sahipOlunanKisiselPanel.id
+    ) {
+      setYeniPanelId(sahipOlunanKisiselPanel.id);
+    }
+  }, [acikMi, bireyselMi, bireyselHedefTipi, sahipOlunanKisiselPanel?.id, yeniPanelId]);
 
   useEffect(() => {
     if (!gorunenStandartArketipler.includes(standartArketip)) {
@@ -631,8 +655,8 @@ export function YeniKartModali({
       if (secilen) {
         setDuzenlenecekGorsel(secilen);
       }
-    } catch (e: any) {
-      setFormHatasi(e?.message ?? 'Görsel seçilemedi.');
+    } catch (e: unknown) {
+      setFormHatasi(kullaniciDostuHataMesaji(e, 'Görsel seçilemedi.'));
     } finally {
       setGorselSeciliyor(false);
     }
@@ -1059,7 +1083,7 @@ export function YeniKartModali({
   const gonderButonMetni = islemSuruyorMu
     ? 'Gönderiliyor...'
     : izoleModAktifMi
-    ? 'İzole Gönder'
+    ? 'Özel Gönder'
     : topluMod && yoneticiMi
     ? `${seciliTopluUyeler.length} Kişiye Gönder`
     : kendimeMi

@@ -23,6 +23,7 @@ import {
 } from '../services/veriServisi';
 import { UygulamaStilleri } from '../styles';
 import { Tema } from '../theme';
+import { TepkiliKart } from './TepkiliKart';
 import {
   FinansHareketi,
   FinansVeriGuveni,
@@ -310,8 +311,7 @@ export function KurumsalOzetSekmesi({
         </View>
 
         {onGecmisAc ? (
-          <TouchableOpacity
-            activeOpacity={0.85}
+          <TepkiliKart
             onPress={onGecmisAc}
             style={[
               styles.kart,
@@ -347,7 +347,7 @@ export function KurumsalOzetSekmesi({
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color={tema.solukMetin} />
-          </TouchableOpacity>
+          </TepkiliKart>
         ) : null}
       </View>
     );
@@ -917,8 +917,7 @@ export function KurumsalOzetSekmesi({
           </View>
 
           {onGecmisAc ? (
-            <TouchableOpacity
-              activeOpacity={0.85}
+            <TepkiliKart
               onPress={onGecmisAc}
               style={[
                 styles.kart,
@@ -954,7 +953,7 @@ export function KurumsalOzetSekmesi({
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={16} color={tema.solukMetin} />
-            </TouchableOpacity>
+            </TepkiliKart>
           ) : null}
         </>
       ) : null}

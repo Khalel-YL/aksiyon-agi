@@ -141,6 +141,9 @@
 - `mobil/src/components/PremiumTarihSaatSecici.tsx`: Saf RN minimalist aylık takvim, snap-to-interval Saat:Dakika tekerleği ve süre gerektiren türlerde `Süre (dk)` alanı.
 - `mobil/src/utils/akisKurallariMotoru.ts`: Bireysel ve Kurumsal tüm alt türler için `aliciTipi` (`kendime` | `tek_kisi` | `coklu`) eksenli akıllı akış kuralı motoru (`uygunAkisKurallariniGetir`).
 - `supabase/26_paket10_cember_katmanlari.sql`: Paket 10 — 4 katmanlı Çemberim (`Çekirdek Aile`, `Geniş Aile`, `Arkadaşlar`, `Özel Gruplarım`) için idempotent `relation_type` veri eşlemesi ve şema yenilemesi.
+- `supabase/27_paket11_kart_enum_ve_yetki_onarim.sql`: Paket 11A — `evrensel_kart_olustur` içinde `arketip` ve `kapanis` sütunlarının `jsonb_populate_record(NULL::public.kartlar, ...)` ile ENUM-güvenli yazımı ve `NOTIFY pgrst, 'reload schema'`.
+- `mobil/src/components/YasayanAtmosferArkaPlan.tsx`: Saf React Native `Animated` (`useNativeDriver: true`) tabanlı 3 katmanlı yaşayan ortam ışığı arka planı.
+- `mobil/src/components/TepkiliKart.tsx`: Yaylı dokunsal ölçek (`0.975`) ve isteğe bağlı haptik geri bildirim sağlayan ortak kart sarmalayıcısı.
 
 ## 5. Aşama Durumu (6/6 Tamamlandı ve Mühürlü)
 - **Aşama 1–6 + Ağ Omurgası & Köprü Protokolü:** Tamamlandı ve mühürlendi.
