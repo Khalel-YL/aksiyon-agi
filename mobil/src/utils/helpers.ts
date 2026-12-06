@@ -806,14 +806,8 @@ export function altTurDinamikFormAlanlari(
         return [
           {
             anahtar: 'hedef_tarih',
-            etiket: 'Randevu Tarihi',
+            etiket: 'Randevu Tarihi ve Saati',
             tip: 'tarih',
-          },
-          {
-            anahtar: 'saat_sure',
-            etiket: 'Saat & Süre',
-            tip: 'metin',
-            placeholder: 'Örn: 14:30 · 45 dk',
           },
           {
             anahtar: 'konum_baglanti',
@@ -875,17 +869,11 @@ export function altTurDinamikFormAlanlari(
             anahtar: 'hedef_tarih',
             etiket:
               altTurKod === 'bulusma'
-                ? 'Buluşma Tarihi'
+                ? 'Buluşma Tarihi ve Saati'
                 : altTurKod === 'randevu_bireysel'
-                ? 'Randevu Tarihi'
-                : 'Etkinlik Tarihi',
+                ? 'Randevu Tarihi ve Saati'
+                : 'Etkinlik Tarihi ve Saati',
             tip: 'tarih',
-          },
-          {
-            anahtar: 'saat',
-            etiket: 'Saat',
-            tip: 'metin',
-            placeholder: 'Örn: 19:30',
           },
           {
             anahtar: 'yer_mekan',
@@ -949,12 +937,6 @@ export function altTurDinamikFormAlanlari(
   if (arketip === 'zaman_kaynak') {
     return [
       { anahtar: 'hedef_tarih', etiket: varsayilanTarihEtiketi, tip: 'tarih' },
-      {
-        anahtar: 'saat_sure',
-        etiket: 'Saat / Süre',
-        tip: 'metin',
-        placeholder: 'Örn: 14:00 · 1 saat',
-      },
     ];
   }
   if (arketip === 'transfer_deger') {

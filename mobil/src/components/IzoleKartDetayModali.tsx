@@ -99,6 +99,7 @@ export function IzoleKartDetayModali({
   const [siliniyorEkId, setSiliniyorEkId] = useState<string | null>(null);
   const [itirazFormAcik, setItirazFormAcik] = useState(false);
   const [itirazGerekce, setItirazGerekce] = useState('');
+  const [gecmisCekmeceAcik, setGecmisCekmeceAcik] = useState(false);
 
   const ekleriYukle = useCallback(async (cardId: string) => {
     setEklerYukleniyor(true);
@@ -162,6 +163,7 @@ export function IzoleKartDetayModali({
     setOnizlemeEki(null);
     setItirazFormAcik(false);
     setItirazGerekce('');
+    setGecmisCekmeceAcik(false);
     void notlariYukle(kart.id);
     void ekleriYukle(kart.id);
 
@@ -544,10 +546,10 @@ export function IzoleKartDetayModali({
               {tamamlandiMi
                 ? 'Tamamlandı'
                 : ihtilafliMi
-                ? 'İhtilaflı'
+                ? 'İnceleme bekliyor'
                 : onayBekliyorMu
-                ? 'Onay Bekliyor'
-                : 'Aktif'}
+                ? 'Onayınız bekleniyor'
+                : 'İşlemde'}
             </Text>
           </View>
         </View>
@@ -565,16 +567,11 @@ export function IzoleKartDetayModali({
           {kart.title}
         </Text>
 
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-          <Text style={styles.panelEtiket}>
-            Oluşturan: {kart.creatorFullName ?? 'Kullanıcı'}
+        {tarihMetni ? (
+          <Text style={[styles.panelEtiket, { color: tema.metin }]}>
+            {tarihMetni}
           </Text>
-          {tarihMetni ? (
-            <Text style={[styles.panelEtiket, { color: tema.metin }]}>
-              • {tarihMetni}
-            </Text>
-          ) : null}
-        </View>
+        ) : null}
 
         {aciklamaMetni ? (
           <View
@@ -865,41 +862,6 @@ export function IzoleKartDetayModali({
           </View>
         ) : null}
 
-        {/* Katılımcı Yanıt Notları */}
-        <View style={{ gap: 8 }}>
-          <Text style={styles.alanEtiketi}>Katılımcı Yanıt Notları</Text>
-          {notlarYukleniyor ? (
-            <ActivityIndicator size="small" color={tema.vurgu} />
-          ) : notlar.length === 0 ? (
-            <Text style={styles.panelEtiket}>Henüz yanıt notu eklenmemiş.</Text>
-          ) : (
-            notlar.map((notItem) => (
-              <View
-                key={notItem.id}
-                style={{
-                  padding: 11,
-                  borderRadius: 12,
-                  backgroundColor: tema.ikincilYuzey,
-                  borderWidth: 1,
-                  borderColor: tema.sinir,
-                  gap: 3,
-                }}
-              >
-                <Text
-                  style={{
-                    fontSize: 12,
-                    fontWeight: '700',
-                    color: tema.metin,
-                  }}
-                >
-                  {notItem.authorFullName ?? 'Kullanıcı'}
-                </Text>
-                <Text style={styles.kartOzet}>{notItem.note_text}</Text>
-              </View>
-            ))
-          )}
-        </View>
-
         {/* Görsel Ekler (KVKK) */}
         <View style={{ gap: 8, marginBottom: 14 }}>
           <View
@@ -985,58 +947,88 @@ export function IzoleKartDetayModali({
           ) : null}
         </View>
 
-        {/* Kısa Yanıt Notu Ekle */}
-        <View style={{ gap: 6 }}>
-          <Text style={styles.alanEtiketi}>Yanıt Notu</Text>
-          <View
+        {/* Alt Katman: Oluşturan Detayı ve İşlem Geçmişi (Varsayılan Kapalı Çekmece) */}
+        <TouchableOpacity
+          activeOpacity={0.78}
+          onPress={() => setGecmisCekmeceAcik((v) => !v)}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            backgroundColor: tema.ikincilYuzey,
+            borderWidth: 1,
+            borderColor: tema.sinir,
+            borderRadius: 14,
+            paddingHorizontal: 14,
+            paddingVertical: 12,
+          }}
+        >
+          <Text
             style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 8,
-              backgroundColor: tema.kart,
-              borderRadius: 12,
-              borderWidth: 1,
-              borderColor: tema.sinir,
-              paddingLeft: 12,
-              paddingRight: 6,
-              paddingVertical: 4,
+              fontSize: 13.5,
+              fontWeight: '700',
+              color: tema.metin,
             }}
           >
-            <TextInput
+            Kayıt ve İşlem Geçmişi ({notlar.length})
+          </Text>
+          <Ionicons
+            name={gecmisCekmeceAcik ? 'chevron-up' : 'chevron-down'}
+            size={17}
+            color={tema.solukMetin}
+          />
+        </TouchableOpacity>
+
+        {gecmisCekmeceAcik ? (
+          <View style={{ gap: 8 }}>
+            <View
               style={{
-                flex: 1,
-                color: tema.metin,
-                fontSize: 13.5,
-                paddingVertical: 6,
-              }}
-              value={yanitNotu}
-              onChangeText={setYanitNotu}
-              placeholder="Kısa yanıt veya güncelleme notu yaz..."
-              placeholderTextColor={tema.placeholder}
-            />
-            <TouchableOpacity
-              onPress={notuKaydet}
-              disabled={!yanitNotu.trim() || islemSuruyor}
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: 17,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: yanitNotu.trim()
-                  ? tema.vurgu
-                  : tema.ikincilYuzey,
-                opacity: !yanitNotu.trim() || islemSuruyor ? 0.45 : 1,
+                padding: 11,
+                borderRadius: 12,
+                backgroundColor: tema.ikincilYuzey,
+                borderWidth: 1,
+                borderColor: tema.sinir,
+                flexDirection: 'row',
+                justifyContent: 'space-between',
               }}
             >
-              <Ionicons
-                name="send"
-                size={15}
-                color={yanitNotu.trim() ? '#FFFFFF' : tema.solukMetin}
-              />
-            </TouchableOpacity>
+              <Text style={styles.detayEtiket}>Oluşturan</Text>
+              <Text style={styles.detayDeger}>
+                {kart.creatorFullName ?? 'Kullanıcı'}
+              </Text>
+            </View>
+            {notlarYukleniyor ? (
+              <ActivityIndicator size="small" color={tema.vurgu} />
+            ) : notlar.length === 0 ? (
+              <Text style={styles.panelEtiket}>Henüz işlem notu bulunmuyor.</Text>
+            ) : (
+              notlar.map((notItem) => (
+                <View
+                  key={notItem.id}
+                  style={{
+                    padding: 11,
+                    borderRadius: 12,
+                    backgroundColor: tema.ikincilYuzey,
+                    borderWidth: 1,
+                    borderColor: tema.sinir,
+                    gap: 3,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: '700',
+                      color: tema.metin,
+                    }}
+                  >
+                    {notItem.authorFullName ?? 'Kullanıcı'}
+                  </Text>
+                  <Text style={styles.kartOzet}>{notItem.note_text}</Text>
+                </View>
+              ))
+            )}
           </View>
-        </View>
+        ) : null}
 
         {hataMesaji ? (
           <Text style={[styles.hataYazi, { marginTop: 0 }]}>{hataMesaji}</Text>
@@ -1119,7 +1111,7 @@ export function IzoleKartDetayModali({
                   disabled={islemSuruyor}
                 >
                   <Text style={[styles.ikincilButonYazi, { color: tema.hata }]}>
-                    İtiraz Et
+                    Sorun Bildir
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -1129,7 +1121,7 @@ export function IzoleKartDetayModali({
                     style={[styles.girdi, { marginBottom: 0 }]}
                     value={itirazGerekce}
                     onChangeText={setItirazGerekce}
-                    placeholder="İtiraz gerekçesi (zorunlu)..."
+                    placeholder="Sorun / itiraz gerekçesi (zorunlu)..."
                     placeholderTextColor={tema.placeholder}
                   />
                   <TouchableOpacity
@@ -1151,7 +1143,7 @@ export function IzoleKartDetayModali({
                         { color: '#FFFFFF' },
                       ]}
                     >
-                      İtirazı Gönder
+                      Gönder
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -1254,7 +1246,7 @@ export function IzoleKartDetayModali({
                 disabled={islemSuruyor}
               >
                 <Text style={[styles.ikincilButonYazi, { color: tema.hata }]}>
-                  İtiraz Et
+                  Sorun Bildir
                 </Text>
               </TouchableOpacity>
             </View>
@@ -1264,7 +1256,7 @@ export function IzoleKartDetayModali({
                   style={[styles.girdi, { marginBottom: 0 }]}
                   value={itirazGerekce}
                   onChangeText={setItirazGerekce}
-                  placeholder="İtiraz gerekçesi (zorunlu)..."
+                  placeholder="Sorun / itiraz gerekçesi (zorunlu)..."
                   placeholderTextColor={tema.placeholder}
                 />
                 <TouchableOpacity
@@ -1286,7 +1278,7 @@ export function IzoleKartDetayModali({
                       { color: '#FFFFFF' },
                     ]}
                   >
-                    İtirazı Gönder
+                    Gönder
                   </Text>
                 </TouchableOpacity>
               </View>

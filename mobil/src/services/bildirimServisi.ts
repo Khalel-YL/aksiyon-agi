@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 import { supabase } from '../supabase';
 import { BildirimOlayTipi, BildirimVerisi, HedefPushTokenKaydi } from '../types';
 import { sessizSaatteMi } from '../utils/helpers';
+import { izlemeliRpc, logKaydet } from './logServisi';
 
 export const ACIL_KANAL_ID = 'acil-kanal-v3';
 export const GENEL_KANAL_ID = 'genel-kanal-v3';
@@ -268,11 +269,13 @@ export async function kullaniciPushTokeniniKaydet(): Promise<string | null> {
     if (!token) return null;
 
     const cihazEtiketi = Device.modelName || Device.deviceName || null;
-    const { error } = await supabase.rpc('push_token_kaydet', {
-      p_expo_push_token: token,
-      p_platform: Platform.OS,
-      p_cihaz_etiketi: cihazEtiketi,
-    });
+    const { error } = await izlemeliRpc('bildirimServisi', 'push_token_kaydet', () =>
+      supabase.rpc('push_token_kaydet', {
+        p_expo_push_token: token,
+        p_platform: Platform.OS,
+        p_cihaz_etiketi: cihazEtiketi,
+      })
+    );
 
     if (error) {
       console.warn('[Bildirim] Token veritabanına kaydedilemedi:', error.message);
@@ -296,8 +299,11 @@ export async function kullaniciPushTokeniniKaydet(): Promise<string | null> {
       console.info('[Bildirim] Push token veritabanına kaydedildi.');
     }
     return token;
-  } catch (hata) {
+  } catch (hata: any) {
     console.warn('[Bildirim] Token kayıt sürecinde hata:', hata);
+    logKaydet('error', 'bildirimServisi', 'Token kayıt sürecinde hata', {
+      hata: hata?.message ?? String(hata),
+    });
     return null;
   }
 }
@@ -305,16 +311,21 @@ export async function kullaniciPushTokeniniKaydet(): Promise<string | null> {
 /** Çıkışta veya devre dışı bırakmada mevcut cihazın (veya tüm cihazların) push token'ını pasife çeker. */
 export async function kullaniciPushTokeniniSil(token?: string | null): Promise<void> {
   try {
-    const { error } = await supabase.rpc('push_token_sil', {
-      p_expo_push_token: token ?? null,
-    });
+    const { error } = await izlemeliRpc('bildirimServisi', 'push_token_sil', () =>
+      supabase.rpc('push_token_sil', {
+        p_expo_push_token: token ?? null,
+      })
+    );
     if (error) {
       console.warn('[Bildirim] Token pasife çekilemedi:', error.message);
     } else if (__DEV__) {
       console.info('[Bildirim] Push token pasife çekildi.');
     }
-  } catch (hata) {
+  } catch (hata: any) {
     console.warn('[Bildirim] Token temizleme hatası:', hata);
+    logKaydet('warn', 'bildirimServisi', 'Push token temizleme hatası', {
+      hata: hata?.message ?? String(hata),
+    });
   }
 }
 
@@ -449,6 +460,7 @@ async function expoPushPaketleriniGonder(
   if (!yanit.ok) {
     const durumMesaji = `error: HTTP ${yanit.status}`;
     console.warn('[Bildirim] Expo Push API yanıt hatası:', yanit.status);
+    logKaydet('warn', 'bildirimServisi', `Expo Push API yanıt hatası: HTTP ${yanit.status}`);
     sonBildirimTeshisi = { ...sonBildirimTeshisi, sonGonderimDurumu: durumMesaji };
     return { basarili: false, durum: durumMesaji };
   }
@@ -499,14 +511,19 @@ export async function olayBildirimiTetikle(params: {
 }): Promise<void> {
   try {
     const acilMi = Boolean(params.acilMi);
-    const { data, error } = await supabase.rpc('hedef_push_tokenlarini_getir', {
-      p_hedef_kullanici_idleri:
-        params.hedefKullaniciIdleri && params.hedefKullaniciIdleri.length > 0
-          ? params.hedefKullaniciIdleri
-          : null,
-      p_panel_id: params.panelId ?? null,
-      p_acil_mi: acilMi,
-    });
+    const { data, error } = await izlemeliRpc(
+      'bildirimServisi',
+      'hedef_push_tokenlarini_getir',
+      () =>
+        supabase.rpc('hedef_push_tokenlarini_getir', {
+          p_hedef_kullanici_idleri:
+            params.hedefKullaniciIdleri && params.hedefKullaniciIdleri.length > 0
+              ? params.hedefKullaniciIdleri
+              : null,
+          p_panel_id: params.panelId ?? null,
+          p_acil_mi: acilMi,
+        })
+    );
 
     if (error) {
       console.warn('[Bildirim] Hedef tokenları alınamadı:', error.message);
@@ -524,8 +541,11 @@ export async function olayBildirimiTetikle(params: {
         tip: params.tip,
       },
     });
-  } catch (hata) {
+  } catch (hata: any) {
     console.warn('[Bildirim] Push gönderimi sırasında hata:', hata);
+    logKaydet('error', 'bildirimServisi', 'Olay bildirimi gönderim hatası', {
+      hata: hata?.message ?? String(hata),
+    });
   }
 }
 
@@ -539,11 +559,13 @@ export async function izoleKartBildirimiTetikle(params: {
 }): Promise<void> {
   try {
     const acilMi = Boolean(params.acilMi);
-    const { data, error } = await supabase.rpc(
+    const { data, error } = await izlemeliRpc(
+      'bildirimServisi',
       'izole_kart_push_tokenlarini_getir',
-      {
-        p_card_id: params.izoleKartId,
-      }
+      () =>
+        supabase.rpc('izole_kart_push_tokenlarini_getir', {
+          p_card_id: params.izoleKartId,
+        })
     );
 
     if (error) {
@@ -564,8 +586,11 @@ export async function izoleKartBildirimiTetikle(params: {
         tip: params.tip ?? 'izole_kart',
       },
     });
-  } catch (hata) {
+  } catch (hata: any) {
     console.warn('[Bildirim] İzole kart push gönderimi sırasında hata:', hata);
+    logKaydet('error', 'bildirimServisi', 'İzole kart push gönderim hatası', {
+      hata: hata?.message ?? String(hata),
+    });
   }
 }
 

@@ -220,6 +220,7 @@ export function KartDetayModali({
   const [yeniMaddeEkleniyor, setYeniMaddeEkleniyor] = useState(false);
   const [kopruSecimAcik, setKopruSecimAcik] = useState(false);
   const [kopruAktariliyor, setKopruAktariliyor] = useState(false);
+  const [gecmisCekmeceAcik, setGecmisCekmeceAcik] = useState(false);
   const kopyaZamanlayiciRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -232,6 +233,7 @@ export function KartDetayModali({
     setTahsilatTutarMetni('');
     setKopruSecimAcik(false);
     setKopruAktariliyor(false);
+    setGecmisCekmeceAcik(false);
     setTahsilatKanali('havale_eft');
     setTahsilatNotu('');
     setGeriCekFormAcik(false);
@@ -942,20 +944,16 @@ export function KartDetayModali({
           : ARKETIP_ETIKETLERI[kart.arketip]) ?? kart.arketip
       : null;
 
-  const insanDiliKapanisEtiketi =
-    kart.kapanis === 'tekil'
-      ? 'Tekil'
-      : kart.kapanis === 'ikili_mutabakat'
-      ? bireyselKartMi
-        ? 'Ortak Katılım'
-        : 'Karşı Onaylı'
-      : kart.kapanis === 'pasif_onay'
-      ? 'Süreli Onay'
-      : kart.kapanis === 'cogunluk_onayi'
-      ? 'Çoğunluk Oyu'
-      : kart.kapanis
-      ? KAPANIS_ETIKETLERI[kart.kapanis] ?? kart.kapanis
-      : null;
+  const insanDiliDurumEtiketi =
+    kart.durum === 'tamamlandi'
+      ? 'Tamamlandı'
+      : kart.durum === 'ihtilafli'
+      ? 'İnceleme bekliyor'
+      : kart.durum === 'teyit_bekliyor'
+      ? 'Onayınız bekleniyor'
+      : kart.durum === 'iletilen' || kart.durum === 'islemde' || kart.durum === 'goruldu'
+      ? 'İşlemde'
+      : KART_DURUM_ETIKETLERI[kart.durum] ?? kart.durum;
 
   const tamamlandi = kart.durum === 'tamamlandi';
   const teyitBekliyor = kart.durum === 'teyit_bekliyor';
@@ -987,9 +985,7 @@ export function KartDetayModali({
           </Text>
           <View style={[styles.durumRozet, { backgroundColor: durumArkaPlan }]}>
             <Text style={[styles.durumRozetYazi, { color: durumYaziRenk }]}>
-              {bireyselKartMi && kart.durum === 'teyit_bekliyor'
-                ? 'Yanıt Bekliyor'
-                : KART_DURUM_ETIKETLERI[kart.durum] ?? kart.durum}
+              {insanDiliDurumEtiketi}
             </Text>
           </View>
         </View>
@@ -1032,7 +1028,7 @@ export function KartDetayModali({
           {kart.baslik}
         </Text>
 
-        {insanDiliArketipEtiketi || insanDiliKapanisEtiketi ? (
+        {insanDiliArketipEtiketi ? (
           <Text
             style={{
               fontSize: 12,
@@ -1041,9 +1037,7 @@ export function KartDetayModali({
               marginBottom: 8,
             }}
           >
-            {[insanDiliArketipEtiketi, insanDiliKapanisEtiketi]
-              .filter(Boolean)
-              .join(' · ')}
+            {insanDiliArketipEtiketi}
           </Text>
         ) : null}
 
@@ -1866,85 +1860,6 @@ export function KartDetayModali({
           );
         })()}
 
-        {!denetciMi &&
-        kart.durum !== 'gecersiz_kilindi' &&
-        kart.durum !== 'arsivlendi' ? (
-          <View
-            style={{
-              backgroundColor: tema.ikincilYuzey,
-              borderWidth: 1,
-              borderColor: tema.sinir,
-              borderRadius: 14,
-              paddingHorizontal: 12,
-              paddingVertical: 10,
-              marginBottom: 10,
-              gap: 6,
-            }}
-          >
-            <Text style={styles.alanEtiketi}>Yanıt Notu (İsteğe Bağlı)</Text>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 8,
-                backgroundColor: tema.kart,
-                borderRadius: 12,
-                borderWidth: 1,
-                borderColor: tema.sinir,
-                paddingLeft: 12,
-                paddingRight: 6,
-                paddingVertical: 4,
-              }}
-            >
-              <TextInput
-                style={{
-                  flex: 1,
-                  color: tema.metin,
-                  fontSize: 13.5,
-                  paddingVertical: 6,
-                }}
-                value={yanitNotuMetni}
-                onChangeText={setYanitNotuMetni}
-                placeholder={
-                  bireyselKartMi
-                    ? "Kısa not ekle (Örn: 20:30'da oradayım veya mazeret...)"
-                    : 'Durum notu ekle (isteğe bağlı)...'
-                }
-                placeholderTextColor={tema.placeholder}
-                maxLength={220}
-              />
-              <TouchableOpacity
-                onPress={() => void yalnizcaNotuKaydet()}
-                disabled={!notDegistiMi || notKaydediliyor || aksiyonYukleniyor}
-                style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: 17,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: notDegistiMi
-                    ? tema.vurgu
-                    : tema.ikincilYuzey,
-                  opacity:
-                    !notDegistiMi || notKaydediliyor || aksiyonYukleniyor
-                      ? 0.45
-                      : 1,
-                }}
-              >
-                {notKaydediliyor ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <Ionicons
-                    name="send"
-                    size={15}
-                    color={notDegistiMi ? '#FFFFFF' : tema.solukMetin}
-                  />
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        ) : null}
-
         {aksiyonHatasi ? (
           <Text style={[styles.hataYazi, { marginTop: 0, marginBottom: 10 }]}>
             {aksiyonHatasi}
@@ -2049,7 +1964,7 @@ export function KartDetayModali({
                   gap: 8,
                 }}
               >
-                <Text style={styles.alanEtiketi}>İtiraz Gerekçesi (Zorunlu)</Text>
+                <Text style={styles.alanEtiketi}>Sorun / İtiraz Gerekçesi (Zorunlu)</Text>
                 <TextInput
                   style={[styles.girdi, { marginBottom: 0 }]}
                   value={itirazGerekce}
@@ -2085,7 +2000,7 @@ export function KartDetayModali({
                     }}
                   >
                     <Text style={[styles.monokromHapButonYazi, { color: '#FFFFFF' }]}>
-                      İtirazı Gönder
+                      Gönder
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -2246,7 +2161,7 @@ export function KartDetayModali({
                           <Text
                             style={{ fontSize: 13.5, fontWeight: '700', color: tema.hata }}
                           >
-                            {bireyselPanelMi ? 'Katılamıyorum' : 'İtiraz Et'}
+                            {bireyselPanelMi ? 'Katılamıyorum' : 'Sorun Bildir'}
                           </Text>
                         </TouchableOpacity>
                       </View>
@@ -2380,7 +2295,7 @@ export function KartDetayModali({
                         <Text
                           style={{ fontSize: 13.5, fontWeight: '700', color: tema.hata }}
                         >
-                          İtiraz Et
+                          Sorun Bildir
                         </Text>
                       </TouchableOpacity>
                     </View>
@@ -2920,7 +2835,45 @@ export function KartDetayModali({
           </View>
         )}
 
-        {/* İkincil / Teknik Detaylar (Düşük Görsel Hiyerarşi) */}
+        {/* Alt Katman: Panel Bilgisi, Oluşturan Detayı ve İşlem Geçmişi (Varsayılan Kapalı Çekmece) */}
+        <TouchableOpacity
+          activeOpacity={0.78}
+          onPress={() => {
+            void Haptics.selectionAsync();
+            setGecmisCekmeceAcik((v) => !v);
+          }}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            backgroundColor: tema.ikincilYuzey,
+            borderWidth: 1,
+            borderColor: tema.sinir,
+            borderRadius: 14,
+            paddingHorizontal: 14,
+            paddingVertical: 12,
+            marginTop: 4,
+            marginBottom: gecmisCekmeceAcik ? 10 : 6,
+          }}
+        >
+          <Text
+            style={{
+              fontSize: 13.5,
+              fontWeight: '700',
+              color: tema.metin,
+            }}
+          >
+            Kayıt ve İşlem Geçmişi ({kartHareketleri.length})
+          </Text>
+          <Ionicons
+            name={gecmisCekmeceAcik ? 'chevron-up' : 'chevron-down'}
+            size={17}
+            color={tema.solukMetin}
+          />
+        </TouchableOpacity>
+
+        {gecmisCekmeceAcik ? (
+          <View style={{ gap: 10 }}>
         <View style={[styles.detayBilgiKutu, { opacity: 0.92 }]}>
           <View style={styles.detayBilgiSatir}>
             <Text style={styles.detayEtiket}>Panel</Text>
@@ -3166,6 +3119,8 @@ export function KartDetayModali({
             );
           })
         )}
+          </View>
+        ) : null}
       </ScrollView>
     </>
   );

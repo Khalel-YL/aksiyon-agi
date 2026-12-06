@@ -21,6 +21,7 @@
   - `contexts`, `kvkk_consents`, `core_records`, `audit_logs`, `core_schedule_rules` (Çekirdek Modül: tek adımlı KVKK onayı, kilitli kayıt + `parent_record_id` revizyonu, tahsilat ayrımı, sesli taslak eşiği, `micro` gizlemeli "Adalar + Tek Çatı Başlık / Veri Tüneli" hiyerarşisi ve sektörel dinamik eşik / doğrulanmış mali takvim)
   - `kart_sablonlari`, `kart_katilimcilari`, `dis_baglantilar` (Aşama 2 & 3: 4 Evrensel Arketip, 6 Kapanış Kuralı, Dinamik Şablonlar, Dış Tünel, Mali Müşavir Salt-Okunur Denetim)
   - `kart_alt_maddeleri` (Paket 7D: Çoklu alt maddeler / kontrol listesi + mazeret notu, Realtime senkronize)
+  - `sistem_loglari` (Paket 9: Uçtan uca tanı ve sistem logları; yalnızca kendi kaydına INSERT/SELECT RLS)
 - **Supabase RPC Fonksiyonları:**
   - `panel_kod_onizle({ p_panel_kodu })`: Davet koduna göre panelin adını, bağ tipini (`yildiz_panel` / `ortak_havuz`) ve `etiket_basligi` bilgisini önizler.
   - `koda_gore_panele_katil({ p_panel_kodu, p_sapka_etiketi })`: Davet kodu ve dinamik birim/şapka etiketi ile panele katılım sağlar.
@@ -57,6 +58,7 @@
   - `kart_odeme_detayi_guncelle({ p_kart_id, p_iban, p_alici_adi, p_banka_adi, p_vade_tarihi, p_odeme_aciklamasi })`: Evrensel kart oluşturulduktan sonra IBAN, alıcı, banka, vade ve ödeme açıklamasını günceller.
   - `kart_alt_maddeleri_ekle({ p_kart_id, p_maddeler })`, `kart_alt_madde_guncelle({ p_madde_id, p_tamamlandi, p_mazeret_notu })`, `update_private_card_checklist({ p_card_id, p_maddeler })`: Normal ve izole kartlarda çoklu alt madde kontrol listesi ve mazeret notu RPC'leri.
   - `cemberden_panele_davet_et`, `gelen_panel_davetlerimi_getir`, `panel_davetine_yanit_ver`: Çemberdeki onaylı kişileri kurumsal panele doğrudan davet etme ve kabul/red yanıtı verme RPC'leri (`panel_davet_talepleri` tablosu + Realtime).
+  - `sistem_log_kaydet({ p_seviye, p_kaynak, p_mesaj, p_detay, p_platform })`: Cihaz içi `warn`/`error` loglarını `public.sistem_loglari` tablosuna güvenli şekilde kaydeden `SECURITY DEFINER` RPC.
 
 ## 3. Tamamlanan Özellikler (Canlıda Çalışanlar)
 - Canlı Supabase Auth oturumu, otomatik `kullanicilar` profil eşlemesi ve ilk giriş başlangıç panelleri/kartları.
@@ -133,6 +135,10 @@
 - `supabase/23_paket7_izole_aksiyon_ve_davet_onarim.sql`: Paket 7 — `panel_davetine_yanit_ver` (`sapka_etiketi` NOT NULL koruması), `private_card_action` (`complete`, `confirm`, `approve`, `dispute`, `reject`, `reopen` tam eşitlemesi), `kart_aksiyon_isle` (`jsonb_populate_record` ile ENUM-güvenli durum yazımı) ve `NOTIFY pgrst, 'reload schema'`.
 - `supabase/24_paket8_tam_onarim_ve_guvenlik.sql`: Paket 8 — `evrensel_kart_olustur` ve `kart_aksiyon_isle` eski overload temizliği (`p_istemci_islem_id` destekli kanonik sürümler), `panel_uye_rol_guncelle`/`kopru_karti_aktar`/`sureli_davet_ile_katil` ENUM & `yedek_sahip` onarımları, Yıldız Panel RLS sertleştirmesi (`kart_katilim_notlari`, `kart_alt_maddeleri`), push RPC onarımları (`hedef_push_tokenlarini_getir` bekleyen panel daveti, `izole_kart_push_tokenlarini_getir` `acil_mi`) ve `NOTIFY pgrst, 'reload schema'`.
 - `mobil/src/components/PanelAyarlariModali.tsx`: Kurumsal panel adı, aktif modüller, finans katmanı ve katılımcı ek bilgi ayarları modalı (`panel_ayarlari_guncelle`).
+- `supabase/25_paket9_sistem_loglari.sql`: Paket 9 — `public.sistem_loglari` tablosu, RLS ve `sistem_log_kaydet` `SECURITY DEFINER` RPC'si (`NOTIFY pgrst, 'reload schema'`).
+- `mobil/src/services/logServisi.ts`: Cihaz içi 150 kayıtlık AsyncStorage halka tamponu, yavaş (>2500 ms) RPC/hata izleyici (`izlemeliRpc`) ve sessiz uzak log gönderimi.
+- `mobil/src/components/AkilliTurSecici.tsx`: Model A 2×2 ana tür -> tek satır başlık + 2×2 alt tür -> yol çubuğu seçicisi.
+- `mobil/src/components/PremiumTarihSaatSecici.tsx`: Saf RN minimalist aylık takvim, snap-to-interval Saat:Dakika tekerleği ve süre gerektiren türlerde `Süre (dk)` alanı.
 
 ## 5. Aşama Durumu (6/6 Tamamlandı ve Mühürlü)
 - **Aşama 1–6 + Ağ Omurgası & Köprü Protokolü:** Tamamlandı ve mühürlendi.

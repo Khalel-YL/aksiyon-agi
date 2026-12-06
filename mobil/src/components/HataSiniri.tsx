@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { logKaydet } from '../services/logServisi';
 
 interface HataSiniriProps {
   children: ReactNode;
@@ -40,6 +41,10 @@ export class HataSiniri extends Component<HataSiniriProps, HataSiniriState> {
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
+    logKaydet('error', 'HataSiniri', error?.message || 'Beklenmeyen React çalışma zamanı hatası', {
+      ad: error?.name,
+      componentStack: errorInfo?.componentStack?.slice(0, 600),
+    });
     if (__DEV__) {
       console.error('[HataSiniri] Yakalanan çalışma zamanı hatası:', error, errorInfo);
     }

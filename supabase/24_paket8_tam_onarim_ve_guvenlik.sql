@@ -1,3 +1,18 @@
+-- Paket 8 ön temizlik: Dönüş tipi çakışmalarını (42P13) engelle
+DROP FUNCTION IF EXISTS public.panel_uye_rol_guncelle(uuid, uuid, text);
+DROP FUNCTION IF EXISTS public.kopru_karti_aktar(uuid, uuid, text);
+DROP FUNCTION IF EXISTS public.sureli_davet_ile_katil(text, text);
+DROP FUNCTION IF EXISTS public.panel_tahsilat_bilgisi_guncelle(uuid, text, text, text);
+DROP FUNCTION IF EXISTS public.toplu_tahsilat_karti_olustur(uuid, uuid[], text, text, numeric, text, text, text, text, date);
+DROP FUNCTION IF EXISTS public.toplu_tahsilat_karti_olustur(uuid, uuid[], text, text, numeric, text, text, text, text, date, boolean);
+DROP FUNCTION IF EXISTS public.panel_tahsilat_ozeti_getir(uuid);
+DROP FUNCTION IF EXISTS public.sureli_davet_olustur(uuid, integer, integer, text);
+DROP FUNCTION IF EXISTS public.panel_davetlerini_listele(uuid);
+DROP FUNCTION IF EXISTS public.sureli_davet_iptal_et(uuid);
+DROP FUNCTION IF EXISTS public.panel_sessiz_saat_guncelle(uuid, boolean, text, text);
+DROP FUNCTION IF EXISTS public.kart_yanit_notu_kaydet(uuid, text, text);
+DROP FUNCTION IF EXISTS public.hedef_push_tokenlarini_getir(uuid[], uuid, boolean);
+DROP FUNCTION IF EXISTS public.izole_kart_push_tokenlarini_getir(uuid);
 -- Paket 8: SQL Overload Temizliği, ENUM/yedek_sahip Onarımı, Yıldız Panel Mahremiyeti ve Push RPC Onarımları
 -- Tamamen idempotenttir.
 

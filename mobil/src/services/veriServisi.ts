@@ -46,6 +46,7 @@ import {
   kalipBilgisi,
   rastgelePanelKodu,
 } from '../utils/helpers';
+import { izlemeliRpc, logKaydet } from './logServisi';
 import { idempotentRpcCalistir } from './offlineKuyrukServisi';
 
 async function baslangicPanelleriniHazirla(
@@ -252,8 +253,11 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
     try {
       const baglamlar = await aktifBaglamlarimiGetir();
       baglamHaritasi = new Map(baglamlar.map((b) => [b.panel_id, b]));
-    } catch (baglamErr) {
+    } catch (baglamErr: any) {
       console.warn('[veriServisi] aktif_baglamlarimi_getir alınamadı:', baglamErr);
+      logKaydet('warn', 'veriServisi', 'aktif_baglamlarimi_getir alınamadı', {
+        hata: baglamErr?.message ?? String(baglamErr),
+      });
     }
 
     panelListesi = (panelSatirlari ?? []).map((p: any) => {
@@ -286,8 +290,10 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
     });
   }
 
-  const { data: kisilerVerisi, error: kisilerHata } = await supabase.rpc(
-    'ortak_panel_kisilerini_getir'
+  const { data: kisilerVerisi, error: kisilerHata } = await izlemeliRpc(
+    'veriServisi',
+    'ortak_panel_kisilerini_getir',
+    () => supabase.rpc('ortak_panel_kisilerini_getir')
   );
   const adHaritasi: Record<string, string> = {
     [aktifKullanici.id]: aktifKullanici.ad_soyad,
@@ -308,8 +314,10 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
     }
   }
 
-  const { data: etiketlerVerisi, error: etiketlerHata } = await supabase.rpc(
-    'gorulebilir_panel_etiketleri'
+  const { data: etiketlerVerisi, error: etiketlerHata } = await izlemeliRpc(
+    'veriServisi',
+    'gorulebilir_panel_etiketleri',
+    () => supabase.rpc('gorulebilir_panel_etiketleri')
   );
   if (!etiketlerHata && Array.isArray(etiketlerVerisi)) {
     for (const satir of etiketlerVerisi as GorulebilirPanelEtiketi[]) {
@@ -348,23 +356,35 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
     if (kartSonuc.value.error) {
       kartHatasi = 'Kartlar yüklenemedi: ' + kartSonuc.value.error.message;
       console.warn('[veriServisi] Kartlar okunamadı:', kartSonuc.value.error.message);
+      logKaydet('error', 'veriServisi', 'Kartlar okunamadı', {
+        hata: kartSonuc.value.error.message,
+      });
     } else {
       kartListesi = (kartSonuc.value.data ?? []) as KartKaydi[];
     }
   } else {
     kartHatasi = 'Kartlar yüklenemedi.';
     console.warn('[veriServisi] Kartlar sorgu istisnası:', kartSonuc.reason);
+    logKaydet('error', 'veriServisi', 'Kartlar sorgu istisnası', {
+      hata: String(kartSonuc.reason),
+    });
   }
 
   let hareketListesi: HareketKaydi[] = [];
   if (hareketSonuc.status === 'fulfilled') {
     if (hareketSonuc.value.error) {
       console.warn('[veriServisi] Hareket geçmişi okunamadı:', hareketSonuc.value.error.message);
+      logKaydet('warn', 'veriServisi', 'Hareket geçmişi okunamadı', {
+        hata: hareketSonuc.value.error.message,
+      });
     } else {
       hareketListesi = (hareketSonuc.value.data ?? []) as HareketKaydi[];
     }
   } else {
     console.warn('[veriServisi] Hareket geçmişi istisnası:', hareketSonuc.reason);
+    logKaydet('warn', 'veriServisi', 'Hareket geçmişi istisnası', {
+      hata: String(hareketSonuc.reason),
+    });
   }
 
   return {
@@ -598,19 +618,24 @@ export interface TopluTahsilatGirdisi {
 export async function topluTahsilatKartiOlusturRpc(
   girdi: TopluTahsilatGirdisi
 ): Promise<{ olusturulanAdet: number; topluDagitimId: string }> {
-  const { data, error } = await supabase.rpc('toplu_tahsilat_karti_olustur', {
-    p_panel_id: girdi.panelId,
-    p_hedef_kullanici_idleri: girdi.hedefKullaniciIdleri,
-    p_baslik: girdi.baslik,
-    p_aciklama: girdi.aciklama,
-    p_tutar: girdi.tutar,
-    p_para_birimi: girdi.paraBirimi ?? 'TRY',
-    p_iban: ibanTemizle(girdi.iban) || null,
-    p_alici_adi: girdi.aliciAdi?.trim() || null,
-    p_banka_adi: girdi.bankaAdi?.trim() || null,
-    p_vade_tarihi: girdi.vadeTarihi || null,
-    p_acil_mi: Boolean(girdi.acilMi),
-  });
+  const { data, error } = await izlemeliRpc(
+    'veriServisi',
+    'toplu_tahsilat_karti_olustur',
+    () =>
+      supabase.rpc('toplu_tahsilat_karti_olustur', {
+        p_panel_id: girdi.panelId,
+        p_hedef_kullanici_idleri: girdi.hedefKullaniciIdleri,
+        p_baslik: girdi.baslik,
+        p_aciklama: girdi.aciklama,
+        p_tutar: girdi.tutar,
+        p_para_birimi: girdi.paraBirimi ?? 'TRY',
+        p_iban: ibanTemizle(girdi.iban) || null,
+        p_alici_adi: girdi.aliciAdi?.trim() || null,
+        p_banka_adi: girdi.bankaAdi?.trim() || null,
+        p_vade_tarihi: girdi.vadeTarihi || null,
+        p_acil_mi: Boolean(girdi.acilMi),
+      })
+  );
   if (error) throw new Error(error.message);
   const satir = Array.isArray(data) ? data[0] : data;
   return {
@@ -875,7 +900,11 @@ export async function kartEkiKaliciSil(ekId: string): Promise<void> {
 const sonTetiklemeZamani: Record<string, number> = {};
 
 export async function aktifBaglamlarimiGetir(): Promise<AktifBaglam[]> {
-  const { data, error } = await supabase.rpc('aktif_baglamlarimi_getir');
+  const { data, error } = await izlemeliRpc(
+    'veriServisi',
+    'aktif_baglamlarimi_getir',
+    () => supabase.rpc('aktif_baglamlarimi_getir')
+  );
   if (error) {
     console.warn('[veriServisi] aktif_baglamlarimi_getir hatası:', error.message);
     throw new Error(error.message);

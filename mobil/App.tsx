@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BlurTargetView } from 'expo-blur';
+import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import * as Linking from 'expo-linking';
 import * as Notifications from 'expo-notifications';
@@ -78,6 +79,11 @@ import {
   kuyruguBosalt,
   kuyruguTemizle,
 } from './src/services/offlineKuyrukServisi';
+import {
+  logMetniUret,
+  yerelLoglariGetir,
+  yerelLoglariTemizle,
+} from './src/services/logServisi';
 import {
   arsivPanellerimiGetir,
   bekleyenKopruSayilariniGetir,
@@ -173,6 +179,7 @@ function UygulamaKok() {
   const [bekleyenBildirimKartId, setBekleyenBildirimKartId] = useState<string | null>(null);
   const [bekleyenBildirimIzoleKartId, setBekleyenBildirimIzoleKartId] = useState<string | null>(null);
   const [hesapModaliAcik, setHesapModaliAcik] = useState(false);
+  const [taniLogSayisi, setTaniLogSayisi] = useState(0);
   const [bildirimDurumu, setBildirimDurumu] = useState<BildirimTeshisDurumu>(
     bildirimTeshisDurumuGetir()
   );
@@ -390,6 +397,9 @@ function UygulamaKok() {
         console.warn('[App] Arşiv panelleri alınamadı:', err);
       })
       .finally(() => setArsivYukleniyor(false));
+    yerelLoglariGetir()
+      .then((kayitlar) => setTaniLogSayisi(kayitlar.length))
+      .catch(() => {});
   }, [kullanici, hesapModaliAcik]);
 
   useEffect(() => {
@@ -1170,6 +1180,7 @@ function UygulamaKok() {
     setAkisAramaMetni('');
     await supabase.auth.signOut();
     setHesapModaliAcik(false);
+    setTaniLogSayisi(0);
     setOnboardingAcik(false);
     setKullanici(null);
     setPaneller([]);
@@ -2868,6 +2879,83 @@ function UygulamaKok() {
                 Çıkış Yap
               </Text>
             </TouchableOpacity>
+
+            <View
+              style={[
+                styles.detayBilgiKutu,
+                { marginTop: 14, gap: 8 },
+              ]}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <Text style={styles.kartBaslik}>Tanı Kayıtları</Text>
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: '600',
+                    color: tema.solukMetin,
+                  }}
+                >
+                  {taniLogSayisi} kayıt
+                </Text>
+              </View>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <TouchableOpacity
+                  style={[
+                    styles.ikincilButon,
+                    { flex: 1, paddingVertical: 8, marginTop: 0 },
+                  ]}
+                  onPress={() => {
+                    void (async () => {
+                      const metin = await logMetniUret();
+                      await Clipboard.setStringAsync(metin);
+                      await Haptics.selectionAsync();
+                      setDurumNotu('Tanı kayıtları panoya kopyalandı.');
+                      try {
+                        await Share.share({
+                          title: 'Aksiyon Ağı Tanı Kayıtları',
+                          message: metin,
+                        });
+                      } catch {
+                        // Paylaşım iptal edilirse kopyalanmış metin hazır kalır.
+                      }
+                    })();
+                  }}
+                >
+                  <Ionicons name="share-outline" size={16} color={tema.metin} />
+                  <Text style={styles.ikincilButonYazi}>Kopyala / Paylaş</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.ikincilButon,
+                    { paddingHorizontal: 14, paddingVertical: 8, marginTop: 0 },
+                  ]}
+                  onPress={() => {
+                    void (async () => {
+                      await yerelLoglariTemizle();
+                      setTaniLogSayisi(0);
+                      await Haptics.selectionAsync();
+                      setDurumNotu('Tanı kayıtları temizlendi.');
+                    })();
+                  }}
+                >
+                  <Ionicons name="trash-outline" size={16} color={tema.solukMetin} />
+                  <Text
+                    style={[
+                      styles.ikincilButonYazi,
+                      { color: tema.solukMetin },
+                    ]}
+                  >
+                    Temizle
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
           </ScrollView>
         ) : null}
       </BottomSheetKapsayici>

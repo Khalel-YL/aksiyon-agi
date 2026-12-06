@@ -24,6 +24,7 @@ import {
   AG_BAGLANTISI_YOK_MESAJI,
   kullaniciDostuHataMesaji,
 } from '../utils/helpers';
+import { izlemeliRpc, logKaydet } from './logServisi';
 
 export const BAGLI_ADLAR_ONBELLEK_ANAHTARI = 'aksiyon_agi_bagli_adlar_v1';
 let bellekAdOnbellegi: Record<string, string> = {};
@@ -47,8 +48,11 @@ async function onbellegiYukle(): Promise<void> {
         };
       }
     }
-  } catch (err) {
+  } catch (err: any) {
     console.warn('[personalPrivacyService] İsim önbelleği okunamadı:', err);
+    logKaydet('warn', 'personalPrivacyService', 'İsim önbelleği okunamadı', {
+      hata: err?.message ?? String(err),
+    });
   } finally {
     adOnbellegiYuklendiMi = true;
   }
@@ -107,9 +111,14 @@ async function kullaniciAdlariniGetir(
 
   await onbellegiYukle();
 
-  const { data, error } = await supabase.rpc('get_connected_user_names', {
-    p_auth_user_ids: benzersiz,
-  });
+  const { data, error } = await izlemeliRpc(
+    'personalPrivacyService',
+    'get_connected_user_names',
+    () =>
+      supabase.rpc('get_connected_user_names', {
+        p_auth_user_ids: benzersiz,
+      })
+  );
 
   if (error || !data) {
     if (error) {
@@ -154,8 +163,11 @@ async function kullaniciAdlariniGetir(
         BAGLI_ADLAR_ONBELLEK_ANAHTARI,
         JSON.stringify(bellekAdOnbellegi)
       );
-    } catch (err) {
+    } catch (err: any) {
       console.warn('[personalPrivacyService] İsim önbelleği yazılamadı:', err);
+      logKaydet('warn', 'personalPrivacyService', 'İsim önbelleği yazılamadı', {
+        hata: err?.message ?? String(err),
+      });
     }
   }
 
@@ -696,15 +708,20 @@ export async function createIsolatedCardV2(
   const hedefUyeler =
     params.template === 'spouse_only' ? [] : params.targetMemberIds ?? [];
 
-  const { data, error } = await supabase.rpc('create_isolated_card_v2', {
-    p_template: params.template,
-    p_title: temizBaslik,
-    p_content: params.content ?? {},
-    p_target_member_ids: hedefUyeler,
-    p_kapanis: params.kapanis ?? 'tekil',
-    p_tutar: params.tutar ?? null,
-    p_acil_mi: Boolean(params.acilMi),
-  });
+  const { data, error } = await izlemeliRpc(
+    'personalPrivacyService',
+    'create_isolated_card_v2',
+    () =>
+      supabase.rpc('create_isolated_card_v2', {
+        p_template: params.template,
+        p_title: temizBaslik,
+        p_content: params.content ?? {},
+        p_target_member_ids: hedefUyeler,
+        p_kapanis: params.kapanis ?? 'tekil',
+        p_tutar: params.tutar ?? null,
+        p_acil_mi: Boolean(params.acilMi),
+      })
+  );
 
   if (error || !data) {
     throw hataMesajiniCevir(error, 'İzole kart oluşturulamadı.');
@@ -721,11 +738,16 @@ export async function privateCardAction(
 ): Promise<{ card_id: string; status: string }> {
   await requireAuthUserId();
 
-  const { data, error } = await supabase.rpc('private_card_action', {
-    p_card_id: cardId,
-    p_action: action,
-    p_note: note?.trim() || null,
-  });
+  const { data, error } = await izlemeliRpc(
+    'personalPrivacyService',
+    'private_card_action',
+    () =>
+      supabase.rpc('private_card_action', {
+        p_card_id: cardId,
+        p_action: action,
+        p_note: note?.trim() || null,
+      })
+  );
 
   if (error) {
     throw hataMesajiniCevir(error, 'İzole kart aksiyonu işlenemedi.');
@@ -825,17 +847,19 @@ export async function uploadPrivateCardAttachment(params: {
     throw new Error('Görsel yüklenemedi: ' + yuklemeHatasi.message);
   }
 
-  const { data, error: rpcHatasi } = await supabase.rpc(
+  const { data, error: rpcHatasi } = await izlemeliRpc(
+    'personalPrivacyService',
     'private_card_attachment_save',
-    {
-      p_card_id: cardId,
-      p_ek_tipi: ek.ekTipi,
-      p_dosya_yolu: dosyaYolu,
-      p_dosya_boyutu: ek.dosyaBoyutu,
-      p_mime_tipi: ek.mimeTipi || 'image/jpeg',
-      p_kvkk_onayli: true,
-      p_sansur_uygulandi: ek.sansurUygulandi,
-    }
+    () =>
+      supabase.rpc('private_card_attachment_save', {
+        p_card_id: cardId,
+        p_ek_tipi: ek.ekTipi,
+        p_dosya_yolu: dosyaYolu,
+        p_dosya_boyutu: ek.dosyaBoyutu,
+        p_mime_tipi: ek.mimeTipi || 'image/jpeg',
+        p_kvkk_onayli: true,
+        p_sansur_uygulandi: ek.sansurUygulandi,
+      })
   );
 
   if (rpcHatasi) {
