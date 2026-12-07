@@ -559,7 +559,7 @@ BEGIN
   v_mali_kritik := COALESCE(p_mali_kritik, false) OR (v_arketip = 'transfer_deger');
 
   v_finans_yonu := CASE
-    WHEN NOT v_mali_kritik THEN NULL
+    WHEN NOT v_mali_kritik THEN 'gelir'
     WHEN COALESCE(p_ozel_alanlar->>'alt_tur', '') = 'odeme_gider' THEN 'gider'
     ELSE 'gelir'
   END;
