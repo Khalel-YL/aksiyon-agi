@@ -52,7 +52,7 @@
   - `toggle_private_card_status({ p_card_id, p_status })`, `upsert_private_card_note({ p_card_id, p_note_text })`, `delete_private_card({ p_card_id })`: İzole kart tamamlama/tekrar açma, yanıt notu ve silme `SECURITY DEFINER` RPC'leri.
   - `kvkk_onay_isle`, `cekirdek_kayit_kilitle`, `cekirdek_revizyon_olustur`, `cekirdek_tahsilat_guncelle`, `veri_tuneli_konsolidasyon_getir`, `cekirdek_esik_guncelle`: Çekirdek modül tek adımlı KVKK, kilitleme/audit, kilitli kayda revizyon, tahsilat ayrımı, salt-okunur veri tüneli konsolidasyon ve sektörel eşik / mali takvim güncelleme RPC'leri.
   - `aktif_baglamlarimi_getir`, `evrensel_kart_olustur`, `kart_aksiyon_isle`, `kart_kismi_ilerleme_ekle`, `toplu_kart_dagit`, `zamanli_tetikleyicileri_isle`: Aşama 2 & 3 idempotent evrensel kart, kapanış kuralı, kısmi ilerleme, toplu dağıtım ve zamanlı tetikleyici RPC'leri.
-  - `kurumsal_finans_ozeti_getir`, `finans_hareketi_ekle`, `finans_hareketi_ters_kayit`: Aşama 4 kurumsal finans özeti, 30/60/90 günlük nakit akışı öngörüsü, kısmi tahsilat/ödeme hareketi ve ters kayıt RPC'leri.
+  - `kurumsal_finans_ozeti_getir`, `finans_hareketi_ekle`, `finans_hareketi_tahsil_et`, `finans_hareketi_ters_kayit`: Aşama 4 kurumsal finans özeti, 30/60/90 günlük nakit akışı öngörüsü, vadeli/bekleyen defter kayıtları, tek tık tahsilat/ödeme ve ters kayıt RPC'leri.
   - `panel_yasam_dongusu_islem`, `arsiv_panellerimi_getir`: Panel durum kontrolü, kalıcı silme, arşivleme ve arşivden geri açma RPC'leri.
   - `uye_unvan_guncelle`, `panel_koprusu_talep_et`, `panel_koprusu_yanitla`: Üye özel unvan/renk paleti güncelleme ve paneller arası köprü talebi/yanıt RPC'leri (`panel_kopruleri` tablosu ile birlikte mobil servis/UI entegrasyonu hazır).
   - `kart_yanit_notu_kaydet({ p_kart_id, p_durum, p_not_metni })`: `kart_katilim_notlari` tablosuna tüm 4×4 kartlarda katılımcı yanıt/mazeret notu kaydeder (Realtime senkronize).
@@ -129,7 +129,7 @@
   - `PrivacyControlModal.tsx`: Tek taraflı gizlilik kontrol modalı (Tam Güven / Saat Pencereli / Kısıtlı Mod / Görünmez, bildirim sessize alma).
   - `PersonalConnectionsPanel.tsx`: Bireysel bağlantılarım, gelen/giden davetler, tek taraflı gizlilik yönetimi ve kişisel davet kısayolları paneli.
   - `PersonalInviteModal.tsx`: Tek kullanımlık kişisel davet (QR + link + `KIS-` kodu) oluşturma, önizleme ve bağlantı talebi gönderme modalı.
-  - `KurumsalOzetSekmesi.tsx`: İnteraktif Gelir/Gider & ödeme kanalı filtreleri, Bekleyen/Vadesi Geçen tahsilat kartları bottom sheet'i, tıklanabilir Panel Kırılımı, açılır/kapanır Nakit Akışı Öngörüsü, `ToastBildirim` entegrasyonu ve canlı `finans_hareketleri` Realtime yenilemesi.
+  - `KurumsalOzetSekmesi.tsx`: 3 katmanlı sade kurumsal özet (tek panelde sıfır filtre gürültüsü, kompakt Hero içinde `30G/60G/90G` + `+ İşlem`, vadeli defter + açık kartları birleştiren Vade çekmecesi ve tek tık `Tahsil Edildi`/`Ödendi`, `Hareketler | Öngörü & Dağılım` 2'li segmenti, `Kasada/Vadeli` tarih seçicili kayıt formu ve `İşlem Geçmişi` erişimi).
   - `HesapModali.tsx`: `App.tsx`'ten ayrıştırılmış Tek Kimlik Hesabım modalı (profil adı, tema seçici, bildirim teşhisi/test push, sessiz saatler, arşiv paneller, kullanım rehberi, çıkış, tanı kayıtları).
 
   - `OnboardingModali.tsx`: İlk girişte 1 kez açılan 3 adımlı geçilebilir kullanım rehberi (`aksiyon_agi_onboarding_tamam_v1`).
@@ -153,6 +153,7 @@
 - `mobil/testler/aksiyon-testi.mjs` (`npm run test:aksiyon`): Normal/Acil kart, Manuel Gelir/Gider, İzole kart gizliliği ve üye unvan/rozet güncellemesini canlıda yazıp temizleyen otomatik E2E aksiyon testi.
 - `supabase/29_paket12_tam_butunluk_ve_onarim.sql`: Paket 12 — `panel_uyelerini_getir` (`auth_user_id`), `kartlar.istemci_islem_id` + `evrensel_kart_olustur` gerçek idempotency, `islem_idempotency_kayitlari` + `kart_aksiyon_isle` çoğunluk onayı (`onay_esik_yuzde`) & idempotency, `finans_hareketleri` Realtime yayını ve `NOTIFY pgrst, 'reload schema'`.
 - `supabase/30_paket13_kusur_temizligi_ve_push.sql`: Paket 13 — `panel_yasam_dongusu_islem` (`toplam_kayit`/`acik_kayit`), `arsiv_panellerimi_getir` (`panel_kodu` + sahip/yedek_sahip), `gorulebilir_panel_etiketleri` & `ortak_panel_kisilerini_getir` (`mali_musavir_denetci`), `koda_gore_panele_katil` (aktif/engel/şapka), `evrensel_kart_olustur` (`finans_yonu`), `kurumsal_finans_ozeti_getir` (`finans_yonu` NULL fallback) ve `yedek_sahip` RLS/RPC eşitlemesi.
+- `supabase/31_paket14_vadeli_finans_ve_sade_ozet.sql`: Paket 14 — `finans_hareketleri` (`durum`, `vade_tarihi`), `finans_hareketi_ekle` (geriye uyumlu `p_durum`/`p_vade_tarihi`), yeni `finans_hareketi_tahsil_et` RPC'si, `kurumsal_finans_ozeti_getir` (gerçekleşen/vadeli ayrımı + `bekleyen_hareketler`) ve `kurumsal_finans_detay_getir` (gerçekleşen kanal kırılımı).
 - `supabase/functions/push-gonder/index.ts`: Sunucu taraflı Deno Edge Function (JWT kullanıcı-bağlamlı RPC + sessiz saat filtreli Expo Push API gönderimi; `bildirimServisi.ts` fallback destekli).
 
 ## 5. Aşama Durumu (6/6 Tamamlandı ve Mühürlü)

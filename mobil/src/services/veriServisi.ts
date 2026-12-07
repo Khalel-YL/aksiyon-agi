@@ -8,6 +8,7 @@ import {
   BagTipi,
   DavetOnizleme,
   DisBaglanti,
+  FinansDurumu,
   FinansYonu,
   GelenPanelDaveti,
   GorulebilirPanelEtiketi,
@@ -1115,6 +1116,24 @@ export async function kurumsalFinansOzetiGetir(
     const ekstra = h?.id ? detayHaritasi.get(String(h.id)) : undefined;
     return {
       ...h,
+      durum: h?.durum === 'bekliyor' ? ('bekliyor' as const) : ('gerceklesti' as const),
+      vade_tarihi: h?.vade_tarihi ?? null,
+      kategori: ekstra?.kategori || h?.kategori,
+      muhatap: ekstra?.muhatap ?? h?.muhatap ?? null,
+      belge_yolu: ekstra?.belge_yolu ?? h?.belge_yolu ?? null,
+      kaydeden_ad_soyad: ekstra?.kaydeden_ad_soyad ?? h?.kaydeden_ad_soyad ?? null,
+    };
+  });
+
+  const hamBekleyenler = Array.isArray(ham.bekleyen_hareketler)
+    ? ham.bekleyen_hareketler
+    : [];
+  const zenginBekleyenler = hamBekleyenler.map((h: any) => {
+    const ekstra = h?.id ? detayHaritasi.get(String(h.id)) : undefined;
+    return {
+      ...h,
+      durum: 'bekliyor' as const,
+      vade_tarihi: h?.vade_tarihi ?? null,
       kategori: ekstra?.kategori || h?.kategori,
       muhatap: ekstra?.muhatap ?? h?.muhatap ?? null,
       belge_yolu: ekstra?.belge_yolu ?? h?.belge_yolu ?? null,
@@ -1168,6 +1187,7 @@ export async function kurumsalFinansOzetiGetir(
     kanal_kirilimi: kanalKirilimi,
     panel_kirilimi: Array.isArray(ham.panel_kirilimi) ? ham.panel_kirilimi : [],
     son_hareketler: zenginHareketler,
+    bekleyen_hareketler: zenginBekleyenler,
   };
 }
 
@@ -1175,6 +1195,8 @@ export interface FinansHareketiEkleGirdisi {
   panelId: string;
   yon: FinansYonu;
   tutar: number;
+  durum?: FinansDurumu;
+  vadeTarihi?: string | null;
   kategori?: string | null;
   muhatap?: string | null;
   belgeYolu?: string | null;
@@ -1187,6 +1209,7 @@ export interface FinansHareketiEkleGirdisi {
 }
 
 export async function finansHareketiEkle(girdi: FinansHareketiEkleGirdisi) {
+  const durum = girdi.durum === 'bekliyor' ? 'bekliyor' : 'gerceklesti';
   return idempotentRpcCalistir<any>('finans_hareketi_ekle', {
     p_panel_id: girdi.panelId,
     p_yon: girdi.yon,
@@ -1200,7 +1223,31 @@ export async function finansHareketiEkle(girdi: FinansHareketiEkleGirdisi) {
     p_para_birimi: girdi.paraBirimi ?? 'TRY',
     p_muhatap: girdi.muhatap?.trim() || null,
     p_belge_yolu: girdi.belgeYolu?.trim() || null,
+    p_durum: durum,
+    p_vade_tarihi: durum === 'bekliyor' ? girdi.vadeTarihi?.trim() || null : null,
   });
+}
+
+export async function finansHareketiTahsilEt(params: {
+  hareketId: string;
+  odemeKanali?: OdemeKanali;
+  islemTarihi?: string | null;
+}): Promise<{ ok: boolean; zaten_gerceklesmis?: boolean }> {
+  const { data, error } = await izlemeliRpc(
+    'veriServisi',
+    'finans_hareketi_tahsil_et',
+    () =>
+      supabase.rpc('finans_hareketi_tahsil_et', {
+        p_hareket_id: params.hareketId,
+        p_odeme_kanali: params.odemeKanali ?? null,
+        p_islem_tarihi: params.islemTarihi ?? null,
+      })
+  );
+  if (error) {
+    console.warn('[veriServisi] finans_hareketi_tahsil_et hatası:', error.message);
+    throw new Error(error.message);
+  }
+  return (data as { ok: boolean; zaten_gerceklesmis?: boolean }) ?? { ok: true };
 }
 
 export async function finansBelgesiYukle(params: {

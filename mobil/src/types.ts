@@ -515,6 +515,7 @@ export const CATI_ARKETIP_SECENEKLERI: {
 ];
 
 export type FinansYonu = 'gelir' | 'gider';
+export type FinansDurumu = 'gerceklesti' | 'bekliyor';
 
 export type OdemeKanali =
   | 'nakit'
@@ -558,6 +559,8 @@ export interface FinansHareketi {
   para_birimi: string;
   odeme_kanali: OdemeKanali;
   islem_tarihi: string;
+  vade_tarihi?: string | null;
+  durum?: FinansDurumu;
   aciklama: string | null;
   iptal_edildi: boolean;
 }
@@ -583,6 +586,7 @@ export interface KurumsalFinansOzeti {
   kanal_kirilimi?: Partial<Record<OdemeKanali, FinansKanalKirilimiKalemi>>;
   panel_kirilimi: FinansPanelKirilimi[];
   son_hareketler: FinansHareketi[];
+  bekleyen_hareketler?: FinansHareketi[];
 }
 
 export const FINANS_KATEGORI_SECENEKLERI = [
