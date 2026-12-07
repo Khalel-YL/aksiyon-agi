@@ -499,6 +499,82 @@ async function expoPushPaketleriniGonder(
   return { basarili: !ilkHata, durum: sonDurum };
 }
 
+interface EdgePushYaniti {
+  basarili?: boolean;
+  gonderilen?: number;
+  durum?: string;
+}
+
+function edgeFunctionErisilemediMi(error: any): boolean {
+  if (!error) return false;
+  const ad = String(error?.name ?? '').toLowerCase();
+  const mesaj = String(error?.message ?? '').toLowerCase();
+  const status = Number(error?.context?.status ?? error?.status ?? 0);
+  return (
+    status === 404 ||
+    ad.includes('functionsfetcherror') ||
+    ad.includes('functionsrelayerror') ||
+    mesaj.includes('404') ||
+    mesaj.includes('not found') ||
+    mesaj.includes('failed to send a request') ||
+    mesaj.includes('relay')
+  );
+}
+
+async function edgePushGonderDene(body: {
+  mod: 'olay' | 'izole' | 'test';
+  hedefKullaniciIdleri?: string[] | null;
+  panelId?: string | null;
+  izoleKartId?: string | null;
+  selfToken?: string | null;
+  baslik: string;
+  mesaj: string;
+  acilMi?: boolean;
+  kartId?: string | null;
+  tip?: BildirimOlayTipi;
+}): Promise<{ kullanildi: boolean; basarili: boolean; durum: string }> {
+  try {
+    const { data, error } = await supabase.functions.invoke('push-gonder', {
+      body,
+    });
+
+    if (error) {
+      const status = Number((error as any)?.context?.status ?? 0);
+      if (edgeFunctionErisilemediMi(error) || status === 0 || status >= 500) {
+        console.warn(
+          'Edge Function (push-gonder) erişilemedi, istemci fallback kullanıldı:',
+          error.message
+        );
+        return { kullanildi: false, basarili: false, durum: 'fallback' };
+      }
+      const durum = `error: ${error.message}`;
+      sonBildirimTeshisi = { ...sonBildirimTeshisi, sonGonderimDurumu: durum };
+      return { kullanildi: true, basarili: false, durum };
+    }
+
+    const yanit = (data ?? {}) as EdgePushYaniti;
+    const durum =
+      typeof yanit.durum === 'string' && yanit.durum.trim()
+        ? yanit.durum.trim()
+        : yanit.basarili
+        ? 'ok'
+        : 'Hedef push token bulunamadı';
+
+    sonBildirimTeshisi = { ...sonBildirimTeshisi, sonGonderimDurumu: durum };
+    return {
+      kullanildi: true,
+      basarili: Boolean(yanit.basarili),
+      durum,
+    };
+  } catch (err: any) {
+    console.warn(
+      'Edge Function (push-gonder) erişilemedi, istemci fallback kullanıldı:',
+      err?.message ?? String(err)
+    );
+    return { kullanildi: false, basarili: false, durum: 'fallback' };
+  }
+}
+
 /** Hedef kullanıcılara Expo Push API üzerinden bildirim gönderir; ana iş akışını asla engellemez. */
 export async function olayBildirimiTetikle(params: {
   hedefKullaniciIdleri?: string[] | null;
@@ -511,6 +587,21 @@ export async function olayBildirimiTetikle(params: {
 }): Promise<void> {
   try {
     const acilMi = Boolean(params.acilMi);
+    const edgeSonuc = await edgePushGonderDene({
+      mod: 'olay',
+      hedefKullaniciIdleri:
+        params.hedefKullaniciIdleri && params.hedefKullaniciIdleri.length > 0
+          ? params.hedefKullaniciIdleri
+          : null,
+      panelId: params.panelId ?? null,
+      baslik: params.baslik,
+      mesaj: params.mesaj,
+      acilMi,
+      kartId: params.kartId ?? null,
+      tip: params.tip,
+    });
+    if (edgeSonuc.kullanildi) return;
+
     const { data, error } = await izlemeliRpc(
       'bildirimServisi',
       'hedef_push_tokenlarini_getir',
@@ -559,6 +650,16 @@ export async function izoleKartBildirimiTetikle(params: {
 }): Promise<void> {
   try {
     const acilMi = Boolean(params.acilMi);
+    const edgeSonuc = await edgePushGonderDene({
+      mod: 'izole',
+      izoleKartId: params.izoleKartId,
+      baslik: params.baslik,
+      mesaj: params.mesaj,
+      acilMi,
+      tip: params.tip ?? 'izole_kart',
+    });
+    if (edgeSonuc.kullanildi) return;
+
     const { data, error } = await izlemeliRpc(
       'bildirimServisi',
       'izole_kart_push_tokenlarini_getir',
@@ -615,6 +716,25 @@ export async function kendiCihazimaTestPushGonder(): Promise<{
       };
     }
 
+    const baslik = 'Aksiyon Ağı • Test Bildirimi';
+    const mesaj = 'Canlı Android/iOS push bağlantısı başarıyla doğrulandı.';
+    const edgeSonuc = await edgePushGonderDene({
+      mod: 'test',
+      selfToken: token,
+      baslik,
+      mesaj,
+      acilMi: true,
+    });
+    if (edgeSonuc.kullanildi) {
+      if (edgeSonuc.basarili) {
+        return { basarili: true, mesaj: 'Test push gönderildi (ok)' };
+      }
+      return {
+        basarili: false,
+        mesaj: `Expo Push Hatası: ${edgeSonuc.durum.replace(/^error:\s*/i, '')}`,
+      };
+    }
+
     const sonuc = await expoPushPaketleriniGonder(
       [
         {
@@ -629,8 +749,8 @@ export async function kendiCihazimaTestPushGonder(): Promise<{
         },
       ],
       {
-        baslik: 'Aksiyon Ağı • Test Bildirimi',
-        mesaj: 'Canlı Android/iOS push bağlantısı başarıyla doğrulandı.',
+        baslik,
+        mesaj,
         acilMi: true,
         veri: { acilMi: true },
       }

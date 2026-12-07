@@ -256,41 +256,6 @@ export async function getMyConnectionsWithPrivacy(): Promise<ConnectionsWithPriv
   return { accepted, incomingPending, outgoingPending };
 }
 
-/** Yeni bir bireysel bağlantı daveti gönderir (`status: 'pending'`). */
-export async function sendConnectionInvite(
-  targetAuthUserId: string,
-  relationType: PersonalRelationType
-): Promise<PersonalConnectionRow> {
-  const uid = await requireAuthUserId();
-  const temizHedef = targetAuthUserId.trim();
-
-  if (!temizHedef) {
-    throw new Error('Geçerli bir hedef kullanıcı seçiniz.');
-  }
-  if (temizHedef === uid) {
-    throw new Error('Kendinize bağlantı daveti gönderemezsiniz.');
-  }
-
-  const { data, error } = await supabase
-    .from('personal_connections')
-    .insert({
-      requester_id: uid,
-      addressee_id: temizHedef,
-      relation_type: relationType,
-      status: 'pending',
-    })
-    .select(
-      'id, requester_id, addressee_id, relation_type, status, created_at, updated_at'
-    )
-    .single();
-
-  if (error || !data) {
-    throw hataMesajiniCevir(error, 'Bağlantı daveti gönderilemedi.');
-  }
-
-  return data as PersonalConnectionRow;
-}
-
 /** Gelen bağlantı davetini kabul veya reddeder (yalnızca `addressee_id` yapabilir). */
 export async function respondToConnectionInvite(
   connectionId: string,
@@ -389,44 +354,6 @@ export async function upsertPrivacyControl(
   }
 
   return data as ConnectionPrivacyControlRow;
-}
-
-export interface CreateIsolatedCardParams {
-  template: PrivateCardTemplate;
-  title: string;
-  content?: Record<string, unknown>;
-  targetMemberIds?: string[];
-}
-
-/**
- * İzole özel kartı `create_isolated_card` RPC'si üzerinden oluşturur.
- * `spouse_only` şablonunda `p_target_member_ids` daima boş dizi `[]` gönderilir.
- */
-export async function createIsolatedCard(
-  params: CreateIsolatedCardParams
-): Promise<string> {
-  await requireAuthUserId();
-
-  const temizBaslik = params.title.trim();
-  if (!temizBaslik) {
-    throw new Error('Kart başlığı boş bırakılamaz.');
-  }
-
-  const hedefUyeler =
-    params.template === 'spouse_only' ? [] : params.targetMemberIds ?? [];
-
-  const { data, error } = await supabase.rpc('create_isolated_card', {
-    p_template: params.template,
-    p_title: temizBaslik,
-    p_content: params.content ?? {},
-    p_target_member_ids: hedefUyeler,
-  });
-
-  if (error || !data) {
-    throw hataMesajiniCevir(error, 'İzole kart oluşturulamadı.');
-  }
-
-  return String(data);
 }
 
 /** Kullanıcının erişebildiği izole özel kartları ve üyelerini getirir. */
@@ -939,11 +866,9 @@ export async function deletePrivateCardAttachment(
 
 export const personalPrivacyService = {
   getMyConnectionsWithPrivacy,
-  sendConnectionInvite,
   respondToConnectionInvite,
   removeConnection,
   upsertPrivacyControl,
-  createIsolatedCard,
   createIsolatedCardV2,
   privateCardAction,
   getMyPrivateCards,

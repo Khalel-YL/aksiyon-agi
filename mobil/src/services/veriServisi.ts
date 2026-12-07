@@ -17,12 +17,10 @@ import {
   KapanisKurali,
   KartAltMaddesi,
   KartAksiyonTipi,
-  KartDurumu,
   KartEkiKaydi,
   KartKatilimNotu,
   KartKatilimcisi,
   KartKaydi,
-  KartSablonu,
   KopruDurumu,
   KopruTipi,
   KullaniciKaydi,
@@ -43,7 +41,6 @@ import {
 import {
   birimEtiketiTemizle,
   ibanTemizle,
-  kalipBilgisi,
   rastgelePanelKodu,
 } from '../utils/helpers';
 import { izlemeliRpc, logKaydet } from './logServisi';
@@ -397,43 +394,6 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
   };
 }
 
-export async function kartDurumuIlerlet(kart: KartKaydi, kullaniciId: string) {
-  const bilgi = kalipBilgisi(kart.kalip);
-  const teyitAdiminaAl = bilgi.kritikMi && kart.durum !== 'teyit_bekliyor';
-  const yeniDurum: KartDurumu = teyitAdiminaAl ? 'teyit_bekliyor' : 'tamamlandi';
-  const simdi = new Date().toISOString();
-
-  const { error: guncelleHata } = await supabase
-    .from('kartlar')
-    .update({
-      durum: yeniDurum,
-      kapanis_tarihi: yeniDurum === 'tamamlandi' ? simdi : null,
-      guncellenme_tarihi: simdi,
-    })
-    .eq('id', kart.id);
-  if (guncelleHata) throw new Error(guncelleHata.message);
-
-  const { error: hareketHata } = await supabase.from('kayit_hareketleri').insert({
-    kart_id: kart.id,
-    yapan_kullanici_id: kullaniciId,
-    kanal: 'mobil',
-    aksiyon_etiketi: teyitAdiminaAl ? 'teyit_istendi' : 'tamamlandi',
-    aciklama_notu: teyitAdiminaAl
-      ? `${kart.baslik} için teyit adımı başlatıldı.`
-      : `${kart.baslik} tamamlandı.`,
-    onay_gerektirir_mi: bilgi.kritikMi,
-    karsi_onay_durumu: teyitAdiminaAl
-      ? 'bekliyor'
-      : bilgi.kritikMi
-      ? 'onaylandi'
-      : 'gerekmiyor',
-    onaylayan_kullanici_id: !teyitAdiminaAl && bilgi.kritikMi ? kullaniciId : null,
-    onay_tarihi: !teyitAdiminaAl && bilgi.kritikMi ? simdi : null,
-  });
-  if (hareketHata) throw new Error(hareketHata.message);
-  return teyitAdiminaAl ? ('teyit_istendi' as const) : ('tamamlandi' as const);
-}
-
 export async function kartDuzeltmeAc(kart: KartKaydi, kullaniciId: string) {
   const { error: guncelleHata } = await supabase
     .from('kartlar')
@@ -599,49 +559,6 @@ export async function panelTahsilatBilgisiGuncelleRpc(
   });
   if (error) throw new Error(error.message);
   return data;
-}
-
-export interface TopluTahsilatGirdisi {
-  panelId: string;
-  hedefKullaniciIdleri: string[];
-  baslik: string;
-  aciklama: string | null;
-  tutar: number;
-  paraBirimi?: string;
-  iban?: string | null;
-  aliciAdi?: string | null;
-  bankaAdi?: string | null;
-  vadeTarihi?: string | null;
-  acilMi?: boolean;
-}
-
-export async function topluTahsilatKartiOlusturRpc(
-  girdi: TopluTahsilatGirdisi
-): Promise<{ olusturulanAdet: number; topluDagitimId: string }> {
-  const { data, error } = await izlemeliRpc(
-    'veriServisi',
-    'toplu_tahsilat_karti_olustur',
-    () =>
-      supabase.rpc('toplu_tahsilat_karti_olustur', {
-        p_panel_id: girdi.panelId,
-        p_hedef_kullanici_idleri: girdi.hedefKullaniciIdleri,
-        p_baslik: girdi.baslik,
-        p_aciklama: girdi.aciklama,
-        p_tutar: girdi.tutar,
-        p_para_birimi: girdi.paraBirimi ?? 'TRY',
-        p_iban: ibanTemizle(girdi.iban) || null,
-        p_alici_adi: girdi.aliciAdi?.trim() || null,
-        p_banka_adi: girdi.bankaAdi?.trim() || null,
-        p_vade_tarihi: girdi.vadeTarihi || null,
-        p_acil_mi: Boolean(girdi.acilMi),
-      })
-  );
-  if (error) throw new Error(error.message);
-  const satir = Array.isArray(data) ? data[0] : data;
-  return {
-    olusturulanAdet: Number(satir?.olusturulan_adet ?? 0),
-    topluDagitimId: String(satir?.toplu_dagitim_id ?? ''),
-  };
 }
 
 export async function panelTahsilatOzetiGetirRpc(
@@ -912,30 +829,6 @@ export async function aktifBaglamlarimiGetir(): Promise<AktifBaglam[]> {
   return (Array.isArray(data) ? data : []) as AktifBaglam[];
 }
 
-export async function kartSablonlariniGetir(
-  panelId: string
-): Promise<KartSablonu[]> {
-  const { data, error } = await supabase
-    .from('kart_sablonlari')
-    .select(
-      'id, panel_id, ad, kapsam, ozel_akis, arketip, varsayilan_kapanis, mali_kritik, alan_semasi, aktif'
-    )
-    .eq('aktif', true)
-    .or(`panel_id.is.null,panel_id.eq.${panelId}`)
-    .order('panel_id', { ascending: false, nullsFirst: false })
-    .order('ad', { ascending: true });
-
-  if (error) {
-    console.warn('[veriServisi] kart_sablonlari okunamadı:', error.message);
-    throw new Error(error.message);
-  }
-
-  return (data ?? []).map((s: any) => ({
-    ...s,
-    alan_semasi: Array.isArray(s.alan_semasi) ? s.alan_semasi : [],
-  })) as KartSablonu[];
-}
-
 export async function kartKatilimcilariniGetir(
   kartId: string
 ): Promise<KartKatilimcisi[]> {
@@ -1009,31 +902,6 @@ export async function disBaglantilariGetir(
   }
 
   return (data ?? []) as DisBaglanti[];
-}
-
-export async function disBaglantiEkle(params: {
-  panelId: string;
-  adSoyad: string;
-  telefonE164: string;
-  etiket?: string | null;
-}): Promise<DisBaglanti> {
-  const { data, error } = await supabase
-    .from('dis_baglantilar')
-    .insert({
-      panel_id: params.panelId,
-      ad_soyad: params.adSoyad.trim(),
-      telefon_e164: params.telefonE164.trim(),
-      etiket: params.etiket?.trim() || null,
-    })
-    .select('id, panel_id, hedef_kullanici_id, ad_soyad, telefon_e164, etiket')
-    .single();
-
-  if (error || !data) {
-    console.warn('[veriServisi] dis_baglantilar eklenemedi:', error?.message);
-    throw new Error(error?.message ?? 'Dış bağlantı eklenemedi.');
-  }
-
-  return data as DisBaglanti;
 }
 
 export async function zamanliTetikleyicileriTetikle(
@@ -1404,9 +1272,12 @@ export async function panelYasamDongusuIslem(
   const satir = (Array.isArray(data) ? data[0] : data) ?? {};
   return {
     kalici_silinebilir_mi: Boolean(satir.kalici_silinebilir_mi),
-    toplam_kayit: Number(satir.toplam_kayit ?? 0),
-    acik_kayit: Number(satir.acik_kayit ?? 0),
-    durum: satir.durum,
+    toplam_kayit: Number(
+      satir.toplam_kayit ??
+        Number(satir.kart_sayisi ?? 0) + Number(satir.finans_hareket_sayisi ?? 0)
+    ),
+    acik_kayit: Number(satir.acik_kayit ?? satir.acik_kart_sayisi ?? 0),
+    durum: satir.durum ?? satir.sonuc_tipi,
     mesaj: satir.mesaj,
   };
 }

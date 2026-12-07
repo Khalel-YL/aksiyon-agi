@@ -182,7 +182,7 @@ if (userA && userB) {
       .from('private_cards')
       .insert({
         creator_id: userA.id,
-        template: ornekTemplate || 'genel',
+        template: ornekTemplate || 'custom_group',
         title: baslik,
         content: 'Otomatik senaryo testi',
         status: 'active',

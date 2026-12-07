@@ -18,7 +18,7 @@
   - `kullanici_push_tokenlari`: `id`, `kullanici_id`, `expo_push_token`, `platform`, `cihaz_etiketi`, `aktif`, `guncellenme_tarihi`
   - `kart_ekleri`: `id`, `kart_id`, `panel_id`, `yukleyen_id`, `ek_tipi` (`dekont` | `foto` | `belge`), `dosya_yolu`, `dosya_boyutu`, `mime_tipi`, `kvkk_onayli`, `sansur_uygulandi`, `exif_temizlendi`, `saklama_bitis_tarihi`, `olusturma_tarihi` (gizli `kart-ekleri` Storage bucket'ı)
   - `personal_connections`, `connection_privacy_controls`, `private_cards`, `private_card_members`, `personal_invites` (Bireysel Mahremiyet ve İzole Kartlar — `auth.users(id)` / `kullanicilar.auth_user_id` bağlı)
-  - `contexts`, `kvkk_consents`, `core_records`, `audit_logs`, `core_schedule_rules` (Çekirdek Modül: tek adımlı KVKK onayı, kilitli kayıt + `parent_record_id` revizyonu, tahsilat ayrımı, sesli taslak eşiği, `micro` gizlemeli "Adalar + Tek Çatı Başlık / Veri Tüneli" hiyerarşisi ve sektörel dinamik eşik / doğrulanmış mali takvim)
+  - `contexts`, `kvkk_consents`, `core_records`, `audit_logs`, `core_schedule_rules` **(Rezerv Şema — Mobil Entegrasyonu Pasif)** (Çekirdek Modül: tek adımlı KVKK onayı, kilitli kayıt + `parent_record_id` revizyonu, tahsilat ayrımı, sesli taslak eşiği, `micro` gizlemeli "Adalar + Tek Çatı Başlık / Veri Tüneli" hiyerarşisi ve sektörel dinamik eşik / doğrulanmış mali takvim)
   - `kart_sablonlari`, `kart_katilimcilari`, `dis_baglantilar` (Aşama 2 & 3: 4 Evrensel Arketip, 6 Kapanış Kuralı, Dinamik Şablonlar, Dış Tünel, Mali Müşavir Salt-Okunur Denetim)
   - `kart_alt_maddeleri` (Paket 7D: Çoklu alt maddeler / kontrol listesi + mazeret notu, Realtime senkronize)
   - `sistem_loglari` (Paket 9: Uçtan uca tanı ve sistem logları; yalnızca kendi kaydına INSERT/SELECT RLS)
@@ -79,14 +79,15 @@
 ## 4. Klasör ve Modül Yapısı
 - `ortak/sistem_anayasasi.md`: Sistemin tam ürün ve güvenlik anayasası.
 - `ortak/PROJE_DURUMU.md`: Güncel teknik özet ve hızlı bağlam hafızası.
+- `supabase/00_temel_rpc_yedek.sql`: Canlıda çalışan 4 temel RPC'nin (`aktif_baglamlarimi_getir`, `create_isolated_card`, `panel_kod_onizle`, `zamanli_tetikleyicileri_isle`) idempotent repo yedeği.
 - `supabase/05_tahsilat_iban_ve_toplu_dagitim.sql`: Paneller ve kartlar için IBAN/vade/toplu dağıtım sütunları ve 3 `SECURITY DEFINER` RPC fonksiyonu.
 - `supabase/06_sureli_qr_ve_link_davetleri.sql`: `panel_davetleri` tablosu, RLS ve 5 `SECURITY DEFINER` davet RPC fonksiyonu.
 - `supabase/07_sessiz_saatler_ve_acil_oncelik.sql`: `kullanicilar`, `paneller`, `kartlar` sessiz saat / `acil_mi` sütunları ve 2 `SECURITY DEFINER` sessiz saat RPC fonksiyonu.
 - `supabase/08_canli_push_bildirimleri.sql`: `kullanici_push_tokenlari` tablosu, RLS politikaları ve 3 `SECURITY DEFINER` push bildirim RPC fonksiyonu.
 - `supabase/09_ekler_ve_kvkk_gizlilik.sql`: `kart_ekleri` tablosu, `paneller` KVKK saklama sütunları, gizli `kart-ekleri` Storage bucket'ı, RLS politikaları ve 3 `SECURITY DEFINER` ek RPC fonksiyonu.
 - `supabase/11_kisisel_davetler_ve_isim_rpc.sql`: `set_updated_at_timestamp` trigger'ları, `get_connected_user_names`, `personal_invites` tablosu + RLS ve 5 kişisel davet RPC'si.
-- `supabase/12_cekirdek_modul_ve_hiyerarsi.sql`: `contexts`, `kvkk_consents`, `core_records`, `audit_logs` tabloları, immutability/append-only trigger'ları, RLS ve 5 `SECURITY DEFINER` RPC.
-- `supabase/13_sektorel_esik_ve_mali_takvim.sql`: `core_schedule_rules` tablosu, RLS politikaları ve `cekirdek_esik_guncelle` `SECURITY DEFINER` RPC'si.
+- `supabase/12_cekirdek_modul_ve_hiyerarsi.sql`: **(Rezerv Şema — Mobil Entegrasyonu Pasif)** `contexts`, `kvkk_consents`, `core_records`, `audit_logs` tabloları, immutability/append-only trigger'ları, RLS ve 5 `SECURITY DEFINER` RPC.
+- `supabase/13_sektorel_esik_ve_mali_takvim.sql`: **(Rezerv Şema — Mobil Entegrasyonu Pasif)** `core_schedule_rules` tablosu, RLS politikaları ve `cekirdek_esik_guncelle` `SECURITY DEFINER` RPC'si.
 - `supabase/14_paket_4c_6c_omurga_ve_sertlestirme.sql`: `panel_uyelikleri` özel unvan/renk, `panel_kopruleri` ve `kart_katilim_notlari` tabloları, RLS, `SECURITY DEFINER` RPC'ler, `gercek_ad_soyad_gecerli_mi`, FK indeksleri, Realtime yayını ve genel `anon` rolü kilidi.
 - `supabase/15_paket_6d_yedek_sahip_ve_kart_odeme.sql`: `yedek_sahip` yetki eşitlemesi ve `kart_odeme_detayi_guncelle` `SECURITY DEFINER` RPC'si.
 - `supabase/16_paket_7c_izole_kart_etkilesim.sql`: `private_cards` durum sütunları (`status`, `completed_at`, `completed_by`), `private_card_notes` tablosu + RLS + Realtime, `toggle_private_card_status`, `upsert_private_card_note` ve `delete_private_card` `SECURITY DEFINER` RPC'leri.
@@ -103,7 +104,7 @@
 - `mobil/src/services/veriServisi.ts`: Supabase Auth, tablo sorguları, RPC çağrıları ve başlangıç verisi işlemleri.
 - `mobil/src/services/offlineKuyrukServisi.ts`: `@react-native-async-storage/async-storage` tabanlı çevrimdışı idempotent RPC kuyruğu ve saf TypeScript UUID v4 üreticisi.
 - `mobil/src/services/bildirimServisi.ts`: `expo-notifications` izin/token yönetimi, Android kanalları, sessiz saat kontrolü ve Expo Push API + yerel bildirim servisi.
-- `mobil/src/services/personalPrivacyService.ts`: Bireysel Mahremiyet ve İzole Kart servis katmanı (`getMyConnectionsWithPrivacy`, `sendConnectionInvite`, `respondToConnectionInvite`, `removeConnection`, `upsertPrivacyControl`, `createIsolatedCard`, `getMyPrivateCards`, `createPersonalInvite`, `listMyPersonalInvites`, `revokePersonalInvite`, `previewPersonalInvite`, `redeemPersonalInvite`).
+- `mobil/src/services/personalPrivacyService.ts`: Bireysel Mahremiyet ve İzole Kart servis katmanı (`getMyConnectionsWithPrivacy`, `respondToConnectionInvite`, `removeConnection`, `upsertPrivacyControl`, `createIsolatedCardV2`, `privateCardAction`, `getMyPrivateCards`, `createPersonalInvite`, `listMyPersonalInvites`, `revokePersonalInvite`, `previewPersonalInvite`, `redeemPersonalInvite`).
 - `mobil/src/components/`:
   - `AltMenuDock.tsx`: `BlurView`, alt `LinearGradient` perde ve dairesel Split-Aura Tek-Kimlik Orb (`react-native-svg` ikonu + canlı rozetli) yüzen oval alt menü.
   - `BottomSheetKapsayici.tsx`: Tüm bottom sheet modallar için ortak `BlurView` karartmalı ve sıfır alt boşluklu kapsayıcı.
@@ -151,6 +152,8 @@
 - `mobil/src/components/TepkiliKart.tsx`: Yaylı dokunsal ölçek (`0.975`) ve isteğe bağlı haptik geri bildirim sağlayan ortak kart sarmalayıcısı.
 - `mobil/testler/aksiyon-testi.mjs` (`npm run test:aksiyon`): Normal/Acil kart, Manuel Gelir/Gider, İzole kart gizliliği ve üye unvan/rozet güncellemesini canlıda yazıp temizleyen otomatik E2E aksiyon testi.
 - `supabase/29_paket12_tam_butunluk_ve_onarim.sql`: Paket 12 — `panel_uyelerini_getir` (`auth_user_id`), `kartlar.istemci_islem_id` + `evrensel_kart_olustur` gerçek idempotency, `islem_idempotency_kayitlari` + `kart_aksiyon_isle` çoğunluk onayı (`onay_esik_yuzde`) & idempotency, `finans_hareketleri` Realtime yayını ve `NOTIFY pgrst, 'reload schema'`.
+- `supabase/30_paket13_kusur_temizligi_ve_push.sql`: Paket 13 — `panel_yasam_dongusu_islem` (`toplam_kayit`/`acik_kayit`), `arsiv_panellerimi_getir` (`panel_kodu` + sahip/yedek_sahip), `gorulebilir_panel_etiketleri` & `ortak_panel_kisilerini_getir` (`mali_musavir_denetci`), `koda_gore_panele_katil` (aktif/engel/şapka), `evrensel_kart_olustur` (`finans_yonu`), `kurumsal_finans_ozeti_getir` (`finans_yonu` NULL fallback) ve `yedek_sahip` RLS/RPC eşitlemesi.
+- `supabase/functions/push-gonder/index.ts`: Sunucu taraflı Deno Edge Function (JWT kullanıcı-bağlamlı RPC + sessiz saat filtreli Expo Push API gönderimi; `bildirimServisi.ts` fallback destekli).
 
 ## 5. Aşama Durumu (6/6 Tamamlandı ve Mühürlü)
 - **Aşama 1–6 + Ağ Omurgası & Köprü Protokolü:** Tamamlandı ve mühürlendi.
