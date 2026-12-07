@@ -1314,6 +1314,7 @@ $$;
 REVOKE ALL ON FUNCTION public.kart_eki_sil(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.kart_eki_sil(uuid) TO authenticated;
 
+DROP FUNCTION IF EXISTS public.kart_alt_maddeleri_ekle(uuid, text[]);
 CREATE OR REPLACE FUNCTION public.kart_alt_maddeleri_ekle(
   p_kart_id uuid,
   p_maddeler text[]
