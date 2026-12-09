@@ -182,4 +182,37 @@ describe('KartDetayModali — Zorunlu Görsel, Duyuru, Kapanan Kart Kilidi ve Er
       )
     );
   });
+
+  test('Misafir web kartında Müşteri Onayladı rozeti ve WhatsApp paylaşım butonu görünür', async () => {
+    const { tema, styles } = temaVeStilGetir('kurumsal');
+    const misafirKart = testKartiOlustur({
+      misafir_alici_adi: 'Mehmet Demir',
+      misafir_erisim_kodu: 'abcdef1234567890abcdef1234567890',
+      misafir_durum: 'onaylandi',
+      misafir_onay_tarihi: '2026-12-09T12:00:00Z',
+      misafir_onay_notu: 'Sorunsuz teslim alındı',
+    });
+
+    const view = await render(
+      <KartDetayModali
+        kart={misafirKart}
+        kullanici={TEST_KULLANICI}
+        paneller={TEST_PANELLER}
+        kopruPanelleri={[]}
+        kullaniciAdlari={{ 'kul-1': 'Halil Yıldırım' }}
+        panelEtiketleri={{}}
+        hareketler={[]}
+        islemdekiKartId={null}
+        tema={tema}
+        styles={styles}
+        onKapat={jest.fn()}
+        onDuzeltmeKaydiAc={jest.fn()}
+      />
+    );
+
+    await waitFor(() => expect(veriServisi.kartEkleriniGetir).toHaveBeenCalled());
+    expect(view.getByText('Müşteri Onayladı ✓')).toBeTruthy();
+    expect(view.getByText(/Sorunsuz teslim alındı/)).toBeTruthy();
+    expect(view.getByText("Web Kartını WhatsApp'ta Paylaş")).toBeTruthy();
+  });
 });

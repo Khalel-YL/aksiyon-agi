@@ -1083,6 +1083,8 @@ export interface EvrenselKartOlusturGirdisi {
   sonrakiTakipTarihi?: string | null;
   sonrakiTakipNotu?: string | null;
   varlikEtiketi?: string | null;
+  misafirAliciAdi?: string | null;
+  misafirAliciTelefon?: string | null;
 }
 
 export async function evrenselKartOlusturRpc(
@@ -1090,6 +1092,7 @@ export async function evrenselKartOlusturRpc(
 ): Promise<{
   kuyrugaAlindi: boolean;
   kartId: string | null;
+  misafirErisimKodu?: string | null;
 }> {
   const sonuc = await idempotentRpcCalistir<any>('evrensel_kart_olustur', {
     p_panel_id: girdi.panelId,
@@ -1120,14 +1123,46 @@ export async function evrenselKartOlusturRpc(
     p_sonraki_takip_tarihi: girdi.sonrakiTakipTarihi ?? null,
     p_sonraki_takip_notu: girdi.sonrakiTakipNotu ?? null,
     p_varlik_etiketi: girdi.varlikEtiketi ?? null,
+    p_misafir_alici_adi: girdi.misafirAliciAdi ?? null,
+    p_misafir_alici_telefon: girdi.misafirAliciTelefon ?? null,
   });
 
   const satir = Array.isArray(sonuc.veri) ? sonuc.veri[0] : sonuc.veri;
   const kartId =
     typeof satir === 'string' ? satir : satir?.kart_id ?? satir?.id ?? null;
+  let misafirErisimKodu: string | null = satir?.misafir_erisim_kodu ?? null;
+  if (
+    kartId &&
+    !misafirErisimKodu &&
+    (girdi.misafirAliciAdi || girdi.misafirAliciTelefon)
+  ) {
+    const { data: kodSatiri } = await supabase
+      .from('kartlar')
+      .select('misafir_erisim_kodu')
+      .eq('id', String(kartId))
+      .maybeSingle();
+    misafirErisimKodu = kodSatiri?.misafir_erisim_kodu ?? null;
+  }
   return {
     kuyrugaAlindi: sonuc.kuyrugaAlindi,
     kartId: kartId ? String(kartId) : null,
+    misafirErisimKodu,
+  };
+}
+
+export async function misafirGecmisKartlarimiEslestirRpc(): Promise<{
+  eslesen_adet: number;
+  kart_idler: string[];
+}> {
+  const { data, error } = await supabase.rpc('misafir_gecmis_kartlarimi_eslestir');
+  if (error) {
+    console.warn('[veriServisi] misafir_gecmis_kartlarimi_eslestir:', error.message);
+    return { eslesen_adet: 0, kart_idler: [] };
+  }
+  const sonuc = (data ?? {}) as { eslesen_adet?: number; kart_idler?: string[] };
+  return {
+    eslesen_adet: Number(sonuc.eslesen_adet ?? 0),
+    kart_idler: Array.isArray(sonuc.kart_idler) ? sonuc.kart_idler : [],
   };
 }
 

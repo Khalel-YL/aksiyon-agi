@@ -1005,7 +1005,7 @@ export function KurumsalOzetSekmesi({
   // Finans Kapalı Durumu: 2'li segment gösterilmez, doğrudan temiz Operasyon görünümü
   if (!finansAcikMi) {
     return (
-      <View style={{ gap: 14, paddingBottom: 24 }}>
+      <View style={{ gap: 14, paddingBottom: 40 }}>
         {isletmeSeciciKapsulu}
         {hiyerarsikKapsamSecici}
         {operasyonIcerigi}
@@ -1028,7 +1028,7 @@ export function KurumsalOzetSekmesi({
     : ['#1E3A8A', '#3B5BDB'];
 
   return (
-    <View style={{ gap: 14, paddingBottom: 24 }}>
+    <View style={{ gap: 14, paddingBottom: 40 }}>
       {saltOkunurDenetimMi ? (
         <View
           style={{

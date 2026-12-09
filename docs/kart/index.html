@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Aksiyon Ağı — Dijital İş Fişi</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: rgba(15, 23, 42, 0.08);
+      --accent: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --success: #047857;
+      --success-soft: #ecfdf5;
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(180deg, #e8f0fe 0%, var(--bg) 240px);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px 14px 40px;
+    }
+    .wrap { max-width: 540px; margin: 0 auto; }
+    .brand {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 14px; padding: 0 4px;
+    }
+    .brand-title { font-size: 13px; font-weight: 800; color: var(--accent); letter-spacing: 0.3px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    }
+    .badge.pending { background: var(--warn-soft); color: var(--warn); border: 1px solid rgba(180, 83, 9, 0.2); }
+    .badge.approved { background: var(--success-soft); color: var(--success); border: 1px solid rgba(4, 120, 87, 0.25); }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 20px; padding: 18px; margin-bottom: 12px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+    }
+    .sender { font-size: 13px; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
+    h1 { margin: 0 0 8px; font-size: 21px; line-height: 1.3; }
+    .cat {
+      display: inline-block; padding: 4px 10px; border-radius: 8px;
+      background: var(--accent-soft); color: var(--accent);
+      font-size: 12px; font-weight: 700; margin-bottom: 12px;
+    }
+    .meta-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .meta-pill {
+      padding: 8px 12px; border-radius: 12px; background: #f8fafc;
+      border: 1px solid var(--border); font-size: 13px; font-weight: 600;
+    }
+    .meta-pill span { color: var(--muted); font-weight: 500; margin-right: 4px; }
+    .desc { font-size: 15px; line-height: 1.55; color: #334155; margin: 10px 0 0; white-space: pre-wrap; }
+    .section-title { font-size: 13px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; margin: 0 0 10px; }
+    ul.items { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+    ul.items li {
+      display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+      border-radius: 12px; background: #f8fafc; font-size: 14px; font-weight: 600;
+    }
+    .dot { width: 18px; height: 18px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; flex-shrink: 0; }
+    .dot.done { background: var(--success); color: #fff; }
+    .dot.open { border: 2px solid #94a3b8; }
+    .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
+    .gallery img {
+      width: 100%; height: 110px; object-fit: cover; border-radius: 12px;
+      border: 1px solid var(--border); cursor: zoom-in;
+    }
+    textarea {
+      width: 100%; border: 1px solid #cbd5e1; border-radius: 12px; padding: 12px;
+      font-family: inherit; font-size: 14px; min-height: 76px; resize: vertical;
+      margin-bottom: 12px; outline: none;
+    }
+    textarea:focus { border-color: var(--accent); }
+    .btn {
+      width: 100%; border: 0; border-radius: 14px; padding: 15px 18px;
+      background: #0f172a; color: #fff; font-size: 15px; font-weight: 800;
+      cursor: pointer; transition: opacity .15s;
+    }
+    .btn:disabled { opacity: 0.6; cursor: wait; }
+    .approved-box {
+      background: var(--success-soft); border: 1px solid rgba(4, 120, 87, 0.25);
+      border-radius: 16px; padding: 16px; color: var(--success);
+    }
+    .approved-box strong { display: block; font-size: 16px; margin-bottom: 4px; }
+    .footer-cta {
+      text-align: center; padding: 14px 12px; font-size: 13px; color: var(--muted);
+    }
+    .footer-cta strong { color: var(--text); }
+    .lightbox {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.92);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 99;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img { max-width: 96vw; max-height: 90vh; border-radius: 12px; }
+    .state { text-align: center; padding: 48px 20px; color: var(--muted); font-size: 15px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="brand">
+      <div class="brand-title">AKSİYON AĞI · DİJİTAL İŞ FİŞİ</div>
+      <div id="durumRozet" class="badge pending" style="display:none"></div>
+    </div>
+    <div id="icerik" class="card state">Kart bilgileri yükleniyor...</div>
+    <div class="footer-cta">
+      <strong>Aksiyon Ağı</strong> ile tüm iş ve bakımlarını tek yerden takip et.
+    </div>
+  </div>
+  <div id="lb" class="lightbox" onclick="this.classList.remove('open')">
+    <img id="lb-img" src="" alt="Önizleme" />
+  </div>
+  <script>
+    const API_URL = 'https://fjzymjltrkmzrrhplnci.supabase.co/functions/v1/misafir-kart-api';
+    const KATEGORI_ETIKETLERI = {
+      gorev_atama: 'Görev Atama',
+      teslim_kontrol: 'Teslim Kontrol',
+      bakim_dongusu: 'Bakım Döngüsü',
+      alacak_tahsilat: 'Alacak / Tahsilat',
+      teklif_hakedis: 'Teklif / Hakediş',
+      evrak_bakim: 'Evrak / Bakım Takibi',
+      ortak_masraf: 'Ortak Masraf',
+      surec_gorev: 'İş / Görev',
+      zaman_kaynak: 'Plan / Randevu',
+      varlik_dongu: 'Bakım / Takip',
+      transfer_deger: 'Tahsilat / Ödeme'
+    };
+
+    const params = new URLSearchParams(window.location.search);
+    const token = (params.get('t') || params.get('token') || '').trim();
+    const icerikEl = document.getElementById('icerik');
+    const rozetEl = document.getElementById('durumRozet');
+
+    function tarihBicimle(iso) {
+      if (!iso) return '';
+      try {
+        return new Date(iso).toLocaleString('tr-TR', {
+          day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+        });
+      } catch { return iso; }
+    }
+
+    function tutarBicimle(tutar, pb) {
+      if (tutar === null || tutar === undefined) return '';
+      return Number(tutar).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + (pb === 'TRY' ? '₺' : (pb || '₺'));
+    }
+
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+
+    function renderKart(k) {
+      const onayli = k.misafir_durum === 'onaylandi';
+      rozetEl.style.display = 'inline-flex';
+      rozetEl.className = 'badge ' + (onayli ? 'approved' : 'pending');
+      rozetEl.textContent = onayli ? 'Müşteri Onayladı ✓' : 'Onay Bekliyor';
+
+      const gonderen = k.panel_adi ? `${k.panel_adi} · ${k.gonderen_adi}` : k.gonderen_adi;
+      const kat = KATEGORI_ETIKETLERI[k.alt_tur] || KATEGORI_ETIKETLERI[k.arketip] || 'İş Kartı';
+
+      let html = `
+        <div class="card">
+          <div class="sender">${esc(gonderen)}</div>
+          <h1>${esc(k.baslik)}</h1>
+          <div class="cat">${esc(kat)}</div>
+          <div class="meta-grid">
+            ${k.misafir_adi ? `<div class="meta-pill"><span>Alıcı:</span>${esc(k.misafir_adi)}</div>` : ''}
+            ${k.tutar !== null && k.tutar !== undefined ? `<div class="meta-pill"><span>Tutar:</span>${esc(tutarBicimle(k.tutar, k.para_birimi))}</div>` : ''}
+            ${k.varlik_etiketi ? `<div class="meta-pill"><span>Varlık / Plaka:</span>${esc(k.varlik_etiketi)}</div>` : ''}
+            ${k.sonraki_takip_tarihi ? `<div class="meta-pill"><span>Sonraki Kontrol:</span>${esc(tarihBicimle(k.sonraki_takip_tarihi))}</div>` : ''}
+          </div>
+          ${k.aciklama ? `<p class="desc">${esc(k.aciklama)}</p>` : ''}
+        </div>
+      `;
+
+      if (Array.isArray(k.maddeler) && k.maddeler.length > 0) {
+        html += `<div class="card"><div class="section-title">İş / Kontrol Maddeleri</div><ul class="items">`;
+        for (const m of k.maddeler) {
+          html += `<li><span class="dot ${m.tamamlandi ? 'done' : 'open'}">${m.tamamlandi ? '✓' : ''}</span><span>${esc(m.metin)}</span></li>`;
+        }
+        html += `</ul></div>`;
+      }
+
+      if (Array.isArray(k.gorseller) && k.gorseller.length > 0) {
+        html += `<div class="card"><div class="section-title">Fotoğraf / Kanıtlar</div><div class="gallery">`;
+        for (const url of k.gorseller) {
+          html += `<img src="${esc(url)}" alt="Ek görsel" onclick="openLb('${esc(url)}')" />`;
+        }
+        html += `</div></div>`;
+      }
+
+      if (onayli) {
+        html += `
+          <div class="approved-box">
+            <strong>Müşteri Onayladı ✓</strong>
+            <div>Onay Zamanı: ${esc(tarihBicimle(k.misafir_onay_tarihi))}</div>
+            ${k.misafir_onay_notu ? `<div style="margin-top:6px;">Not: "${esc(k.misafir_onay_notu)}"</div>` : ''}
+          </div>
+        `;
+      } else {
+        html += `
+          <div class="card">
+            <div class="section-title">Müşteri Onayı</div>
+            <textarea id="onayNot" placeholder="İsteğe bağlı kısa notunuz (ör. Teslim alındı, teşekkürler)"></textarea>
+            <button id="onayBtn" class="btn" onclick="onayla()">İşlemi Gördüm ve Onaylıyorum</button>
+          </div>
+        `;
+      }
+
+      icerikEl.className = '';
+      icerikEl.innerHTML = html;
+    }
+
+    window.openLb = (url) => {
+      document.getElementById('lb-img').src = url;
+      document.getElementById('lb').classList.add('open');
+    };
+
+    window.onayla = async () => {
+      const btn = document.getElementById('onayBtn');
+      const not = (document.getElementById('onayNot')?.value || '').trim();
+      btn.disabled = true;
+      btn.textContent = 'Onay Kaydediliyor...';
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token, aksiyon: 'onayla', not }),
+        });
+        const veri = await res.json();
+        if (!res.ok) throw new Error(veri.hata || 'Onay kaydedilemedi.');
+        await yukle();
+      } catch (e) {
+        alert(e.message || 'Bir hata oluştu.');
+        btn.disabled = false;
+        btn.textContent = 'İşlemi Gördüm ve Onaylıyorum';
+      }
+    };
+
+    async function yukle() {
+      if (!token) {
+        icerikEl.className = 'card state';
+        icerikEl.textContent = 'Geçersiz veya eksik kart bağlantısı.';
+        return;
+      }
+      try {
+        const res = await fetch(`${API_URL}?token=${encodeURIComponent(token)}`);
+        const veri = await res.json();
+        if (!res.ok) throw new Error(veri.hata || 'Kart bulunamadı.');
+        renderKart(veri);
+      } catch (e) {
+        icerikEl.className = 'card state';
+        icerikEl.textContent = e.message || 'Kart bilgileri yüklenemedi.';
+      }
+    }
+
+    yukle();
+  </script>
+</body>
+</html>

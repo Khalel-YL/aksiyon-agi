@@ -1,14 +1,20 @@
 # Son Değişiklik Kaydı
 
 ## Tarih ve Özet
-- **Tarih:** 2026-12-09 (Paket 21C — Derin Canlı Cihaz Görsel & Scroll Denetimi + Çift Plaka Alanı Onarımı)
-- **3 Parçalı Derin Maestro Akışı:** `mobil/testler/canli-cihaz/` altında `02-bireysel-derin.yaml`, `03-kurumsal-derin.yaml`, `04-hesap-ve-koyu-tema.yaml` ve `galeri-olustur.mjs` (`ekranlar/rapor.html`) oluşturuldu; gerçek Android telefonda (`a729470d`) 34 kare (üst+alt scroll ve Koyu Tema dahil) çekilip tek tek incelendi.
-- **Yakalanan ve Düzeltilen Kusur (`kartAltTipSemalari.ts`):** Canlı ekran görüntülerinde (`09`–`10` `Evrak / Bakım Takibi` ve `24`–`25` `Bakım Döngüsü`) ana formdaki `Belge / Cihaz / Plaka` / `Varlık / Cihaz / Plaka` alanıyla `Detay Ekle` içindeki `Plaka / Cihaz / Daire` alanının çift göründüğü tespit edilerek `kartAltTipSemalari.ts` içindeki tekrarlı alanlar kaldırıldı.
+- **Tarih:** 2026-12-09 (Paket 21B — Uygulamasız Misafir Web Kartı, Telefon Eşleştirme, GitHub Actions Cron ve 5 Katmanlı Doğrulama)
+- **Veritabanı & Edge Function:** `supabase/36_paket21b_misafir_web_karti.sql` canlıya uygulandı (`misafir_*` sütunları, `telefon_son10_normalize`, `evrensel_kart_olustur` misafir desteği, `misafir_gecmis_kartlarimi_eslestir`) ve `misafir-kart-api` (`--no-verify-jwt`) deploy edildi.
+- **Dijital İş Fişi Web Sayfası & Cron:** `docs/kart/index.html` mobil uyumlu web kartı (`https://khalel-yl.github.io/aksiyon-agi/kart/`) ve `.github/workflows/akilli-bildirim-cron.yml` (`*/20 * * * *`) eklendi.
+- **Mobil UI & Görsel Düzeltme:** `YeniKartHedefSecici`/`YeniKartModali`'na `Uygulamasız Kişi` ve otomatik WhatsApp paylaşımı; `KartlarSekmesi`/`KartDetayModali`'na misafir onay rozetleri; `App.tsx`'e geçmiş kart eşleştirme; `KurumsalOzetSekmesi`'ne `+16px` alt `paddingBottom` eklendi.
 
 ## Doğrulama
-- `npm run dogrula`: **0 hata** (`tsc --noEmit` 0 hata, `test:tam` 39/39, `test:ui` 15/15, `test:aksiyon` 11/11)
-- Canlı cihaz Maestro taraması (`a729470d`): **34/34 kare** çekildi ve `ekranlar/rapor.html` üretildi.
+- `npx tsc --noEmit`: **0 hata**
+- `npm run test:tam`: **40 GEÇTİ | 0 UYARI | 0 KALDI**
+- `npm run test:ui`: **3/3 suite, 17/17 test GEÇTİ**
+- `npm run test:aksiyon`: **12 GEÇTİ | 0 KALDI**
 
 ## Değişen Dosyalar
-- `SON_DEGISIKLIK.md`, `mobil/src/config/kartAltTipSemalari.ts`
-- `mobil/testler/canli-cihaz/02-bireysel-derin.yaml`, `mobil/testler/canli-cihaz/03-kurumsal-derin.yaml`, `mobil/testler/canli-cihaz/04-hesap-ve-koyu-tema.yaml`, `mobil/testler/canli-cihaz/galeri-olustur.mjs`, `mobil/testler/canli-cihaz/calistir.ps1`
+- `supabase/36_paket21b_misafir_web_karti.sql`, `supabase/functions/misafir-kart-api/index.ts`
+- `docs/kart/index.html`, `.github/workflows/akilli-bildirim-cron.yml`
+- `ortak/PROJE_DURUMU.md`, `SON_DEGISIKLIK.md`
+- `mobil/App.tsx`, `mobil/src/types.ts`, `mobil/src/utils/helpers.ts`, `mobil/src/services/veriServisi.ts`, `mobil/src/components/YeniKartModali.tsx`, `mobil/src/components/yeniKart/YeniKartHedefSecici.tsx`, `mobil/src/components/KartlarSekmesi.tsx`, `mobil/src/components/KartDetayModali.tsx`, `mobil/src/components/KurumsalOzetSekmesi.tsx`
+- `mobil/testler/tam-denetim.mjs`, `mobil/testler/aksiyon-testi.mjs`, `mobil/testler/ui/yeniKart32AltTip.test.tsx`, `mobil/testler/ui/kartDetayMekanikleri.test.tsx`

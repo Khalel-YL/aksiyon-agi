@@ -1169,6 +1169,105 @@ await adim(
   }
 );
 
+// 12. Misafir web karti olustur -> misafir-kart-api GET -> POST onay -> telefon eslestirme -> temizle
+await adim(
+  '12. Misafir web karti olustur -> misafir-kart-api GET (goruldu) -> POST (onaylandi) -> telefon eslestirme -> temizle',
+  async () => {
+    let kartId = null;
+    try {
+      const { data: olusanId, error: olusturErr } = await istemciA.rpc('evrensel_kart_olustur', {
+        p_panel_id: testPaneli.panel_id,
+        p_baslik: '[E2E-TEST] Misafir Web Karti',
+        p_arketip: 'surec_gorev',
+        p_kapanis: 'tekil',
+        p_aciklama: 'E2E misafir web karti aciklamasi',
+        p_misafir_alici_adi: 'E2E Misafir Musteri',
+        p_misafir_alici_telefon: '0555 987 65 43',
+      });
+      if (olusturErr) hataFirlat('evrensel_kart_olustur (misafir)', olusturErr);
+      kartId = typeof olusanId === 'string' ? olusanId : olusanId?.kart_id ?? olusanId?.id;
+      if (!kartId) throw new Error('Misafir kart ID donmedi.');
+
+      const { data: kartSatir, error: okuErr } = await istemciA
+        .from('kartlar')
+        .select('misafir_erisim_kodu, misafir_durum, misafir_alici_telefon')
+        .eq('id', kartId)
+        .single();
+      if (okuErr) hataFirlat('kartlar (misafir oku)', okuErr);
+      if (!kartSatir?.misafir_erisim_kodu || kartSatir.misafir_erisim_kodu.length < 24) {
+        throw new Error('Gecerli misafir_erisim_kodu uretilmedi.');
+      }
+      if (kartSatir.misafir_durum !== 'gonderildi') {
+        throw new Error(`Beklenen misafir_durum=gonderildi, gelen=${kartSatir.misafir_durum}`);
+      }
+      if (kartSatir.misafir_alici_telefon !== '5559876543') {
+        throw new Error(`Telefon normalize edilmedi: ${kartSatir.misafir_alici_telefon}`);
+      }
+
+      const apiBase = `${SUPABASE_URL.replace(/\/+$/, '')}/functions/v1/misafir-kart-api`;
+      const getYanit = await fetch(
+        `${apiBase}?token=${encodeURIComponent(kartSatir.misafir_erisim_kodu)}`
+      );
+      if (getYanit.status !== 200) {
+        const hataGovde = await getYanit.text();
+        throw new Error(`misafir-kart-api GET HTTP ${getYanit.status}: ${hataGovde}`);
+      }
+      const getJson = await getYanit.json();
+      if (getJson.misafir_durum !== 'goruldu' || getJson.misafir_gorulme_sayisi !== 1) {
+        throw new Error(`GET yaniti beklenenden farkli: ${JSON.stringify(getJson)}`);
+      }
+
+      const postYanit = await fetch(apiBase, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token: kartSatir.misafir_erisim_kodu,
+          aksiyon: 'onayla',
+          not: 'E2E Web Onay Notu',
+        }),
+      });
+      if (postYanit.status !== 200) {
+        throw new Error(`misafir-kart-api POST HTTP ${postYanit.status}`);
+      }
+      const postJson = await postYanit.json();
+      if (postJson.misafir_durum !== 'onaylandi') {
+        throw new Error(`POST onay durumu yanlis: ${JSON.stringify(postJson)}`);
+      }
+
+      const { data: onayliSatir, error: onayOkuErr } = await istemciA
+        .from('kartlar')
+        .select('misafir_durum, misafir_onay_notu')
+        .eq('id', kartId)
+        .single();
+      if (onayOkuErr) hataFirlat('kartlar (onay oku)', onayOkuErr);
+      if (
+        onayliSatir?.misafir_durum !== 'onaylandi' ||
+        onayliSatir?.misafir_onay_notu !== 'E2E Web Onay Notu'
+      ) {
+        throw new Error(`DB onay durumu guncellenmedi: ${JSON.stringify(onayliSatir)}`);
+      }
+
+      const { data: eslesmeSonuc, error: eslesmeErr } = await istemciA.rpc(
+        'misafir_gecmis_kartlarimi_eslestir'
+      );
+      if (eslesmeErr) hataFirlat('misafir_gecmis_kartlarimi_eslestir', eslesmeErr);
+      if (typeof eslesmeSonuc?.eslesen_adet !== 'number') {
+        throw new Error('misafir_gecmis_kartlarimi_eslestir gecersiz yanit dondu.');
+      }
+
+      return `kart=${kartId.slice(0, 8)} (GET goruldu=1 -> POST onaylandi -> telefon=5559876543 OK)`;
+    } finally {
+      if (kartId) {
+        await testKaydiTemizle('kartlar', kartId);
+        const { data: kalanSatir } = await istemciA.from('kartlar').select('id').eq('id', kartId);
+        if (kalanSatir && kalanSatir.length > 0) {
+          throw new Error(`Paket 21B misafir test karti temizlenemedi (${kartId})`);
+        }
+      }
+    }
+  }
+);
+
 await istemciA.auth.signOut();
 await istemciB.auth.signOut();
 

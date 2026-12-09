@@ -1,0 +1,23 @@
+name: Akilli Bildirim Zamanlayicisi
+
+on:
+  schedule:
+    - cron: '*/20 * * * *'
+  workflow_dispatch:
+
+jobs:
+  bildirim-motoru-tetikle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Akilli Bildirim Motorunu Calistir
+        run: |
+          STATUS=$(curl -s -o /tmp/cevap.txt -w "%{http_code}" -X POST \
+            "https://fjzymjltrkmzrrhplnci.supabase.co/functions/v1/akilli-bildirim-motoru" \
+            -H "Content-Type: application/json" \
+            -d '{"kaynak":"github_actions_cron"}')
+          echo "HTTP Durumu: $STATUS"
+          cat /tmp/cevap.txt
+          echo ""
+          if [ "$STATUS" -ne 200 ]; then
+            exit 1
+          fi

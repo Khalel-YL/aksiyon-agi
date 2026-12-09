@@ -66,8 +66,10 @@ import {
   ibanBicimle,
   ibanTemizle,
   kullaniciDostuHataMesaji,
+  misafirKartMesajiUret,
   panelYoneticiMi,
   trIbanGecerliMi,
+  whatsappIleDavetPaylas,
 } from '../utils/helpers';
 import {
   HazirlananGorsel,
@@ -223,6 +225,10 @@ export function YeniKartModali({
   const [seciliGrupId, setSeciliGrupId] = useState<string | null>(null);
   const [seciliCemberUyeleri, setSeciliCemberUyeleri] = useState<string[]>([]);
   const [izoleKaydediliyor, setIzoleKaydediliyor] = useState(false);
+  const [misafirModu, setMisafirModu] = useState(false);
+  const [misafirAliciAdi, setMisafirAliciAdi] = useState('');
+  const [misafirAliciTelefon, setMisafirAliciTelefon] = useState('');
+  const [misafirWhatsappGonder, setMisafirWhatsappGonder] = useState(true);
   const [formHatasi, setFormHatasi] = useState('');
   const [varlikEtiketi, setVarlikEtiketi] = useState('');
   const [bumerangGun, setBumerangGun] = useState<number | null>(null);
@@ -387,6 +393,10 @@ export function YeniKartModali({
     setBumerangOzelTarih('');
     setBumerangNotu('');
     setSeciliSablonId(null);
+    setMisafirModu(false);
+    setMisafirAliciAdi('');
+    setMisafirAliciTelefon('');
+    setMisafirWhatsappGonder(true);
   };
 
   useEffect(() => {
@@ -626,6 +636,9 @@ export function YeniKartModali({
     setBumerangNotu('');
     setSeciliSablonId(null);
     setGorselZorunlu(false);
+    setMisafirModu(false);
+    setMisafirAliciAdi('');
+    setMisafirAliciTelefon('');
     if (!baslikElleDuzenlendi) {
       setYeniBaslik('');
     }
@@ -645,6 +658,9 @@ export function YeniKartModali({
     setBumerangNotu('');
     setSeciliSablonId(null);
     setGorselZorunlu(Boolean(yeniSema?.varsayilanGorselZorunlu && !kendimeMi));
+    setMisafirModu(false);
+    setMisafirAliciAdi('');
+    setMisafirAliciTelefon('');
     if (!baslikElleDuzenlendi) {
       setYeniBaslik('');
     }
@@ -716,7 +732,18 @@ export function YeniKartModali({
         ? [...altMaddeler, bekleyenAltMadde]
         : altMaddeler;
 
-    if (bireyselMi && bireyselHedefTipi !== 'kendime') {
+    if (misafirModu) {
+      if (!misafirAliciAdi.trim()) {
+        setFormHatasi('Uygulamasız kişi için ad / müşteri adı giriniz.');
+        return;
+      }
+      if (misafirAliciTelefon.replace(/\D/g, '').length < 10) {
+        setFormHatasi('Lütfen en az 10 haneli geçerli bir telefon numarası giriniz.');
+        return;
+      }
+    }
+
+    if (!misafirModu && bireyselMi && bireyselHedefTipi !== 'kendime') {
       if (izoleHedefModu === 'yok') {
         setFormHatasi(
           bireyselHedefTipi === 'kisi'
@@ -1020,21 +1047,23 @@ export function YeniKartModali({
         ozelAlanlar: temizOzelAlanlar,
         tutar: tahsilatMi ? sayisalTutar : null,
         paraBirimi: 'TRY',
-        hedefKullaniciId: seciliHedefId,
-        disBaglantiId: seciliDisBaglantiId || null,
+        hedefKullaniciId: misafirModu ? null : seciliHedefId,
+        disBaglantiId: misafirModu ? null : seciliDisBaglantiId || null,
         acilMi,
-        gorselZorunlu: duyuruAktifMi || kendimeMi ? false : gorselZorunlu,
+        gorselZorunlu: duyuruAktifMi || kendimeMi || misafirModu ? false : gorselZorunlu,
         kapanisModu:
-          duyuruAktifMi
+          duyuruAktifMi || misafirModu
             ? 'herkes_ayri'
             : katilimciListesi && katilimciListesi.length > 1
             ? kapanisModu
             : 'herkes_ayri',
-        duyuruModu: duyuruAktifMi,
-        katilimcilar: katilimciListesi,
+        duyuruModu: misafirModu ? false : duyuruAktifMi,
+        katilimcilar: misafirModu ? undefined : katilimciListesi,
         sonrakiTakipTarihi: bumerangTarihIso,
         sonrakiTakipNotu: bumerangTarihIso ? bumerangNotu.trim() || null : null,
         varlikEtiketi: varlikEtiketi.trim() || null,
+        misafirAliciAdi: misafirModu ? misafirAliciAdi.trim() : null,
+        misafirAliciTelefon: misafirModu ? misafirAliciTelefon.trim() : null,
       });
 
       if (!sonuc.kuyrugaAlindi && sonuc.kartId && baslangicBumerangKart) {
@@ -1109,7 +1138,17 @@ export function YeniKartModali({
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       const baslikKopya = yeniBaslik.trim();
       const ozetKopya = yeniOzet.trim();
-      if (!sonuc.kuyrugaAlindi && !kendimeMi) {
+      if (misafirModu && sonuc.misafirErisimKodu && misafirWhatsappGonder) {
+        void whatsappIleDavetPaylas(
+          misafirKartMesajiUret({
+            baslik: baslikKopya,
+            erisimKodu: sonuc.misafirErisimKodu,
+            aliciAdi: misafirAliciAdi,
+            gonderenAdi: kullanici.ad_soyad,
+          })
+        );
+      }
+      if (!sonuc.kuyrugaAlindi && !kendimeMi && !misafirModu) {
         const bildirimHedefleri =
           seciliKapanis === 'cogunluk_onayi'
             ? seciliTopluUyeler
@@ -1272,10 +1311,15 @@ export function YeniKartModali({
     }
   }, [standartArketip, duyuruModu]);
 
-  const duyuruAktifMi = !kendimeMi && standartArketip !== 'transfer_deger' && duyuruModu;
+  const duyuruAktifMi =
+    !kendimeMi && !misafirModu && standartArketip !== 'transfer_deger' && duyuruModu;
 
   const gonderButonMetni = islemSuruyorMu
     ? 'Gönderiliyor...'
+    : misafirModu
+    ? misafirWhatsappGonder
+      ? "Oluştur ve WhatsApp'ta Gönder"
+      : 'Web Kartını Oluştur'
     : duyuruAktifMi
     ? 'Duyuruyu Gönder'
     : izoleModAktifMi
@@ -1497,12 +1541,20 @@ export function YeniKartModali({
             if (formHatasi) setFormHatasi('');
           }}
           onKisiDavetEt={onBireyselDavetAc}
+          misafirModu={misafirModu}
+          setMisafirModu={setMisafirModu}
+          misafirAliciAdi={misafirAliciAdi}
+          setMisafirAliciAdi={setMisafirAliciAdi}
+          misafirAliciTelefon={misafirAliciTelefon}
+          setMisafirAliciTelefon={setMisafirAliciTelefon}
+          misafirWhatsappGonder={misafirWhatsappGonder}
+          setMisafirWhatsappGonder={setMisafirWhatsappGonder}
           tema={tema}
           styles={styles}
         />
 
         {/* Sadece bilgilendirme (Gördüm yeterli) — Başkasına giderken ve ödeme dışı türlerde */}
-        {!kendimeMi && standartArketip !== 'transfer_deger' ? (
+        {!kendimeMi && !misafirModu && standartArketip !== 'transfer_deger' ? (
           <TouchableOpacity
             activeOpacity={0.84}
             onPress={() => {
@@ -1566,8 +1618,8 @@ export function YeniKartModali({
           </TouchableOpacity>
         ) : null}
 
-        {/* Kapanışta Görsel Zorunlu Anahtarı (Kendime ve Duyuru modunda gizli) */}
-        {!kendimeMi && !duyuruAktifMi ? (
+        {/* Kapanışta Görsel Zorunlu Anahtarı (Kendime, Misafir ve Duyuru modunda gizli) */}
+        {!kendimeMi && !misafirModu && !duyuruAktifMi ? (
           <TouchableOpacity
             activeOpacity={0.84}
             onPress={() => {

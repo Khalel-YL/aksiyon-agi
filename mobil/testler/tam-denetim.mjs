@@ -292,6 +292,15 @@ if (
   kaldi('HTTPS davet linki kontrolu', 'helpers.ts davet linki HTTPS yonlendirici kullanmiyor');
 }
 
+// Paket 21B QA Kapisi: Misafir Web Karti HTML sayfasi ve HTTPS URL kontrolu
+const misafirHtmlYolu = path.resolve(mobilKok, '..', 'docs', 'kart', 'index.html');
+const misafirUrlEslesme = helpersIcerik.match(/export const MISAFIR_KART_WEB_URL\s*=\s*\n?\s*'([^']+)'/);
+if (fs.existsSync(misafirHtmlYolu) && misafirUrlEslesme && misafirUrlEslesme[1].startsWith('https://')) {
+  gecti('Misafir web karti & HTTPS URL kontrolu', `docs/kart/index.html hazir (${misafirUrlEslesme[1]})`);
+} else {
+  kaldi('Misafir web karti & HTTPS URL kontrolu', 'docs/kart/index.html veya MISAFIR_KART_WEB_URL (https://) eksik');
+}
+
 // Paket 21A QA Kapisi: 32 alt baslikta sifir-tekrarli detaySemasi kontrolu
 try {
   const detayDosya = fs.readFileSync(path.join(mobilKok, 'src', 'config', 'kartDetaySemalari.ts'), 'utf8');

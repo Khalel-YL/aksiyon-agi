@@ -306,4 +306,39 @@ describe('YeniKartModali — 32 Alt Başlık Gerçek Tıklama Matrisi & Kusur Av
     await fireEvent.press(kurumsalView.getByText('Tahsilat / Ödeme'));
     expect(kurumsalView.queryByText('Sadece bilgilendirme (Gördüm yeterli)')).toBeNull();
   });
+
+  test('Uygulamasız Kişi seçilince ad ve telefon alanları açılır, kategori değişiminde sıfırlanır', async () => {
+    const kurumsalTema = temaVeStilGetir('kurumsal');
+    const view = await render(
+      <YeniKartModali
+        acikMi
+        kullanici={TEST_KULLANICI}
+        gorunumModu="kurumsal"
+        paneller={TEST_PANELLER}
+        panelEtiketleri={{}}
+        yeniPanelId="panel-kurumsal-1"
+        setYeniPanelId={jest.fn()}
+        yukleniyor={false}
+        tema={kurumsalTema.tema}
+        styles={kurumsalTema.styles}
+        acceptedConnections={TEST_BAGLANTILAR}
+        personalGroups={[]}
+        onKapat={jest.fn()}
+      />
+    );
+
+    await waitFor(() => expect(veriServisi.panelUyeleriniGetirRpc).toHaveBeenCalled());
+    await fireEvent.press(view.getByText('İş / Görev'));
+    await fireEvent.press(view.getByText('Görev Atama'));
+    await fireEvent.press(view.getAllByText('Uygulamasız Kişi')[0]);
+
+    expect(view.getByText('Kişi / Müşteri Adı')).toBeTruthy();
+    expect(view.getByText('Telefon Numarası (05XX...)')).toBeTruthy();
+    expect(view.getByText('Kaydedince WhatsApp ile web kartını gönder')).toBeTruthy();
+
+    await fireEvent.press(view.getByText('Değiştir'));
+    await fireEvent.press(view.getByText('Geri'));
+    await fireEvent.press(view.getByText('Bakım / Takip'));
+    expect(view.queryByText('Kişi / Müşteri Adı')).toBeNull();
+  });
 });

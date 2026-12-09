@@ -362,6 +362,14 @@ export interface KartKaydi {
   sonraki_takip_durumu?: 'yok' | 'planlandi' | 'hatirlatildi' | 'yeni_kart_acildi' | null;
   varlik_etiketi?: string | null;
   erteleme_hatirlatma_tarihi?: string | null;
+  misafir_alici_adi?: string | null;
+  misafir_alici_telefon?: string | null;
+  misafir_erisim_kodu?: string | null;
+  misafir_durum?: 'yok' | 'gonderildi' | 'goruldu' | 'onaylandi' | null;
+  misafir_gorulme_sayisi?: number | null;
+  misafir_ilk_gorulme_tarihi?: string | null;
+  misafir_onay_tarihi?: string | null;
+  misafir_onay_notu?: string | null;
   katilimcilar?: KartKatilimcisi[];
 }
 

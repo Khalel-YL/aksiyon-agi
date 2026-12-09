@@ -78,6 +78,7 @@ import {
   kartSonrakiTakipGuncelle,
   kodaGoreKatilRpc,
   kullaniciProfiliGetirVeyaOlustur,
+  misafirGecmisKartlarimiEslestirRpc,
   kullaniciVerileriniGetir,
   panelDavetineYanitVerRpc,
   panelKopruleriniGetir,
@@ -376,7 +377,16 @@ function UygulamaKok() {
         devEmail
       );
       setKullanici(aktifKullanici);
+      const eslesme = await misafirGecmisKartlarimiEslestirRpc().catch(() => ({
+        eslesen_adet: 0,
+        kart_idler: [],
+      }));
       await verileriYukle(aktifKullanici);
+      if (eslesme.eslesen_adet > 0) {
+        setDurumNotu(
+          `${eslesme.eslesen_adet} geçmiş web kartı telefon numaranızla hesabınıza bağlandı.`
+        );
+      }
     },
     [verileriYukle]
   );

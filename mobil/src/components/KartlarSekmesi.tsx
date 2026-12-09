@@ -1413,6 +1413,60 @@ export function KartlarSekmesi({
                     </Text>
                   </TouchableOpacity>
                 ) : null}
+                {kart.misafir_durum && kart.misafir_durum !== 'yok' ? (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 3,
+                      paddingHorizontal: 7,
+                      paddingVertical: 3,
+                      borderRadius: 999,
+                      backgroundColor:
+                        kart.misafir_durum === 'onaylandi'
+                          ? 'rgba(16, 185, 129, 0.14)'
+                          : kart.misafir_durum === 'goruldu'
+                          ? 'rgba(59, 130, 246, 0.14)'
+                          : tema.vurguYumusak,
+                    }}
+                  >
+                    <Ionicons
+                      name={
+                        kart.misafir_durum === 'onaylandi'
+                          ? 'checkmark-circle'
+                          : kart.misafir_durum === 'goruldu'
+                          ? 'eye-outline'
+                          : 'globe-outline'
+                      }
+                      size={10.5}
+                      color={
+                        kart.misafir_durum === 'onaylandi'
+                          ? '#059669'
+                          : kart.misafir_durum === 'goruldu'
+                          ? '#2563EB'
+                          : tema.vurgu
+                      }
+                    />
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        fontWeight: '700',
+                        color:
+                          kart.misafir_durum === 'onaylandi'
+                            ? '#059669'
+                            : kart.misafir_durum === 'goruldu'
+                            ? '#2563EB'
+                            : tema.vurgu,
+                      }}
+                    >
+                      {kart.misafir_durum === 'onaylandi'
+                        ? 'Müşteri Onayladı ✓'
+                        : kart.misafir_durum === 'goruldu'
+                        ? 'Müşteri Görüntüledi'
+                        : 'Web Kartı Gönderildi'}
+                    </Text>
+                  </View>
+                ) : null}
                 {kart.duyuru_modu ? (
                   <View
                     style={{

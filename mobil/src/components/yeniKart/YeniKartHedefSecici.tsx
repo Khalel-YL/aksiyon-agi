@@ -4,7 +4,9 @@ import React from 'react';
 import {
   ActivityIndicator,
   ScrollView,
+  Switch,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -69,6 +71,14 @@ interface YeniKartHedefSeciciProps {
   setSeciliCemberUyeleri: React.Dispatch<React.SetStateAction<string[]>>;
   onHataTemizle: () => void;
   onKisiDavetEt?: () => void;
+  misafirModu?: boolean;
+  setMisafirModu?: (v: boolean) => void;
+  misafirAliciAdi?: string;
+  setMisafirAliciAdi?: (v: string) => void;
+  misafirAliciTelefon?: string;
+  setMisafirAliciTelefon?: (v: string) => void;
+  misafirWhatsappGonder?: boolean;
+  setMisafirWhatsappGonder?: (v: boolean) => void;
   tema: Tema;
   styles: UygulamaStilleri;
 }
@@ -114,6 +124,14 @@ export function YeniKartHedefSecici({
   setSeciliCemberUyeleri,
   onHataTemizle,
   onKisiDavetEt,
+  misafirModu = false,
+  setMisafirModu,
+  misafirAliciAdi = '',
+  setMisafirAliciAdi,
+  misafirAliciTelefon = '',
+  setMisafirAliciTelefon,
+  misafirWhatsappGonder = true,
+  setMisafirWhatsappGonder,
   tema,
   styles,
 }: YeniKartHedefSeciciProps) {
@@ -211,6 +229,37 @@ export function YeniKartHedefSecici({
                 </Text>
               </TouchableOpacity>
             ) : null}
+
+            {setMisafirModu ? (
+              <TouchableOpacity
+                style={[
+                  styles.filtreHap,
+                  misafirModu && styles.aktifFiltreHap,
+                ]}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  setMisafirModu(true);
+                  setIzoleHedefModu('yok');
+                  setSeciliGrupId(null);
+                  setSeciliCemberUyeleri([]);
+                  onHataTemizle();
+                }}
+              >
+                <Ionicons
+                  name="globe-outline"
+                  size={14}
+                  color={misafirModu ? tema.monokromButonYazi : tema.ikincilMetin}
+                />
+                <Text
+                  style={[
+                    styles.filtreYazi,
+                    misafirModu && styles.aktifFiltreYazi,
+                  ]}
+                >
+                  Uygulamasız Kişi
+                </Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         ) : null}
       </View>
@@ -239,9 +288,12 @@ export function YeniKartHedefSecici({
             <TouchableOpacity
               style={[
                 styles.filtreHap,
-                bireyselHedefTipi === 'kendime' && styles.aktifFiltreHap,
+                !misafirModu &&
+                  bireyselHedefTipi === 'kendime' &&
+                  styles.aktifFiltreHap,
               ]}
               onPress={() => {
+                setMisafirModu?.(false);
                 setBireyselHedefTipi('kendime');
                 setIzoleHedefModu('yok');
                 setSeciliGrupId(null);
@@ -253,7 +305,9 @@ export function YeniKartHedefSecici({
               <Text
                 style={[
                   styles.filtreYazi,
-                  bireyselHedefTipi === 'kendime' && styles.aktifFiltreYazi,
+                  !misafirModu &&
+                    bireyselHedefTipi === 'kendime' &&
+                    styles.aktifFiltreYazi,
                 ]}
               >
                 Kendime
@@ -282,9 +336,12 @@ export function YeniKartHedefSecici({
               <TouchableOpacity
                 style={[
                   styles.filtreHap,
-                  bireyselHedefTipi === 'kisi' && styles.aktifFiltreHap,
+                  !misafirModu &&
+                    bireyselHedefTipi === 'kisi' &&
+                    styles.aktifFiltreHap,
                 ]}
                 onPress={() => {
+                  setMisafirModu?.(false);
                   setBireyselHedefTipi('kisi');
                   setSeciliGrupId(null);
                   const ilk = siraliBaglantilar[0];
@@ -322,9 +379,12 @@ export function YeniKartHedefSecici({
               <TouchableOpacity
                 style={[
                   styles.filtreHap,
-                  bireyselHedefTipi === 'grup' && styles.aktifFiltreHap,
+                  !misafirModu &&
+                    bireyselHedefTipi === 'grup' &&
+                    styles.aktifFiltreHap,
                 ]}
                 onPress={() => {
+                  setMisafirModu?.(false);
                   setBireyselHedefTipi('grup');
                   setIzoleHedefModu('custom_group');
                   if (personalGroups.length > 0) {
@@ -352,6 +412,37 @@ export function YeniKartHedefSecici({
                   ]}
                 >
                   Grup
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+
+            {setMisafirModu ? (
+              <TouchableOpacity
+                style={[
+                  styles.filtreHap,
+                  misafirModu && styles.aktifFiltreHap,
+                ]}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  setMisafirModu(true);
+                  setIzoleHedefModu('yok');
+                  setSeciliGrupId(null);
+                  setSeciliCemberUyeleri([]);
+                  onHataTemizle();
+                }}
+              >
+                <Ionicons
+                  name="globe-outline"
+                  size={14}
+                  color={misafirModu ? tema.monokromButonYazi : tema.ikincilMetin}
+                />
+                <Text
+                  style={[
+                    styles.filtreYazi,
+                    misafirModu && styles.aktifFiltreYazi,
+                  ]}
+                >
+                  Uygulamasız Kişi
                 </Text>
               </TouchableOpacity>
             ) : null}
@@ -536,9 +627,11 @@ export function YeniKartHedefSecici({
         >
           {panelUyeleri.map((uye) => {
             const cokluSecim = topluMod || seciliKapanis === 'cogunluk_onayi';
-            const seciliMi = cokluSecim
-              ? seciliTopluUyeler.includes(uye.kullanici_id)
-              : (hedefKullaniciId || kullanici?.id) === uye.kullanici_id;
+            const seciliMi =
+              !misafirModu &&
+              (cokluSecim
+                ? seciliTopluUyeler.includes(uye.kullanici_id)
+                : (hedefKullaniciId || kullanici?.id) === uye.kullanici_id);
             const uyeEtiketi =
               birimEtiketiTemizle(uye.sapka_etiketi) ||
               panelKisiEtiketiBul(
@@ -552,11 +645,14 @@ export function YeniKartHedefSecici({
               <TouchableOpacity
                 key={uye.kullanici_id}
                 style={[styles.filtreHap, seciliMi && styles.aktifFiltreHap]}
-                onPress={() =>
-                  cokluSecim
-                    ? topluUyeSecimDegistir(uye.kullanici_id)
-                    : setHedefKullaniciId(uye.kullanici_id)
-                }
+                onPress={() => {
+                  setMisafirModu?.(false);
+                  if (cokluSecim) {
+                    topluUyeSecimDegistir(uye.kullanici_id);
+                  } else {
+                    setHedefKullaniciId(uye.kullanici_id);
+                  }
+                }}
               >
                 {cokluSecim ? (
                   <Ionicons
@@ -581,6 +677,31 @@ export function YeniKartHedefSecici({
               </TouchableOpacity>
             );
           })}
+          {setMisafirModu ? (
+            <TouchableOpacity
+              style={[styles.filtreHap, misafirModu && styles.aktifFiltreHap]}
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => {});
+                setMisafirModu(true);
+                setKurumsalCokluMod(false);
+                onHataTemizle();
+              }}
+            >
+              <Ionicons
+                name="globe-outline"
+                size={14}
+                color={misafirModu ? tema.monokromButonYazi : tema.ikincilMetin}
+              />
+              <Text
+                style={[
+                  styles.filtreYazi,
+                  misafirModu && styles.aktifFiltreYazi,
+                ]}
+              >
+                Uygulamasız Kişi
+              </Text>
+            </TouchableOpacity>
+          ) : null}
         </ScrollView>
       )}
 
@@ -593,6 +714,72 @@ export function YeniKartHedefSecici({
         >
           {uyeCevrimdisiNotu}
         </Text>
+      ) : null}
+
+      {misafirModu ? (
+        <View
+          style={{
+            backgroundColor: tema.ikincilYuzey,
+            borderWidth: 1,
+            borderColor: tema.sinir,
+            borderRadius: 14,
+            padding: 12,
+            marginBottom: 12,
+            gap: 10,
+          }}
+        >
+          <View>
+            <Text style={[styles.alanEtiketi, { marginBottom: 4 }]}>
+              Kişi / Müşteri Adı
+            </Text>
+            <TextInput
+              style={styles.girdi}
+              placeholder="Örn: Ahmet Yılmaz"
+              placeholderTextColor={tema.solukMetin}
+              value={misafirAliciAdi}
+              onChangeText={(v) => setMisafirAliciAdi?.(v)}
+            />
+          </View>
+          <View>
+            <Text style={[styles.alanEtiketi, { marginBottom: 4 }]}>
+              Telefon Numarası (05XX...)
+            </Text>
+            <TextInput
+              style={styles.girdi}
+              placeholder="Örn: 0555 123 45 67"
+              placeholderTextColor={tema.solukMetin}
+              keyboardType="phone-pad"
+              value={misafirAliciTelefon}
+              onChangeText={(v) => setMisafirAliciTelefon?.(v)}
+            />
+          </View>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              paddingTop: 2,
+            }}
+          >
+            <Text
+              style={{
+                flex: 1,
+                fontSize: 12.5,
+                fontWeight: '600',
+                color: tema.metin,
+              }}
+            >
+              Kaydedince WhatsApp ile web kartını gönder
+            </Text>
+            <Switch
+              value={misafirWhatsappGonder}
+              onValueChange={(v) => setMisafirWhatsappGonder?.(v)}
+              trackColor={{ false: tema.sinir, true: tema.vurgu }}
+              thumbColor="#FFFFFF"
+            />
+          </View>
+        </View>
       ) : null}
 
       {/* Çoklu Kişi Kapanış Modu (Birden fazla alıcı seçildiğinde ve Duyuru modunda değilse) */}

@@ -239,6 +239,25 @@ export const tarihKisaBicimle = (tarih?: string | null): string => {
 export const DAVET_WEB_TABAN_URL =
   'https://fjzymjltrkmzrrhplnci.supabase.co/functions/v1/davet-yonlendir';
 
+export const MISAFIR_KART_WEB_URL =
+  'https://khalel-yl.github.io/aksiyon-agi/kart/';
+
+export const misafirKartLinkiUret = (erisimKodu: string): string => {
+  return `${MISAFIR_KART_WEB_URL}?t=${encodeURIComponent(erisimKodu.trim())}`;
+};
+
+export const misafirKartMesajiUret = (params: {
+  baslik: string;
+  erisimKodu: string;
+  aliciAdi?: string | null;
+  gonderenAdi?: string | null;
+}): string => {
+  const link = misafirKartLinkiUret(params.erisimKodu);
+  const selam = params.aliciAdi ? `Merhaba ${params.aliciAdi.trim()},` : 'Merhaba,';
+  const gonderen = params.gonderenAdi ? `${params.gonderenAdi.trim()} tarafından` : 'Aksiyon Ağı üzerinden';
+  return `${selam}\n${gonderen} sizin için "${params.baslik.trim()}" iş kartı paylaşıldı.\n\nDetayları görüntüleyip tek tıkla onaylamak için:\n${link}`;
+};
+
 export const davetLinkiUret = (davetKodu: string): string => {
   const temiz = davetKodu.trim().toUpperCase();
   return `${DAVET_WEB_TABAN_URL}?tip=panel&kod=${encodeURIComponent(temiz)}`;
