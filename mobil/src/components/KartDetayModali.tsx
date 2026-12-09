@@ -107,16 +107,66 @@ const GIZLI_OZEL_ALANLAR = new Set([
   'alt_tur',
   'alt_tur_etiket',
   'tamamlanma_notu',
+  'saat_baslangic',
+  'saat_bitis',
 ]);
 
 const OZEL_ALAN_ETIKETLERI: Record<string, string> = {
   ...DINAMIK_OZEL_ALAN_ETIKETLERI,
   oncelik: 'Öncelik',
   hedef_tarih: 'Tarih',
+  tarih: 'Tarih',
+  bitis_tarihi: 'Bitiş Tarihi',
   saat: 'Saat',
+  saat_araligi: 'Saat Aralığı',
   konum: 'Yer',
   mekan: 'Yer',
+  yer_konum: 'Yer / Konum',
+  konum_link: 'Konum / Link',
   tutar: 'Tutar',
+  ara_toplam: 'Ara Toplam',
+  kdv_orani: 'KDV Oranı',
+  genel_toplam: 'Genel Toplam',
+  teklif_kalemleri: 'Teklif Kalemleri',
+  kisi_basi_pay: 'Kişi Başı Pay',
+  kisi_sayisi: 'Kişi Sayısı',
+  dagitim_modu: 'Dağıtım Modu',
+  donem: 'Dönem',
+  gorev_yeri_rol: 'Görev Yeri / Rol',
+  yillik_tekrar: 'Yıllık Tekrar',
+  aylik_tekrar: 'Aylık Tekrar',
+  hesap_yonu: 'Yön',
+  kurum_kalem: 'Kurum / Kalem',
+  odeme_periyodu: 'Ödeme Periyodu',
+  odeme_gunu: 'Ödeme Günü',
+  belge_cihaz_plaka: 'Belge / Cihaz / Plaka',
+  erken_uyari: 'Erken Uyarı',
+  ne_zamana_kadar: 'Ne Zamana Kadar',
+  kisi_kurum: 'Kişi / Kurum',
+  adres_not: 'Adres / Not',
+  rota_yer: 'Rota / Yer',
+  teslim_ref_yer: 'Teslim Ref / Yer',
+  kaynak_adi: 'Kaynak',
+  kullanim_amaci: 'Kullanım Amacı',
+  sorumlu_birim: 'Sorumlu Birim',
+  varlik_cihaz_plaka: 'Varlık / Cihaz / Plaka',
+  bakim_periyodu: 'Bakım Periyodu',
+  cihaz_sayac_adi: 'Cihaz / Sayaç',
+  mevcut_deger: 'Mevcut Değer',
+  hedef_esik: 'Hedef / Eşik',
+  karsi_taraf_firma: 'Karşı Taraf / Firma',
+  yenileme_uyarisi: 'Yenileme Uyarısı',
+  demirbas_adi: 'Demirbaş',
+  seri_kod_no: 'Seri / Kod No',
+  envanter_durumu: 'Durum',
+  odeme_kanali: 'Ödeme Kanalı',
+  cari_musteri: 'Cari / Müşteri',
+  belge_fatura_no: 'Belge / Fatura No',
+  gider_kalemi: 'Gider Kalemi',
+  magaza_market: 'Market / Yer',
+  degerlendirme_notu: 'Değerlendirme Notu',
+  kisa_not: 'Not',
+  plan_notu: 'Plan Notu',
 };
 
 const ONCELIK_ETIKETLERI: Record<string, string> = {
@@ -145,13 +195,32 @@ function ozelAlanDegeriFormatla(
   if (deger === null || deger === undefined || String(deger).trim() === '') {
     return '-';
   }
+  if (typeof deger === 'boolean') {
+    return deger ? 'Evet' : 'Hayır';
+  }
+
+  if (Array.isArray(deger)) {
+    return deger
+      .map((item: any) =>
+        item && typeof item === 'object' && 'ad' in item
+          ? `${item.ad} (${item.adet} × ${item.birimFiyat} ₺)`
+          : String(item)
+      )
+      .join('\n');
+  }
+
   const metin = String(deger).trim();
 
   if (anahtar === 'oncelik') {
     return ONCELIK_ETIKETLERI[metin.toLowerCase()] ?? metin;
   }
 
-  if (anahtar === 'hedef_tarih' || /^\d{4}-\d{2}-\d{2}/.test(metin)) {
+  if (
+    anahtar === 'hedef_tarih' ||
+    anahtar === 'tarih' ||
+    anahtar === 'bitis_tarihi' ||
+    /^\d{4}-\d{2}-\d{2}/.test(metin)
+  ) {
     const tarih = new Date(metin.length === 10 ? `${metin}T00:00:00` : metin);
     if (!Number.isNaN(tarih.getTime())) {
       return tarih.toLocaleDateString('tr-TR', {
@@ -162,7 +231,13 @@ function ozelAlanDegeriFormatla(
     }
   }
 
-  if (anahtar === 'tutar' && !Number.isNaN(Number(metin))) {
+  if (
+    (anahtar === 'tutar' ||
+      anahtar === 'ara_toplam' ||
+      anahtar === 'genel_toplam' ||
+      anahtar === 'kisi_basi_pay') &&
+    !Number.isNaN(Number(metin))
+  ) {
     return tutarBicimle(Number(metin), paraBirimi || 'TRY');
   }
 

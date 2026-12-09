@@ -67,48 +67,17 @@ import {
   HazirlananGorsel,
   kameraVeyaGaleridenGorselSec,
 } from '../utils/kvkkGorsel';
+import {
+  altTipListesiGetir,
+  altTipSemasiBul,
+} from '../config/kartAltTipSemalari';
 import { AkilliTurSecici } from './AkilliTurSecici';
 import { BottomSheetKapsayici } from './BottomSheetKapsayici';
 import { KvkkGorselModali } from './KvkkGorselModali';
-import { PremiumTarihSaatSecici, SaatModu } from './PremiumTarihSaatSecici';
+import { AltTipOzelAlanlari, TeklifKalemi } from './yeniKart/AltTipOzelAlanlari';
+import { ModernTarihSaatSecici } from './yeniKart/ModernTarihSaatSecici';
 import { YeniKartEkVeAltMaddeler } from './yeniKart/YeniKartEkVeAltMaddeler';
 import { YeniKartHedefSecici } from './yeniKart/YeniKartHedefSecici';
-
-const SAAT_ARALIGI_ALT_TURLER = new Set([
-  'vardiya_nobet',
-  'kaynak_rezervasyon',
-]);
-
-const TEK_SAAT_ALT_TURLER = new Set([
-  'randevu_toplanti',
-  'bulusma',
-  'randevu_bireysel',
-  'etkinlik_gezi',
-  'is_plani_program',
-  'gunluk_plan',
-]);
-
-function altTurSaatModuBul(altTurKod: string): SaatModu {
-  if (SAAT_ARALIGI_ALT_TURLER.has(altTurKod)) return 'saat_araligi';
-  if (TEK_SAAT_ALT_TURLER.has(altTurKod)) return 'tek_saat';
-  return 'yok';
-}
-
-const SURE_GEREKTIREN_ALT_TURLER = new Set([
-  'randevu_toplanti',
-  'bulusma',
-  'randevu_bireysel',
-  'etkinlik_gezi',
-]);
-
-const ZAMAN_ODAKLI_ANA_FORM_TURLER = new Set([
-  'bulusma',
-  'randevu_bireysel',
-  'etkinlik_gezi',
-  'randevu_toplanti',
-  'vardiya_nobet',
-  'kaynak_rezervasyon',
-]);
 
 type OncelikSeviyesi = 'Normal' | 'Yüksek' | 'Acil';
 
@@ -195,10 +164,9 @@ export function YeniKartModali({
 }: YeniKartModaliProps) {
   const bireyselMi = gorunumModu === 'bireysel';
   const [standartArketip, setStandartArketip] =
-    useState<ArketipTipi>('surec_gorev');
-  const [seciliAltTur, setSeciliAltTur] = useState<string>(
-    MOD_ALT_TUR_MATRISI[gorunumModu].surec_gorev[0].kod
-  );
+    useState<ArketipTipi | null>(null);
+  const [seciliAltTur, setSeciliAltTur] = useState<string | null>(null);
+  const [teklifKalemleri, setTeklifKalemleri] = useState<TeklifKalemi[]>([]);
   const [seciliKapanis, setSeciliKapanis] = useState<KapanisKurali>('tekil');
   const [kapanisModu, setKapanisModu] = useState<KapanisModu>('herkes_ayri');
   const [gorselZorunlu, setGorselZorunlu] = useState(false);
@@ -285,22 +253,36 @@ export function YeniKartModali({
         ] as ArketipTipi[])
   ).filter((a) => bireyselMi || finansAktifMi || a !== 'transfer_deger');
 
-  const gorunenStandartArketipler: ArketipTipi[] =
-    aktifPanelArketipleri.length > 0 ? aktifPanelArketipleri : ['surec_gorev'];
+  const gorunenStandartArketipler: ArketipTipi[] = bireyselMi
+    ? ['surec_gorev', 'zaman_kaynak', 'varlik_dongu', 'transfer_deger']
+    : aktifPanelArketipleri.length > 0
+    ? aktifPanelArketipleri
+    : ['surec_gorev'];
 
-  const altBolumListesi =
-    MOD_ALT_TUR_MATRISI[gorunumModu][standartArketip] ?? [];
-  const seciliAltBolumObj =
-    altBolumListesi.find((a) => a.kod === seciliAltTur) ?? altBolumListesi[0];
-  const altMaddeKonfig = altMaddeKonfigurasyonuGetir(
+  const seciliAltSema = altTipSemasiBul(
+    gorunumModu,
     standartArketip,
-    seciliAltBolumObj?.kod ?? seciliAltTur,
+    seciliAltTur
+  );
+  const altBolumListesi = altTipListesiGetir(gorunumModu, standartArketip);
+  const seciliAltBolumObj = seciliAltSema
+    ? {
+        kod: seciliAltSema.kod,
+        etiket: seciliAltSema.etiket,
+        ornekPlaceholder: seciliAltSema.baslikPlaceholder,
+        tarihEtiketi: seciliAltSema.tarihEtiketi,
+        tutarEtiketi: 'Tutar (₺)',
+      }
+    : undefined;
+  const altMaddeKonfig = altMaddeKonfigurasyonuGetir(
+    standartArketip ?? 'surec_gorev',
+    seciliAltSema?.kod ?? seciliAltTur ?? '',
     bireyselMi
   );
   const dinamikAlanlar = altTurDinamikFormAlanlari(
     gorunumModu,
-    standartArketip,
-    seciliAltBolumObj?.kod ?? seciliAltTur
+    standartArketip ?? 'surec_gorev',
+    seciliAltSema?.kod ?? seciliAltTur ?? ''
   );
 
   const topluMod =
@@ -321,10 +303,10 @@ export function YeniKartModali({
     ? 'kendime'
     : 'tek_kisi';
 
-  const aktifAltTurKodu = seciliAltBolumObj?.kod ?? seciliAltTur;
+  const aktifAltTurKodu = seciliAltSema?.kod ?? seciliAltTur ?? '';
   const akisMotoruSonucu = uygunAkisKurallariniGetir({
     mod: gorunumModu,
-    arketip: standartArketip,
+    arketip: standartArketip ?? 'surec_gorev',
     altTur: aktifAltTurKodu,
     aliciTipi,
   });
@@ -352,9 +334,9 @@ export function YeniKartModali({
   ]);
 
   const formuSifirla = () => {
-    const ilkAlt = MOD_ALT_TUR_MATRISI[gorunumModu].surec_gorev[0];
-    setStandartArketip('surec_gorev');
-    setSeciliAltTur(ilkAlt.kod);
+    setStandartArketip(null);
+    setSeciliAltTur(null);
+    setTeklifKalemleri([]);
     setSeciliKapanis('tekil');
     setKapanisModu('herkes_ayri');
     setGorselZorunlu(false);
@@ -424,28 +406,9 @@ export function YeniKartModali({
   }, [acikMi, bireyselMi, bireyselHedefTipi, sahipOlunanKisiselPanel?.id, yeniPanelId]);
 
   useEffect(() => {
-    if (!gorunenStandartArketipler.includes(standartArketip)) {
-      const ilkArk = gorunenStandartArketipler[0] ?? 'surec_gorev';
-      const ilkAlt = MOD_ALT_TUR_MATRISI[gorunumModu][ilkArk][0];
-      setStandartArketip(ilkArk);
-      setSeciliAltTur(ilkAlt.kod);
-      if (!akisKuraliElleSecildiMi) {
-        const motorVarsayilan = uygunAkisKurallariniGetir({
-          mod: gorunumModu,
-          arketip: ilkArk,
-          altTur: ilkAlt.kod,
-          aliciTipi: bireyselMi
-            ? bireyselHedefTipi === 'kendime'
-              ? 'kendime'
-              : bireyselHedefTipi === 'kisi'
-              ? 'tek_kisi'
-              : 'coklu'
-            : kurumsalCokluMod
-            ? 'coklu'
-            : 'tek_kisi',
-        }).varsayilan;
-        setSeciliKapanis(motorVarsayilan);
-      }
+    if (standartArketip && !gorunenStandartArketipler.includes(standartArketip)) {
+      setStandartArketip(null);
+      setSeciliAltTur(null);
       if (!baslikElleDuzenlendi) {
         setYeniBaslik('');
       }
@@ -586,7 +549,7 @@ export function YeniKartModali({
   }, [acikMi, seciliYeniPanelId, kullanici]);
 
   const arketipSec = (arkKod: ArketipTipi) => {
-    if (!gorunenStandartArketipler.includes(arkKod)) {
+    if (!bireyselMi && !gorunenStandartArketipler.includes(arkKod)) {
       setFormHatasi(
         'Bu tür seçili panelde kapalı — panel ayarından açabilirsiniz.'
       );
@@ -596,44 +559,24 @@ export function YeniKartModali({
       return;
     }
     setStandartArketip(arkKod);
-    const ilkAlt = MOD_ALT_TUR_MATRISI[gorunumModu][arkKod][0];
-    setSeciliAltTur(ilkAlt.kod);
-    setOzelAlanDegerleri((o) => {
-      const temiz = { ...o };
-      delete temiz.saat;
-      delete temiz.sure_dk;
-      delete temiz.saat_baslangic;
-      delete temiz.saat_bitis;
-      delete temiz.saat_araligi;
-      return temiz;
-    });
+    setSeciliAltTur(null);
+    setOzelAlanDegerleri({});
+    setAltMaddeler([]);
+    setTeklifKalemleri([]);
+    setGorselZorunlu(false);
     if (!baslikElleDuzenlendi) {
       setYeniBaslik('');
-    }
-    if (!akisKuraliElleSecildiMi) {
-      setSeciliKapanis(
-        uygunAkisKurallariniGetir({
-          mod: gorunumModu,
-          arketip: arkKod,
-          altTur: ilkAlt.kod,
-          aliciTipi,
-        }).varsayilan
-      );
     }
     setFormHatasi('');
   };
 
   const altBolumSec = (kod: string) => {
     setSeciliAltTur(kod);
-    setOzelAlanDegerleri((o) => {
-      const temiz = { ...o };
-      delete temiz.saat;
-      delete temiz.sure_dk;
-      delete temiz.saat_baslangic;
-      delete temiz.saat_bitis;
-      delete temiz.saat_araligi;
-      return temiz;
-    });
+    const yeniSema = altTipSemasiBul(gorunumModu, standartArketip, kod);
+    setOzelAlanDegerleri({});
+    setAltMaddeler([]);
+    setTeklifKalemleri([]);
+    setGorselZorunlu(Boolean(yeniSema?.varsayilanGorselZorunlu && !kendimeMi));
     if (!baslikElleDuzenlendi) {
       setYeniBaslik('');
     }
@@ -641,7 +584,7 @@ export function YeniKartModali({
       setSeciliKapanis(
         uygunAkisKurallariniGetir({
           mod: gorunumModu,
-          arketip: standartArketip,
+          arketip: standartArketip ?? 'surec_gorev',
           altTur: kod,
           aliciTipi,
         }).varsayilan
@@ -690,6 +633,10 @@ export function YeniKartModali({
       setFormHatasi('Mali Müşavir / Denetçi rolünde kart oluşturulamaz.');
       return;
     }
+    if (!standartArketip || !seciliAltTur) {
+      setFormHatasi('Lütfen önce kart türünü ve alt başlığını seçin.');
+      return;
+    }
     if (!yeniBaslik.trim()) {
       setFormHatasi('Kart başlığı boş bırakılamaz.');
       return;
@@ -725,61 +672,37 @@ export function YeniKartModali({
       const tarihAlani = dinamikAlanlar.find((a) => a.tip === 'tarih');
       const hamTarih = tahsilatMi
         ? vadeTarihi
-        : tarihAlani
-        ? String(ozelAlanDegerleri[tarihAlani.anahtar] ?? '')
-        : '';
+        : String(
+            ozelAlanDegerleri.tarih ??
+              (tarihAlani ? ozelAlanDegerleri[tarihAlani.anahtar] ?? '' : '')
+          );
       const temizTarih = hamTarih.trim();
 
       const izoleOzelAlanlar: Record<string, unknown> = {};
-      for (const alan of dinamikAlanlar) {
-        const ham = ozelAlanDegerleri[alan.anahtar];
-        if (ham !== undefined && ham !== null && String(ham).trim() !== '') {
-          izoleOzelAlanlar[alan.anahtar] =
-            alan.tip === 'sayi'
-              ? Number(String(ham).replace(',', '.'))
-              : String(ham).trim();
-        }
-      }
-      const aktifSaatModu = altTurSaatModuBul(seciliAltBolumObj?.kod ?? seciliAltTur);
-      if (aktifSaatModu === 'tek_saat') {
-        const seciliSaat = String(ozelAlanDegerleri.saat ?? '').trim();
-        const seciliSure = String(ozelAlanDegerleri.sure_dk ?? '').trim();
-        if (seciliSaat) izoleOzelAlanlar.saat = seciliSaat;
-        if (seciliSure && SURE_GEREKTIREN_ALT_TURLER.has(seciliAltBolumObj?.kod ?? seciliAltTur)) {
-          izoleOzelAlanlar.sure_dk = seciliSure;
-        }
-        if (seciliSaat || izoleOzelAlanlar.sure_dk) {
-          izoleOzelAlanlar.saat_sure = [
-            seciliSaat,
-            izoleOzelAlanlar.sure_dk ? `${izoleOzelAlanlar.sure_dk} dk` : '',
-          ]
-            .filter(Boolean)
-            .join(' · ');
-        }
-      } else if (aktifSaatModu === 'saat_araligi') {
-        const bas = String(ozelAlanDegerleri.saat_baslangic ?? '').trim();
-        const bit = String(ozelAlanDegerleri.saat_bitis ?? '').trim();
-        if (bas && bit) {
-          izoleOzelAlanlar.saat_araligi = `${bas} - ${bit}`;
+      for (const [k, v] of Object.entries(ozelAlanDegerleri)) {
+        if (v !== undefined && v !== null && String(v).trim() !== '') {
+          izoleOzelAlanlar[k] = v;
         }
       }
 
       const content: Record<string, unknown> = {
         tur: standartArketip,
-        alt_tur: seciliAltBolumObj?.kod ?? seciliAltTur,
-        alt_tur_etiket: seciliAltBolumObj?.etiket ?? seciliAltTur,
+        alt_tur: seciliAltSema?.kod ?? seciliAltTur,
+        alt_tur_etiket: seciliAltSema?.etiket ?? seciliAltTur,
         akis_kurali: seciliKapanis,
         akis_kurali_etiket:
           (AKIS_KURALI_SOZLUGU as Record<string, { etiket: string }>)[
             seciliKapanis
           ]?.etiket ?? 'Tek Adımda',
-        gorsel_zorunlu: gorselZorunlu,
+        gorsel_zorunlu: duyuruAktifMi ? false : gorselZorunlu,
         kapanis_modu: kapanisModu,
+        duyuru_modu: duyuruAktifMi,
       };
       if (yeniOzet.trim()) content.not = yeniOzet.trim();
       if (temizTarih) content.tarih = temizTarih;
-      if (Object.keys(izoleOzelAlanlar).length > 0) {
-        content.ozel_alanlar = izoleOzelAlanlar;
+      const birlesikIzoleAlanlar = { ...ozelAlanDegerleri, ...izoleOzelAlanlar };
+      if (Object.keys(birlesikIzoleAlanlar).length > 0) {
+        content.ozel_alanlar = birlesikIzoleAlanlar;
       }
       if (etkinAltMaddeler.length > 0) {
         content.maddeler = etkinAltMaddeler.map((b) => ({
@@ -849,9 +772,26 @@ export function YeniKartModali({
       return;
     }
 
+    const teklifAraToplam = teklifKalemleri.reduce(
+      (t, k) => t + k.adet * k.birimFiyat,
+      0
+    );
+    const teklifKdvOran =
+      Number(String(ozelAlanDegerleri.kdv_orani ?? '%20').replace('%', '')) || 0;
+    const teklifGenelToplam =
+      teklifAraToplam + (teklifAraToplam * teklifKdvOran) / 100;
+
     const sayisalTutar =
-      tahsilatMi && yeniTutar.trim()
-        ? Number(yeniTutar.replace(',', '.'))
+      seciliAltTur === 'teklif_hakedis' && teklifKalemleri.length > 0
+        ? Number(teklifGenelToplam.toFixed(2))
+        : (tahsilatMi || String(ozelAlanDegerleri.tutar ?? yeniTutar).trim()) &&
+          (yeniTutar.trim() || String(ozelAlanDegerleri.tutar ?? '').trim())
+        ? Number(
+            (yeniTutar.trim() || String(ozelAlanDegerleri.tutar ?? '')).replace(
+              ',',
+              '.'
+            )
+          )
         : null;
 
     if (tahsilatMi) {
@@ -860,7 +800,11 @@ export function YeniKartModali({
         !Number.isFinite(sayisalTutar) ||
         sayisalTutar <= 0
       ) {
-        setFormHatasi('Tahsilat kartı için geçerli bir tutar giriniz.');
+        setFormHatasi(
+          seciliAltTur === 'teklif_hakedis'
+            ? 'Teklif / Hakediş için en az 1 kalem ekleyiniz.'
+            : 'Lütfen geçerli bir tutar giriniz.'
+        );
         return;
       }
       const temizIban = ibanTemizle(iban);
@@ -876,42 +820,37 @@ export function YeniKartModali({
     }
 
     const temizOzelAlanlar: Record<string, any> = {
-      alt_tur: seciliAltBolumObj?.kod ?? seciliAltTur,
-      alt_tur_etiket: seciliAltBolumObj?.etiket ?? seciliAltTur,
-      oncelik,
+      alt_tur: seciliAltSema?.kod ?? seciliAltTur,
+      alt_tur_etiket: seciliAltSema?.etiket ?? seciliAltTur,
     };
+    if (seciliAltSema?.oncelikGoster) {
+      temizOzelAlanlar.oncelik = oncelik;
+    }
 
-    for (const alan of dinamikAlanlar) {
-      const ham = ozelAlanDegerleri[alan.anahtar];
+    for (const [anahtar, ham] of Object.entries(ozelAlanDegerleri)) {
       if (ham !== undefined && ham !== null && String(ham).trim() !== '') {
-        temizOzelAlanlar[alan.anahtar] =
-          alan.tip === 'sayi'
-            ? Number(String(ham).replace(',', '.'))
-            : String(ham).trim();
+        temizOzelAlanlar[anahtar] = ham;
       }
     }
-    const aktifSaatModu = altTurSaatModuBul(seciliAltBolumObj?.kod ?? seciliAltTur);
-    if (aktifSaatModu === 'tek_saat') {
-      const seciliSaat = String(ozelAlanDegerleri.saat ?? '').trim();
-      const seciliSure = String(ozelAlanDegerleri.sure_dk ?? '').trim();
-      if (seciliSaat) temizOzelAlanlar.saat = seciliSaat;
-      if (seciliSure && SURE_GEREKTIREN_ALT_TURLER.has(seciliAltBolumObj?.kod ?? seciliAltTur)) {
-        temizOzelAlanlar.sure_dk = seciliSure;
-      }
-      if (seciliSaat || temizOzelAlanlar.sure_dk) {
-        temizOzelAlanlar.saat_sure = [
-          seciliSaat,
-          temizOzelAlanlar.sure_dk ? `${temizOzelAlanlar.sure_dk} dk` : '',
-        ]
-          .filter(Boolean)
-          .join(' · ');
-      }
-    } else if (aktifSaatModu === 'saat_araligi') {
-      const bas = String(ozelAlanDegerleri.saat_baslangic ?? '').trim();
-      const bit = String(ozelAlanDegerleri.saat_bitis ?? '').trim();
-      if (bas && bit) {
-        temizOzelAlanlar.saat_araligi = `${bas} - ${bit}`;
-      }
+    if (seciliAltTur === 'teklif_hakedis' && teklifKalemleri.length > 0) {
+      temizOzelAlanlar.teklif_kalemleri = teklifKalemleri;
+      temizOzelAlanlar.ara_toplam = Number(teklifAraToplam.toFixed(2));
+      temizOzelAlanlar.genel_toplam = Number(teklifGenelToplam.toFixed(2));
+    }
+    if (seciliAltTur === 'ortak_masraf' && sayisalTutar && sayisalTutar > 0) {
+      const kisiSayisi = Math.max(
+        1,
+        Number(ozelAlanDegerleri.kisi_sayisi ?? 2) || 2
+      );
+      temizOzelAlanlar.kisi_basi_pay = Number(
+        (sayisalTutar / kisiSayisi).toFixed(2)
+      );
+    }
+    if (
+      String(ozelAlanDegerleri.saat_baslangic ?? '').trim() &&
+      String(ozelAlanDegerleri.saat_bitis ?? '').trim()
+    ) {
+      temizOzelAlanlar.saat_araligi = `${ozelAlanDegerleri.saat_baslangic} - ${ozelAlanDegerleri.saat_bitis}`;
     }
 
     try {
@@ -1130,7 +1069,9 @@ export function YeniKartModali({
   const islemSuruyorMu = yukleniyor || izoleKaydediliyor;
 
   const kendimeMi = aliciTipi === 'kendime';
-  const zamanOdakliAnaFormMu = ZAMAN_ODAKLI_ANA_FORM_TURLER.has(aktifAltTurKodu);
+  const zamanOdakliAnaFormMu = Boolean(
+    seciliAltSema && seciliAltSema.tarihModu !== 'yok'
+  );
 
   const aktifTarihVarMi =
     Boolean(vadeTarihi.trim()) ||
@@ -1245,7 +1186,7 @@ export function YeniKartModali({
           onAltTurSec={altBolumSec}
         />
 
-        {/* 2) Başlık (+ Tahsilat ise hemen altında Tutar) */}
+        {/* 2) Başlık + Alt Başlık Seçildiyse Dinamik Tarih/Saat & Özel Alanlar */}
         <Text style={styles.alanEtiketi}>Başlık</Text>
         <TextInput
           style={styles.girdi}
@@ -1256,77 +1197,88 @@ export function YeniKartModali({
             if (formHatasi) setFormHatasi('');
           }}
           placeholder={
-            seciliAltBolumObj?.ornekPlaceholder ??
-            INSAN_DILI_ORNEK_BASLIK[gorunumModu][standartArketip]
+            seciliAltSema?.baslikPlaceholder ??
+            (standartArketip
+              ? INSAN_DILI_ORNEK_BASLIK[gorunumModu][standartArketip]
+              : 'Önce yukarıdan tür seçip başlık yazın...')
           }
           placeholderTextColor={tema.placeholder}
         />
 
-        {tahsilatMi ? (
-          <>
-            <Text style={styles.alanEtiketi}>
-              {seciliAltBolumObj?.tutarEtiketi ?? 'Tutar (₺)'}
-            </Text>
-            <TextInput
-              style={styles.girdi}
-              value={yeniTutar}
-              onChangeText={(metin) => {
-                setYeniTutar(metin);
-                if (formHatasi) setFormHatasi('');
-              }}
-              placeholder="Örn: 1500"
-              placeholderTextColor={tema.placeholder}
-              keyboardType="numeric"
-            />
-          </>
+        {seciliAltSema && seciliAltSema.tarihModu !== 'yok' ? (
+          <ModernTarihSaatSecici
+            etiket={seciliAltSema.tarihEtiketi ?? 'Tarih'}
+            tarihModu={seciliAltSema.tarihModu}
+            tarih={
+              tahsilatMi
+                ? vadeTarihi
+                : String(ozelAlanDegerleri.tarih ?? '')
+            }
+            onTarihDegis={(yeniIso) => {
+              if (tahsilatMi) {
+                setVadeTarihi(yeniIso);
+              } else {
+                setOzelAlanDegerleri((o) => ({ ...o, tarih: yeniIso }));
+              }
+              if (formHatasi) setFormHatasi('');
+            }}
+            bitisTarihi={String(ozelAlanDegerleri.bitis_tarihi ?? '')}
+            onBitisTarihiDegis={(yeniIso) => {
+              setOzelAlanDegerleri((o) => ({ ...o, bitis_tarihi: yeniIso }));
+            }}
+            saatBaslangic={String(
+              ozelAlanDegerleri.saat_baslangic ??
+                ozelAlanDegerleri.saat ??
+                (seciliAltSema.tarihModu === 'vardiya' ? '08:00' : '09:00')
+            )}
+            onSaatBaslangicDegis={(s) => {
+              setOzelAlanDegerleri((o) => ({
+                ...o,
+                saat: s,
+                saat_baslangic: s,
+              }));
+            }}
+            saatBitis={String(
+              ozelAlanDegerleri.saat_bitis ??
+                (seciliAltSema.tarihModu === 'vardiya' ? '16:00' : '10:00')
+            )}
+            onSaatBitisDegis={(s) => {
+              setOzelAlanDegerleri((o) => ({
+                ...o,
+                saat_bitis: s,
+              }));
+            }}
+            tema={tema}
+            styles={styles}
+          />
         ) : null}
 
-        {zamanOdakliAnaFormMu
-          ? dinamikAlanlar
-              .filter((a) => a.tip === 'tarih')
-              .map((alan) => (
-                <View key={`ana-${alan.anahtar}`} style={{ marginBottom: 12 }}>
-                  <PremiumTarihSaatSecici
-                    etiket={alan.etiket}
-                    tarihIso={String(ozelAlanDegerleri[alan.anahtar] ?? '')}
-                    saatModu={altTurSaatModuBul(aktifAltTurKodu)}
-                    saatStr={String(ozelAlanDegerleri.saat ?? '')}
-                    saatBaslangic={String(ozelAlanDegerleri.saat_baslangic ?? '')}
-                    saatBitis={String(ozelAlanDegerleri.saat_bitis ?? '')}
-                    sureDk={String(ozelAlanDegerleri.sure_dk ?? '')}
-                    sureGerekliMi={SURE_GEREKTIREN_ALT_TURLER.has(aktifAltTurKodu)}
-                    tema={tema}
-                    onTarihDegisti={(yeniIso) => {
-                      setOzelAlanDegerleri((o) => ({
-                        ...o,
-                        [alan.anahtar]: yeniIso,
-                      }));
-                      if (formHatasi) setFormHatasi('');
-                    }}
-                    onSaatDegisti={(yeniSaat) => {
-                      setOzelAlanDegerleri((o) => ({
-                        ...o,
-                        saat: yeniSaat,
-                      }));
-                    }}
-                    onSaatAraligiDegisti={(bas, bit) => {
-                      setOzelAlanDegerleri((o) => ({
-                        ...o,
-                        saat_baslangic: bas,
-                        saat_bitis: bit,
-                        saat_araligi: `${bas} - ${bit}`,
-                      }));
-                    }}
-                    onSureDegisti={(yeniSure) => {
-                      setOzelAlanDegerleri((o) => ({
-                        ...o,
-                        sure_dk: yeniSure,
-                      }));
-                    }}
-                  />
-                </View>
-              ))
-          : null}
+        {seciliAltSema ? (
+          <AltTipOzelAlanlari
+            sema={seciliAltSema}
+            ozelAlanDegerleri={ozelAlanDegerleri}
+            onAlanDegistir={(anahtar, deger) => {
+              setOzelAlanDegerleri((o) => ({ ...o, [anahtar]: deger }));
+              if (formHatasi) setFormHatasi('');
+            }}
+            tutarMetni={yeniTutar}
+            onTutarDegis={(m) => {
+              setYeniTutar(m);
+              if (formHatasi) setFormHatasi('');
+            }}
+            seciliKisiSayisi={
+              bireyselMi
+                ? Math.max(1, seciliCemberUyeleri.length + 1)
+                : Math.max(1, seciliTopluUyeler.length || 1)
+            }
+            altMaddeler={altMaddeler}
+            setAltMaddeler={setAltMaddeler}
+            teklifKalemleri={teklifKalemleri}
+            setTeklifKalemleri={setTeklifKalemleri}
+            tema={tema}
+            styles={styles}
+          />
+        ) : null}
 
         <YeniKartHedefSecici
           kullanici={kullanici}
@@ -1647,127 +1599,6 @@ export function YeniKartModali({
               </View>
             ) : null}
 
-            {/* Tarih / Dinamik Alanlar */}
-            {tahsilatMi ? (
-              <PremiumTarihSaatSecici
-                etiket={seciliAltBolumObj?.tarihEtiketi ?? 'Son Ödeme Tarihi'}
-                tarihIso={vadeTarihi}
-                saatModu="yok"
-                tema={tema}
-                onTarihDegisti={(yeniIso) => {
-                  setVadeTarihi(yeniIso);
-                  if (formHatasi) setFormHatasi('');
-                }}
-              />
-            ) : (
-              dinamikAlanlar
-                .filter((alan) => !(zamanOdakliAnaFormMu && alan.tip === 'tarih'))
-                .map((alan) => {
-                const deger = String(ozelAlanDegerleri[alan.anahtar] ?? '');
-                const aktifAltKod = seciliAltBolumObj?.kod ?? seciliAltTur;
-                const saatModu = altTurSaatModuBul(aktifAltKod);
-                const sureGerekliMi = SURE_GEREKTIREN_ALT_TURLER.has(aktifAltKod);
-                return (
-                  <View key={alan.anahtar}>
-                    {alan.tip === 'tarih' ? (
-                      <PremiumTarihSaatSecici
-                        etiket={alan.etiket}
-                        tarihIso={deger}
-                        saatModu={saatModu}
-                        saatStr={String(ozelAlanDegerleri.saat ?? '')}
-                        saatBaslangic={String(ozelAlanDegerleri.saat_baslangic ?? '')}
-                        saatBitis={String(ozelAlanDegerleri.saat_bitis ?? '')}
-                        sureDk={String(ozelAlanDegerleri.sure_dk ?? '')}
-                        sureGerekliMi={sureGerekliMi}
-                        tema={tema}
-                        onTarihDegisti={(yeniIso) => {
-                          setOzelAlanDegerleri((o) => ({
-                            ...o,
-                            [alan.anahtar]: yeniIso,
-                          }));
-                          if (formHatasi) setFormHatasi('');
-                        }}
-                        onSaatDegisti={(yeniSaat) => {
-                          setOzelAlanDegerleri((o) => ({
-                            ...o,
-                            saat: yeniSaat,
-                          }));
-                        }}
-                        onSaatAraligiDegisti={(bas, bit) => {
-                          setOzelAlanDegerleri((o) => ({
-                            ...o,
-                            saat_baslangic: bas,
-                            saat_bitis: bit,
-                            saat_araligi: `${bas} - ${bit}`,
-                          }));
-                        }}
-                        onSureDegisti={(yeniSure) => {
-                          setOzelAlanDegerleri((o) => ({
-                            ...o,
-                            sure_dk: yeniSure,
-                          }));
-                        }}
-                      />
-                    ) : alan.tip === 'cipler' && alan.secenekler ? (
-                      <>
-                        <Text style={styles.alanEtiketi}>{alan.etiket}</Text>
-                        <View style={[styles.filtreSatir, { marginBottom: 0 }]}>
-                          {alan.secenekler.map((secenek) => {
-                            const aktifMi = deger === secenek;
-                            return (
-                              <TouchableOpacity
-                                key={secenek}
-                                style={[
-                                  styles.filtreHap,
-                                  aktifMi && styles.aktifFiltreHap,
-                                ]}
-                                onPress={() => {
-                                  setOzelAlanDegerleri((o) => ({
-                                    ...o,
-                                    [alan.anahtar]: aktifMi ? '' : secenek,
-                                  }));
-                                }}
-                              >
-                                <Text
-                                  style={[
-                                    styles.filtreYazi,
-                                    aktifMi && styles.aktifFiltreYazi,
-                                  ]}
-                                >
-                                  {secenek}
-                                </Text>
-                              </TouchableOpacity>
-                            );
-                          })}
-                        </View>
-                      </>
-                    ) : (
-                      <>
-                        <Text style={styles.alanEtiketi}>{alan.etiket}</Text>
-                        <TextInput
-                          style={[styles.girdi, { marginBottom: 0 }]}
-                          value={deger}
-                          onChangeText={(m) => {
-                            setOzelAlanDegerleri((o) => ({
-                              ...o,
-                              [alan.anahtar]: m,
-                            }));
-                            if (formHatasi) setFormHatasi('');
-                          }}
-                          placeholder={
-                            alan.placeholder ??
-                            (alan.tip === 'sayi' ? 'Örn: 10' : alan.etiket)
-                          }
-                          placeholderTextColor={tema.placeholder}
-                          keyboardType={alan.tip === 'sayi' ? 'numeric' : 'default'}
-                        />
-                      </>
-                    )}
-                  </View>
-                );
-              })
-            )}
-
             {/* Kısa Not */}
             <View>
               <Text style={styles.alanEtiketi}>Kısa Not</Text>
@@ -1784,8 +1615,10 @@ export function YeniKartModali({
               />
             </View>
 
-            {/* Öncelik */}
-            <View>
+            {/* Öncelik (Alışveriş ve Tek Seferlik Hatırlatmada gizli) */}
+            {seciliAltSema?.kod !== 'alisveris_liste' &&
+            seciliAltSema?.kod !== 'tek_seferlik' ? (
+              <View>
               <Text style={styles.alanEtiketi}>Öncelik</Text>
               <View style={[styles.filtreSatir, { marginBottom: 0 }]}>
                 {(['Normal', 'Yüksek', 'Acil'] as OncelikSeviyesi[]).map(
@@ -1827,6 +1660,7 @@ export function YeniKartModali({
                 )}
               </View>
             </View>
+            ) : null}
 
             {/* IBAN / Alıcı (Yalnızca Tahsilat Modunda) */}
             {tahsilatMi ? (

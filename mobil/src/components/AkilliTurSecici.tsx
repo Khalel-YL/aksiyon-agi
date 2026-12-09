@@ -9,13 +9,16 @@ import {
   UIManager,
   View,
 } from 'react-native';
+import {
+  altTipListesiGetir,
+  altTipSemasiBul,
+} from '../config/kartAltTipSemalari';
 import { Tema } from '../theme';
 import {
   ArketipTipi,
   CATI_ARKETIP_SECENEKLERI,
   GorunumModu,
 } from '../types';
-import { MOD_ALT_TUR_MATRISI } from '../utils/helpers';
 
 if (
   Platform.OS === 'android' &&
@@ -28,13 +31,12 @@ type SeciciAdimi = 'ana_tur' | 'alt_tur' | 'ozet';
 
 interface AkilliTurSeciciProps {
   gorunumModu: GorunumModu;
-  seciliArketip: ArketipTipi;
-  seciliAltTur: string;
+  seciliArketip: ArketipTipi | null;
+  seciliAltTur: string | null;
   gorunenArketipler: ArketipTipi[];
   finansAktifMi: boolean;
   anaTurEtiketleri: Record<ArketipTipi, string>;
   tema: Tema;
-  /** Modal her açıldığında seçim akışını 2x2 ana tür ızgarasından başlatmak için artan sayaç */
   acilisSayaci?: number;
   onArketipSec: (arketip: ArketipTipi) => void;
   onAltTurSec: (altTurKodu: string) => void;
@@ -64,22 +66,27 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
   onAltTurSec,
 }) => {
   const [adim, setAdim] = useState<SeciciAdimi>('ana_tur');
-  const [secimYapildiMi, setSecimYapildiMi] = useState(false);
   const bireyselMi = gorunumModu === 'bireysel';
 
   useEffect(() => {
     setAdim('ana_tur');
-    setSecimYapildiMi(false);
   }, [acilisSayaci]);
+
+  useEffect(() => {
+    if (!seciliArketip) {
+      setAdim('ana_tur');
+    } else if (!seciliAltTur && adim === 'ozet') {
+      setAdim('alt_tur');
+    }
+  }, [seciliArketip, seciliAltTur, adim]);
 
   const gosterilecekAnaTurler =
     bireyselMi || finansAktifMi
       ? TUM_ARKETIP_KODLARI
       : TUM_ARKETIP_KODLARI.filter((a) => a !== 'transfer_deger');
 
-  const altTurListesi = MOD_ALT_TUR_MATRISI[gorunumModu][seciliArketip] ?? [];
-  const seciliAltObj =
-    altTurListesi.find((x) => x.kod === seciliAltTur) ?? altTurListesi[0];
+  const altTurListesi = altTipListesiGetir(gorunumModu, seciliArketip);
+  const seciliAltObj = altTipSemasiBul(gorunumModu, seciliArketip, seciliAltTur);
 
   const anaTurIkonuBul = (arkKod: ArketipTipi) => {
     if (bireyselMi && arkKod === 'varlik_dongu') {
@@ -101,7 +108,6 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
   const altTurSecildi = (altKod: string) => {
     void Haptics.selectionAsync();
     yumusakGecisTetikle();
-    setSecimYapildiMi(true);
     onAltTurSec(altKod);
     setAdim('ozet');
   };
@@ -118,9 +124,11 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
     setAdim('alt_tur');
   };
 
-  const aktifMikroRenk = tema.arketipRenkleri[seciliArketip];
+  const aktifMikroRenk = seciliArketip
+    ? tema.arketipRenkleri[seciliArketip]
+    : tema.arketipRenkleri.surec_gorev;
 
-  if (adim === 'ozet') {
+  if (adim === 'ozet' && seciliArketip && seciliAltObj) {
     return (
       <TouchableOpacity
         activeOpacity={0.82}
@@ -165,45 +173,33 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
           </View>
           <Text
             style={{
-              fontSize: 13.5,
+              flex: 1,
+              fontSize: 13,
               fontWeight: '700',
               color: tema.metin,
-              flexShrink: 1,
             }}
             numberOfLines={1}
           >
-            {anaTurEtiketleri[seciliArketip]}
-          </Text>
-          <Text style={{ fontSize: 14, color: tema.solukMetin }}>›</Text>
-          <Text
-            style={{
-              fontSize: 13.5,
-              fontWeight: '600',
-              color: aktifMikroRenk.ana,
-              flexShrink: 1,
-            }}
-            numberOfLines={1}
-          >
-            {seciliAltObj?.etiket ?? 'Alt Tür'}
+            {anaTurEtiketleri[seciliArketip]}  ›  {seciliAltObj.etiket}
           </Text>
         </View>
-
         <TouchableOpacity
           activeOpacity={0.75}
           onPress={altTureDon}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           style={{
             paddingHorizontal: 10,
-            paddingVertical: 4,
+            paddingVertical: 5,
             borderRadius: 999,
-            backgroundColor: aktifMikroRenk.zemin,
+            backgroundColor: tema.kart,
+            borderWidth: 1,
+            borderColor: tema.sinir,
           }}
         >
           <Text
             style={{
               fontSize: 12,
               fontWeight: '700',
-              color: aktifMikroRenk.ana,
+              color: tema.vurgu,
             }}
           >
             Değiştir
@@ -213,7 +209,7 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
     );
   }
 
-  if (adim === 'alt_tur') {
+  if (adim === 'alt_tur' && seciliArketip) {
     return (
       <View style={{ marginBottom: 12 }}>
         <TouchableOpacity
@@ -261,7 +257,7 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
             {anaTurEtiketleri[seciliArketip]}
           </Text>
           <Text style={{ fontSize: 11.5, fontWeight: '600', color: tema.solukMetin }}>
-            Değiştir
+            Geri
           </Text>
         </TouchableOpacity>
 
@@ -274,7 +270,7 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
           }}
         >
           {altTurListesi.map((alt) => {
-            const aktifMi = secimYapildiMi && seciliAltTur === alt.kod;
+            const aktifMi = seciliAltTur === alt.kod;
             return (
               <TouchableOpacity
                 key={alt.kod}
@@ -284,9 +280,9 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
                   width: '48.5%',
                   height: 54,
                   borderRadius: 14,
-                  borderWidth: aktifMi ? 1.5 : 1,
-                  borderColor: aktifMi ? aktifMikroRenk.ana : tema.sinir,
-                  backgroundColor: aktifMi ? aktifMikroRenk.zemin : tema.kart,
+                  borderWidth: aktifMi ? 1.8 : 1,
+                  borderColor: aktifMi ? tema.vurgu : tema.sinir,
+                  backgroundColor: aktifMi ? tema.vurguYumusak : tema.kart,
                   paddingHorizontal: 10,
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -314,8 +310,8 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
                   style={{
                     flex: 1,
                     fontSize: 12.5,
-                    fontWeight: aktifMi ? '700' : '600',
-                    color: aktifMi ? aktifMikroRenk.ana : tema.metin,
+                    fontWeight: aktifMi ? '800' : '600',
+                    color: aktifMi ? tema.vurgu : tema.metin,
                   }}
                 >
                   {alt.etiket}
@@ -390,13 +386,7 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
               {anaTurEtiketleri[arkKod]}
             </Text>
             {aktifMi ? (
-              <View
-                style={{
-                  position: 'absolute',
-                  top: 6,
-                  right: 6,
-                }}
-              >
+              <View style={{ position: 'absolute', top: 6, right: 6 }}>
                 <Ionicons name="checkmark-circle" size={14} color={tema.vurgu} />
               </View>
             ) : null}

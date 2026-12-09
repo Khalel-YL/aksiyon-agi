@@ -218,6 +218,43 @@ if (ykIcerik.includes('zole Gönder')) kaldi('Buton dili kontrolu', 'YeniKartMod
 else gecti('Buton dili kontrolu', '"zole Gönder" temizlendi');
 
 const temaIcerik = dosyaOku(path.join(srcKok, 'theme.ts'));
+
+// 3f. Paket 20A: 32 Ozgun Alt Baslik & Null Baslangic QA Kapisi
+const semaYolu = path.join(srcKok, 'config', 'kartAltTipSemalari.ts');
+const semaIcerik = dosyaOku(semaYolu);
+if (!semaIcerik) {
+  kaldi('32 Ozgun Alt Baslik Semasi', 'kartAltTipSemalari.ts bulunamadi');
+} else {
+  const kodEslesmeler = [...semaIcerik.matchAll(/\n\s{8}kod:\s*'([^']+)'/g)].map((m) => m[1]);
+  const benzersizKodlar = new Set(kodEslesmeler);
+  const phSayisi = (semaIcerik.match(/\bbaslikPlaceholder:\s*'[^']+'/g) || []).length;
+  const ozelAlanBlokSayisi = (semaIcerik.match(/\bozelAlanlar:\s*\[/g) || []).length;
+  const bosOzelAlanSayisi = (semaIcerik.match(/\bozelAlanlar:\s*\[\s*\]/g) || []).length;
+
+  if (
+    kodEslesmeler.length === 32 &&
+    benzersizKodlar.size === 32 &&
+    phSayisi >= 32 &&
+    ozelAlanBlokSayisi >= 32 &&
+    bosOzelAlanSayisi === 0
+  ) {
+    gecti('32 Ozgun Alt Baslik QA Kapisi', '16 Bireysel + 16 Kurumsal = 32 benzersiz alt tip ve ozel alanlar dogrulandi');
+  } else {
+    kaldi(
+      '32 Ozgun Alt Baslik QA Kapisi',
+      `toplam=${kodEslesmeler.length}, benzersiz=${benzersizKodlar.size}, placeholder=${phSayisi}, bosAlan=${bosOzelAlanSayisi}`
+    );
+  }
+}
+
+if (
+  /useState<ArketipTipi\s*\|\s*null>\(null\)/.test(ykIcerik) &&
+  /useState<string\s*\|\s*null>\(null\)/.test(ykIcerik)
+) {
+  gecti('YeniKartModali null baslangic kontrolu', 'Ana kategori ve alt baslik secimsiz basliyor');
+} else {
+  kaldi('YeniKartModali null baslangic kontrolu', 'Baslangic state null olarak ayarlanmamis');
+}
 if (temaIcerik.includes('ortamIsik1') && temaIcerik.includes('FDF7FA') && temaIcerik.includes('BE185D') && temaIcerik.includes('1D4ED8')) {
   gecti('Moda duyarli Acik/Koyu yasayan tema paleti', 'Bireysel (Pudra Pembe) & Kurumsal (Safir) aktif');
 } else {

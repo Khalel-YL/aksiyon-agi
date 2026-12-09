@@ -273,7 +273,7 @@ export function YeniKartHedefSecici({
               >
                 <Ionicons name="person-add-outline" size={14} color={tema.vurgu} />
                 <Text style={[styles.filtreYazi, { color: tema.vurgu }]}>
-                  + Kişi Davet Et
+                  Kişi Davet Et
                 </Text>
               </TouchableOpacity>
             ) : null}
