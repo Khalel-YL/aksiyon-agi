@@ -40,7 +40,6 @@ interface PanellerSekmesiProps {
   onPanelKoduPaylas: (panel: PanelGorunumu) => void;
   onPanelKopruleriAc?: (panel: PanelGorunumu) => void;
   onPanelAyarlariAc?: (panel: PanelGorunumu) => void;
-  onPanelYerelRehberAc?: (panel: PanelGorunumu) => void;
   onPanelTopluPaylasimAc?: (panel: PanelGorunumu) => void;
   bekleyenKopruSayilari?: Record<string, number>;
   gelenPanelDavetleri?: GelenPanelDaveti[];
@@ -68,7 +67,6 @@ export function PanellerSekmesi({
   onPanelKoduPaylas,
   onPanelKopruleriAc,
   onPanelAyarlariAc,
-  onPanelYerelRehberAc,
   onPanelTopluPaylasimAc,
   bekleyenKopruSayilari,
   gelenPanelDavetleri = [],
@@ -274,17 +272,6 @@ export function PanellerSekmesi({
       });
     }
 
-    if (topluDagitimYetkiliMi && onPanelYerelRehberAc) {
-      alt4.push({
-        anahtar: 'yerel_rehber',
-        etiket: 'Cihaz İçi Kişi Rehberi',
-        altEtiket: 'Sakin / müşteri listesi (yalnızca bu cihazda)',
-        ikon: 'book-outline',
-        ikonRenk: tema.basari,
-        onPress: () => onPanelYerelRehberAc(yonetilenPanel),
-      });
-    }
-
     if (topluDagitimYetkiliMi && onPanelTopluPaylasimAc) {
       alt4.push({
         anahtar: 'toplu_paylasim',
@@ -324,7 +311,6 @@ export function PanellerSekmesi({
     onPanelKoduPaylas,
     onPanelKopruleriAc,
     onPanelAyarlariAc,
-    onPanelYerelRehberAc,
     onPanelTopluPaylasimAc,
     onPanelKaldirVeyaArsivle,
   ]);

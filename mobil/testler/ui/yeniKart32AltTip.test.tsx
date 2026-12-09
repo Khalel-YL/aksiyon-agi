@@ -334,7 +334,7 @@ describe('YeniKartModali — 32 Alt Başlık Gerçek Tıklama Matrisi & Kusur Av
 
     expect(view.getByText('Kişi / Müşteri Adı')).toBeTruthy();
     expect(view.getByText('Telefon Numarası (05XX...)')).toBeTruthy();
-    expect(view.getByText('Kaydedince WhatsApp ile web kartını gönder')).toBeTruthy();
+    expect(view.getByText('Kaydedince WhatsApp ile gönder')).toBeTruthy();
 
     await fireEvent.press(view.getByText('Değiştir'));
     await fireEvent.press(view.getByText('Geri'));

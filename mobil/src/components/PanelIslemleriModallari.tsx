@@ -19,7 +19,6 @@ import { PanelSessizSaatModali } from './PanelSessizSaatModali';
 import { PanelUyeleriModali } from './PanelUyeleriModali';
 import { PanelYasamModali } from './PanelYasamModali';
 import { TopluMisafirPaylasimModali } from './yerelRehber/TopluMisafirPaylasimModali';
-import { YerelRehberModali } from './yerelRehber/YerelRehberModali';
 
 interface PanelIslemleriModallariProps {
   kullanici: KullaniciKaydi | null;
@@ -41,8 +40,6 @@ interface PanelIslemleriModallariProps {
   setSessizModaliPaneli: (p: PanelGorunumu | null) => void;
   panelYasamModalPaneli: PanelGorunumu | null;
   setPanelYasamModalPaneli: (p: PanelGorunumu | null) => void;
-  yerelRehberModaliPaneli: PanelGorunumu | null;
-  setYerelRehberModaliPaneli: (p: PanelGorunumu | null) => void;
   topluPaylasimBaglami: {
     panelId?: string | null;
     topluDagitimId?: string | null;
@@ -87,8 +84,6 @@ export function PanelIslemleriModallari({
   setSessizModaliPaneli,
   panelYasamModalPaneli,
   setPanelYasamModalPaneli,
-  yerelRehberModaliPaneli,
-  setYerelRehberModaliPaneli,
   topluPaylasimBaglami,
   setTopluPaylasimBaglami,
   panelYasamKontrolSonucu,
@@ -201,15 +196,6 @@ export function PanelIslemleriModallari({
           setPanelYasamKontrolSonucu(null);
         }}
         onOnayla={onPanelYasamOnayla}
-      />
-
-      <YerelRehberModali
-        panel={yerelRehberModaliPaneli}
-        tema={tema}
-        styles={styles}
-        blurTargetRef={blurTargetRef}
-        onBilgiNotu={onBilgiNotu}
-        onKapat={() => setYerelRehberModaliPaneli(null)}
       />
 
       <TopluMisafirPaylasimModali

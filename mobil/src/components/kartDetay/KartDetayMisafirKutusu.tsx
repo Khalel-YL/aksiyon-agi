@@ -66,12 +66,23 @@ export function KartDetayMisafirKutusu({
     : 'Müşteri Görüntüledi';
   const notEtiketi = misafirBireyselMi ? 'Alıcı Notu:' : 'Müşteri Notu:';
   const gorunenAliciAdi = yerelEslesme?.yerelAd || kart.misafir_alici_adi;
-  const anonimEtiket =
+  const hamAnonimEtiket =
     yerelEslesme &&
     kart.misafir_alici_adi &&
     kart.misafir_alici_adi !== yerelEslesme.yerelAd
       ? kart.misafir_alici_adi
       : yerelEslesme?.yerelEtiket;
+  const anlamliEtiket =
+    hamAnonimEtiket &&
+    !/^(kişi|alıcı)$/i.test(hamAnonimEtiket.trim()) &&
+    !/^alıcı\s*#\d+$/i.test(hamAnonimEtiket.trim())
+      ? hamAnonimEtiket.trim()
+      : '';
+  const kapandiVeyaOnaylandi =
+    kart.misafir_durum === 'onaylandi' ||
+    kart.durum === 'tamamlandi' ||
+    kart.durum === 'arsivlendi' ||
+    kart.durum === 'gecersiz_kilindi';
 
   return (
     <View
@@ -164,8 +175,7 @@ export function KartDetayMisafirKutusu({
             numberOfLines={1}
           >
             {telefonGosterimBicimi(yerelEslesme.yerelTelefon, true)}
-            {anonimEtiket ? ` · Sunucu etiketi: ${anonimEtiket}` : ''}
-            {yerelEslesme.whatsappGonderildi ? ' · Gönderildi ✓' : ''}
+            {anlamliEtiket ? ` · ${anlamliEtiket}` : ''}
           </Text>
         </View>
       ) : null}
@@ -200,20 +210,47 @@ export function KartDetayMisafirKutusu({
             void whatsappIleDavetPaylas(mesaj);
           }
         }}
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 8,
-          paddingVertical: 10,
-          paddingHorizontal: 12,
-          borderRadius: 12,
-          backgroundColor: '#15803D',
-        }}
+        style={
+          kapandiVeyaOnaylandi
+            ? {
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                paddingVertical: 8,
+                paddingHorizontal: 12,
+                borderRadius: 10,
+                backgroundColor: tema.kart,
+                borderWidth: 1,
+                borderColor: tema.sinir,
+              }
+            : {
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+                paddingVertical: 10,
+                paddingHorizontal: 12,
+                borderRadius: 12,
+                backgroundColor: '#15803D',
+              }
+        }
       >
-        <Ionicons name="logo-whatsapp" size={16} color="#FFFFFF" />
-        <Text style={{ fontSize: 13, fontWeight: '700', color: '#FFFFFF' }}>
-          {yerelEslesme?.yerelTelefon
+        <Ionicons
+          name={kapandiVeyaOnaylandi ? 'share-outline' : 'logo-whatsapp'}
+          size={15}
+          color={kapandiVeyaOnaylandi ? tema.metin : '#FFFFFF'}
+        />
+        <Text
+          style={{
+            fontSize: kapandiVeyaOnaylandi ? 12.5 : 13,
+            fontWeight: '700',
+            color: kapandiVeyaOnaylandi ? tema.metin : '#FFFFFF',
+          }}
+        >
+          {kapandiVeyaOnaylandi
+            ? 'Onaylı Fişi Paylaş'
+            : yerelEslesme?.yerelTelefon
             ? "Doğrudan WhatsApp'ta Gönder"
             : "Web Kartını WhatsApp'ta Paylaş"}
         </Text>

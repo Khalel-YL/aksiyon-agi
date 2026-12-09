@@ -214,7 +214,7 @@ describe('KartDetayModali — Zorunlu Görsel, Duyuru, Kapanan Kart Kilidi ve Er
     expect(view.getByTestId('misafir-onay-kutusu')).toBeTruthy();
     expect(view.getByText('Müşteri Onayladı ✓')).toBeTruthy();
     expect(view.getByText(/Müşteri Notu:.*Sorunsuz teslim alındı/)).toBeTruthy();
-    expect(view.getByText("Web Kartını WhatsApp'ta Paylaş")).toBeTruthy();
+    expect(view.getByText('Onaylı Fişi Paylaş')).toBeTruthy();
   });
 
   test('Bireysel misafir web kartında Alıcı Onayladı rozeti ve Alıcı Notu görünür', async () => {

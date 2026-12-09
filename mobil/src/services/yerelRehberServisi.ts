@@ -4,19 +4,13 @@ import { supabase } from '../supabase';
 import { ArketipTipi } from '../types';
 import { misafirKartLinkiUret } from '../utils/helpers';
 import { yeniIslemIdUret } from './offlineKuyrukServisi';
-import {
-  portalHashUret,
-  yerelYedekCoz,
-  yerelYedekSifrele,
-} from './yerelYedekServisi';
+import { portalHashUret } from '../utils/portalHash';
 
 export interface YerelKisi {
   id: string;
   adSoyad: string;
   telefon: string;
   etiket?: string;
-  grupAdi?: string;
-  olusturulmaTarihi: string;
 }
 
 export interface YerelMisafirEslesme {
@@ -70,7 +64,6 @@ export interface TopluMisafirKartSonucSatiri {
   alici_etiketi: string;
 }
 
-const REHBER_ANAHTAR_ONEKI = 'aksiyon_agi_yerel_rehber_v1';
 const ESLESME_ANAHTAR_ONEKI = 'aksiyon_agi_yerel_misafir_eslesme_v1';
 
 let aktifKullaniciKapsami: string | null = null;
@@ -108,11 +101,6 @@ export function yerelRehberKullaniciKapsamiAyarla(
 export function yerelRehberOnbelleginiSifirla(): void {
   eslesmeOnbellegi = null;
   eslesmeDinleyicileriniTetikle();
-}
-
-function rehberDepoAnahtari(panelId: string): string {
-  const kapsam = aktifKullaniciKapsami ? `${aktifKullaniciKapsami}:` : '';
-  return `${REHBER_ANAHTAR_ONEKI}:${kapsam}${panelId}`;
 }
 
 function eslesmeDepoAnahtari(): string {
@@ -346,106 +334,6 @@ export function dagitimCsvMetniUret(
   return [baslikSatiri, ...veriSatirlari].join('\n');
 }
 
-export async function yerelKisileriGetir(
-  panelId: string
-): Promise<YerelKisi[]> {
-  if (!panelId) return [];
-  try {
-    const ham = await AsyncStorage.getItem(rehberDepoAnahtari(panelId));
-    if (!ham) return [];
-    const parsed = JSON.parse(ham) as unknown;
-    return Array.isArray(parsed) ? (parsed as YerelKisi[]) : [];
-  } catch (err) {
-    console.warn('[yerelRehber] Kişiler okunamadı:', err);
-    return [];
-  }
-}
-
-async function yerelKisileriYaz(
-  panelId: string,
-  kisiler: YerelKisi[]
-): Promise<void> {
-  await AsyncStorage.setItem(
-    rehberDepoAnahtari(panelId),
-    JSON.stringify(kisiler)
-  );
-}
-
-export async function yerelKisiEkleVeyaGuncelle(
-  panelId: string,
-  kayitlar: Array<{
-    adSoyad: string;
-    telefon: string;
-    etiket?: string;
-    grupAdi?: string;
-  }>
-): Promise<YerelKisi[]> {
-  if (!panelId) return [];
-  const mevcut = await yerelKisileriGetir(panelId);
-  const harita = new Map<string, YerelKisi>();
-
-  for (const k of mevcut) {
-    const norm = telefonNormalizeEtTr(k.telefon) ?? k.telefon;
-    harita.set(norm, k);
-  }
-
-  const simdi = new Date().toISOString();
-  for (const girdi of kayitlar) {
-    const normTel = telefonNormalizeEtTr(girdi.telefon);
-    if (!normTel) continue;
-    const varOlan = harita.get(normTel);
-    const temizAd = girdi.adSoyad.trim() || varOlan?.adSoyad || 'Kişi';
-    const temizEtiket = girdi.etiket?.trim() || varOlan?.etiket;
-    const temizGrup = girdi.grupAdi?.trim() || varOlan?.grupAdi;
-
-    harita.set(normTel, {
-      id: varOlan?.id ?? `yk-${yeniIslemIdUret()}`,
-      adSoyad: temizAd,
-      telefon: normTel,
-      ...(temizEtiket ? { etiket: temizEtiket } : {}),
-      ...(temizGrup ? { grupAdi: temizGrup } : {}),
-      olusturulmaTarihi: varOlan?.olusturulmaTarihi ?? simdi,
-    });
-  }
-
-  const guncel = Array.from(harita.values()).sort((a, b) =>
-    a.adSoyad.localeCompare(b.adSoyad, 'tr')
-  );
-  await yerelKisileriYaz(panelId, guncel);
-  return guncel;
-}
-
-export async function yerelKisiSil(
-  panelId: string,
-  kisiId: string
-): Promise<YerelKisi[]> {
-  const mevcut = await yerelKisileriGetir(panelId);
-  const guncel = mevcut.filter((k) => k.id !== kisiId);
-  await yerelKisileriYaz(panelId, guncel);
-  return guncel;
-}
-
-export async function yerelKisiGrupGuncelle(
-  panelId: string,
-  kisiId: string,
-  grupAdi?: string
-): Promise<YerelKisi[]> {
-  const mevcut = await yerelKisileriGetir(panelId);
-  const temizGrup = grupAdi?.trim();
-  const guncel = mevcut.map((k) => {
-    if (k.id !== kisiId) return k;
-    const kopya: YerelKisi = { ...k };
-    if (temizGrup) {
-      kopya.grupAdi = temizGrup;
-    } else {
-      delete kopya.grupAdi;
-    }
-    return kopya;
-  });
-  await yerelKisileriYaz(panelId, guncel);
-  return guncel;
-}
-
 export async function yerelMisafirEslesmeleriGetir(): Promise<
   YerelMisafirEslesme[]
 > {
@@ -658,76 +546,4 @@ export async function topluMisafirDagitimOlusturVeKaydet(params: {
   const topluDagitimId =
     sonuclar[0]?.toplu_dagitim_id ?? eslesmeler[0]?.topluDagitimId ?? '';
   return { topluDagitimId, eslesmeler };
-}
-
-interface YerelYedekPaketi {
-  v: 1;
-  panelId?: string;
-  kisiler: YerelKisi[];
-  eslesmeler: YerelMisafirEslesme[];
-}
-
-export async function yerelRehberYedekOlustur(
-  panelId: string,
-  parola: string
-): Promise<{ sifreliMetin: string; kisiSayisi: number; eslesmeSayisi: number }> {
-  const [kisiler, tumEslesmeler] = await Promise.all([
-    yerelKisileriGetir(panelId),
-    yerelMisafirEslesmeleriGetir(),
-  ]);
-  const panelEslesmeleri = tumEslesmeler.filter((e: YerelMisafirEslesme) => e.panelId === panelId);
-  const paket: YerelYedekPaketi = {
-    v: 1,
-    panelId,
-    kisiler,
-    eslesmeler: panelEslesmeleri,
-  };
-  return {
-    sifreliMetin: yerelYedekSifrele(paket, parola),
-    kisiSayisi: kisiler.length,
-    eslesmeSayisi: panelEslesmeleri.length,
-  };
-}
-
-export async function yerelRehberYedektenGeriYukle(
-  panelId: string,
-  yedekMetni: string,
-  parola: string
-): Promise<{ eklenenKisi: number; eklenenEslesme: number }> {
-  const cozulmus = yerelYedekCoz<YerelYedekPaketi>(yedekMetni, parola);
-  const gelenKisiler = Array.isArray(cozulmus?.kisiler) ? cozulmus.kisiler : [];
-  const gelenEslesmeler = Array.isArray(cozulmus?.eslesmeler)
-    ? cozulmus.eslesmeler
-    : [];
-
-  let eklenenKisi = 0;
-  if (gelenKisiler.length > 0) {
-    const mevcutKisiler = await yerelKisileriGetir(panelId);
-    const oncekiSayi = mevcutKisiler.length;
-    const guncelListe = await yerelKisiEkleVeyaGuncelle(
-      panelId,
-      gelenKisiler.map((k) => ({
-        adSoyad: k.adSoyad,
-        telefon: k.telefon,
-        etiket: k.etiket,
-        grupAdi: k.grupAdi,
-      }))
-    );
-    eklenenKisi = Math.max(0, guncelListe.length - oncekiSayi);
-  }
-
-  let eklenenEslesme = 0;
-  if (gelenEslesmeler.length > 0) {
-    const mevcutEslesmeler = await yerelMisafirEslesmeleriGetir();
-    const mevcutKartIdleri = new Set(mevcutEslesmeler.map((e) => e.kartId));
-    const yeniEslesmeler = gelenEslesmeler
-      .filter((e) => e?.kartId && !mevcutKartIdleri.has(e.kartId))
-      .map((e) => ({ ...e, panelId: e.panelId || panelId }));
-    if (yeniEslesmeler.length > 0) {
-      await yerelMisafirEslesmeleriKaydet(yeniEslesmeler);
-      eklenenEslesme = yeniEslesmeler.length;
-    }
-  }
-
-  return { eklenenKisi, eklenenEslesme };
 }

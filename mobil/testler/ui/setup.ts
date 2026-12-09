@@ -119,6 +119,28 @@ jest.mock('expo-notifications', () => ({
   addNotificationReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
 }));
 
+jest.mock('expo-contacts', () => ({
+  Fields: {
+    Name: 'name',
+    PhoneNumbers: 'phoneNumbers',
+  },
+  requestPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
+  getContactsAsync: jest.fn(async () => ({
+    data: [
+      {
+        id: 'c-1',
+        name: 'Ahmet Yılmaz',
+        phoneNumbers: [{ number: '0532 111 22 33' }],
+      },
+      {
+        id: 'c-2',
+        name: 'Zeynep Kaya',
+        phoneNumbers: [{ number: '+90 533 444 55 66' }],
+      },
+    ],
+  })),
+}));
+
 jest.mock('../../src/supabase', () => ({
   supabase: {
     auth: {

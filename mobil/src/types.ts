@@ -770,6 +770,7 @@ export const AKSIYON_ETIKETLERI: Record<string, string> = {
   kisi_onaylandi: 'Kişi Onaylandı',
   revize_istendi: 'Revize İstendi',
   gordu: 'Gördü / Okudu',
+  misafir_onayladi: 'Web Kartı Onaylandı',
   tamamlandi: 'Tamamlandı',
   duzeltme_kaydi: 'Düzeltme Kaydı',
 };

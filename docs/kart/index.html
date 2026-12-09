@@ -235,7 +235,14 @@
       mevcutKart = k;
       const bireyselMi = k.alan_tipi === 'bireysel';
       const onayli = k.misafir_durum === 'onaylandi';
-      const kapaliMi = KAPALI_DURUMLAR.has(String(k.durum || ''));
+      const kapaliMi = KAPALI_DURUMLAR.has(String(k.durum || '')) || onayli;
+      const hamMisafirAdi = String(k.misafir_adi || '').trim();
+      const anlamliMisafirAdi =
+        hamMisafirAdi &&
+        !/^(kişi|alıcı)$/i.test(hamMisafirAdi) &&
+        !/^alıcı\s*#\d+$/i.test(hamMisafirAdi)
+          ? hamMisafirAdi
+          : '';
 
       brandEl.textContent = bireyselMi ? 'AKSİYON AĞI · DİJİTAL KART' : 'AKSİYON AĞI · DİJİTAL İŞ FİŞİ';
       document.title = bireyselMi ? 'Aksiyon Ağı — Dijital Kart' : 'Aksiyon Ağı — Dijital İş Fişi';
@@ -254,7 +261,7 @@
           <h1>${esc(k.baslik)}</h1>
           <div class="cat">${esc(kat)}</div>
           <div class="meta-grid">
-            ${k.misafir_adi ? `<div class="meta-pill"><span>Alıcı:</span>${esc(k.misafir_adi)}</div>` : ''}
+            ${anlamliMisafirAdi ? `<div class="meta-pill"><span>Alıcı:</span>${esc(anlamliMisafirAdi)}</div>` : ''}
             ${k.tutar !== null && k.tutar !== undefined ? `<div class="meta-pill"><span>Tutar:</span>${esc(tutarBicimle(k.tutar, k.para_birimi))}</div>` : ''}
             ${k.son_tarih ? `<div class="meta-pill"><span>Tarih:</span>${esc(tarihBicimle(k.son_tarih))}</div>` : ''}
             ${oncelikMetin ? `<div class="meta-pill"><span>Öncelik:</span>${esc(oncelikMetin)}</div>` : ''}
@@ -325,7 +332,7 @@
 
     window.maddeTikle = async (maddeId) => {
       if (!mevcutKart || !Array.isArray(mevcutKart.maddeler)) return;
-      if (KAPALI_DURUMLAR.has(String(mevcutKart.durum || ''))) return;
+      if (KAPALI_DURUMLAR.has(String(mevcutKart.durum || '')) || mevcutKart.misafir_durum === 'onaylandi') return;
       const hedef = mevcutKart.maddeler.find((m) => m.id === maddeId);
       if (!hedef) return;
 

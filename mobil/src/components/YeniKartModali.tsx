@@ -21,7 +21,6 @@ import {
   numaraliWhatsappMesajiGonder,
   telefonNormalizeEtTr,
   topluMisafirDagitimOlusturVeKaydet,
-  yerelKisiEkleVeyaGuncelle,
   yerelMisafirEslesmeleriKaydet,
 } from '../services/yerelRehberServisi';
 import { MisafirAltMod } from './yerelRehber/YeniKartMisafirSecici';
@@ -220,7 +219,6 @@ export function YeniKartModali({
   const [misafirEtiket, setMisafirEtiket] = useState('');
   const [misafirAliciTelefon, setMisafirAliciTelefon] = useState('');
   const [misafirKvkkGizliMod, setMisafirKvkkGizliMod] = useState(true);
-  const [misafirRehbereKaydet, setMisafirRehbereKaydet] = useState(false);
   const [misafirWhatsappGonder, setMisafirWhatsappGonder] = useState(true);
   const [seciliYerelKisiler, setSeciliYerelKisiler] = useState<YerelKisi[]>([]);
   const [misafirPaylasimTipi, setMisafirPaylasimTipi] = useState<
@@ -426,7 +424,6 @@ export function YeniKartModali({
     setMisafirEtiket('');
     setMisafirAliciTelefon('');
     setMisafirKvkkGizliMod(true);
-    setMisafirRehbereKaydet(false);
     setMisafirWhatsappGonder(true);
     setSeciliYerelKisiler([]);
     setMisafirPaylasimTipi('kisi_basi');
@@ -1052,17 +1049,6 @@ export function YeniKartModali({
         return;
       }
 
-      if (misafirModu && misafirAltMod === 'tek_kisi' && misafirRehbereKaydet) {
-        await yerelKisiEkleVeyaGuncelle(seciliYeniPanelId, [
-          {
-            adSoyad: misafirAliciAdi.trim(),
-            telefon: misafirAliciTelefon.trim(),
-            etiket: misafirEtiket.trim() || undefined,
-          },
-        ]).catch((err) => {
-          console.warn('[YeniKartModali] Yerel rehbere kaydedilemedi:', err);
-        });
-      }
       const maliTopluDagitimMi =
         topluMod &&
         topluDagitimYetkiliMi &&
@@ -1721,8 +1707,6 @@ export function YeniKartModali({
           setMisafirAliciTelefon={setMisafirAliciTelefon}
           misafirKvkkGizliMod={misafirKvkkGizliMod}
           setMisafirKvkkGizliMod={setMisafirKvkkGizliMod}
-          misafirRehbereKaydet={misafirRehbereKaydet}
-          setMisafirRehbereKaydet={setMisafirRehbereKaydet}
           misafirWhatsappGonder={misafirWhatsappGonder}
           setMisafirWhatsappGonder={setMisafirWhatsappGonder}
           seciliYerelKisiler={seciliYerelKisiler}

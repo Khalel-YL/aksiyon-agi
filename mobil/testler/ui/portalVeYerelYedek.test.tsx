@@ -1,43 +1,19 @@
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import * as Contacts from 'expo-contacts';
+import React from 'react';
+import { TelefonRehberiSecici } from '../../src/components/yerelRehber/TelefonRehberiSecici';
 import { topluMisafirDagitimOlusturVeKaydet } from '../../src/services/yerelRehberServisi';
+import { supabase } from '../../src/supabase';
 import {
   etiketKanonik,
   portalHashUret,
   telefonKanonik,
-  yerelYedekCoz,
-  yerelYedekSifrele,
-} from '../../src/services/yerelYedekServisi';
-import { supabase } from '../../src/supabase';
+} from '../../src/utils/portalHash';
+import { temaVeStilGetir } from './testYardimcilari';
 
-describe('Paket 24C — Tuzlu Portal Hash, Şifreli Yerel Yedekleme ve KVKK', () => {
+describe('Paket 25 — Portal Hash, expo-contacts Telefon Rehberi Seçici ve KVKK', () => {
   beforeEach(() => {
-    jest.restoreAllMocks();
-  });
-
-  it('yerelYedekSifrele + yerelYedekCoz doğru parolada birebir çözer, yanlış parolada ve 1 karakter bozulmada reddeder', () => {
-    const orijinal = {
-      v: 1,
-      panelId: 'panel-1',
-      kisiler: [
-        { id: 'k1', adSoyad: 'Ahmet Yılmaz', telefon: '905321112233', etiket: 'Daire 14' },
-      ],
-      eslesmeler: [],
-    };
-
-    const sifreli = yerelYedekSifrele(orijinal, 'GizliParola123');
-    expect(sifreli.startsWith('AKSIYON-YEDEK-V1.')).toBe(true);
-
-    const cozulmus = yerelYedekCoz<typeof orijinal>(sifreli, 'GizliParola123');
-    expect(cozulmus).toEqual(orijinal);
-
-    expect(() => yerelYedekCoz(sifreli, 'YanlisParola123')).toThrow(
-      'Parola hatalı veya yedek metni bozulmuş.'
-    );
-
-    const sonKarakter = sifreli.slice(-1) === 'A' ? 'B' : 'A';
-    const bozuk = sifreli.slice(0, -1) + sonKarakter;
-    expect(() => yerelYedekCoz(bozuk, 'GizliParola123')).toThrow(
-      'Parola hatalı veya yedek metni bozulmuş.'
-    );
+    jest.clearAllMocks();
   });
 
   it('portalHashUret deterministik vektör üretir (Daire 14 == daire14 == DAİRE 14, 0532 == +90532)', () => {
@@ -62,6 +38,71 @@ describe('Paket 24C — Tuzlu Portal Hash, Şifreli Yerel Yedekleme ve KVKK', ()
     expect(h1).toBe(beklenenNodeSha);
     expect(h1).toBe(h2);
     expect(h1).toBe(h3);
+  });
+
+  it('TelefonRehberiSecici çoklu seçimde kişileri filtreler ve sunucuya göndermeden uygular', async () => {
+    const { tema, styles } = temaVeStilGetir('kurumsal', false);
+    const onSecimUygula = jest.fn();
+    const onKapat = jest.fn();
+
+    const view = await render(
+      <TelefonRehberiSecici
+        acikMi
+        tekliMod={false}
+        tema={tema}
+        styles={styles}
+        onKapat={onKapat}
+        onSecimUygula={onSecimUygula}
+      />
+    );
+
+    await waitFor(() => {
+      expect(view.getByText('Ahmet Yılmaz')).toBeTruthy();
+      expect(view.getByText('Zeynep Kaya')).toBeTruthy();
+    });
+
+    expect(
+      view.getByText(/Rehberiniz yalnızca telefonunuzda kalır, sunucuya gönderilmez/i)
+    ).toBeTruthy();
+
+    await fireEvent.changeText(view.getByPlaceholderText('Ad veya telefon ara...'), 'Zeynep');
+    expect(view.queryByText('Ahmet Yılmaz')).toBeNull();
+    expect(view.getByText('Zeynep Kaya')).toBeTruthy();
+
+    await fireEvent.press(view.getByTestId('rehber-satir-05334445566'));
+    await fireEvent.press(view.getByTestId('rehber-secimi-uygula-btn'));
+
+    expect(onSecimUygula).toHaveBeenCalledWith([
+      expect.objectContaining({
+        adSoyad: 'Zeynep Kaya',
+        telefon: '05334445566',
+      }),
+    ]);
+    expect(onKapat).toHaveBeenCalled();
+    expect(supabase.rpc).not.toHaveBeenCalled();
+  });
+
+  it('TelefonRehberiSecici izin reddedildiğinde sakin bilgilendirme gösterir', async () => {
+    (Contacts.requestPermissionsAsync as jest.Mock).mockResolvedValueOnce({
+      status: 'denied',
+    });
+    const { tema, styles } = temaVeStilGetir('bireysel', true);
+
+    const view = await render(
+      <TelefonRehberiSecici
+        acikMi
+        tekliMod
+        tema={tema}
+        styles={styles}
+        onKapat={jest.fn()}
+        onSecimUygula={jest.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(view.getByText('Rehber İzni Gerekli')).toBeTruthy();
+      expect(view.getByText('Ayarları Aç')).toBeTruthy();
+    });
   });
 
   it('portal açık toplu dağıtımda sunucu RPC payloadında ham telefon numarası hiç bulunmaz', async () => {
@@ -90,7 +131,6 @@ describe('Paket 24C — Tuzlu Portal Hash, Şifreli Yerel Yedekleme ve KVKK', ()
           adSoyad: 'Mehmet Demir',
           telefon: '905334445566',
           etiket: 'Daire 14',
-          olusturulmaTarihi: '2026-12-09T10:00:00Z',
         },
       ],
       portalAktif: true,

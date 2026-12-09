@@ -203,12 +203,16 @@ Deno.serve(async (req: Request) => {
 
       const { data: kart, error: kartErr } = await admin
         .from('kartlar')
-        .select('id, durum')
+        .select('id, durum, misafir_durum')
         .eq('misafir_erisim_kodu', token)
         .maybeSingle();
 
       if (kartErr || !kart) {
         return jsonYanit(404, { hata: 'Kart bulunamadı.' });
+      }
+
+      if (kart.misafir_durum === 'onaylandi') {
+        return jsonYanit(409, { hata: 'Onaylanmış kartta madde durumu değiştirilemez.' });
       }
 
       if (KAPALI_DURUMLAR.has(String(kart.durum ?? ''))) {

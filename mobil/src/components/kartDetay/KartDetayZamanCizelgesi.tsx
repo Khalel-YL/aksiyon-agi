@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -9,6 +9,11 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import {
+  YerelMisafirEslesme,
+  yerelEslesmeDegisimDinle,
+  yerelMisafirEslesmesiBul,
+} from '../../services/yerelRehberServisi';
 import { UygulamaStilleri } from '../../styles';
 import { Tema } from '../../theme';
 import {
@@ -95,6 +100,30 @@ export function KartDetayZamanCizelgesi({
   tema,
   styles,
 }: KartDetayZamanCizelgesiProps) {
+  const [yerelEslesme, setYerelEslesme] =
+    useState<YerelMisafirEslesme | null>(null);
+
+  useEffect(() => {
+    if (!kart.misafir_erisim_kodu) {
+      setYerelEslesme(null);
+      return;
+    }
+    let iptal = false;
+    const yukle = () => {
+      yerelMisafirEslesmesiBul(kart.id)
+        .then((eslesme) => {
+          if (!iptal) setYerelEslesme(eslesme);
+        })
+        .catch(() => {});
+    };
+    yukle();
+    const abonelikTemizle = yerelEslesmeDegisimDinle(yukle);
+    return () => {
+      iptal = true;
+      abonelikTemizle();
+    };
+  }, [kart.id, kart.misafir_erisim_kodu]);
+
   const vadeBilgisi = kart.vade_tarihi
     ? vadeDurumuHesapla(kart.vade_tarihi)
     : null;
@@ -384,11 +413,19 @@ export function KartDetayZamanCizelgesi({
                     </Text>
                   ) : null}
                   <Text style={{ fontSize: 11, color: tema.ikincilMetin }}>
-                    {kisiAdiBul(
-                      h.yapan_kullanici_id,
-                      kullaniciAdlari,
-                      kullanici
-                    )}
+                    {h.aksiyon_etiketi === 'misafir_onayladi' &&
+                    !h.yapan_kullanici_id
+                      ? yerelEslesme?.yerelAd ||
+                        (kart.misafir_alici_adi &&
+                        !/^(kişi|alıcı)$/i.test(kart.misafir_alici_adi.trim()) &&
+                        !/^alıcı\s*#\d+$/i.test(kart.misafir_alici_adi.trim())
+                          ? kart.misafir_alici_adi.trim()
+                          : 'Web Alıcısı')
+                      : kisiAdiBul(
+                          h.yapan_kullanici_id,
+                          kullaniciAdlari,
+                          kullanici
+                        )}
                   </Text>
                 </View>
               </View>

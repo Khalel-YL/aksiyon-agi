@@ -47,8 +47,6 @@ import { KartDetayOdemeKutusu } from './kartDetay/KartDetayOdemeKutusu';
 import { KartDetayZamanCizelgesi } from './kartDetay/KartDetayZamanCizelgesi';
 import {
   AKSIYON_ETIKETLERI,
-  ARKETIP_ETIKETLERI,
-  BIREYSEL_ARKETIP_ETIKETLERI,
   HareketKaydi,
   HazirKartEki,
   KAPANIS_ETIKETLERI,
@@ -906,27 +904,13 @@ export function KartDetayModali({
       : 'İş / Görev'
     : bilgi.etiket;
 
-  const insanDiliArketipEtiketi =
-    kart.arketip === 'transfer_deger'
-      ? bireyselKartMi
-        ? 'Hesap / Paylaşım'
-        : 'Tahsilat / Ödeme'
-      : kart.arketip === 'zaman_kaynak'
-      ? bireyselKartMi
-        ? 'Buluşma / Plan'
-        : 'Randevu / Plan'
-      : kart.arketip === 'varlik_dongu'
-      ? bireyselKartMi
-        ? 'Hatırlatma'
-        : 'Bakım / Takip'
-      : kart.arketip === 'surec_gorev'
-      ? bireyselKartMi
-        ? 'Görev'
-        : 'İş / Görev'
-      : kart.arketip
-      ? (bireyselKartMi
-          ? BIREYSEL_ARKETIP_ETIKETLERI[kart.arketip]
-          : ARKETIP_ETIKETLERI[kart.arketip]) ?? kart.arketip
+  const altTurEtiketHam =
+    typeof kart.ozel_alanlar?.alt_tur_etiket === 'string'
+      ? kart.ozel_alanlar.alt_tur_etiket.trim()
+      : '';
+  const altBaslikMetni =
+    altTurEtiketHam && altTurEtiketHam !== ustRozetMetni
+      ? altTurEtiketHam
       : null;
 
   const insanDiliDurumEtiketi =
@@ -1014,7 +998,7 @@ export function KartDetayModali({
           {kart.baslik}
         </Text>
 
-        {insanDiliArketipEtiketi ? (
+        {altBaslikMetni ? (
           <Text
             style={{
               fontSize: 12,
@@ -1023,7 +1007,7 @@ export function KartDetayModali({
               marginBottom: 8,
             }}
           >
-            {insanDiliArketipEtiketi}
+            {altBaslikMetni}
           </Text>
         ) : null}
 

@@ -1,8 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  ScrollView,
   Switch,
   Text,
   TextInput,
@@ -13,12 +12,11 @@ import {
   YerelKisi,
   telefonGosterimBicimi,
   topluListeAyristir,
-  yerelKisiEkleVeyaGuncelle,
-  yerelKisileriGetir,
 } from '../../services/yerelRehberServisi';
 import { UygulamaStilleri } from '../../styles';
 import { Tema } from '../../theme';
 import { tutarBicimle } from '../../utils/helpers';
+import { TelefonRehberiSecici } from './TelefonRehberiSecici';
 
 export type MisafirAltMod = 'tek_kisi' | 'rehber_coklu';
 
@@ -35,8 +33,6 @@ interface YeniKartMisafirSeciciProps {
   setMisafirAliciTelefon: (v: string) => void;
   misafirKvkkGizliMod: boolean;
   setMisafirKvkkGizliMod: (v: boolean) => void;
-  misafirRehbereKaydet: boolean;
-  setMisafirRehbereKaydet: (v: boolean) => void;
   misafirWhatsappGonder: boolean;
   setMisafirWhatsappGonder: (v: boolean) => void;
   seciliYerelKisiler: YerelKisi[];
@@ -52,7 +48,6 @@ interface YeniKartMisafirSeciciProps {
 }
 
 export function YeniKartMisafirSecici({
-  panelId,
   topluYetkiliMi,
   misafirAltMod,
   setMisafirAltMod,
@@ -64,8 +59,6 @@ export function YeniKartMisafirSecici({
   setMisafirAliciTelefon,
   misafirKvkkGizliMod,
   setMisafirKvkkGizliMod,
-  misafirRehbereKaydet,
-  setMisafirRehbereKaydet,
   misafirWhatsappGonder,
   setMisafirWhatsappGonder,
   seciliYerelKisiler,
@@ -79,61 +72,10 @@ export function YeniKartMisafirSecici({
   tema,
   styles,
 }: YeniKartMisafirSeciciProps) {
-  const [rehberKisileri, setRehberKisileri] = useState<YerelKisi[]>([]);
-  const [arama, setArama] = useState('');
+  const [rehberSeciciAcik, setRehberSeciciAcik] = useState(false);
   const [yapistirAcik, setYapistirAcik] = useState(false);
   const [hamListe, setHamListe] = useState('');
-  const [yeniGrupAdi, setYeniGrupAdi] = useState('');
   const [yapistirBilgi, setYapistirBilgi] = useState('');
-
-  useEffect(() => {
-    if (!panelId) {
-      setRehberKisileri([]);
-      return;
-    }
-    let iptal = false;
-    yerelKisileriGetir(panelId)
-      .then((liste) => {
-        if (!iptal) setRehberKisileri(liste);
-      })
-      .catch((err) => {
-        console.warn('[YeniKartMisafirSecici] Rehber okunamadı:', err);
-      });
-    return () => {
-      iptal = true;
-    };
-  }, [panelId]);
-
-  const gruplar = useMemo(() => {
-    const harita = new Map<string, YerelKisi[]>();
-    for (const k of rehberKisileri) {
-      const g = k.grupAdi?.trim();
-      if (!g) continue;
-      const mevcut = harita.get(g) ?? [];
-      mevcut.push(k);
-      harita.set(g, mevcut);
-    }
-    return Array.from(harita.entries()).sort((a, b) =>
-      a[0].localeCompare(b[0], 'tr')
-    );
-  }, [rehberKisileri]);
-
-  const filtrelenmisKisiler = useMemo(() => {
-    const q = arama.trim().toLocaleLowerCase('tr-TR');
-    if (!q) return rehberKisileri;
-    return rehberKisileri.filter(
-      (k) =>
-        k.adSoyad.toLocaleLowerCase('tr-TR').includes(q) ||
-        k.telefon.includes(q) ||
-        (k.etiket ?? '').toLocaleLowerCase('tr-TR').includes(q) ||
-        (k.grupAdi ?? '').toLocaleLowerCase('tr-TR').includes(q)
-    );
-  }, [rehberKisileri, arama]);
-
-  const seciliIdKumesi = useMemo(
-    () => new Set(seciliYerelKisiler.map((k) => k.id)),
-    [seciliYerelKisiler]
-  );
 
   const ayristirma = useMemo(() => topluListeAyristir(hamListe), [hamListe]);
 
@@ -151,45 +93,23 @@ export function YeniKartMisafirSecici({
       : Number((sayisalTutar / seciliYerelKisiler.length).toFixed(2));
   }, [tahsilatMi, sayisalTutar, seciliYerelKisiler.length, paylasimTipi]);
 
-  const kisiSecimDegistir = (kisi: YerelKisi) => {
-    Haptics.selectionAsync().catch(() => {});
-    setSeciliYerelKisiler((onceki) =>
-      onceki.some((x) => x.id === kisi.id)
-        ? onceki.filter((x) => x.id !== kisi.id)
-        : [...onceki, kisi]
-    );
-  };
-
-  const grupSec = (grupKisileri: YerelKisi[]) => {
-    Haptics.selectionAsync().catch(() => {});
+  const yapistirilanListeyiEkle = () => {
+    if (ayristirma.kisiler.length === 0) return;
     setSeciliYerelKisiler((onceki) => {
-      const harita = new Map(onceki.map((k) => [k.id, k]));
-      for (const k of grupKisileri) harita.set(k.id, k);
-      return Array.from(harita.values());
-    });
-  };
-
-  const listeyiKaydetVeSec = async () => {
-    if (!panelId || ayristirma.kisiler.length === 0) return;
-    const temizGrup = yeniGrupAdi.trim() || undefined;
-    const guncel = await yerelKisiEkleVeyaGuncelle(
-      panelId,
-      ayristirma.kisiler.map((k) => ({ ...k, grupAdi: temizGrup }))
-    );
-    setRehberKisileri(guncel);
-    const yeniTelKumesi = new Set(ayristirma.kisiler.map((k) => k.telefon));
-    const secilecekler = guncel.filter((k) => yeniTelKumesi.has(k.telefon));
-    setSeciliYerelKisiler((onceki) => {
-      const harita = new Map(onceki.map((k) => [k.id, k]));
-      for (const k of secilecekler) harita.set(k.id, k);
+      const harita = new Map(onceki.map((k) => [k.telefon, k]));
+      for (const k of ayristirma.kisiler) {
+        harita.set(k.telefon, {
+          id: `liste-${k.telefon}`,
+          adSoyad: k.adSoyad,
+          telefon: k.telefon,
+          ...(k.etiket ? { etiket: k.etiket } : {}),
+        });
+      }
       return Array.from(harita.values());
     });
     setHamListe('');
-    setYeniGrupAdi('');
     setYapistirAcik(false);
-    setYapistirBilgi(
-      `${secilecekler.length} kişi cihaza kaydedildi ve seçildi.`
-    );
+    setYapistirBilgi(`${ayristirma.kisiler.length} kişi listeye eklendi.`);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
       () => {}
     );
@@ -207,7 +127,7 @@ export function YeniKartMisafirSecici({
         gap: 10,
       }}
     >
-      {/* 2 Hızlı Mod: Tek Kişi | Kayıtlı Rehberden Seç */}
+      {/* 2 Sade Seçenek: Tek Kişi | Çoklu Kişi */}
       {topluYetkiliMi ? (
         <View
           style={{
@@ -223,7 +143,7 @@ export function YeniKartMisafirSecici({
           {(
             [
               ['tek_kisi', 'Tek Kişi'],
-              ['rehber_coklu', 'Kayıtlı Rehberden Seç'],
+              ['rehber_coklu', 'Çoklu Kişi'],
             ] as const
           ).map(([kod, etiket]) => {
             const aktif = misafirAltMod === kod;
@@ -263,6 +183,29 @@ export function YeniKartMisafirSecici({
 
       {misafirAltMod === 'tek_kisi' ? (
         <>
+          <TouchableOpacity
+            testID="tek-kisi-rehber-buton"
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => {});
+              setRehberSeciciAcik(true);
+            }}
+            style={[
+              styles.ikincilButon,
+              {
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+                paddingVertical: 10,
+              },
+            ]}
+          >
+            <Ionicons name="people-outline" size={16} color={tema.vurgu} />
+            <Text style={[styles.ikincilButonYazi, { color: tema.vurgu }]}>
+              Telefon Rehberinden Seç
+            </Text>
+          </TouchableOpacity>
+
           <View>
             <Text style={[styles.alanEtiketi, { marginBottom: 4 }]}>
               Kişi / Müşteri Adı
@@ -277,18 +220,6 @@ export function YeniKartMisafirSecici({
           </View>
           <View>
             <Text style={[styles.alanEtiketi, { marginBottom: 4 }]}>
-              Anonim Etiket (İsteğe Bağlı)
-            </Text>
-            <TextInput
-              style={styles.girdi}
-              placeholder="Örn: Daire 14 veya Müşteri #1"
-              placeholderTextColor={tema.solukMetin}
-              value={misafirEtiket}
-              onChangeText={setMisafirEtiket}
-            />
-          </View>
-          <View>
-            <Text style={[styles.alanEtiketi, { marginBottom: 4 }]}>
               Telefon Numarası (05XX...)
             </Text>
             <TextInput
@@ -298,6 +229,18 @@ export function YeniKartMisafirSecici({
               keyboardType="phone-pad"
               value={misafirAliciTelefon}
               onChangeText={setMisafirAliciTelefon}
+            />
+          </View>
+          <View>
+            <Text style={[styles.alanEtiketi, { marginBottom: 4 }]}>
+              Anonim Etiket (İsteğe Bağlı)
+            </Text>
+            <TextInput
+              style={styles.girdi}
+              placeholder="Örn: Daire 14 veya Müşteri #1"
+              placeholderTextColor={tema.solukMetin}
+              value={misafirEtiket}
+              onChangeText={setMisafirEtiket}
             />
           </View>
 
@@ -338,38 +281,12 @@ export function YeniKartMisafirSecici({
             <Text
               style={{
                 flex: 1,
-                fontSize: 12,
-                fontWeight: '600',
-                color: tema.metin,
-              }}
-            >
-              Cihaz Rehberine Kaydet
-            </Text>
-            <Switch
-              value={misafirRehbereKaydet}
-              onValueChange={setMisafirRehbereKaydet}
-              trackColor={{ false: tema.sinir, true: tema.vurgu }}
-              thumbColor="#FFFFFF"
-            />
-          </View>
-
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 10,
-            }}
-          >
-            <Text
-              style={{
-                flex: 1,
                 fontSize: 12.5,
                 fontWeight: '600',
                 color: tema.metin,
               }}
             >
-              Kaydedince WhatsApp ile web kartını gönder
+              Kaydedince WhatsApp ile gönder
             </Text>
             <Switch
               value={misafirWhatsappGonder}
@@ -400,76 +317,56 @@ export function YeniKartMisafirSecici({
                 color: tema.metin,
               }}
             >
-              Sunucuya yalnızca anonim etiketler gider; telefon numaraları
-              cihazınızdan çıkmaz.
+              Rehberiniz yalnızca telefonunuzda kalır; sunucuya telefon
+              numarası gönderilmez.
             </Text>
           </View>
 
-          {/* Grup Hızlı Seçim Çipleri + Excel / Liste Yapıştır Kısayolu */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 6 }}
+          <TouchableOpacity
+            testID="coklu-rehber-buton"
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => {});
+              setRehberSeciciAcik(true);
+            }}
+            style={[
+              styles.monokromHapButon,
+              {
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+                paddingVertical: 10,
+              },
+            ]}
           >
-            {rehberKisileri.length > 0 ? (
-              <TouchableOpacity
-                style={[
-                  styles.filtreHap,
-                  seciliYerelKisiler.length === rehberKisileri.length &&
-                    styles.aktifFiltreHap,
-                ]}
-                onPress={() => {
-                  if (seciliYerelKisiler.length === rehberKisileri.length) {
-                    setSeciliYerelKisiler([]);
-                  } else {
-                    setSeciliYerelKisiler(rehberKisileri);
-                  }
-                }}
-              >
-                <Text
-                  style={[
-                    styles.filtreYazi,
-                    seciliYerelKisiler.length === rehberKisileri.length &&
-                      styles.aktifFiltreYazi,
-                  ]}
-                >
-                  Tüm Rehber ({rehberKisileri.length})
-                </Text>
-              </TouchableOpacity>
-            ) : null}
+            <Ionicons
+              name="people-outline"
+              size={16}
+              color={tema.monokromButonYazi}
+            />
+            <Text style={styles.monokromHapButonYazi}>
+              Telefon Rehberinden Çoklu Seç
+            </Text>
+          </TouchableOpacity>
 
-            {gruplar.map(([grupAdi, grupKisileri]) => (
-              <TouchableOpacity
-                key={grupAdi}
-                style={styles.filtreHap}
-                onPress={() => grupSec(grupKisileri)}
-              >
-                <Text style={styles.filtreYazi}>
-                  {grupAdi} ({grupKisileri.length})
-                </Text>
-              </TouchableOpacity>
-            ))}
-
-            <TouchableOpacity
-              style={[
-                styles.filtreHap,
-                {
-                  borderColor: tema.vurgu,
-                  backgroundColor: tema.vurguYumusak,
-                },
-              ]}
-              onPress={() => setYapistirAcik((o) => !o)}
-            >
-              <Ionicons
-                name="clipboard-outline"
-                size={13}
-                color={tema.vurgu}
-              />
-              <Text style={[styles.filtreYazi, { color: tema.vurgu }]}>
-                Excel / Liste Yapıştır
-              </Text>
-            </TouchableOpacity>
-          </ScrollView>
+          <TouchableOpacity
+            style={[
+              styles.ikincilButon,
+              {
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                paddingVertical: 8,
+              },
+            ]}
+            onPress={() => setYapistirAcik((o) => !o)}
+          >
+            <Ionicons name="clipboard-outline" size={15} color={tema.vurgu} />
+            <Text style={[styles.ikincilButonYazi, { color: tema.vurgu }]}>
+              Excel / Liste Yapıştır (İsteğe Bağlı)
+            </Text>
+          </TouchableOpacity>
 
           {yapistirAcik ? (
             <View
@@ -493,13 +390,6 @@ export function YeniKartMisafirSecici({
                 value={hamListe}
                 onChangeText={setHamListe}
               />
-              <TextInput
-                style={styles.girdi}
-                placeholder="Grup adı (isteğe bağlı)"
-                placeholderTextColor={tema.placeholder}
-                value={yeniGrupAdi}
-                onChangeText={setYeniGrupAdi}
-              />
               {hamListe.trim() ? (
                 <Text
                   style={{ fontSize: 11.5, fontWeight: '700', color: tema.metin }}
@@ -515,10 +405,10 @@ export function YeniKartMisafirSecici({
                   ayristirma.kisiler.length === 0 && { opacity: 0.55 },
                 ]}
                 disabled={ayristirma.kisiler.length === 0}
-                onPress={() => void listeyiKaydetVeSec()}
+                onPress={yapistirilanListeyiEkle}
               >
                 <Text style={styles.monokromHapButonYazi}>
-                  Cihaza Kaydet ve Seç ({ayristirma.kisiler.length})
+                  Listeye Ekle ({ayristirma.kisiler.length})
                 </Text>
               </TouchableOpacity>
             </View>
@@ -532,74 +422,66 @@ export function YeniKartMisafirSecici({
             </Text>
           ) : null}
 
-          {rehberKisileri.length > 0 ? (
-            <>
-              <TextInput
-                style={styles.girdi}
-                placeholder="Rehberde ara..."
-                placeholderTextColor={tema.placeholder}
-                value={arama}
-                onChangeText={setArama}
-              />
-              <ScrollView
-                style={{ maxHeight: 150 }}
-                nestedScrollEnabled
-                contentContainerStyle={{ gap: 6 }}
+          {seciliYerelKisiler.length > 0 ? (
+            <View style={{ gap: 6 }}>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
               >
-                {filtrelenmisKisiler.map((kisi) => {
-                  const secili = seciliIdKumesi.has(kisi.id);
-                  return (
-                    <TouchableOpacity
-                      key={kisi.id}
-                      onPress={() => kisiSecimDegistir(kisi)}
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 8,
-                        paddingHorizontal: 10,
-                        paddingVertical: 8,
-                        borderRadius: 10,
-                        borderWidth: 1,
-                        borderColor: secili ? tema.vurgu : tema.sinir,
-                        backgroundColor: secili ? tema.vurguYumusak : tema.kart,
-                      }}
-                    >
-                      <Ionicons
-                        name={secili ? 'checkbox' : 'square-outline'}
-                        size={16}
-                        color={secili ? tema.vurgu : tema.ikincilMetin}
-                      />
-                      <View style={{ flex: 1 }}>
-                        <Text
-                          style={{
-                            fontSize: 12.5,
-                            fontWeight: '700',
-                            color: tema.metin,
-                          }}
-                          numberOfLines={1}
-                        >
-                          {kisi.adSoyad}
-                          {kisi.etiket ? ` · ${kisi.etiket}` : ''}
-                        </Text>
-                        <Text
-                          style={{ fontSize: 11, color: tema.ikincilMetin }}
-                          numberOfLines={1}
-                        >
-                          {telefonGosterimBicimi(kisi.telefon, true)}
-                          {kisi.grupAdi ? ` · ${kisi.grupAdi}` : ''}
-                        </Text>
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            </>
-          ) : (
-            <Text style={{ fontSize: 12, color: tema.ikincilMetin }}>
-              Kayıtlı yerel kişi yok. Yukarıdan “Excel / Liste Yapıştır” ile
-              hemen ekleyebilirsiniz.
-            </Text>
-          )}
+                <Text
+                  style={{ fontSize: 12, fontWeight: '700', color: tema.vurgu }}
+                >
+                  {seciliYerelKisiler.length} kişi seçildi
+                </Text>
+                <TouchableOpacity onPress={() => setSeciliYerelKisiler([])}>
+                  <Text
+                    style={{
+                      fontSize: 11.5,
+                      fontWeight: '700',
+                      color: tema.ikincilMetin,
+                    }}
+                  >
+                    Temizle
+                  </Text>
+                </TouchableOpacity>
+              </View>
+              {seciliYerelKisiler.slice(0, 5).map((k) => (
+                <View
+                  key={k.id}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    borderRadius: 8,
+                    backgroundColor: tema.kart,
+                    borderWidth: 1,
+                    borderColor: tema.sinir,
+                  }}
+                >
+                  <Text
+                    numberOfLines={1}
+                    style={{ fontSize: 12, fontWeight: '600', color: tema.metin, flex: 1 }}
+                  >
+                    {k.adSoyad}
+                    {k.etiket ? ` · ${k.etiket}` : ''}
+                  </Text>
+                  <Text style={{ fontSize: 11, color: tema.ikincilMetin }}>
+                    {telefonGosterimBicimi(k.telefon, true)}
+                  </Text>
+                </View>
+              ))}
+              {seciliYerelKisiler.length > 5 ? (
+                <Text style={{ fontSize: 11, color: tema.ikincilMetin }}>
+                  +{seciliYerelKisiler.length - 5} kişi daha...
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
 
           {tahsilatMi && seciliYerelKisiler.length > 0 ? (
             <View style={{ gap: 6 }}>
@@ -647,12 +529,6 @@ export function YeniKartMisafirSecici({
                 </Text>
               ) : null}
             </View>
-          ) : seciliYerelKisiler.length > 0 ? (
-            <Text
-              style={{ fontSize: 12, fontWeight: '700', color: tema.vurgu }}
-            >
-              {seciliYerelKisiler.length} kişi seçildi
-            </Text>
           ) : null}
 
           {seciliYerelKisiler.length > 0 && setPortalAktif ? (
@@ -699,12 +575,34 @@ export function YeniKartMisafirSecici({
                   lineHeight: 16,
                 }}
               >
-                Açılırsa kişiler gruba attığınız tek linkten Telefon + Etiket girerek kartını bulur. Hassas/özel borçlar için kapalı bırakıp kişiye özel link gönderin.
+                Açılırsa kişiler gruba attığınız tek linkten Telefon + Etiket
+                girerek kartını bulur. Hassas/özel borçlar için kapalı bırakıp
+                kişiye özel link gönderin.
               </Text>
             </View>
           ) : null}
         </>
       )}
+
+      <TelefonRehberiSecici
+        acikMi={rehberSeciciAcik}
+        tekliMod={misafirAltMod === 'tek_kisi'}
+        baslangicSecili={misafirAltMod === 'rehber_coklu' ? seciliYerelKisiler : []}
+        tema={tema}
+        styles={styles}
+        onKapat={() => setRehberSeciciAcik(false)}
+        onSecimUygula={(secilenler) => {
+          if (misafirAltMod === 'tek_kisi') {
+            const ilk = secilenler[0];
+            if (ilk) {
+              setMisafirAliciAdi(ilk.adSoyad);
+              setMisafirAliciTelefon(ilk.telefon);
+            }
+          } else {
+            setSeciliYerelKisiler(secilenler);
+          }
+        }}
+      />
     </View>
   );
 }

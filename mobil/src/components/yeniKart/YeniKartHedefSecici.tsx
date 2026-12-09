@@ -87,8 +87,6 @@ interface YeniKartHedefSeciciProps {
   setMisafirAliciTelefon?: (v: string) => void;
   misafirKvkkGizliMod?: boolean;
   setMisafirKvkkGizliMod?: (v: boolean) => void;
-  misafirRehbereKaydet?: boolean;
-  setMisafirRehbereKaydet?: (v: boolean) => void;
   misafirWhatsappGonder?: boolean;
   setMisafirWhatsappGonder?: (v: boolean) => void;
   seciliYerelKisiler?: YerelKisi[];
@@ -157,8 +155,6 @@ export function YeniKartHedefSecici({
   setMisafirAliciTelefon,
   misafirKvkkGizliMod = true,
   setMisafirKvkkGizliMod,
-  misafirRehbereKaydet = false,
-  setMisafirRehbereKaydet,
   misafirWhatsappGonder = true,
   setMisafirWhatsappGonder,
   seciliYerelKisiler = [],
@@ -736,8 +732,6 @@ export function YeniKartHedefSecici({
           setMisafirAliciTelefon={(v) => setMisafirAliciTelefon?.(v)}
           misafirKvkkGizliMod={misafirKvkkGizliMod}
           setMisafirKvkkGizliMod={(v) => setMisafirKvkkGizliMod?.(v)}
-          misafirRehbereKaydet={misafirRehbereKaydet}
-          setMisafirRehbereKaydet={(v) => setMisafirRehbereKaydet?.(v)}
           misafirWhatsappGonder={misafirWhatsappGonder}
           setMisafirWhatsappGonder={(v) => setMisafirWhatsappGonder?.(v)}
           seciliYerelKisiler={seciliYerelKisiler}

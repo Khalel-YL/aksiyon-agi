@@ -218,8 +218,6 @@ function UygulamaKok() {
   const [akisAramaMetni, setAkisAramaMetni] = useState('');
   const [panelYasamModalPaneli, setPanelYasamModalPaneli] =
     useState<PanelGorunumu | null>(null);
-  const [yerelRehberModaliPaneli, setYerelRehberModaliPaneli] =
-    useState<PanelGorunumu | null>(null);
   const [topluPaylasimBaglami, setTopluPaylasimBaglami] = useState<{
     panelId?: string | null;
     topluDagitimId?: string | null;
@@ -1138,7 +1136,6 @@ function UygulamaKok() {
     setAkisSegmenti('aktif');
     setPanelYasamModalPaneli(null);
     setPanelYasamKontrolSonucu(null);
-    setYerelRehberModaliPaneli(null);
     setTopluPaylasimBaglami(null);
     yerelRehberKullaniciKapsamiAyarla(null);
     yerelRehberOnbelleginiSifirla();
@@ -1591,7 +1588,6 @@ function UygulamaKok() {
                   }}
                   onPanelIbanAc={(panel) => setIbanModaliPaneli(panel)}
                   onPanelDavetAc={(panel) => setDavetModaliPaneli(panel)}
-                  onPanelYerelRehberAc={(panel) => setYerelRehberModaliPaneli(panel)}
                   onPanelTopluPaylasimAc={(panel) =>
                     setTopluPaylasimBaglami({ panelId: panel.id })
                   }
@@ -1921,8 +1917,6 @@ function UygulamaKok() {
         setSessizModaliPaneli={setSessizModaliPaneli}
         panelYasamModalPaneli={panelYasamModalPaneli}
         setPanelYasamModalPaneli={setPanelYasamModalPaneli}
-        yerelRehberModaliPaneli={yerelRehberModaliPaneli}
-        setYerelRehberModaliPaneli={setYerelRehberModaliPaneli}
         topluPaylasimBaglami={topluPaylasimBaglami}
         setTopluPaylasimBaglami={setTopluPaylasimBaglami}
         panelYasamKontrolSonucu={panelYasamKontrolSonucu}

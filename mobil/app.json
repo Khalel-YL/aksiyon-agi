@@ -3,7 +3,7 @@
     "name": "Aksiyon Ağı",
     "slug": "mobil",
     "scheme": "aksiyonagi",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "splash": {
@@ -28,7 +28,8 @@
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.POST_NOTIFICATIONS",
-        "android.permission.VIBRATE"
+        "android.permission.VIBRATE",
+        "android.permission.READ_CONTACTS"
       ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
@@ -56,6 +57,12 @@
         {
           "photosPermission": "Kartlara KVKK korumalı fotoğraf ve dekont ekleyebilmek için galeri erişimi gereklidir.",
           "cameraPermission": "Kartlara KVKK korumalı fotoğraf ve dekont çekebilmek için kamera erişimi gereklidir."
+        }
+      ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Uygulamasız kişilere hızlıca kart gönderebilmek için telefon rehberiniz yalnızca cihaz içinde okunur; numaralar sunucuya aktarılmaz."
         }
       ]
     ],

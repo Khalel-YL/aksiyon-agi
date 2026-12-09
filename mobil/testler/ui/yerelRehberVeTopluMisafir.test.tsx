@@ -4,14 +4,13 @@ import * as Linking from 'expo-linking';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import React from 'react';
 import { TopluMisafirPaylasimModali } from '../../src/components/yerelRehber/TopluMisafirPaylasimModali';
-import { YerelRehberModali } from '../../src/components/yerelRehber/YerelRehberModali';
+import { YeniKartMisafirSecici } from '../../src/components/yerelRehber/YeniKartMisafirSecici';
 import {
   dagitimCsvMetniUret,
   telefonNormalizeEtTr,
   topluListeAyristir,
   topluMisafirDagitimOlusturVeKaydet,
   topluMisafirKartOlusturRpc,
-  yerelKisileriGetir,
   yerelMisafirEslesmeleriGetir,
   yerelMisafirEslesmeleriKaydet,
   yerelRehberKullaniciKapsamiAyarla,
@@ -127,7 +126,6 @@ describe('Paket 23C — KVKK Yerel Rehber, Toplu Web Kartı & Seri WhatsApp Kuyr
           adSoyad: 'Ahmet Yılmaz',
           telefon: '05321112233',
           etiket: 'Daire 14',
-          olusturulmaTarihi: '2026-12-09T10:00:00Z',
         },
         {
           id: 'yk-2',
@@ -135,7 +133,6 @@ describe('Paket 23C — KVKK Yerel Rehber, Toplu Web Kartı & Seri WhatsApp Kuyr
           telefon: '05339998877',
           // Bilerek telefon içeren etiket simülasyonu — KVKK kalkanı temizlemeli
           etiket: '0533 999 88 77',
-          olusturulmaTarihi: '2026-12-09T10:00:00Z',
         },
       ],
       altMaddeler: ['Aidat dekontu'],
@@ -172,43 +169,49 @@ describe('Paket 23C — KVKK Yerel Rehber, Toplu Web Kartı & Seri WhatsApp Kuyr
     );
   });
 
-  test('YerelRehberModali toplu yapıştırma ile kişileri cihaza kaydeder ve KVKK rozetini gösterir', async () => {
+  test('YeniKartMisafirSecici Çoklu Kişi modunda Excel/Liste Yapıştır ile kişileri state listesine ekler', async () => {
     const { tema, styles } = temaVeStilGetir('kurumsal', false);
-    const onBilgiNotu = jest.fn();
+    const setSeciliYerelKisiler = jest.fn();
 
     const view = await render(
-      <YerelRehberModali
-        panel={TEST_PANELLER[1]}
+      <YeniKartMisafirSecici
+        panelId={TEST_PANELLER[1].id}
+        topluYetkiliMi
+        misafirAltMod="rehber_coklu"
+        setMisafirAltMod={jest.fn()}
+        misafirAliciAdi=""
+        setMisafirAliciAdi={jest.fn()}
+        misafirEtiket=""
+        setMisafirEtiket={jest.fn()}
+        misafirAliciTelefon=""
+        setMisafirAliciTelefon={jest.fn()}
+        misafirKvkkGizliMod
+        setMisafirKvkkGizliMod={jest.fn()}
+        misafirWhatsappGonder
+        setMisafirWhatsappGonder={jest.fn()}
+        seciliYerelKisiler={[]}
+        setSeciliYerelKisiler={setSeciliYerelKisiler}
+        paylasimTipi="kisi_basi"
+        setPaylasimTipi={jest.fn()}
+        tahsilatMi={false}
+        tutarMetni=""
         tema={tema}
         styles={styles}
-        onBilgiNotu={onBilgiNotu}
-        onKapat={jest.fn()}
       />
     );
 
-    expect(
-      view.getByText(/Bu liste yalnızca telefonunuzda saklanır/i)
-    ).toBeTruthy();
+    expect(view.getByText('Telefon Rehberinden Çoklu Seç')).toBeTruthy();
+    await fireEvent.press(view.getByText(/Excel \/ Liste Yapıştır/));
 
-    await fireEvent.press(view.getByText(/^Toplu Yapıştır/));
     const listeInput = view.getByPlaceholderText(/Ahmet Yılmaz, 0532/i);
     await fireEvent.changeText(
       listeInput,
       'Ali Can, 0532 100 20 30, Daire 5\nVeli Han, 0533 200 30 40, Daire 6'
     );
 
-    expect(
-      view.getByText(/2 geçerli kişi algılandı · 0 satır atlandı/i)
-    ).toBeTruthy();
-
-    await fireEvent.press(view.getByText('Cihaza Kaydet'));
-
-    await waitFor(async () => {
-      const kayitlilar = await yerelKisileriGetir(TEST_PANELLER[1].id);
-      expect(kayitlilar).toHaveLength(2);
-      expect(onBilgiNotu).toHaveBeenCalled();
-      expect(supabase.rpc).not.toHaveBeenCalled();
-    });
+    await fireEvent.press(view.getByText('Listeye Ekle (2)'));
+    expect(setSeciliYerelKisiler).toHaveBeenCalledTimes(1);
+    expect(supabase.rpc).not.toHaveBeenCalled();
   });
 
   test('TopluMisafirPaylasimModali seri WhatsApp gönderimini işaretler ve CSV çıktısını üretir', async () => {

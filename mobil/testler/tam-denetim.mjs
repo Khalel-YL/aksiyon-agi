@@ -624,24 +624,27 @@ if (userA && userB) {
     kaldi('Paket 23B 7 Rol + 8 Izin Yetki Matrisi', `eksikRol=[${eksikRol.join(',')}] eksikIzin=[${eksikIzin.join(',')}] sql=${Boolean(migration39)}`);
   }
 
-  // Paket 23C QA Kapisi: Yerel Rehber + Anonim Toplu Web Karti modulleri ve KVKK siniri
+  // Paket 23C + Paket 25 QA Kapisi: TelefonRehberiSecici + Anonim Toplu Web Karti modulleri ve KVKK siniri
   const dosya23CYollar = [
     path.join(sqlKok, '40_paket23c_toplu_misafir_kart.sql'),
     path.join(srcKok, 'services', 'yerelRehberServisi.ts'),
-    path.join(srcKok, 'components', 'yerelRehber', 'YerelRehberModali.tsx'),
+    path.join(srcKok, 'components', 'yerelRehber', 'TelefonRehberiSecici.tsx'),
     path.join(srcKok, 'components', 'yerelRehber', 'TopluMisafirPaylasimModali.tsx'),
     path.join(srcKok, 'components', 'yerelRehber', 'YeniKartMisafirSecici.tsx'),
   ];
   const eksik23C = dosya23CYollar.filter((p) => !fs.existsSync(p));
   const servis23C = dosyaOku(path.join(srcKok, 'services', 'yerelRehberServisi.ts'));
+  const secici25 = dosyaOku(path.join(srcKok, 'components', 'yerelRehber', 'TelefonRehberiSecici.tsx'));
   const kvkkKorumali =
     servis23C.includes('topluMisafirKartOlusturRpc') &&
     !servis23C.includes('p_alici_telefonlari') &&
-    servis23C.includes('AsyncStorage');
+    servis23C.includes('AsyncStorage') &&
+    secici25.includes('FlatList') &&
+    secici25.includes('expo-contacts');
   if (eksik23C.length === 0 && kvkkKorumali) {
-    gecti('Paket 23C KVKK Yerel Rehber & Anonim Toplu Web Karti', '5 modul hazir (<75 KB) ve telefon sunucuya gitmiyor');
+    gecti('Paket 23C/25 KVKK Telefon Rehberi & Anonim Toplu Web Karti', '5 modul hazir (<75 KB), FlatList + expo-contacts aktif, telefon sunucuya gitmiyor');
   } else {
-    kaldi('Paket 23C KVKK Yerel Rehber & Anonim Toplu Web Karti', `eksik=${eksik23C.length}, kvkk=${kvkkKorumali}`);
+    kaldi('Paket 23C/25 KVKK Telefon Rehberi & Anonim Toplu Web Karti', `eksik=${eksik23C.length}, kvkk=${kvkkKorumali}`);
   }
 
   // Paket 24B QA Kapisi: FlatList sanallaştırması, akıllı sayfalama + 50lik chunk ve hedefli Realtime
@@ -668,26 +671,26 @@ if (userA && userB) {
     );
   }
 
-  // Paket 24C QA Kapisi: docs/portal, yerelYedekServisi, YeniKartModali < 68 KB
+  // Paket 24C/25 QA Kapisi: docs/portal, utils/portalHash.ts, YeniKartModali < 68 KB
   const portalHtmlVar = fs.existsSync(path.join(projeKok, 'docs', 'portal', 'index.html'));
-  const yedekServisKod = dosyaOku(path.join(srcKok, 'services', 'yerelYedekServisi.ts'));
+  const portalHashKod = dosyaOku(path.join(srcKok, 'utils', 'portalHash.ts'));
   const yeniKartBoyutKb = Buffer.byteLength(
     dosyaOku(path.join(srcKok, 'components', 'YeniKartModali.tsx')),
     'utf8'
   ) / 1024;
-  const kriptoTamam =
-    yedekServisKod.includes('yerelYedekSifrele') &&
-    yedekServisKod.includes('yerelYedekCoz') &&
-    yedekServisKod.includes('portalHashUret');
-  if (portalHtmlVar && kriptoTamam && yeniKartBoyutKb < 68) {
+  const hashTamam =
+    portalHashKod.includes('portalHashUret') &&
+    portalHashKod.includes('telefonKanonik') &&
+    portalHashKod.includes('etiketKanonik');
+  if (portalHtmlVar && hashTamam && yeniKartBoyutKb < 68) {
     gecti(
-      'Paket 24C Tek Linkli Portal & Şifreli Yerel Yedek',
-      `portal/index.html + yerelYedekServisi hazir, YeniKartModali=${yeniKartBoyutKb.toFixed(1)} KB (<68 KB)`
+      'Paket 24C/25 Tek Linkli Portal & Sade portalHash',
+      `portal/index.html + portalHash.ts hazir, YeniKartModali=${yeniKartBoyutKb.toFixed(1)} KB (<68 KB)`
     );
   } else {
     kaldi(
-      'Paket 24C Tek Linkli Portal & Şifreli Yerel Yedek',
-      `portalHtml=${portalHtmlVar}, kripto=${kriptoTamam}, YeniKartModali=${yeniKartBoyutKb.toFixed(1)} KB`
+      'Paket 24C/25 Tek Linkli Portal & Sade portalHash',
+      `portalHtml=${portalHtmlVar}, hash=${hashTamam}, YeniKartModali=${yeniKartBoyutKb.toFixed(1)} KB`
     );
   }
 
