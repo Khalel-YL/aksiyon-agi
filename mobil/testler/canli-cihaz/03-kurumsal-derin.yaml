@@ -1,0 +1,143 @@
+appId: com.aksiyonagi.mobil
+name: 03 - Kurumsal Derin Tur ve Scroll Denetimi
+---
+- launchApp:
+    clearState: false
+- waitForAnimationToEnd
+
+# Emin olmak icin Kurumsal moda gec
+- runFlow:
+    when:
+      visible: "Bireysel"
+    commands:
+      - tapOn: "Mod değiştirici Merkez Orb"
+      - waitForAnimationToEnd
+
+# 13 - Kurumsal Akis
+- tapOn: "Akış"
+- waitForAnimationToEnd
+- takeScreenshot: "13-kurumsal-akis"
+
+# 14-18 - Kurumsal Ozet: Operasyon (Ust+Alt), Kasa (Ust+Alt), Ongoru & Dagilim
+- tapOn: "Özet"
+- waitForAnimationToEnd
+- takeScreenshot: "14-kur-ozet-op-ust"
+- scroll
+- waitForAnimationToEnd
+- takeScreenshot: "15-kur-ozet-op-alt"
+- scrollUntilVisible:
+    element: "Kasa"
+    direction: UP
+- tapOn: "Kasa"
+- waitForAnimationToEnd
+- takeScreenshot: "16-kur-ozet-kasa-ust"
+- scroll
+- waitForAnimationToEnd
+- takeScreenshot: "17-kur-ozet-kasa-alt"
+- scrollUntilVisible:
+    element: "Öngörü & Dağılım"
+    direction: UP
+- tapOn: "Öngörü & Dağılım"
+- waitForAnimationToEnd
+- takeScreenshot: "18-kur-ozet-ongoru"
+
+# 19-21 - Panellerim, Bagli Paneller ve Kurumsal Davet
+- tapOn: "Paneller"
+- waitForAnimationToEnd
+- takeScreenshot: "19-paneller"
+- tapOn:
+    text: "Bağlı Paneller"
+    index: 0
+- waitForAnimationToEnd
+- takeScreenshot: "20-bagli-paneller"
+- back
+- waitForAnimationToEnd
+- tapOn:
+    text: ".*Yönet.*"
+    index: 0
+- waitForAnimationToEnd
+- tapOn: "Davet / QR"
+- waitForAnimationToEnd
+- takeScreenshot: "21-kurumsal-davet"
+- back
+- waitForAnimationToEnd
+
+# 22-23 - Yeni (Kurumsal): Randevu / Plan -> Vardiya / Nobet -> Detay Ekle
+- tapOn: "Yeni"
+- waitForAnimationToEnd
+- tapOn: "Randevu / Plan"
+- waitForAnimationToEnd
+- tapOn: "Vardiya / Nöbet"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Detay Ekle"
+    direction: DOWN
+- tapOn: "Detay Ekle"
+- waitForAnimationToEnd
+- takeScreenshot: "22-kur-vardiya-detay-ust"
+- scroll
+- waitForAnimationToEnd
+- takeScreenshot: "23-kur-vardiya-detay-alt"
+
+# 24-25 - Yeni (Kurumsal): Bakim / Takip -> Bakim Dongusu -> Detay Ekle
+- scrollUntilVisible:
+    element: "Değiştir"
+    direction: UP
+- tapOn: "Değiştir"
+- waitForAnimationToEnd
+- tapOn: "Geri"
+- waitForAnimationToEnd
+- tapOn: "Bakım / Takip"
+- waitForAnimationToEnd
+- tapOn: "Bakım Döngüsü"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Detay Ekle"
+    direction: DOWN
+- tapOn: "Detay Ekle"
+- waitForAnimationToEnd
+- takeScreenshot: "24-kur-bakim-detay-ust"
+- scroll
+- waitForAnimationToEnd
+- takeScreenshot: "25-kur-bakim-detay-alt"
+
+# 26-27 - Yeni (Kurumsal): Tahsilat / Odeme -> Teklif / Hakedis -> Detay Ekle
+- scrollUntilVisible:
+    element: "Değiştir"
+    direction: UP
+- tapOn: "Değiştir"
+- waitForAnimationToEnd
+- tapOn: "Geri"
+- waitForAnimationToEnd
+- tapOn: "Tahsilat / Ödeme"
+- waitForAnimationToEnd
+- tapOn: "Teklif / Hakediş"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Detay Ekle"
+    direction: DOWN
+- tapOn: "Detay Ekle"
+- waitForAnimationToEnd
+- takeScreenshot: "26-kur-teklif-detay-ust"
+- scroll
+- waitForAnimationToEnd
+- takeScreenshot: "27-kur-teklif-detay-alt"
+
+# 28 - Yeni (Kurumsal): Tahsilat / Odeme -> Alacak / Tahsilat -> Detay Ekle (Alt)
+- scrollUntilVisible:
+    element: "Değiştir"
+    direction: UP
+- tapOn: "Değiştir"
+- waitForAnimationToEnd
+- tapOn: "Alacak / Tahsilat"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Detay Ekle"
+    direction: DOWN
+- tapOn: "Detay Ekle"
+- waitForAnimationToEnd
+- scroll
+- waitForAnimationToEnd
+- takeScreenshot: "28-kur-alacak-detay-alt"
+- back
+- waitForAnimationToEnd

@@ -1,0 +1,103 @@
+appId: com.aksiyonagi.mobil
+name: 02 - Bireysel Derin Tur ve Scroll Denetimi
+---
+- launchApp:
+    clearState: false
+- waitForAnimationToEnd
+
+# Emin olmak icin Bireysel modda basla
+- runFlow:
+    when:
+      visible: "Kurumsal"
+    commands:
+      - tapOn: "Mod değiştirici Merkez Orb"
+      - waitForAnimationToEnd
+
+# 01 - Bireysel Akis
+- tapOn: "Akış"
+- waitForAnimationToEnd
+- takeScreenshot: "01-bireysel-akis"
+
+# 02-03 - Bireysel Ozet (Ust + Alt)
+- tapOn: "Özet"
+- waitForAnimationToEnd
+- takeScreenshot: "02-bireysel-ozet-ust"
+- scroll
+- waitForAnimationToEnd
+- takeScreenshot: "03-bireysel-ozet-alt"
+
+# 04-06 - Cemberim ve Bireysel Davet Modali (Ust + Alt)
+- tapOn: "Çemberim"
+- waitForAnimationToEnd
+- takeScreenshot: "04-cemberim"
+- tapOn: "Davet Oluştur"
+- waitForAnimationToEnd
+- takeScreenshot: "05-bireysel-davet-ust"
+- scroll
+- waitForAnimationToEnd
+- takeScreenshot: "06-bireysel-davet-alt"
+- back
+- waitForAnimationToEnd
+
+# 07-08 - Yeni (Bireysel): Gorev -> Alisveris / Liste -> Detay Ekle (Ust + Alt)
+- tapOn: "Yeni"
+- waitForAnimationToEnd
+- tapOn: "Görev"
+- waitForAnimationToEnd
+- tapOn: "Alışveriş / Liste"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Detay Ekle"
+    direction: DOWN
+- tapOn: "Detay Ekle"
+- waitForAnimationToEnd
+- takeScreenshot: "07-bir-alisveris-detay-ust"
+- scroll
+- waitForAnimationToEnd
+- takeScreenshot: "08-bir-alisveris-detay-alt"
+
+# 09-10 - Yeni (Bireysel): Hatirlatma -> Evrak / Bakim Takibi -> Detay Ekle (Ust + Alt)
+- scrollUntilVisible:
+    element: "Değiştir"
+    direction: UP
+- tapOn: "Değiştir"
+- waitForAnimationToEnd
+- tapOn: "Geri"
+- waitForAnimationToEnd
+- tapOn: "Hatırlatma"
+- waitForAnimationToEnd
+- tapOn: "Evrak / Bakım Takibi"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Detay Ekle"
+    direction: DOWN
+- tapOn: "Detay Ekle"
+- waitForAnimationToEnd
+- takeScreenshot: "09-bir-evrak-detay-ust"
+- scroll
+- waitForAnimationToEnd
+- takeScreenshot: "10-bir-evrak-detay-alt"
+
+# 11-12 - Yeni (Bireysel): Hesap / Paylasim -> Ortak Masraf -> Detay Ekle (Ust + Alt)
+- scrollUntilVisible:
+    element: "Değiştir"
+    direction: UP
+- tapOn: "Değiştir"
+- waitForAnimationToEnd
+- tapOn: "Geri"
+- waitForAnimationToEnd
+- tapOn: "Hesap / Paylaşım"
+- waitForAnimationToEnd
+- tapOn: "Ortak Masraf"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Detay Ekle"
+    direction: DOWN
+- tapOn: "Detay Ekle"
+- waitForAnimationToEnd
+- takeScreenshot: "11-bir-ortak-masraf-detay-ust"
+- scroll
+- waitForAnimationToEnd
+- takeScreenshot: "12-bir-ortak-masraf-detay-alt"
+- back
+- waitForAnimationToEnd

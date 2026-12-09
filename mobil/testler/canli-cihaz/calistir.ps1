@@ -1,3 +1,8 @@
+param(
+  [Parameter(Mandatory = $false)]
+  [string]$Akis = ""
+)
+
 $ErrorActionPreference = "Stop"
 
 if (Test-Path "C:\android-platform-tools") {
@@ -32,22 +37,45 @@ if ($CihazSatirlari -match "\tunauthorized$") {
 $Maestro = Get-Command maestro -ErrorAction SilentlyContinue
 $MaestroBat = if ($Maestro) { $Maestro.Source } elseif (Test-Path "C:\maestro\bin\maestro.bat") { "C:\maestro\bin\maestro.bat" } else { $null }
 
-$AkisDosyasi = Join-Path $PSScriptRoot "01-temel-gezinme.yaml"
 $EkranAl = Join-Path $PSScriptRoot "ekran-al.ps1"
-
+$GaleriScript = Join-Path $PSScriptRoot "galeri-olustur.mjs"
 $EkranlarDir = Join-Path $PSScriptRoot "ekranlar"
 $MaestroCikti = Join-Path $EkranlarDir "maestro-cikti"
 if (-not (Test-Path $MaestroCikti)) {
   New-Item -ItemType Directory -Force -Path $MaestroCikti | Out-Null
 }
 
+$Akislar = if ($Akis) {
+  @($Akis)
+} else {
+  @(
+    "02-bireysel-derin.yaml",
+    "03-kurumsal-derin.yaml",
+    "04-hesap-ve-koyu-tema.yaml"
+  )
+}
+
 if ($MaestroBat) {
-  Write-Output "Maestro ile canli cihaz akisi baslatiliyor..."
-  & $MaestroBat test $AkisDosyasi --test-output-dir $MaestroCikti
-  if ($LASTEXITCODE -eq 0) {
+  $TumuBasarili = $true
+  foreach ($DosyaAdi in $Akislar) {
+    $AkisYolu = if ([System.IO.Path]::IsPathRooted($DosyaAdi)) { $DosyaAdi } else { Join-Path $PSScriptRoot $DosyaAdi }
+    Write-Output "Maestro akisi baslatiliyor: $DosyaAdi ..."
+    & $MaestroBat test $AkisYolu --test-output-dir $MaestroCikti
+    if ($LASTEXITCODE -ne 0) {
+      Write-Warning "Maestro akisi hata ile sonuclandi ($DosyaAdi, kod: $LASTEXITCODE)."
+      $TumuBasarili = $false
+    }
+  }
+  if (Test-Path $GaleriScript) {
+    node $GaleriScript
+  }
+  if ($TumuBasarili) {
     exit 0
   }
-  Write-Warning "Maestro akisi hata ile sonuclandi (kod: $LASTEXITCODE). Yedek ADB + UIAutomator denetimi calistiriliyor..."
+  if ($Akis) {
+    exit 1
+  }
+  Write-Warning "Bazi Maestro adimlari tamamlanamadi. Yedek ADB + UIAutomator denetimi calistiriliyor..."
 }
 
 Write-Output "ADB + UIAutomator yedek canli cihaz denetimi baslatiliyor..."

@@ -289,12 +289,6 @@ const HAM_KART_ALT_TIP_SEMALARI: Record<
         tarihEtiketi: 'Son Geçerlilik Tarihi',
         ozelAlanlar: [
           {
-            anahtar: 'belge_cihaz_plaka',
-            etiket: 'Belge / Cihaz / Plaka',
-            tip: 'metin',
-            placeholder: 'Örn: 34 ABC 123 veya Kombi / Pasaport',
-          },
-          {
             anahtar: 'erken_uyari',
             etiket: 'Erken Uyarı',
             tip: 'secim',
@@ -587,12 +581,6 @@ const HAM_KART_ALT_TIP_SEMALARI: Record<
         checklistBaslik: 'Kontrol Listesi',
         checklistPlaceholder: 'Örn: Yağ seviyesi kontrolü',
         ozelAlanlar: [
-          {
-            anahtar: 'varlik_cihaz_plaka',
-            etiket: 'Varlık / Cihaz / Plaka',
-            tip: 'metin',
-            placeholder: 'Örn: Jeneratör-02 / 34 ABC 45',
-          },
           {
             anahtar: 'bakim_periyodu',
             etiket: 'Bakım Periyodu',

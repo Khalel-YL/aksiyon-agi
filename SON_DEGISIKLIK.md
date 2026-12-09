@@ -1,16 +1,14 @@
 # Son Değişiklik Kaydı
 
 ## Tarih ve Özet
-- **Tarih:** 2026-12-09 (Canlı Cihaz USB Test Altyapısı: ADB + Java 17 + Maestro)
-- **Windows Canlı Cihaz Araçları Kuruldu:** `C:\android-platform-tools\adb.exe` (`37.0.3-16887417`), Temurin OpenJDK 17 (`17.0.21.1`) ve `C:\maestro\bin\maestro.bat` (`2.13.0`) kurularak kullanıcı `PATH` ve `JAVA_HOME` değişkenlerine eklendi.
-- **Canlı Cihaz Akışı ve Ekran Görüntüsü Betikleri:** `mobil/testler/canli-cihaz/` altında `01-temel-gezinme.yaml`, `ekran-al.ps1` ve ADB+UIAutomator yedekli `calistir.ps1` oluşturuldu; `mobil/package.json` içine `"test:cihaz"` scripti eklendi ve `.gitignore` içine `mobil/testler/canli-cihaz/ekranlar/` eklendi.
-- **Gerçek Telefonda Canlı Doğrulama:** Bağlı Android cihazda (`a729470d`, `com.aksiyonagi.mobil`) `npm run test:cihaz` ile Maestro akışı uçtan uca çalıştırıldı; Merkez Orb Bireysel/Kurumsal geçişi, Yeni Kart (Bireysel Yapılacak + Kurumsal Alacak/Tahsilat) ve Kurumsal Özet (Operasyon + Kasa) ekran görüntüleri incelendi.
-- **Kalıcı Kural:** `mobil/AGENTS.md` dosyasına USB bağlıyken büyük UI değişikliklerinden sonra `npm run test:cihaz` ile görsel QA yapılması kuralı eklendi.
+- **Tarih:** 2026-12-09 (Paket 21C — Derin Canlı Cihaz Görsel & Scroll Denetimi + Çift Plaka Alanı Onarımı)
+- **3 Parçalı Derin Maestro Akışı:** `mobil/testler/canli-cihaz/` altında `02-bireysel-derin.yaml`, `03-kurumsal-derin.yaml`, `04-hesap-ve-koyu-tema.yaml` ve `galeri-olustur.mjs` (`ekranlar/rapor.html`) oluşturuldu; gerçek Android telefonda (`a729470d`) 34 kare (üst+alt scroll ve Koyu Tema dahil) çekilip tek tek incelendi.
+- **Yakalanan ve Düzeltilen Kusur (`kartAltTipSemalari.ts`):** Canlı ekran görüntülerinde (`09`–`10` `Evrak / Bakım Takibi` ve `24`–`25` `Bakım Döngüsü`) ana formdaki `Belge / Cihaz / Plaka` / `Varlık / Cihaz / Plaka` alanıyla `Detay Ekle` içindeki `Plaka / Cihaz / Daire` alanının çift göründüğü tespit edilerek `kartAltTipSemalari.ts` içindeki tekrarlı alanlar kaldırıldı.
 
 ## Doğrulama
 - `npm run dogrula`: **0 hata** (`tsc --noEmit` 0 hata, `test:tam` 39/39, `test:ui` 15/15, `test:aksiyon` 11/11)
-- `npm run test:cihaz` (Maestro `2.13.0` + `adb` `37.0.3-16887417` üzerinde `a729470d`): **TÜM ADIMLAR COMPLETED**
+- Canlı cihaz Maestro taraması (`a729470d`): **34/34 kare** çekildi ve `ekranlar/rapor.html` üretildi.
 
 ## Değişen Dosyalar
-- `.gitignore`, `SON_DEGISIKLIK.md`, `mobil/AGENTS.md`, `mobil/package.json`
-- `mobil/testler/canli-cihaz/01-temel-gezinme.yaml`, `mobil/testler/canli-cihaz/ekran-al.ps1`, `mobil/testler/canli-cihaz/calistir.ps1`
+- `SON_DEGISIKLIK.md`, `mobil/src/config/kartAltTipSemalari.ts`
+- `mobil/testler/canli-cihaz/02-bireysel-derin.yaml`, `mobil/testler/canli-cihaz/03-kurumsal-derin.yaml`, `mobil/testler/canli-cihaz/04-hesap-ve-koyu-tema.yaml`, `mobil/testler/canli-cihaz/galeri-olustur.mjs`, `mobil/testler/canli-cihaz/calistir.ps1`

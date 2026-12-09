@@ -1,0 +1,66 @@
+appId: com.aksiyonagi.mobil
+name: 04 - Hesap Modali ve Koyu Tema Kontrast Denetimi
+---
+- launchApp:
+    clearState: false
+- waitForAnimationToEnd
+
+# Emin olmak icin Kurumsal moda gec
+- runFlow:
+    when:
+      visible: "Bireysel"
+    commands:
+      - tapOn: "Mod değiştirici Merkez Orb"
+      - waitForAnimationToEnd
+
+# 29-30 - Tek Kimlik Hesabim (Ust + Alt Cikis Yap) ve Koyu Tema gecisi
+- tapOn: "İY"
+- waitForAnimationToEnd
+- takeScreenshot: "29-hesap-ust"
+- scroll
+- waitForAnimationToEnd
+- takeScreenshot: "30-hesap-alt-cikis"
+- scrollUntilVisible:
+    element: "Koyu"
+    direction: UP
+- tapOn: "Koyu"
+- waitForAnimationToEnd
+- back
+- waitForAnimationToEnd
+
+# 31-32 - Koyu Tema: Kurumsal Ozet + Orb ve Kurumsal Kasa
+- tapOn: "Özet"
+- waitForAnimationToEnd
+- takeScreenshot: "31-koyu-kurumsal-ozet-orb"
+- tapOn: "Kasa"
+- waitForAnimationToEnd
+- takeScreenshot: "32-koyu-kurumsal-kasa"
+
+# 33-34 - Koyu Tema: Bireysel Akis + Orb ve Yeni Kart (Gorev -> Yapilacak -> Detay)
+- tapOn: "Mod değiştirici Merkez Orb"
+- waitForAnimationToEnd
+- tapOn: "Akış"
+- waitForAnimationToEnd
+- takeScreenshot: "33-koyu-bireysel-akis-orb"
+- tapOn: "Yeni"
+- waitForAnimationToEnd
+- tapOn: "Görev"
+- waitForAnimationToEnd
+- tapOn: "Yapılacak"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Detay Ekle"
+    direction: DOWN
+- tapOn: "Detay Ekle"
+- waitForAnimationToEnd
+- takeScreenshot: "34-koyu-bireysel-yeni-kart"
+- back
+- waitForAnimationToEnd
+
+# Test sonunda temayi tekrar Acik Temaya al
+- tapOn: "İY"
+- waitForAnimationToEnd
+- tapOn: "Açık"
+- waitForAnimationToEnd
+- back
+- waitForAnimationToEnd
