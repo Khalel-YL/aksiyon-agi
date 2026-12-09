@@ -35,6 +35,11 @@ import {
   PrivateCardWithMembers,
 } from '../types';
 import {
+  GIZLI_OZEL_ALANLAR,
+  ozelAlanAnahtariFormatla,
+  ozelAlanDegeriFormatla,
+} from '../config/ozelAlanEtiketleri';
+import {
   altMaddeKonfigurasyonuGetir,
   kullaniciDostuHataMesaji,
   tutarBicimle,
@@ -60,15 +65,6 @@ const IZOLE_SABLON_ETIKETI: Record<PrivateCardTemplate, string> = {
   spouse_only: 'Sadece Eş',
   family_plan: 'Aile Planı',
   custom_group: 'Özel Çember',
-};
-
-const OZEL_ALAN_ETIKETLERI: Record<string, string> = {
-  saat: 'Saat',
-  yer_mekan: 'Yer / Mekan',
-  takip_dongusu: 'Takip Döngüsü',
-  bakim_konusu: 'Bakım Konusu',
-  belge_konu: 'Belge Konusu',
-  referans_no: 'Referans No',
 };
 
 export function IzoleKartDetayModali({
@@ -218,7 +214,11 @@ export function IzoleKartDetayModali({
   const tarihMetni =
     typeof icerik.tarih === 'string' ? icerik.tarih.trim() : '';
   const ozelAlanGirdileri = Object.entries(icerik.ozel_alanlar ?? {}).filter(
-    ([, deger]) => deger !== null && deger !== undefined && String(deger).trim() !== ''
+    ([anahtar, deger]) =>
+      !GIZLI_OZEL_ALANLAR.has(anahtar) &&
+      deger !== null &&
+      deger !== undefined &&
+      String(deger).trim() !== ''
   );
 
   const maddeDurumDegistir = async (indeks: number) => {
@@ -629,8 +629,7 @@ export function IzoleKartDetayModali({
                 }}
               >
                 <Text style={styles.panelEtiket}>
-                  {OZEL_ALAN_ETIKETLERI[anahtar] ??
-                    anahtar.replace(/_/g, ' ')}
+                  {ozelAlanAnahtariFormatla(anahtar)}
                 </Text>
                 <Text
                   style={{
@@ -641,7 +640,7 @@ export function IzoleKartDetayModali({
                     textAlign: 'right',
                   }}
                 >
-                  {String(deger)}
+                  {ozelAlanDegeriFormatla(anahtar, deger, 'TRY')}
                 </Text>
               </View>
             ))}

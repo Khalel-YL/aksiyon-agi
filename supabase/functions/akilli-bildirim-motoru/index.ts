@@ -30,7 +30,7 @@ function saatMetniDakikaya(saatStr?: string | null, varsayilanDk = 0): number {
 
 function sessizSaatteMi(k: KullaniciSatiri, tr: ReturnType<typeof trSaatBilgisi>): boolean {
   if (k.hafta_sonu_sessiz && tr.haftaSonu) return true;
-  if (k.sessiz_saat_aktif === false) return false;
+  if (!k.sessiz_saat_aktif) return false;
   const bas = saatMetniDakikaya(k.sessiz_baslangic ?? k.sessiz_saat_baslangic, 22 * 60);
   const bit = saatMetniDakikaya(k.sessiz_bitis ?? k.sessiz_saat_bitis, 8 * 60);
   if (bas === bit) return false;
@@ -58,6 +58,14 @@ async function expoPushGonder(tokenlar: string[], title: string, body: string, d
 
 Deno.serve(async (req: Request) => {
   try {
+    const cronSecret = Deno.env.get('CRON_SECRET');
+    if (cronSecret && req.headers.get('x-cron-secret') !== cronSecret) {
+      return new Response(JSON.stringify({ ok: false, hata: 'Yetkisiz istek.' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
     const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
     if (!supabaseUrl || !serviceKey) {
@@ -174,11 +182,12 @@ Deno.serve(async (req: Request) => {
         await bildirimIsle(
           hedefUid,
           k.id,
-          'erteleme_hatirlatma',
+          `erteleme_hatirlatma_${k.erteleme_hatirlatma_tarihi}`,
           `Hatırlatma: ${k.baslik}`,
           'Ertelediğiniz kart için hatırlatma zamanı geldi.',
           acilMi
         );
+        await admin.from('kartlar').update({ erteleme_hatirlatma_tarihi: null }).eq('id', k.id);
       }
 
       const vadeStr = k.hedef_tarih ?? (k.vade_tarihi ? `${k.vade_tarihi}T18:00:00+03:00` : null);

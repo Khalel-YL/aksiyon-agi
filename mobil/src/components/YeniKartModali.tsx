@@ -5,6 +5,7 @@ import React, {
   ComponentRef,
   RefObject,
   useEffect,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -225,6 +226,8 @@ export function YeniKartModali({
   const [seciliGrupId, setSeciliGrupId] = useState<string | null>(null);
   const [seciliCemberUyeleri, setSeciliCemberUyeleri] = useState<string[]>([]);
   const [izoleKaydediliyor, setIzoleKaydediliyor] = useState(false);
+  const [evrenselKaydediliyor, setEvrenselKaydediliyor] = useState(false);
+  const evrenselKilitRef = useRef(false);
   const [misafirModu, setMisafirModu] = useState(false);
   const [misafirAliciAdi, setMisafirAliciAdi] = useState('');
   const [misafirAliciTelefon, setMisafirAliciTelefon] = useState('');
@@ -709,6 +712,14 @@ export function YeniKartModali({
   };
 
   const formuGonder = async () => {
+    if (
+      evrenselKilitRef.current ||
+      yukleniyor ||
+      izoleKaydediliyor ||
+      evrenselKaydediliyor
+    ) {
+      return;
+    }
     if (!kullanici) {
       setFormHatasi('Kullanıcı oturumu bulunamadı. Lütfen tekrar giriş yapın.');
       return;
@@ -927,6 +938,13 @@ export function YeniKartModali({
         temizOzelAlanlar[anahtar] = ham;
       }
     }
+    if (
+      sayisalTutar !== null &&
+      Number.isFinite(sayisalTutar) &&
+      sayisalTutar > 0
+    ) {
+      temizOzelAlanlar.tutar = sayisalTutar;
+    }
     if (seciliAltTur === 'teklif_hakedis' && teklifKalemleri.length > 0) {
       temizOzelAlanlar.teklif_kalemleri = teklifKalemleri;
       temizOzelAlanlar.ara_toplam = Number(teklifAraToplam.toFixed(2));
@@ -948,6 +966,8 @@ export function YeniKartModali({
       temizOzelAlanlar.saat_araligi = `${ozelAlanDegerleri.saat_baslangic} - ${ozelAlanDegerleri.saat_bitis}`;
     }
 
+    evrenselKilitRef.current = true;
+    setEvrenselKaydediliyor(true);
     try {
       const maliTopluDagitimMi =
         topluMod &&
@@ -966,7 +986,10 @@ export function YeniKartModali({
           arketip: standartArketip,
           maliKritik: tahsilatMi,
           toplamTutar: tahsilatMi ? sayisalTutar : null,
-          paylasimTipi: 'esit',
+          paylasimTipi:
+            ozelAlanDegerleri.dagitim_modu === 'Kişi Başı Tutar'
+              ? 'kisi_basi'
+              : 'esit',
           hedefKullaniciIdleri: seciliTopluUyeler,
           aciklama: yeniOzet.trim() || null,
           ozelAlanlar: temizOzelAlanlar,
@@ -1045,7 +1068,12 @@ export function YeniKartModali({
         maliKritik: tahsilatMi,
         aciklama: yeniOzet.trim() || null,
         ozelAlanlar: temizOzelAlanlar,
-        tutar: tahsilatMi ? sayisalTutar : null,
+        tutar:
+          sayisalTutar !== null &&
+          Number.isFinite(sayisalTutar) &&
+          sayisalTutar > 0
+            ? sayisalTutar
+            : null,
         paraBirimi: 'TRY',
         hedefKullaniciId: misafirModu ? null : seciliHedefId,
         disBaglantiId: misafirModu ? null : seciliDisBaglantiId || null,
@@ -1180,6 +1208,9 @@ export function YeniKartModali({
       }
     } catch (e: unknown) {
       setFormHatasi(kullaniciDostuHataMesaji(e, 'Kart oluşturulamadı.'));
+    } finally {
+      evrenselKilitRef.current = false;
+      setEvrenselKaydediliyor(false);
     }
   };
 
@@ -1192,7 +1223,8 @@ export function YeniKartModali({
   const seciliAkisEtiketi = seciliAkisKuralObj.etiket;
 
   const izoleModAktifMi = bireyselMi && izoleHedefModu !== 'yok';
-  const islemSuruyorMu = yukleniyor || izoleKaydediliyor;
+  const islemSuruyorMu =
+    yukleniyor || izoleKaydediliyor || evrenselKaydediliyor;
 
   const kendimeMi = aliciTipi === 'kendime';
   const zamanOdakliAnaFormMu = Boolean(

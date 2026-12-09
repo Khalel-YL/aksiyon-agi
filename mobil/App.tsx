@@ -20,11 +20,11 @@ import {
 } from 'react-native';
 import { AltMenuDock } from './src/components/AltMenuDock';
 import { BottomSheetKapsayici } from './src/components/BottomSheetKapsayici';
+import { BireyselModallar } from './src/components/BireyselModallar';
 import { GecmisSekmesi } from './src/components/GecmisSekmesi';
 import { GirisEkrani, OturumDurumGorunumu } from './src/components/GirisEkrani';
 import { HataSiniri } from './src/components/HataSiniri';
 import { HesapModali } from './src/components/HesapModali';
-import { IzoleKartDetayModali } from './src/components/IzoleKartDetayModali';
 import { KartDetayModali } from './src/components/KartDetayModali';
 import { KartlarSekmesi } from './src/components/KartlarSekmesi';
 import { KisiselOzetSekmesi } from './src/components/KisiselOzetSekmesi';
@@ -40,10 +40,8 @@ import {
 import { PanellerSekmesi } from './src/components/PanellerSekmesi';
 import { PanelIslemleriModallari } from './src/components/PanelIslemleriModallari';
 import { PersonalConnectionsPanel } from './src/components/PersonalConnectionsPanel';
-import { PersonalInviteModal } from './src/components/PersonalInviteModal';
-import { PrivacyControlModal } from './src/components/PrivacyControlModal';
-import { QrTarayiciModali } from './src/components/QrTarayiciModali';
 import { ToastBildirim } from './src/components/ToastBildirim';
+import { UstBaslikCubugu } from './src/components/UstBaslikCubugu';
 import { YasayanAtmosferArkaPlan } from './src/components/YasayanAtmosferArkaPlan';
 import { YeniKartModali } from './src/components/YeniKartModali';
 import {
@@ -108,9 +106,9 @@ import {
   PrivateCardWithMembers,
   SekmeAdi,
 } from './src/types';
+import { useCanliRealtime } from './src/hooks/useCanliRealtime';
 import {
   agBaglantisiHatasiMi,
-  basHarfleriBul,
   davetUrlSiniflandir,
   gercekAdSoyadDogrula,
   kullaniciDostuHataMesaji,
@@ -391,8 +389,12 @@ function UygulamaKok() {
     [verileriYukle]
   );
 
+  const oturumYuklemeKilidiRef = useRef(false);
+
   const oturumuYukle = useCallback(
     async (sessionUser: { id: string; email?: string | null }) => {
+      if (oturumYuklemeKilidiRef.current) return;
+      oturumYuklemeKilidiRef.current = true;
       setAktifAuthKullanici({
         id: sessionUser.id,
         email: sessionUser.email ?? null,
@@ -414,6 +416,7 @@ function UygulamaKok() {
         console.warn('[App] Oturum yükleme hatası (oturum korunuyor):', e);
         setOturumHatasi(mesaj);
       } finally {
+        oturumYuklemeKilidiRef.current = false;
         setYukleniyor(false);
       }
     },
@@ -630,161 +633,25 @@ function UygulamaKok() {
     };
   }, [kullanici, verileriYukle, cevrimdisiMi, bekleyenKuyrukSayisi]);
 
-  useEffect(() => {
-    if (!kullanici) return;
+  const cemberYenileCallback = useCallback(
+    () => setCemberRefreshKey((k) => k + 1),
+    []
+  );
+  const finansYenileCallback = useCallback(
+    () => setFinansRefreshKey((k) => k + 1),
+    []
+  );
 
-    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-    let yeniKopruTalebiGeldi = false;
-
-    const tetikleYenile = () => {
-      if (debounceTimer) clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(() => {
-        const toastGoster = yeniKopruTalebiGeldi;
-        yeniKopruTalebiGeldi = false;
-        void verileriYukle(kullanici)
-          .then(() => {
-            if (toastGoster) {
-              setDurumNotu('Yeni panel köprü talebi geldi');
-            }
-          })
-          .catch((err) => {
-            console.warn('[Realtime] Veri yenileme hatası:', err);
-          });
-      }, 600);
-    };
-
-    const kanal = supabase
-      .channel('aksiyon-agi-canli')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'panel_kopruleri' },
-        (payload: any) => {
-          if (
-            payload?.eventType === 'INSERT' &&
-            payload?.new?.durum === 'beklemede'
-          ) {
-            const hedefId = String(payload.new.hedef_panel_id ?? '');
-            const yoneticiHedefMi = panellerRef.current.some(
-              (p) => p.id === hedefId && panelYoneticiMi(p.rol)
-            );
-            if (yoneticiHedefMi) {
-              yeniKopruTalebiGeldi = true;
-            }
-          }
-          tetikleYenile();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'panel_uyelikleri' },
-        () => {
-          tetikleYenile();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'kartlar' },
-        () => {
-          tetikleYenile();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'kart_katilim_notlari' },
-        () => {
-          tetikleYenile();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'kart_ekleri' },
-        () => {
-          tetikleYenile();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'kart_katilimcilari' },
-        () => {
-          tetikleYenile();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'kart_alt_maddeleri' },
-        () => {
-          tetikleYenile();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'personal_connections' },
-        () => {
-          void bireyselVerileriYukle();
-          setCemberRefreshKey((k) => k + 1);
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'panel_davet_talepleri' },
-        () => {
-          tetikleYenile();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'private_cards' },
-        () => {
-          void bireyselVerileriYukle();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'private_card_notes' },
-        () => {
-          void bireyselVerileriYukle();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'personal_groups' },
-        () => {
-          void bireyselVerileriYukle();
-          setCemberRefreshKey((k) => k + 1);
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'private_card_attachments' },
-        () => {
-          void bireyselVerileriYukle();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'finans_hareketleri' },
-        () => {
-          setFinansRefreshKey((k) => k + 1);
-        }
-      )
-      .subscribe((status) => {
-        if (status === 'SUBSCRIBED') {
-          setCevrimdisiMi((onceki) => {
-            if (onceki) {
-              setDurumNotu('Senkronize edildi');
-            }
-            return false;
-          });
-        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          setCevrimdisiMi(true);
-        }
-      });
-
-    return () => {
-      if (debounceTimer) clearTimeout(debounceTimer);
-      void supabase.removeChannel(kanal);
-    };
-  }, [kullanici, verileriYukle]);
+  useCanliRealtime({
+    kullanici,
+    panellerRef,
+    verileriYukle,
+    bireyselVerileriYukle,
+    onCemberYenile: cemberYenileCallback,
+    onFinansYenile: finansYenileCallback,
+    setCevrimdisiMi,
+    setDurumNotu,
+  });
 
   useEffect(() => {
     if (seciliPanelFiltresi) {
@@ -1181,7 +1048,7 @@ function UygulamaKok() {
     const temizKod = girisKodu.trim();
     if (!temizTel) return setDurumNotu('Lütfen telefon numaranı gir.');
     if (temizKod.length < 6) {
-      return setDurumNotu('Giriş kodu en az 6 karakter olmalı (örnek: 123456).');
+      return setDurumNotu('Şifre en az 6 karakter olmalıdır.');
     }
 
     setYukleniyor(true);
@@ -1213,8 +1080,8 @@ function UygulamaKok() {
         sonuc.user.email ?? devEmail
       );
       setDurumNotu('');
-    } catch (e: any) {
-      setDurumNotu(e?.message ?? 'Bağlantı hatası oluştu.');
+    } catch (e: unknown) {
+      setDurumNotu(kullaniciDostuHataMesaji(e, 'Bağlantı hatası oluştu.'));
     } finally {
       manuelGirisSuruyorRef.current = false;
       setYukleniyor(false);
@@ -1594,78 +1461,19 @@ function UygulamaKok() {
       <YasayanAtmosferArkaPlan tema={tema} />
 
       <BlurTargetView ref={blurTargetRef} style={styles.blurHedefKapsayici}>
-        <View style={styles.ustBar}>
-          <View
-            style={[
-              styles.ustSol,
-              { flexDirection: 'row', alignItems: 'center', gap: 10 },
-            ]}
-          >
-            {kullanici && aktifSekme === 'gecmis' ? (
-              <TouchableOpacity
-                style={styles.avatarButon}
-                activeOpacity={0.8}
-                onPress={gecmistenGeriDon}
-              >
-                <Ionicons name="chevron-back" size={18} color={tema.metin} />
-              </TouchableOpacity>
-            ) : null}
-            <View style={{ flex: 1 }}>
-              <Text style={styles.ekranBaslik} numberOfLines={1}>
-                {sekmeBasligi}
-              </Text>
-              <View style={styles.modAltSatir}>
-                <View style={styles.modNokta} />
-                <Text style={styles.modAltYazi} numberOfLines={1}>
-                  {altBaslikMetni}
-                </Text>
-              </View>
-            </View>
-          </View>
-
-          {kullanici ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-              {aktifSekme === 'gelenler' ? (
-                <TouchableOpacity
-                  style={[
-                    styles.avatarButon,
-                    (akisAramaAcik || akisAramaMetni.trim().length > 0) && {
-                      borderColor: tema.vurgu,
-                    },
-                  ]}
-                  activeOpacity={0.8}
-                  onPress={() => setAkisAramaAcik((o) => !o)}
-                >
-                  <Ionicons
-                    name="search-outline"
-                    size={17}
-                    color={
-                      akisAramaAcik || akisAramaMetni.trim().length > 0
-                        ? tema.vurgu
-                        : tema.metin
-                    }
-                  />
-                </TouchableOpacity>
-              ) : null}
-
-              <TouchableOpacity
-                style={[
-                  styles.avatarButon,
-                  {
-                    backgroundColor: tema.vurguYumusak,
-                    borderColor: tema.vurgu,
-                  },
-                ]}
-                activeOpacity={0.8}
-                onPress={() => setHesapModaliAcik(true)}
-              >
-                <Text style={[styles.avatarYazi, { color: tema.metin }]}>
-                  {basHarfleriBul(kullanici.ad_soyad)}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          ) : null}
-        </View>
+        <UstBaslikCubugu
+          kullanici={kullanici}
+          aktifSekme={aktifSekme}
+          sekmeBasligi={sekmeBasligi}
+          altBaslikMetni={altBaslikMetni}
+          akisAramaAcik={akisAramaAcik}
+          akisAramaMetni={akisAramaMetni}
+          tema={tema}
+          styles={styles}
+          onGecmistenGeriDon={gecmistenGeriDon}
+          onAramaAcKapa={() => setAkisAramaAcik((o) => !o)}
+          onHesapAc={() => setHesapModaliAcik(true)}
+        />
 
         {oturumYukleniyor || (!kullanici && aktifAuthKullanici) ? (
           <OturumDurumGorunumu
@@ -2113,68 +1921,38 @@ function UygulamaKok() {
         }}
       />
 
-      <IzoleKartDetayModali
-        kart={seciliDetayIzoleKart}
-        aktifAuthUserId={kullanici?.auth_user_id}
-        tema={tema}
-        styles={styles}
-        blurTargetRef={blurTargetRef}
-        onKapat={() => setDetayIzoleKartId(null)}
-        onGuncellendi={async (bilgiMesaji) => {
-          if (bilgiMesaji) setDurumNotu(bilgiMesaji);
-          await bireyselVerileriYukle();
-        }}
-      />
-
-      <PersonalInviteModal
-        visible={kisiselDavetModalAcik}
-        initialTab={kisiselDavetSekme}
-        initialCode={bekleyenKisiselDavetKodu}
-        davetEdenAd={kullanici?.ad_soyad}
-        tema={tema}
-        styles={styles}
-        blurTargetRef={blurTargetRef}
-        onClose={() => {
+      <BireyselModallar
+        kullanici={kullanici}
+        seciliDetayIzoleKart={seciliDetayIzoleKart}
+        onIzoleKartKapat={() => setDetayIzoleKartId(null)}
+        bireyselDavetAcik={kisiselDavetModalAcik}
+        bireyselDavetSekme={kisiselDavetSekme}
+        bekleyenBireyselDavetKodu={bekleyenKisiselDavetKodu}
+        onBireyselDavetKapat={() => {
           setKisiselDavetModalAcik(false);
           setBekleyenKisiselDavetKodu(null);
         }}
-        onOpenQrScanner={() => {
+        onBireyselQrAc={() => {
           setKisiselDavetModalAcik(false);
           setKisiselQrTarayiciAcik(true);
         }}
-        onChanged={(bilgiMesaji) => {
-          if (bilgiMesaji) setDurumNotu(bilgiMesaji);
-          setCemberRefreshKey((onceki) => onceki + 1);
-          void bireyselVerileriYukle();
-        }}
-      />
-
-      <QrTarayiciModali
-        acikMi={kisiselQrTarayiciAcik}
-        tema={tema}
-        onKapat={() => {
+        bireyselQrAcik={kisiselQrTarayiciAcik}
+        onBireyselQrKapat={() => {
           setKisiselQrTarayiciAcik(false);
           setKisiselDavetSekme('kullan');
           setKisiselDavetModalAcik(true);
         }}
-        onKodOkundu={(kod) => {
+        onBireyselQrOkundu={(kod) => {
           setKisiselQrTarayiciAcik(false);
           setBekleyenKisiselDavetKodu(kod);
           setKisiselDavetSekme('kullan');
           setKisiselDavetModalAcik(true);
         }}
-      />
-
-      <PrivacyControlModal
-        visible={Boolean(seciliGizlilikBaglanti)}
-        connection={seciliGizlilikBaglanti}
-        onClose={() => {
-          setSeciliGizlilikBaglanti(null);
-        }}
-        onSaved={() => {
-          setCemberRefreshKey((onceki) => onceki + 1);
-          void bireyselVerileriYukle();
-        }}
+        seciliGizlilikBaglanti={seciliGizlilikBaglanti}
+        onGizlilikKapat={() => setSeciliGizlilikBaglanti(null)}
+        onBireyselVeriYenile={bireyselVerileriYukle}
+        onCemberYenile={() => setCemberRefreshKey((onceki) => onceki + 1)}
+        onBilgiNotu={setDurumNotu}
         tema={tema}
         styles={styles}
         blurTargetRef={blurTargetRef}

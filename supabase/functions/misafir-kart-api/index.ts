@@ -133,6 +133,15 @@ Deno.serve(async (req: Request) => {
       tamamlandi: Boolean(m.tamamlandi_mi ?? m.tamamlandi),
     }));
 
+    const guvenliTutar =
+      kart.tutar ??
+      (ozel.tutar !== undefined &&
+      ozel.tutar !== null &&
+      String(ozel.tutar).trim() !== '' &&
+      Number.isFinite(Number(ozel.tutar))
+        ? Number(ozel.tutar)
+        : null);
+
     return jsonYanit(200, {
       baslik: kart.baslik,
       aciklama: kart.aciklama,
@@ -140,7 +149,7 @@ Deno.serve(async (req: Request) => {
       alan_tipi: alanTipi,
       arketip: kart.arketip,
       alt_tur: altTur,
-      tutar: kart.tutar,
+      tutar: guvenliTutar,
       para_birimi: kart.para_birimi ?? 'TRY',
       varlik_etiketi: kart.varlik_etiketi,
       son_tarih: sonTarih,
@@ -322,7 +331,7 @@ Deno.serve(async (req: Request) => {
           sound: 'default',
           title: 'Web Kartı Onaylandı ✓',
           body: `${aliciAdi}, "${kart.baslik}" kartını onayladı.`,
-          data: { kart_id: kart.id, tip: 'misafir_onay' },
+          data: { kartId: kart.id, kart_id: kart.id, tip: 'misafir_onay' },
         }));
 
       if (mesajlar.length > 0) {

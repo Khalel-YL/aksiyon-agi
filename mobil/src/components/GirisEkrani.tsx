@@ -1,7 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   Text,
   TextInput,
@@ -42,12 +44,18 @@ export function GirisEkrani({
   styles,
   onGirisYap,
 }: GirisEkraniProps) {
+  const [sifreGorunur, setSifreGorunur] = useState(false);
+
   return (
-    <ScrollView
-      contentContainerStyle={styles.girisKutu}
-      keyboardShouldPersistTaps="handled"
-      overScrollMode="never"
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
+      <ScrollView
+        contentContainerStyle={styles.girisKutu}
+        keyboardShouldPersistTaps="handled"
+        overScrollMode="never"
+      >
       <View style={styles.girisHeroKart}>
         <View style={styles.girisIkonKutu}>
           <Ionicons
@@ -139,15 +147,47 @@ export function GirisEkrani({
           keyboardType="phone-pad"
         />
 
-        <Text style={styles.alanEtiketi}>Geliştirme Giriş Kodu (6 hane)</Text>
-        <TextInput
-          style={styles.girdi}
-          value={girisKodu}
-          onChangeText={setGirisKodu}
-          placeholder="123456"
-          placeholderTextColor={tema.placeholder}
-          keyboardType="number-pad"
-        />
+        <Text style={styles.alanEtiketi}>Şifre</Text>
+        <View
+          style={[
+            styles.girdi,
+            {
+              flexDirection: 'row',
+              alignItems: 'center',
+              paddingVertical: 0,
+              paddingRight: 8,
+            },
+          ]}
+        >
+          <TextInput
+            style={{
+              flex: 1,
+              color: tema.metin,
+              fontSize: 15,
+              paddingVertical: 12,
+            }}
+            value={girisKodu}
+            onChangeText={setGirisKodu}
+            placeholder="En az 6 karakter şifreniz"
+            placeholderTextColor={tema.placeholder}
+            secureTextEntry={!sifreGorunur}
+            keyboardType="default"
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+          <TouchableOpacity
+            testID="sifre-gorunurluk-buton"
+            accessibilityLabel={sifreGorunur ? 'Şifreyi gizle' : 'Şifreyi göster'}
+            onPress={() => setSifreGorunur((onceki) => !onceki)}
+            style={{ padding: 6 }}
+          >
+            <Ionicons
+              name={sifreGorunur ? 'eye-off-outline' : 'eye-outline'}
+              size={20}
+              color={tema.ikincilMetin}
+            />
+          </TouchableOpacity>
+        </View>
 
         <TouchableOpacity
           style={[styles.anaButon, yukleniyor && { opacity: 0.7 }]}
@@ -182,6 +222,7 @@ export function GirisEkrani({
         ) : null}
       </View>
     </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 

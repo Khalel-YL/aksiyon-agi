@@ -429,6 +429,8 @@ export function KartlarSekmesi({
     paneller,
     kisiselSessizAktifMi,
     sessizBekletilenleriGoster,
+    varlikFiltresi,
+    kartlar,
   ]);
 
   const izoleKartSatiriOlustur = (izole: PrivateCardWithMembers) => {
@@ -1460,9 +1462,13 @@ export function KartlarSekmesi({
                       }}
                     >
                       {kart.misafir_durum === 'onaylandi'
-                        ? 'Müşteri Onayladı ✓'
+                        ? gorunumModu === 'bireysel'
+                          ? 'Alıcı Onayladı ✓'
+                          : 'Müşteri Onayladı ✓'
                         : kart.misafir_durum === 'goruldu'
-                        ? 'Müşteri Görüntüledi'
+                        ? gorunumModu === 'bireysel'
+                          ? 'Alıcı Görüntüledi'
+                          : 'Müşteri Görüntüledi'
                         : 'Web Kartı Gönderildi'}
                     </Text>
                   </View>

@@ -432,6 +432,65 @@ try {
   kaldi('Paket 21A-Fix QA Kapilari', err.message);
 }
 
+// Paket 23A QA Kapisi 1: veriServisi kartlar select'inde misafir sutunlari
+try {
+  const veriServisIcerik = fs.readFileSync(path.join(mobilKok, 'src', 'services', 'veriServisi.ts'), 'utf8');
+  const kartSelectEslesme = veriServisIcerik.match(/\.from\('kartlar'\)\s*\.select\(\s*'([^']+)'/);
+  const selectStr = kartSelectEslesme?.[1] ?? '';
+  const gerekliSutunlar = ['misafir_erisim_kodu', 'misafir_durum', 'misafir_onay_notu'];
+  const eksikSutunlar = gerekliSutunlar.filter((s) => !selectStr.includes(s));
+  if (eksikSutunlar.length === 0) {
+    gecti('VeriServisi misafir sutunlari kontrolu', 'kartlar select icinde tum misafir sutunlari mevcut');
+  } else {
+    kaldi('VeriServisi misafir sutunlari kontrolu', `Eksik sutunlar: ${eksikSutunlar.join(', ')}`);
+  }
+} catch (err) {
+  kaldi('VeriServisi misafir sutunlari kontrolu', err.message);
+}
+
+// Paket 23A QA Kapisi 2: 32 alt baslik tum anahtarlari ozelAlanEtiketleri.ts icinde tanimli olmali
+try {
+  const detayDosya = fs.readFileSync(path.join(mobilKok, 'src', 'config', 'kartDetaySemalari.ts'), 'utf8');
+  const etiketDosya = fs.readFileSync(path.join(mobilKok, 'src', 'config', 'ozelAlanEtiketleri.ts'), 'utf8');
+  const dinamikAlanlar = [...semaIcerik.matchAll(/anahtar:\s*'([^']+)'/g)].map((m) => m[1]);
+  const detayAlanlar = [...detayDosya.matchAll(/anahtar:\s*'([^']+)'/g)].map((m) => m[1]);
+  const tumAnahtarlar = [...new Set([...dinamikAlanlar, ...detayAlanlar])];
+  const tanimliEtiketler = new Set(
+    [...etiketDosya.matchAll(/^\s*([a-z0-9_]+):/gm)].map((m) => m[1])
+  );
+  const gizliBlok = etiketDosya.match(/GIZLI_OZEL_ALANLAR\s*=\s*new Set\(\[([\s\S]*?)\]\)/)?.[1] ?? '';
+  const gizliSet = new Set([...gizliBlok.matchAll(/'([^']+)'/g)].map((m) => m[1]));
+  const eksikEtiket = tumAnahtarlar.filter(
+    (a) => !tanimliEtiketler.has(a) && !gizliSet.has(a) && !dinamikAlanlar.includes(a)
+  );
+  // DINAMIK_OZEL_ALAN_ETIKETLERI icinde de olmayabilecek herhangi bir eksigi yakalamak icin
+  // dinamikAlanlar'in da karsilikli label icerdigini dogrula
+  const eksikOzel = [...new Set([...dinamikAlanlar, ...detayAlanlar])].filter((a) => {
+    if (gizliSet.has(a) || tanimliEtiketler.has(a)) return false;
+    const dinamikEtiketVar = new RegExp(`anahtar:\\s*'${a}'[\\s\\S]{0,120}etiket:\\s*'[^']+'`).test(semaIcerik);
+    return !dinamikEtiketVar;
+  });
+  if (eksikEtiket.length === 0 && eksikOzel.length === 0) {
+    gecti('32 Alt Baslik Turkce Etiket Sozlugu', `${tumAnahtarlar.length}/${tumAnahtarlar.length} ozel alan etiketi eksiksiz tanimli`);
+  } else {
+    kaldi('32 Alt Baslik Turkce Etiket Sozlugu', `Eksik etiketler: ${[...new Set([...eksikEtiket, ...eksikOzel])].join(', ')}`);
+  }
+} catch (err) {
+  kaldi('32 Alt Baslik Turkce Etiket Sozlugu', err.message);
+}
+
+// Paket 23A QA Kapisi 3: GirisEkrani Sifre etiketi ve secureTextEntry kontrolu
+try {
+  const girisIcerik = fs.readFileSync(path.join(mobilKok, 'src', 'components', 'GirisEkrani.tsx'), 'utf8');
+  if (!girisIcerik.includes('Geliştirme Giriş Kodu') && girisIcerik.includes('secureTextEntry')) {
+    gecti('GirisEkrani Sifre & Gizlilik kontrolu', 'Sifre etiketi ve secureTextEntry aktif, eski gelistirme metni yok');
+  } else {
+    kaldi('GirisEkrani Sifre & Gizlilik kontrolu', 'Gelistirme Giris Kodu metni kalmis veya secureTextEntry eksik');
+  }
+} catch (err) {
+  kaldi('GirisEkrani Sifre & Gizlilik kontrolu', err.message);
+}
+
 baslik('4. CANLI 2 KULLANICILI SUPABASE, RLS & LOG SISTEMI TESTI');
 const anaEnv = envOku(path.join(mobilKok, '.env'));
 const testEnv = envOku(path.join(mobilKok, '.env.test'));

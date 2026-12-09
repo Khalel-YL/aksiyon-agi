@@ -1115,28 +1115,43 @@ export function altMaddeKonfigurasyonuGetir(
         olusturmadaOneCikar: true,
       };
     }
-    if (alt === 'yapilacak' || alt === 'rica_istek' || alt === 'gunluk_plan') {
+    if (
+      alt === 'yapilacak' ||
+      alt === 'rica_istek' ||
+      alt === 'gunluk_plan' ||
+      alt === 'ev_aile_plani'
+    ) {
       return {
         baslik: 'Yapılacak Adımlar',
         placeholder: 'Örn: Kargoyu al, faturayı öde...',
         olusturmadaOneCikar: false,
       };
     }
-    if (alt === 'etkinlik_gezi') {
+    if (
+      alt === 'etkinlik_gezi' ||
+      alt === 'bulusma_etkinlik' ||
+      alt === 'seyahat_program'
+    ) {
       return {
         baslik: 'Hazırlık / Yanına Alınacaklar',
         placeholder: 'Örn: Kimlik, şarj, bilet...',
         olusturmadaOneCikar: false,
       };
     }
-    if (alt === 'ev_esya_bakimi') {
+    if (alt === 'ev_esya_bakimi' || alt === 'evrak_bakim') {
       return {
         baslik: 'Bakım / Malzeme Listesi',
         placeholder: 'Örn: Filtre değişimi, servis formu...',
         olusturmadaOneCikar: false,
       };
     }
-    if (alt === 'ortak_hesap' || alt === 'ev_grup_payi') {
+    if (
+      alt === 'ortak_hesap' ||
+      alt === 'ev_grup_payi' ||
+      alt === 'ortak_masraf' ||
+      alt === 'fatura_aidat' ||
+      alt === 'duzenli_odeme'
+    ) {
       return {
         baslik: 'Harcama Kalemleri',
         placeholder: 'Örn: Akşam yemeği, market...',
@@ -1158,14 +1173,18 @@ export function altMaddeKonfigurasyonuGetir(
         olusturmadaOneCikar: true,
       };
     }
-    if (alt === 'gorev_atama' || alt === 'is_plani_program') {
+    if (
+      alt === 'gorev_atama' ||
+      alt === 'is_plani_program' ||
+      alt === 'is_plan_program'
+    ) {
       return {
         baslik: 'İş Adımları',
         placeholder: 'Örn: Evrak hazırlığı, sevkiyat...',
         olusturmadaOneCikar: false,
       };
     }
-    if (alt === 'periyodik_bakim') {
+    if (alt === 'periyodik_bakim' || alt === 'bakim_dongusu') {
       return {
         baslik: 'Bakım Adımları',
         placeholder: 'Örn: Yağ seviyesi, filtre temizliği...',
@@ -1179,14 +1198,18 @@ export function altMaddeKonfigurasyonuGetir(
         olusturmadaOneCikar: false,
       };
     }
-    if (alt === 'teklif_hakedis') {
+    if (
+      alt === 'teklif_hakedis' ||
+      alt === 'aidat_toplu' ||
+      alt === 'sozlesme'
+    ) {
       return {
         baslik: 'Teklif / Hakediş Kalemleri',
         placeholder: 'Örn: İşçilik, malzeme tedariki...',
         olusturmadaOneCikar: false,
       };
     }
-    if (alt === 'randevu_toplanti') {
+    if (alt === 'randevu_toplanti' || alt === 'onay_karti') {
       return {
         baslik: 'Gündem Maddeleri',
         placeholder: 'Örn: Haftalık satış özeti, bütçe...',

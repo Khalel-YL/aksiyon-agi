@@ -134,8 +134,9 @@ async function baslangicPanelleriniHazirla(
           kalip: 'bilgi_duyuru',
           durum: 'iletilen',
           bildirim_kademesi: 'standart',
-          baslik: 'Canlı Veritabanı Bağlandı!',
-          aciklama: 'Bu kart doğrudan Supabase PostgreSQL veritabanından geliyor.',
+          baslik: "Aksiyon Ağı'na Hoş Geldiniz",
+          aciklama:
+            'İlk aksiyon kartınız hazır. Kartı inceleyip Tamamla diyebilir veya alttaki + Yeni butonundan kendi ilk kartınızı oluşturabilirsiniz.',
           para_birimi: 'TRY',
           suresi_dolunca_kilitle: false,
           kismi_islem_acik_mi: false,
@@ -387,22 +388,6 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
     });
   }
 
-  const { data: kisilerVerisi, error: kisilerHata } = await izlemeliRpc(
-    'veriServisi',
-    'ortak_panel_kisilerini_getir',
-    () => supabase.rpc('ortak_panel_kisilerini_getir')
-  );
-  const adHaritasi: Record<string, string> = {
-    [aktifKullanici.id]: aktifKullanici.ad_soyad,
-  };
-  if (!kisilerHata && Array.isArray(kisilerVerisi)) {
-    for (const kisi of kisilerVerisi as OrtakPanelKisisi[]) {
-      if (kisi?.kullanici_id && kisi?.ad_soyad) {
-        adHaritasi[kisi.kullanici_id] = kisi.ad_soyad;
-      }
-    }
-  }
-
   const panelEtiketHaritasi: Record<string, string> = {};
   for (const p of panelListesi) {
     const kendiEtiketim = birimEtiketiTemizle(p.sapka_etiketi);
@@ -411,41 +396,68 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
     }
   }
 
-  const { data: etiketlerVerisi, error: etiketlerHata } = await izlemeliRpc(
-    'veriServisi',
-    'gorulebilir_panel_etiketleri',
-    () => supabase.rpc('gorulebilir_panel_etiketleri')
-  );
-  if (!etiketlerHata && Array.isArray(etiketlerVerisi)) {
-    for (const satir of etiketlerVerisi as GorulebilirPanelEtiketi[]) {
-      if (satir?.panel_id && satir?.kullanici_id) {
-        const hamEtiket = satir.sapka_etiketi ?? satir.etiket ?? null;
-        const temiz = birimEtiketiTemizle(hamEtiket);
-        if (temiz) {
-          panelEtiketHaritasi[`${satir.panel_id}:${satir.kullanici_id}`] = temiz;
-        }
-        if (satir.ad_soyad && !adHaritasi[satir.kullanici_id]) {
-          adHaritasi[satir.kullanici_id] = satir.ad_soyad;
+  const [kisilerSonuc, etiketlerSonuc, kartSonuc, hareketSonuc] =
+    await Promise.allSettled([
+      izlemeliRpc('veriServisi', 'ortak_panel_kisilerini_getir', () =>
+        supabase.rpc('ortak_panel_kisilerini_getir')
+      ),
+      izlemeliRpc('veriServisi', 'gorulebilir_panel_etiketleri', () =>
+        supabase.rpc('gorulebilir_panel_etiketleri')
+      ),
+      supabase
+        .from('kartlar')
+        .select(
+          'id, panel_id, gonderen_kullanici_id, hedef_kullanici_id, kalip, durum, baslik, aciklama, tutar, para_birimi, iban, alici_adi, banka_adi, vade_tarihi, odeme_aciklamasi, toplu_dagitim_id, acil_mi, olusturulma_tarihi, sablon_id, ust_kart_id, bagimli_kart_id, dis_baglanti_id, arketip, kapanis, mali_kritik, ortak_vitrin, hedef_miktar, tamamlanan_miktar, birim, onay_esik_yuzde, pasif_onay_bitis, ozel_alanlar, versiyon, finans_yonu, odenen_tutar, gecersiz_kilinma_gerekcesi, kapanis_tarihi, gorsel_zorunlu, kapanis_modu, revize_turu, son_revize_notu, duyuru_modu, sonraki_takip_tarihi, sonraki_takip_notu, sonraki_takip_durumu, varlik_etiketi, erteleme_hatirlatma_tarihi, misafir_alici_adi, misafir_alici_telefon, misafir_erisim_kodu, misafir_durum, misafir_gorulme_sayisi, misafir_ilk_gorulme_tarihi, misafir_onay_tarihi, misafir_onay_notu'
+        )
+        .order('olusturulma_tarihi', { ascending: false }),
+      supabase
+        .from('kayit_hareketleri')
+        .select(
+          'id, kart_id, yapan_kullanici_id, aksiyon_etiketi, aciklama_notu, karsi_onay_durumu, olusturulma_tarihi'
+        )
+        .order('olusturulma_tarihi', { ascending: false })
+        .limit(100),
+    ]);
+
+  const adHaritasi: Record<string, string> = {
+    [aktifKullanici.id]: aktifKullanici.ad_soyad,
+  };
+  if (kisilerSonuc.status === 'fulfilled') {
+    const { data: kisilerVerisi, error: kisilerHata } = kisilerSonuc.value;
+    if (kisilerHata) {
+      console.warn('[veriServisi] ortak_panel_kisilerini_getir hatası:', kisilerHata.message);
+    } else if (Array.isArray(kisilerVerisi)) {
+      for (const kisi of kisilerVerisi as OrtakPanelKisisi[]) {
+        if (kisi?.kullanici_id && kisi?.ad_soyad) {
+          adHaritasi[kisi.kullanici_id] = kisi.ad_soyad;
         }
       }
     }
+  } else {
+    console.warn('[veriServisi] ortak_panel_kisilerini_getir istisnası:', kisilerSonuc.reason);
   }
 
-  const [kartSonuc, hareketSonuc] = await Promise.allSettled([
-    supabase
-      .from('kartlar')
-      .select(
-        'id, panel_id, gonderen_kullanici_id, hedef_kullanici_id, kalip, durum, baslik, aciklama, tutar, para_birimi, iban, alici_adi, banka_adi, vade_tarihi, odeme_aciklamasi, toplu_dagitim_id, acil_mi, olusturulma_tarihi, sablon_id, ust_kart_id, bagimli_kart_id, dis_baglanti_id, arketip, kapanis, mali_kritik, ortak_vitrin, hedef_miktar, tamamlanan_miktar, birim, onay_esik_yuzde, pasif_onay_bitis, ozel_alanlar, versiyon, finans_yonu, odenen_tutar, gecersiz_kilinma_gerekcesi, kapanis_tarihi, gorsel_zorunlu, kapanis_modu, revize_turu, son_revize_notu, duyuru_modu, sonraki_takip_tarihi, sonraki_takip_notu, sonraki_takip_durumu, varlik_etiketi, erteleme_hatirlatma_tarihi'
-      )
-      .order('olusturulma_tarihi', { ascending: false }),
-    supabase
-      .from('kayit_hareketleri')
-      .select(
-        'id, kart_id, yapan_kullanici_id, aksiyon_etiketi, aciklama_notu, karsi_onay_durumu, olusturulma_tarihi'
-      )
-      .order('olusturulma_tarihi', { ascending: false })
-      .limit(100),
-  ]);
+  if (etiketlerSonuc.status === 'fulfilled') {
+    const { data: etiketlerVerisi, error: etiketlerHata } = etiketlerSonuc.value;
+    if (etiketlerHata) {
+      console.warn('[veriServisi] gorulebilir_panel_etiketleri hatası:', etiketlerHata.message);
+    } else if (Array.isArray(etiketlerVerisi)) {
+      for (const satir of etiketlerVerisi as GorulebilirPanelEtiketi[]) {
+        if (satir?.panel_id && satir?.kullanici_id) {
+          const hamEtiket = satir.sapka_etiketi ?? satir.etiket ?? null;
+          const temiz = birimEtiketiTemizle(hamEtiket);
+          if (temiz) {
+            panelEtiketHaritasi[`${satir.panel_id}:${satir.kullanici_id}`] = temiz;
+          }
+          if (satir.ad_soyad && !adHaritasi[satir.kullanici_id]) {
+            adHaritasi[satir.kullanici_id] = satir.ad_soyad;
+          }
+        }
+      }
+    }
+  } else {
+    console.warn('[veriServisi] gorulebilir_panel_etiketleri istisnası:', etiketlerSonuc.reason);
+  }
 
   let kartListesi: KartKaydi[] = [];
   let kartHatasi: string | null = null;

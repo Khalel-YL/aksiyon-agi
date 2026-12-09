@@ -116,7 +116,7 @@ export function KisiselOzetSekmesi({
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         <TepkiliKart
           kapsayiciStyle={{ width: '48.2%' }}
-          onPress={onBanaOzelAc ?? onAktifKartlarAc}
+          onPress={onAktifKartlarAc}
           style={[
             styles.kart,
             { padding: 14, gap: 8, marginBottom: 0 },

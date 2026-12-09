@@ -229,37 +229,6 @@ export function YeniKartHedefSecici({
                 </Text>
               </TouchableOpacity>
             ) : null}
-
-            {setMisafirModu ? (
-              <TouchableOpacity
-                style={[
-                  styles.filtreHap,
-                  misafirModu && styles.aktifFiltreHap,
-                ]}
-                onPress={() => {
-                  Haptics.selectionAsync().catch(() => {});
-                  setMisafirModu(true);
-                  setIzoleHedefModu('yok');
-                  setSeciliGrupId(null);
-                  setSeciliCemberUyeleri([]);
-                  onHataTemizle();
-                }}
-              >
-                <Ionicons
-                  name="globe-outline"
-                  size={14}
-                  color={misafirModu ? tema.monokromButonYazi : tema.ikincilMetin}
-                />
-                <Text
-                  style={[
-                    styles.filtreYazi,
-                    misafirModu && styles.aktifFiltreYazi,
-                  ]}
-                >
-                  Uygulamasız Kişi
-                </Text>
-              </TouchableOpacity>
-            ) : null}
           </View>
         ) : null}
       </View>

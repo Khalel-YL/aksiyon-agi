@@ -122,8 +122,6 @@ export function ModernTarihSaatSecici({
   );
   const [ozelVardiyaAcik, setOzelVardiyaAcik] = useState(false);
 
-  if (tarihModu === 'yok') return null;
-
   const ayHucreleri = useMemo(() => {
     const ilk = new Date(gorunenYil, gorunenAy, 1);
     const ilkHaftaGunu = (ilk.getDay() + 6) % 7; // Pazartesi = 0
@@ -140,6 +138,8 @@ export function ModernTarihSaatSecici({
     }
     return hucreler;
   }, [gorunenYil, gorunenAy]);
+
+  if (tarihModu === 'yok') return null;
 
   const ayDegistir = (fark: number) => {
     void Haptics.selectionAsync();

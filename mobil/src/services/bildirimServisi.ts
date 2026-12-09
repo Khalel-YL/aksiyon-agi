@@ -778,15 +778,17 @@ export function bildirimdenHedefAl(
   response: Notifications.NotificationResponse | null | undefined
 ): { kartId: string | null; izoleKartId: string | null } {
   const veri = response?.notification?.request?.content?.data as
-    | BildirimVerisi
+    | (BildirimVerisi & Record<string, unknown>)
     | undefined;
+  const hamKartId = veri?.kartId ?? veri?.kart_id;
   const kartId =
-    typeof veri?.kartId === 'string' && veri.kartId.trim()
-      ? veri.kartId.trim()
+    typeof hamKartId === 'string' && hamKartId.trim()
+      ? hamKartId.trim()
       : null;
+  const hamIzoleId = veri?.izoleKartId ?? veri?.izole_kart_id;
   const izoleKartId =
-    typeof veri?.izoleKartId === 'string' && veri.izoleKartId.trim()
-      ? veri.izoleKartId.trim()
+    typeof hamIzoleId === 'string' && hamIzoleId.trim()
+      ? hamIzoleId.trim()
       : null;
   return { kartId, izoleKartId };
 }

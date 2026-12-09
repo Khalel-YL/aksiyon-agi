@@ -29,11 +29,11 @@ import {
   IsletmeSeciciSheet,
   KisiKartlariSheet,
 } from './kurumsalOzet/IsletmeSecici';
+import { KurumsalOngoruVeDagilim } from './kurumsalOzet/KurumsalOngoruVeDagilim';
 import { KurumsalSonAksiyonlarKarti } from './kurumsalOzet/KurumsalSonAksiyonlarKarti';
 import {
   FinansDurumu,
   FinansHareketi,
-  FinansVeriGuveni,
   FinansYonu,
   HareketKaydi,
   KartKaydi,
@@ -90,12 +90,6 @@ function tlBicimle(deger: number): string {
     maximumFractionDigits: 2,
   })} ₺`;
 }
-
-const GUVEN_ETIKETI: Record<FinansVeriGuveni, string> = {
-  dusuk: 'Düşük Veri',
-  orta: 'Orta Güven',
-  yuksek: 'Yüksek Güven',
-};
 
 const YETKILI_HAREKET_ROLLERI = new Set([
   'sahip',
@@ -408,8 +402,15 @@ export function KurumsalOzetSekmesi({
     if (!tahsilatSheetTipi) return [];
     const finansPanelIdleri = new Set(finansPanelleri.map((p) => p.id));
     return kartlar.filter((k) => {
-      if (finansSorguPanelId && k.panel_id !== finansSorguPanelId) return false;
-      if (!finansSorguPanelId && !finansPanelIdleri.has(k.panel_id)) return false;
+      if (finansSorguPanelId) {
+        const panelEslesiyor = birlesikKasaMod
+          ? k.panel_id === finansSorguPanelId ||
+            hiyerarsikAltIdleri.has(k.panel_id)
+          : k.panel_id === finansSorguPanelId;
+        if (!panelEslesiyor) return false;
+      } else if (!finansPanelIdleri.has(k.panel_id)) {
+        return false;
+      }
       if (
         k.durum === 'tamamlandi' ||
         k.durum === 'gecersiz_kilindi' ||
@@ -418,9 +419,9 @@ export function KurumsalOzetSekmesi({
         return false;
       }
       const maliMi =
+        Boolean(k.mali_kritik) ||
         k.arketip === 'transfer_deger' ||
-        k.kalip === 'tahsilat_odeme' ||
-        (typeof k.tutar === 'number' && k.tutar > 0);
+        k.kalip === 'tahsilat_odeme';
       if (!maliMi) return false;
       if (k.finans_yonu === 'gider') return false;
       if (tahsilatSheetTipi === 'vadesi_gecen') {
@@ -430,7 +431,14 @@ export function KurumsalOzetSekmesi({
       }
       return true;
     });
-  }, [tahsilatSheetTipi, kartlar, finansPanelleri, finansSorguPanelId]);
+  }, [
+    tahsilatSheetTipi,
+    kartlar,
+    finansPanelleri,
+    finansSorguPanelId,
+    birlesikKasaMod,
+    hiyerarsikAltIdleri,
+  ]);
 
   const tahsilatSheetHareketleri = useMemo(() => {
     if (!tahsilatSheetTipi || !ozet?.bekleyen_hareketler) return [];
@@ -1624,191 +1632,19 @@ export function KurumsalOzetSekmesi({
           </View>
 
           {altSekme === 'ongoru' ? (
-            <>
-              {/* Nakit Akışı Öngörüsü (30 / 60 / 90 Gün) */}
-              <View style={[styles.kart, { gap: 10 }]}>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 8,
-                  }}
-                >
-                  <Text style={styles.kartBaslik}>Nakit Akışı Öngörüsü</Text>
-                  <View
-                    style={[
-                      styles.durumRozet,
-                      {
-                        backgroundColor:
-                          ozet.ongoru.veri_guveni === 'yuksek'
-                            ? tema.basariYumusak
-                            : ozet.ongoru.veri_guveni === 'orta'
-                            ? tema.uyariYumusak
-                            : tema.ikincilYuzey,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.durumRozetYazi,
-                        {
-                          color:
-                            ozet.ongoru.veri_guveni === 'yuksek'
-                              ? tema.basari
-                              : ozet.ongoru.veri_guveni === 'orta'
-                              ? tema.uyari
-                              : tema.solukMetin,
-                        },
-                      ]}
-                    >
-                      {GUVEN_ETIKETI[ozet.ongoru.veri_guveni] ?? 'Düşük Veri'}
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={{ flexDirection: 'row', gap: 6 }}>
-                  {([30, 60, 90] as const).map((g) => {
-                    const aktifMi = ongoruSekmesi === g;
-                    return (
-                      <TouchableOpacity
-                        key={g}
-                        style={[
-                          styles.filtreHap,
-                          { flex: 1, justifyContent: 'center' },
-                          !aktifMi &&
-                            tema.koyuMu && {
-                              backgroundColor: 'rgba(255, 255, 255, 0.06)',
-                              borderColor: 'rgba(255, 255, 255, 0.16)',
-                            },
-                          aktifMi && {
-                            backgroundColor: tema.koyuMu
-                              ? '#FFFFFF'
-                              : tema.monokromButonZemin,
-                            borderColor: tema.koyuMu
-                              ? '#FFFFFF'
-                              : tema.monokromButonZemin,
-                          },
-                        ]}
-                        onPress={() => setOngoruSekmesi(g)}
-                      >
-                        <Text
-                          style={[
-                            styles.filtreYazi,
-                            !aktifMi && tema.koyuMu && { color: '#E2E8F0' },
-                            aktifMi && {
-                              color: tema.koyuMu
-                                ? '#0F172A'
-                                : tema.monokromButonYazi,
-                              fontWeight: '700',
-                            },
-                          ]}
-                        >
-                          {g} Gün
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-
-                {seciliOngoru ? (
-                  <View style={{ gap: 6, paddingTop: 4 }}>
-                    <View style={styles.detayBilgiSatir}>
-                      <Text style={styles.detayEtiket}>Planlı Alacak</Text>
-                      <Text style={[styles.detayDeger, { color: tema.basari }]}>
-                        {tlBicimle(seciliOngoru.planli_alacak)}
-                      </Text>
-                    </View>
-                    <View style={styles.detayBilgiSatir}>
-                      <Text style={styles.detayEtiket}>Planlı Ödeme</Text>
-                      <Text style={[styles.detayDeger, { color: tema.hata }]}>
-                        {tlBicimle(seciliOngoru.planli_odeme)}
-                      </Text>
-                    </View>
-                    <View style={styles.detayBilgiSatir}>
-                      <Text style={styles.detayEtiket}>Tahmini Net Nakit</Text>
-                      <Text
-                        style={[
-                          styles.detayDeger,
-                          {
-                            fontWeight: '800',
-                            color:
-                              seciliOngoru.tahmini_net >= 0
-                                ? tema.basari
-                                : tema.hata,
-                          },
-                        ]}
-                      >
-                        {tlBicimle(seciliOngoru.tahmini_net)}
-                      </Text>
-                    </View>
-                  </View>
-                ) : null}
-              </View>
-
-              {/* Hiyerarşik Birleşik Modda Tıklanabilir Birim Bazlı Net Dağılım */}
-              {birlesikKasaMod && ozet.panel_kirilimi.length > 1 ? (
-                <View style={[styles.kart, { gap: 8 }]}>
-                  <Text style={styles.kartBaslik}>Birim Bazlı Net Dağılım</Text>
-                  {ozet.panel_kirilimi.map((pk) => (
-                    <TepkiliKart
-                      key={pk.panel_id}
-                      onPress={() => {
-                        setAltBirimlerDahil(false);
-                        setSeciliPanelId(pk.panel_id);
-                      }}
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        paddingTop: 8,
-                        borderTopWidth: 1,
-                        borderTopColor: tema.sinir,
-                        gap: 8,
-                      }}
-                    >
-                      <View style={{ flex: 1 }}>
-                        <Text
-                          style={{
-                            fontSize: 13.5,
-                            fontWeight: '700',
-                            color: tema.metin,
-                          }}
-                        >
-                          {pk.panel_adi}
-                        </Text>
-                        <Text style={styles.panelEtiket}>
-                          Bekleyen: {tlBicimle(pk.bekleyen_tahsilat)}
-                        </Text>
-                      </View>
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 6,
-                        }}
-                      >
-                        <Text
-                          style={{
-                            fontSize: 14,
-                            fontWeight: '800',
-                            color:
-                              pk.net_nakit >= 0 ? tema.basari : tema.hata,
-                          }}
-                        >
-                          {tlBicimle(pk.net_nakit)}
-                        </Text>
-                        <Ionicons
-                          name="chevron-forward"
-                          size={14}
-                          color={tema.solukMetin}
-                        />
-                      </View>
-                    </TepkiliKart>
-                  ))}
-                </View>
-              ) : null}
-            </>
+            <KurumsalOngoruVeDagilim
+              ozet={ozet}
+              ongoruSekmesi={ongoruSekmesi}
+              onOngoruSekmesiSec={setOngoruSekmesi}
+              seciliOngoru={seciliOngoru}
+              birlesikKasaMod={birlesikKasaMod}
+              onBirimSec={(panelId) => {
+                setAltBirimlerDahil(false);
+                setSeciliPanelId(panelId);
+              }}
+              tema={tema}
+              styles={styles}
+            />
           ) : (
             /* Son Hareketler (Defter) */
             <View style={[styles.kart, { gap: 10 }]}>
