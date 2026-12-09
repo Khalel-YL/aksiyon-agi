@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
+import * as Linking from 'expo-linking';
 import React, {
   ComponentRef,
   RefObject,
@@ -28,7 +29,11 @@ import {
 import { UygulamaStilleri } from '../../styles';
 import { Tema } from '../../theme';
 import { KartKaydi, KullaniciKaydi } from '../../types';
-import { misafirKartMesajiUret, tutarBicimle } from '../../utils/helpers';
+import {
+  misafirKartMesajiUret,
+  misafirPortalWebLinkiUret,
+  tutarBicimle,
+} from '../../utils/helpers';
 import { BottomSheetKapsayici } from '../BottomSheetKapsayici';
 
 type KuyrukFiltresi = 'bekleyenler' | 'gonderilenler' | 'onaylananlar' | 'tumu';
@@ -37,6 +42,8 @@ interface TopluMisafirPaylasimModaliProps {
   acikMi: boolean;
   panelId?: string | null;
   topluDagitimId?: string | null;
+  portalKodu?: string | null;
+  portalAktif?: boolean;
   kartlar: KartKaydi[];
   kullanici: KullaniciKaydi | null;
   tema: Tema;
@@ -50,6 +57,8 @@ export function TopluMisafirPaylasimModali({
   acikMi,
   panelId = null,
   topluDagitimId = null,
+  portalKodu = null,
+  portalAktif = false,
   kartlar,
   kullanici,
   tema,
@@ -239,6 +248,58 @@ export function TopluMisafirPaylasimModali({
             );
           })}
         </ScrollView>
+      ) : null}
+
+      {portalAktif && portalKodu ? (
+        <View
+          style={{
+            padding: 12,
+            borderRadius: 14,
+            borderWidth: 1,
+            borderColor: tema.vurgu,
+            backgroundColor: tema.vurguYumusak,
+            marginBottom: 10,
+            gap: 8,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Ionicons name="globe-outline" size={16} color={tema.vurgu} />
+            <Text style={{ flex: 1, fontSize: 13, fontWeight: '800', color: tema.metin }}>
+              Grup İçin Tek Portal Linki Aktif
+            </Text>
+          </View>
+          <Text style={{ fontSize: 11.5, color: tema.ikincilMetin, lineHeight: 16 }}>
+            Gruptaki kişiler bu tek linke tıklayıp Telefon + Etiket girerek kendi kartını açabilir:
+          </Text>
+          <TouchableOpacity
+            testID="portal-whatsapp-paylas-buton"
+            onPress={() => {
+              const link = misafirPortalWebLinkiUret(portalKodu);
+              const mesaj = `${aktifListe[0]?.baslik ?? 'Dijital Kartlarınız'} için portal bağlantısı:\n${link}\n\nTelefon numaranız ve daire/referans etiketinizle kartınızı görüntüleyebilirsiniz.`;
+              void Clipboard.setStringAsync(link);
+              const waUrl = `https://wa.me/?text=${encodeURIComponent(mesaj)}`;
+              Linking.openURL(waUrl).catch(() => {
+                void Share.share({ message: mesaj });
+              });
+              onBilgiNotu?.('Portal linki WhatsApp paylaşımı için açıldı.');
+            }}
+            style={[
+              styles.monokromHapButon,
+              {
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 7,
+                paddingVertical: 10,
+              },
+            ]}
+          >
+            <Ionicons name="logo-whatsapp" size={16} color={tema.monokromButonYazi} />
+            <Text style={styles.monokromHapButonYazi}>
+              Grup İçin Tek Portal Linkini WhatsApp'ta Paylaş
+            </Text>
+          </TouchableOpacity>
+        </View>
       ) : null}
 
       {/* Canlı İlerleme Özeti */}

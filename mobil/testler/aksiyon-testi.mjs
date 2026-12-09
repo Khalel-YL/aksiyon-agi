@@ -1636,6 +1636,104 @@ await adim(
   }
 );
 
+// 16) Paket 24C: Tek Linkli Sakin/Müşteri Portalı (Tuzlu Hash + misafir-portal-api + Sıfır Artık)
+await adim(
+  '16. Paket 24C: toplu_misafir_kart_olustur (portal=true, hash) -> misafir-portal-api GET + 404 + 200 -> temizle',
+  async () => {
+    let portalKartId = null;
+    try {
+      const { data: panelSatir, error: panelErr } = await istemciA
+        .from('paneller')
+        .select('id, portal_kodu')
+        .eq('id', testPaneli.panel_id)
+        .single();
+      if (panelErr || !panelSatir?.portal_kodu) {
+        throw new Error(`Panel portal_kodu okunamadi: ${panelErr?.message ?? 'Bos'}`);
+      }
+      const portalKodu = String(panelSatir.portal_kodu).trim().toUpperCase();
+      const testTel = '0532 888 77 66';
+      const testEtiket = 'Daire 14';
+      const portalHash = crypto
+        .createHash('sha256')
+        .update(`${portalKodu}|905328887766|daire14`)
+        .digest('hex');
+
+      const { data: olusanlar, error: olusErr } = await istemciA.rpc(
+        'toplu_misafir_kart_olustur',
+        {
+          p_panel_id: testPaneli.panel_id,
+          p_baslik: '[E2E-TEST] Portal Aidat Karti',
+          p_arketip: 'transfer_deger',
+          p_mali_kritik: true,
+          p_tutar: 750,
+          p_para_birimi: 'TRY',
+          p_alici_etiketleri: [testEtiket],
+          p_portal_aktif: true,
+          p_portal_hashleri: [portalHash],
+        }
+      );
+      if (olusErr) hataFirlat('toplu_misafir_kart_olustur (portal)', olusErr);
+      const satir = Array.isArray(olusanlar) ? olusanlar[0] : olusanlar;
+      portalKartId = satir?.kart_id ?? null;
+      if (!portalKartId) throw new Error('Portal kart ID donmedi.');
+
+      const portalUrl = `${SUPABASE_URL}/functions/v1/misafir-portal-api`;
+
+      // GET ?p=<portal_kodu>
+      const getYanit = await fetch(`${portalUrl}?p=${encodeURIComponent(portalKodu)}`);
+      if (getYanit.status !== 200) {
+        throw new Error(`Portal GET beklenen 200 yerine ${getYanit.status} dondu.`);
+      }
+      const getJson = await getYanit.json();
+      if (!getJson?.panel?.ad || getJson?.panel?.panel_kodu) {
+        throw new Error(`Portal GET yaniti beklenenden farkli: ${JSON.stringify(getJson)}`);
+      }
+
+      // POST yanlis bilgi -> 404
+      const yanlisYanit = await fetch(portalUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          portal_kodu: portalKodu,
+          telefon: '05000000000',
+          etiket: 'Yanlis Daire',
+        }),
+      });
+      if (yanlisYanit.status !== 404) {
+        throw new Error(`Portal yanlis bilgi 404 yerine ${yanlisYanit.status} dondu.`);
+      }
+
+      // POST dogru bilgi (farkli format/buyuk-kucuk harf) -> 200 + eslesen kart
+      const dogruYanit = await fetch(portalUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          portal_kodu: portalKodu,
+          telefon: testTel,
+          etiket: 'DAİRE 14',
+        }),
+      });
+      if (dogruYanit.status !== 200) {
+        throw new Error(`Portal dogru bilgi 200 yerine ${dogruYanit.status} dondu.`);
+      }
+      const dogruJson = await dogruYanit.json();
+      const eslesen = (dogruJson?.kartlar || []).find(
+        (k) => k.misafir_erisim_kodu === satir.misafir_erisim_kodu
+      );
+      if (!eslesen) {
+        throw new Error('Portal POST dogru bilgide olusturulan kart bulunamadi.');
+      }
+
+      return `portal=${portalKodu}, GET=200, yanlis=404, dogru=200 (kart eslesti)`;
+    } finally {
+      if (portalKartId) {
+        await testKaydiTemizle('kartlar', portalKartId).catch(() => {});
+      }
+      await testKaydiTemizle('portal_deneme_gunlugu', testPaneli.panel_id).catch(() => {});
+    }
+  }
+);
+
 await istemciA.auth.signOut();
 await istemciB.auth.signOut();
 

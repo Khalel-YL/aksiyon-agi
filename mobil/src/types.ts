@@ -199,11 +199,13 @@ export interface AktifBaglam {
   pasif_onay_saat: number | null;
   sapka_etiketi: string | null;
   ozel_yetkiler?: OzelYetkilerHaritasi | null;
+  portal_kodu?: string | null;
 }
 
 export interface PanelGorunumu {
   id: string;
   panel_kodu: string;
+  portal_kodu?: string | null;
   ad: string;
   bag_tipi: BagTipi;
   tip?: PanelTipi;

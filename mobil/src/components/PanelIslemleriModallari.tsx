@@ -46,9 +46,14 @@ interface PanelIslemleriModallariProps {
   topluPaylasimBaglami: {
     panelId?: string | null;
     topluDagitimId?: string | null;
+    portalAktif?: boolean;
   } | null;
   setTopluPaylasimBaglami: (
-    b: { panelId?: string | null; topluDagitimId?: string | null } | null
+    b: {
+      panelId?: string | null;
+      topluDagitimId?: string | null;
+      portalAktif?: boolean;
+    } | null
   ) => void;
   panelYasamKontrolSonucu: PanelYasamDongusuSonuc | null;
   setPanelYasamKontrolSonucu: (s: PanelYasamDongusuSonuc | null) => void;
@@ -211,6 +216,11 @@ export function PanelIslemleriModallari({
         acikMi={Boolean(topluPaylasimBaglami)}
         panelId={topluPaylasimBaglami?.panelId ?? null}
         topluDagitimId={topluPaylasimBaglami?.topluDagitimId ?? null}
+        portalKodu={
+          paneller.find((p) => p.id === topluPaylasimBaglami?.panelId)
+            ?.portal_kodu ?? null
+        }
+        portalAktif={Boolean(topluPaylasimBaglami?.portalAktif)}
         kartlar={kartlar}
         kullanici={kullanici}
         tema={tema}

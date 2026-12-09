@@ -1,27 +1,26 @@
 # Son Değişiklik Kaydı
 
 ## Tarih ve Özet
-- **Tarih:** 2026-12-09 (Paket 24B — Ölçeklenme ve Performans Mimarisi)
-- **50'lik Chunk ve Akıllı Sayfalama:** `veriServisi.ts` içinde ortak `KART_SELECT_SUTUNLARI` tanımlandı, `kartKatilimcilariniTopluGetir` maksimum 50'lik chunk'larla `Promise.all` sorgusu atacak şekilde güncellendi; `kullaniciVerileriniGetir` aktif (`limit(250)`) + ilk 50 tamamlanan (`range(0, 49)`) sorgulara bölündü ve `dahaFazlaTamamlananKartGetir` ile `sadeceKartVeHareketleriYenile` eklendi.
-- **Gerçek FlatList Sanallaştırması:** `KartlarSekmesi.tsx` içindeki akış `<FlatList>` (`initialNumToRender={12}`, `maxToRenderPerBatch={10}`, `windowSize={7}`, `removeClippedSubviews`, klavye odak korumalı `ListHeaderComponent`, `Daha Fazla Yükle` alt butonu ve `RefreshControl`) yapısına geçirildi.
-- **Dış ScrollView Ayrımı ve `App.tsx` Küçültme:** `App.tsx` içinde `aktifSekme === 'gelenler'` dış `<ScrollView>` dışına alındı; `UstDurumBandi.tsx` ve `useUygulamaKopruEfektleri.ts` ayrıştırılarak `App.tsx` `65.83 KB` (< 66 KB) boyutuna indirildi.
-- **Hedefli Realtime:** `useCanliRealtime.ts` içinden gereksiz alt tablo dinleyicileri (`kart_alt_maddeleri`, `kart_ekleri`, `kart_katilim_notlari`) çıkarıldı; kalan tablolar Kart, Panel & Ağ ve Finans & Bireysel olmak üzere 3 ayrı 600 ms debounce'lu hedefli işleyiciye ayrıldı.
+- **Tarih:** 2026-12-09 (Paket 24C — Tek Linkli Sakin/Müşteri Portalı, Şifreli Yerel Rehber Yedekleme ve Konsolide Preview OTA)
+- **Canlı Veritabanı ve Edge Function:** `supabase/42_paket24c_portal_ve_rate_limit.sql` ile `paneller.portal_kodu`, `kartlar.misafir_portal_aktif`/`misafir_portal_hash`, `portal_deneme_gunlugu` (RLS kapalı `service_role`-özel rate limit) ve `toplu_misafir_kart_olustur` güncellendi; `misafir-portal-api` (`--no-verify-jwt`) canlıya alındı.
+- **Web Portalı (`docs/portal/index.html`):** Mobil öncelikli tek linkli portal sayfası ve `docs/gizlilik/index.html` KVKK hash şeffaflık maddesi eklenip `Khalel-YL/aksiyon-agi-web` (`main`) reposuna sıfır geçmişli tek commit olarak pushlandı.
+- **Saf-TS Kripto & Şifreli Yerel Yedek:** `yerelYedekServisi.ts` içinde harici/native bağımlılıksız `SHA-256`, `HMAC-SHA256`, `PBKDF2-HMAC-SHA256` (10.000 iterasyon), `SHA-256 CTR + Encrypt-then-MAC` ve `portalHashUret` yazıldı; `YerelRehberModali.tsx` içine **Yedekle / Geri Yükle** sekmesi eklendi.
+- **Opt-in Portal Anahtarı & Modülerlik:** `YeniKartMisafirSecici.tsx` ve `TopluMisafirPaylasimModali.tsx` içine opt-in tek portal linki paylaşımı eklendi; `YeniKartModali.tsx` ayrıştırılarak `64.90 KB` (< 68 KB) altına indirildi.
 
 ## Doğrulama
 - `npx tsc --noEmit`: 0 hata.
-- `npm run test:tam`: 49 geçti, 0 uyarı, 0 kaldı.
-- `npm run test:ui`: 9/9 test paketi, 39/39 test geçti (`performansVeSayfalama.test.tsx` dahil).
-- `npm run test:aksiyon`: 15/15 canlı uçtan uca aksiyon testi geçti.
-- **Not:** EAS OTA (`npm run yayinla`) bu pakette kural gereği çalıştırılmadı.
+- `npm run test:tam`: 50 geçti, 0 uyarı, 0 kaldı.
+- `npm run test:ui`: 10/10 test paketi, 42/42 test geçti (`portalVeYerelYedek.test.tsx` dahil).
+- `npm run test:aksiyon`: 16/16 canlı uçtan uca aksiyon testi geçti.
+- Web Portal HTTP kontrolü: `https://khalel-yl.github.io/aksiyon-agi-web/portal/` HTTP 200 (11.667 bayt).
 
 ## Değişen Dosyalar
-- `mobil/src/services/veriServisi.ts`
-- `mobil/src/components/KartlarSekmesi.tsx`
-- `mobil/src/components/UstDurumBandi.tsx`
-- `mobil/src/hooks/useCanliRealtime.ts`
-- `mobil/src/hooks/useUygulamaKopruEfektleri.ts`
-- `mobil/App.tsx`
-- `mobil/testler/ui/performansVeSayfalama.test.tsx`
-- `mobil/testler/tam-denetim.mjs`
-- `ortak/PROJE_DURUMU.md`
-- `SON_DEGISIKLIK.md`
+- `supabase/42_paket24c_portal_ve_rate_limit.sql`
+- `supabase/functions/misafir-portal-api/index.ts`
+- `docs/portal/index.html`, `docs/gizlilik/index.html`
+- `mobil/src/services/yerelYedekServisi.ts`, `mobil/src/services/yerelRehberServisi.ts`, `mobil/src/services/veriServisi.ts`
+- `mobil/src/types.ts`, `mobil/src/utils/helpers.ts`, `mobil/App.tsx`, `mobil/src/components/PanelIslemleriModallari.tsx`
+- `mobil/src/components/yerelRehber/YerelRehberYedekBolumu.tsx`, `YerelRehberModali.tsx`, `YeniKartMisafirSecici.tsx`, `TopluMisafirPaylasimModali.tsx`
+- `mobil/src/components/yeniKart/yeniKartYardimcilari.ts`, `YeniKartSecenekAnahtarlari.tsx`, `YeniKartHedefSecici.tsx`, `mobil/src/components/YeniKartModali.tsx`
+- `mobil/testler/ui/portalVeYerelYedek.test.tsx`, `yerelRehberVeTopluMisafir.test.tsx`, `mobil/testler/aksiyon-testi.mjs`, `mobil/testler/tam-denetim.mjs`
+- `ortak/PROJE_DURUMU.md`, `SON_DEGISIKLIK.md`

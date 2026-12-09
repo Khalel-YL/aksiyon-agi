@@ -242,6 +242,13 @@ export const DAVET_WEB_TABAN_URL =
 export const MISAFIR_KART_WEB_URL =
   'https://khalel-yl.github.io/aksiyon-agi-web/kart/';
 
+export const MISAFIR_PORTAL_WEB_URL =
+  'https://khalel-yl.github.io/aksiyon-agi-web/portal/';
+
+export const misafirPortalWebLinkiUret = (portalKodu: string): string => {
+  return `${MISAFIR_PORTAL_WEB_URL}?p=${encodeURIComponent(portalKodu.trim().toUpperCase())}`;
+};
+
 export const GIZLILIK_POLITIKASI_URL =
   'https://khalel-yl.github.io/aksiyon-agi-web/gizlilik/';
 

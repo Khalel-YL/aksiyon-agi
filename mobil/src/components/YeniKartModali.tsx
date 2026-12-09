@@ -99,44 +99,13 @@ import { DetayEkleBolumu } from './yeniKart/DetayEkleBolumu';
 import { ModernTarihSaatSecici } from './yeniKart/ModernTarihSaatSecici';
 import { SablonlarimSeridi } from './yeniKart/SablonlarimSeridi';
 import { YeniKartHedefSecici } from './yeniKart/YeniKartHedefSecici';
-
-type OncelikSeviyesi = 'Normal' | 'Yüksek' | 'Acil';
-
-const INSAN_DILI_TUR_ETIKETLERI: Record<
-  GorunumModu,
-  Record<ArketipTipi, string>
-> = {
-  bireysel: {
-    surec_gorev: 'Görev',
-    zaman_kaynak: 'Buluşma / Plan',
-    varlik_dongu: 'Hatırlatma',
-    transfer_deger: 'Hesap / Paylaşım',
-  },
-  kurumsal: {
-    surec_gorev: 'İş / Görev',
-    zaman_kaynak: 'Randevu / Plan',
-    varlik_dongu: 'Bakım / Takip',
-    transfer_deger: 'Tahsilat / Ödeme',
-  },
-};
-
-const INSAN_DILI_ORNEK_BASLIK: Record<
-  GorunumModu,
-  Record<ArketipTipi, string>
-> = {
-  bireysel: {
-    surec_gorev: 'Örn: Marketten çay ve meyve al',
-    zaman_kaynak: 'Örn: Cumartesi 19:00 akşam yemeği',
-    varlik_dongu: 'Örn: Araç muayene hatırlatması',
-    transfer_deger: 'Örn: Ortak ev alışverişi paylaşımı',
-  },
-  kurumsal: {
-    surec_gorev: 'Örn: Haftalık depo kontrolü',
-    zaman_kaynak: 'Örn: Salı 10:30 müşteri toplantısı',
-    varlik_dongu: 'Örn: Klima periyodik bakımı',
-    transfer_deger: 'Örn: Mart ayı aidat / fatura tahsilatı',
-  },
-};
+import { YeniKartSecenekAnahtarlari } from './yeniKart/YeniKartSecenekAnahtarlari';
+import {
+  INSAN_DILI_ORNEK_BASLIK,
+  INSAN_DILI_TUR_ETIKETLERI,
+  OncelikSeviyesi,
+  temizOzelAlanlariDerle,
+} from './yeniKart/yeniKartYardimcilari';
 
 interface YeniKartModaliProps {
   acikMi: boolean;
@@ -166,6 +135,7 @@ interface YeniKartModaliProps {
     topluDagitimId: string;
     baslik: string;
     adet: number;
+    portalAktif?: boolean;
   }) => Promise<void>;
   onIzoleKartOlusturuldu?: (baslik: string) => Promise<void>;
 }
@@ -256,6 +226,7 @@ export function YeniKartModali({
   const [misafirPaylasimTipi, setMisafirPaylasimTipi] = useState<
     'kisi_basi' | 'esit'
   >('kisi_basi');
+  const [misafirPortalAktif, setMisafirPortalAktif] = useState(false);
   const [formHatasi, setFormHatasi] = useState('');
   const [varlikEtiketi, setVarlikEtiketi] = useState('');
   const [bumerangGun, setBumerangGun] = useState<number | null>(null);
@@ -459,6 +430,7 @@ export function YeniKartModali({
     setMisafirWhatsappGonder(true);
     setSeciliYerelKisiler([]);
     setMisafirPaylasimTipi('kisi_basi');
+    setMisafirPortalAktif(false);
   };
 
   useEffect(() => {
@@ -1005,46 +977,18 @@ export function YeniKartModali({
       }
     }
 
-    const temizOzelAlanlar: Record<string, any> = {
-      alt_tur: seciliAltSema?.kod ?? seciliAltTur,
-      alt_tur_etiket: seciliAltSema?.etiket ?? seciliAltTur,
-    };
-    if (seciliAltSema?.oncelikGoster) {
-      temizOzelAlanlar.oncelik = oncelik;
-    }
-
-    for (const [anahtar, ham] of Object.entries(ozelAlanDegerleri)) {
-      if (ham !== undefined && ham !== null && String(ham).trim() !== '') {
-        temizOzelAlanlar[anahtar] = ham;
-      }
-    }
-    if (
-      sayisalTutar !== null &&
-      Number.isFinite(sayisalTutar) &&
-      sayisalTutar > 0
-    ) {
-      temizOzelAlanlar.tutar = sayisalTutar;
-    }
-    if (seciliAltTur === 'teklif_hakedis' && teklifKalemleri.length > 0) {
-      temizOzelAlanlar.teklif_kalemleri = teklifKalemleri;
-      temizOzelAlanlar.ara_toplam = Number(teklifAraToplam.toFixed(2));
-      temizOzelAlanlar.genel_toplam = Number(teklifGenelToplam.toFixed(2));
-    }
-    if (seciliAltTur === 'ortak_masraf' && sayisalTutar && sayisalTutar > 0) {
-      const kisiSayisi = Math.max(
-        1,
-        Number(ozelAlanDegerleri.kisi_sayisi ?? 2) || 2
-      );
-      temizOzelAlanlar.kisi_basi_pay = Number(
-        (sayisalTutar / kisiSayisi).toFixed(2)
-      );
-    }
-    if (
-      String(ozelAlanDegerleri.saat_baslangic ?? '').trim() &&
-      String(ozelAlanDegerleri.saat_bitis ?? '').trim()
-    ) {
-      temizOzelAlanlar.saat_araligi = `${ozelAlanDegerleri.saat_baslangic} - ${ozelAlanDegerleri.saat_bitis}`;
-    }
+    const temizOzelAlanlar = temizOzelAlanlariDerle({
+      ozelAlanDegerleri,
+      seciliAltTur,
+      seciliAltSemaKod: seciliAltSema?.kod ?? null,
+      seciliAltSemaEtiket: seciliAltSema?.etiket ?? null,
+      oncelikGoster: Boolean(seciliAltSema?.oncelikGoster),
+      oncelik,
+      sayisalTutar,
+      teklifKalemleri,
+      teklifAraToplam,
+      teklifGenelToplam,
+    });
 
     evrenselKilitRef.current = true;
     setEvrenselKaydediliyor(true);
@@ -1056,6 +1000,9 @@ export function YeniKartModali({
               ? Number(sayisalTutar.toFixed(2))
               : Number((sayisalTutar / seciliYerelKisiler.length).toFixed(2))
             : null;
+        const portalKullanilacakMi = Boolean(
+          misafirPortalAktif && seciliPanel?.portal_kodu
+        );
         const { topluDagitimId: dagitimIdKopya, eslesmeler: yeniEslesmeler } =
           await topluMisafirDagitimOlusturVeKaydet({
             panelId: seciliYeniPanelId,
@@ -1069,6 +1016,8 @@ export function YeniKartModali({
             vadeTarihi: tahsilatMi ? vadeTarihi.trim() || null : null,
             seciliKisiler: seciliYerelKisiler,
             altMaddeler: etkinAltMaddeler,
+            portalAktif: portalKullanilacakMi,
+            portalKodu: seciliPanel?.portal_kodu ?? null,
           });
         await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         const baslikKopya = yeniBaslik.trim();
@@ -1092,6 +1041,7 @@ export function YeniKartModali({
             topluDagitimId: dagitimIdKopya,
             baslik: baslikKopya,
             adet: yeniEslesmeler.length,
+            portalAktif: portalKullanilacakMi,
           });
         } else if (onEvrenselKartOlusturuldu) {
           await onEvrenselKartOlusturuldu({
@@ -1779,142 +1729,30 @@ export function YeniKartModali({
           setSeciliYerelKisiler={setSeciliYerelKisiler}
           misafirPaylasimTipi={misafirPaylasimTipi}
           setMisafirPaylasimTipi={setMisafirPaylasimTipi}
+          misafirPortalAktif={misafirPortalAktif}
+          setMisafirPortalAktif={setMisafirPortalAktif}
           tahsilatMi={tahsilatMi}
           tutarMetni={yeniTutar}
           tema={tema}
           styles={styles}
         />
 
-        {/* Sadece bilgilendirme (Gördüm yeterli) — Başkasına giderken ve ödeme dışı türlerde */}
-        {!kendimeMi && !misafirModu && standartArketip !== 'transfer_deger' ? (
-          <TouchableOpacity
-            activeOpacity={0.84}
-            onPress={() => {
-              Haptics.selectionAsync().catch(() => {});
-              const yeni = !duyuruModu;
-              setDuyuruModu(yeni);
-              if (yeni) {
-                setGorselZorunlu(false);
-                setKapanisModu('herkes_ayri');
-              }
-            }}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              paddingHorizontal: 13,
-              paddingVertical: 11,
-              borderRadius: 13,
-              borderWidth: 1,
-              borderColor: duyuruAktifMi ? tema.vurgu : tema.sinir,
-              backgroundColor: duyuruAktifMi ? tema.vurguYumusak : tema.ikincilYuzey,
-              marginBottom: 10,
-              gap: 10,
-            }}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, flex: 1 }}>
-              <Ionicons
-                name={duyuruAktifMi ? 'megaphone' : 'megaphone-outline'}
-                size={18}
-                color={duyuruAktifMi ? tema.vurgu : tema.ikincilMetin}
-              />
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 13, fontWeight: '700', color: tema.metin }}>
-                  Sadece bilgilendirme (Gördüm yeterli)
-                </Text>
-                <Text style={{ fontSize: 11.5, color: tema.solukMetin }}>
-                  Onay beklemez; karşı taraf “Gördüm” deyince kapanır
-                </Text>
-              </View>
-            </View>
-            <View
-              style={{
-                width: 44,
-                height: 24,
-                borderRadius: 999,
-                padding: 2,
-                backgroundColor: duyuruAktifMi ? tema.vurgu : tema.sinir,
-                justifyContent: 'center',
-                alignItems: duyuruAktifMi ? 'flex-end' : 'flex-start',
-              }}
-            >
-              <View
-                style={{
-                  width: 20,
-                  height: 20,
-                  borderRadius: 10,
-                  backgroundColor: '#FFFFFF',
-                }}
-              />
-            </View>
-          </TouchableOpacity>
-        ) : null}
-
-        {/* Kapanışta Görsel Zorunlu Anahtarı (Kendime, Misafir ve Duyuru modunda gizli) */}
-        {!kendimeMi && !misafirModu && !duyuruAktifMi ? (
-          <TouchableOpacity
-            activeOpacity={0.84}
-            onPress={() => {
-              Haptics.selectionAsync().catch(() => {});
-              setGorselZorunlu((v) => !v);
-            }}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              paddingHorizontal: 13,
-              paddingVertical: 11,
-              borderRadius: 13,
-              borderWidth: 1,
-              borderColor: gorselZorunlu ? tema.vurgu : tema.sinir,
-              backgroundColor: gorselZorunlu ? tema.vurguYumusak : tema.ikincilYuzey,
-              marginBottom: 10,
-              gap: 10,
-            }}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, flex: 1 }}>
-              <Ionicons
-                name={gorselZorunlu ? 'camera' : 'camera-outline'}
-                size={18}
-                color={gorselZorunlu ? tema.vurgu : tema.ikincilMetin}
-              />
-              <View style={{ flex: 1 }}>
-                <Text
-                  style={{
-                    fontSize: 13,
-                    fontWeight: '700',
-                    color: tema.metin,
-                  }}
-                >
-                  Kapanışta görsel zorunlu
-                </Text>
-                <Text style={{ fontSize: 11.5, color: tema.solukMetin }}>
-                  Kanıt fotoğrafı yüklenmeden onaya gönderilemez
-                </Text>
-              </View>
-            </View>
-            <View
-              style={{
-                width: 44,
-                height: 24,
-                borderRadius: 999,
-                padding: 2,
-                backgroundColor: gorselZorunlu ? tema.vurgu : tema.sinir,
-                justifyContent: 'center',
-                alignItems: gorselZorunlu ? 'flex-end' : 'flex-start',
-              }}
-            >
-              <View
-                style={{
-                  width: 20,
-                  height: 20,
-                  borderRadius: 10,
-                  backgroundColor: '#FFFFFF',
-                }}
-              />
-            </View>
-          </TouchableOpacity>
-        ) : null}
+        <YeniKartSecenekAnahtarlari
+          duyuruGoster={!kendimeMi && !misafirModu && standartArketip !== 'transfer_deger'}
+          duyuruAktifMi={duyuruAktifMi}
+          onDuyuruToggle={() => {
+            const yeni = !duyuruModu;
+            setDuyuruModu(yeni);
+            if (yeni) {
+              setGorselZorunlu(false);
+              setKapanisModu('herkes_ayri');
+            }
+          }}
+          gorselZorunluGoster={!kendimeMi && !misafirModu && !duyuruAktifMi}
+          gorselZorunlu={gorselZorunlu}
+          onGorselZorunluToggle={() => setGorselZorunlu((v) => !v)}
+          tema={tema}
+        />
 
         {/* Tek Açılır Çekmece: Detay Ekle / Detayları Gizle (Varsayılan KAPALI) */}
         <TouchableOpacity

@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Aksiyon Ağı — Dijital Kart Portalı</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: rgba(15, 23, 42, 0.08);
+      --accent: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --success: #047857;
+      --success-soft: #ecfdf5;
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
+      --danger: #b91c1c;
+      --danger-soft: #fef2f2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(180deg, #e8f0fe 0%, var(--bg) 240px);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px 14px 40px;
+    }
+    .wrap { max-width: 540px; margin: 0 auto; }
+    .brand {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 14px; padding: 0 4px; gap: 8px;
+    }
+    .brand-title { font-size: 13px; font-weight: 800; color: var(--accent); letter-spacing: 0.3px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 5px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+      background: var(--accent-soft); color: var(--accent); white-space: nowrap;
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 20px; padding: 18px; margin-bottom: 12px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+    }
+    h1 { margin: 0 0 6px; font-size: 20px; line-height: 1.3; word-break: break-word; }
+    .sub { font-size: 13.5px; color: var(--muted); line-height: 1.45; margin-bottom: 14px; }
+    label {
+      display: block; font-size: 12.5px; font-weight: 700; color: var(--text);
+      margin-bottom: 6px; margin-top: 12px;
+    }
+    input {
+      width: 100%; padding: 12px 13px; border-radius: 12px;
+      border: 1px solid rgba(15, 23, 42, 0.14); background: #f8fafc;
+      font-size: 15px; color: var(--text); outline: none;
+    }
+    input:focus { border-color: var(--accent); background: #ffffff; }
+    .btn {
+      width: 100%; margin-top: 16px; padding: 13px 16px; border-radius: 14px;
+      border: none; background: var(--accent); color: #ffffff;
+      font-size: 15px; font-weight: 800; cursor: pointer;
+    }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .alert {
+      margin-top: 12px; padding: 11px 13px; border-radius: 12px;
+      font-size: 13px; font-weight: 600; line-height: 1.45;
+      background: var(--danger-soft); color: var(--danger);
+      border: 1px solid rgba(185, 28, 28, 0.2);
+    }
+    .item {
+      display: block; text-decoration: none; color: inherit;
+      background: #f8fafc; border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px; margin-top: 10px;
+      transition: transform 0.12s ease;
+    }
+    .item:active { transform: scale(0.99); }
+    .item-top {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+    }
+    .item-title { font-size: 15px; font-weight: 800; color: var(--text); line-height: 1.35; }
+    .item-amount {
+      font-size: 14px; font-weight: 800; color: var(--accent);
+      white-space: nowrap; font-variant-numeric: tabular-nums;
+    }
+    .item-meta {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; margin-top: 8px; font-size: 12px; color: var(--muted);
+    }
+    .status-chip {
+      padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+      white-space: nowrap;
+    }
+    .status-chip.ok { background: var(--success-soft); color: var(--success); }
+    .status-chip.wait { background: var(--warn-soft); color: var(--warn); }
+    .security-note {
+      margin-top: 14px; padding: 12px 14px; border-radius: 14px;
+      background: #f8fafc; border: 1px solid var(--border);
+      font-size: 12.5px; color: var(--muted); line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="brand">
+      <span class="brand-title">AKSİYON AĞI</span>
+      <span class="pill">Dijital Kart Portalı</span>
+    </div>
+
+    <div class="card">
+      <h1 id="panelBaslik">Dijital Kart Portalı</h1>
+      <div class="sub" id="panelAltBaslik">
+        Size iletilen açık veya onaylı kartları görüntülemek için telefon numaranızı ve referans etiketinizi girin.
+      </div>
+
+      <form id="portalForm" novalidate>
+        <label for="telefonGirdi">Telefon Numaranız (05XX...)</label>
+        <input
+          id="telefonGirdi"
+          type="tel"
+          inputmode="tel"
+          autocomplete="tel"
+          placeholder="05XX XXX XX XX"
+          required
+        />
+
+        <label for="etiketGirdi" id="etiketLabel">Daire No / Referans Etiketi</label>
+        <input
+          id="etiketGirdi"
+          type="text"
+          autocomplete="off"
+          placeholder="Örn: Daire 14"
+          required
+        />
+
+        <button class="btn" id="gosterBtn" type="submit">Kartlarımı Göster</button>
+      </form>
+
+      <div id="hataKutusu" class="alert" style="display:none;"></div>
+      <div id="sonucKutusu" style="display:none; margin-top:16px;">
+        <div style="font-size:13px; font-weight:800; color:var(--muted);" id="sonucSayac"></div>
+        <div id="kartListesi"></div>
+      </div>
+
+      <div class="security-note">
+        🔒 Telefon numaranız sunucuda açık metin olarak saklanmaz; yalnızca tek yönlü doğrulama özetiyle eşleştirilir.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var API_BASE = "https://fjzymjltrkmzrrhplnci.supabase.co/functions/v1/misafir-portal-api";
+      var params = new URLSearchParams(window.location.search);
+      var portalKodu = (params.get("p") || "").trim().toUpperCase();
+
+      var panelBaslikEl = document.getElementById("panelBaslik");
+      var panelAltBaslikEl = document.getElementById("panelAltBaslik");
+      var etiketLabelEl = document.getElementById("etiketLabel");
+      var formEl = document.getElementById("portalForm");
+      var telefonEl = document.getElementById("telefonGirdi");
+      var etiketEl = document.getElementById("etiketGirdi");
+      var gosterBtn = document.getElementById("gosterBtn");
+      var hataEl = document.getElementById("hataKutusu");
+      var sonucEl = document.getElementById("sonucKutusu");
+      var sayacEl = document.getElementById("sonucSayac");
+      var listeEl = document.getElementById("kartListesi");
+
+      function hataGoster(mesaj) {
+        hataEl.textContent = mesaj;
+        hataEl.style.display = "block";
+      }
+
+      function hataGizle() {
+        hataEl.textContent = "";
+        hataEl.style.display = "none";
+      }
+
+      function tutarBicimle(tutar, paraBirimi) {
+        if (tutar === null || tutar === undefined || tutar === "") return "";
+        var sayi = Number(tutar);
+        if (!Number.isFinite(sayi)) return "";
+        return sayi.toLocaleString("tr-TR", { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + " " + (paraBirimi || "TRY");
+      }
+
+      function tarihBicimle(iso) {
+        if (!iso) return "";
+        var d = new Date(iso);
+        if (isNaN(d.getTime())) return String(iso);
+        return d.toLocaleDateString("tr-TR", { day: "2-digit", month: "short", year: "numeric" });
+      }
+
+      if (!portalKodu) {
+        panelAltBaslikEl.textContent = "Geçerli bir portal bağlantısı (?p=...) ile bu sayfayı açabilirsiniz.";
+        gosterBtn.disabled = true;
+        return;
+      }
+
+      fetch(API_BASE + "?p=" + encodeURIComponent(portalKodu))
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }); })
+        .then(function (res) {
+          if (res.ok && res.data && res.data.panel) {
+            panelBaslikEl.textContent = res.data.panel.ad + " · Dijital Kart Portalı";
+            if (res.data.panel.etiket_basligi) {
+              etiketLabelEl.textContent = res.data.panel.etiket_basligi;
+              etiketEl.placeholder = "Örn: " + res.data.panel.etiket_basligi;
+            }
+          } else {
+            hataGoster((res.data && res.data.error) || "Portal bulunamadı veya aktif değil.");
+            gosterBtn.disabled = true;
+          }
+        })
+        .catch(function () {
+          hataGoster("Portal bilgisi yüklenirken bağlantı hatası oluştu.");
+        });
+
+      formEl.addEventListener("submit", function (e) {
+        e.preventDefault();
+        hataGizle();
+        sonucEl.style.display = "none";
+        listeEl.innerHTML = "";
+
+        var telefon = (telefonEl.value || "").trim();
+        var etiket = (etiketEl.value || "").trim();
+        if (!telefon || !etiket) {
+          hataGoster("Lütfen telefon numaranızı ve referans etiketinizi girin.");
+          return;
+        }
+
+        gosterBtn.disabled = true;
+        gosterBtn.textContent = "Sorgulanıyor...";
+
+        fetch(API_BASE, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            portal_kodu: portalKodu,
+            telefon: telefon,
+            etiket: etiket
+          })
+        })
+          .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }); })
+          .then(function (res) {
+            if (!res.ok) {
+              hataGoster((res.data && res.data.error) || "Eşleşen aktif kayıt bulunamadı.");
+              return;
+            }
+            var kartlar = (res.data && res.data.kartlar) || [];
+            sayacEl.textContent = kartlar.length + " kayıt bulundu · Detay ve onay için karta dokunun";
+            kartlar.forEach(function (k) {
+              var a = document.createElement("a");
+              a.className = "item";
+              a.href = "../kart/?t=" + encodeURIComponent(k.misafir_erisim_kodu || "");
+
+              var top = document.createElement("div");
+              top.className = "item-top";
+
+              var title = document.createElement("div");
+              title.className = "item-title";
+              title.textContent = k.baslik || "Dijital Kart";
+              top.appendChild(title);
+
+              var tutarYazi = tutarBicimle(k.tutar, k.para_birimi);
+              if (tutarYazi) {
+                var amt = document.createElement("div");
+                amt.className = "item-amount";
+                amt.textContent = tutarYazi;
+                top.appendChild(amt);
+              }
+              a.appendChild(top);
+
+              var meta = document.createElement("div");
+              meta.className = "item-meta";
+
+              var tarih = document.createElement("span");
+              tarih.textContent = k.vade_tarihi ? "Vade: " + tarihBicimle(k.vade_tarihi) : tarihBicimle(k.olusturulma_tarihi);
+              meta.appendChild(tarih);
+
+              var onayliMi = k.misafir_durum === "onaylandi" || k.durum === "tamamlandi";
+              var chip = document.createElement("span");
+              chip.className = "status-chip " + (onayliMi ? "ok" : "wait");
+              chip.textContent = onayliMi ? "Onaylandı ✓" : "Açık / Bekliyor →";
+              meta.appendChild(chip);
+
+              a.appendChild(meta);
+              listeEl.appendChild(a);
+            });
+            sonucEl.style.display = "block";
+          })
+          .catch(function () {
+            hataGoster("Bağlantı hatası oluştu. Lütfen tekrar deneyin.");
+          })
+          .finally(function () {
+            gosterBtn.disabled = false;
+            gosterBtn.textContent = "Kartlarımı Göster";
+          });
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -493,7 +493,7 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
     const { data: panelSatirlari, error: pHata } = await supabase
       .from('paneller')
       .select(
-        'id, panel_kodu, ad, bag_tipi, tip, ust_panel_id, finans_katmani_aktif, aktif_arketipler, pasif_onay_saat, etiket_basligi, varsayilan_iban, varsayilan_alici_adi, varsayilan_banka_adi, sessiz_saat_aktif, sessiz_baslangic, sessiz_bitis'
+        'id, panel_kodu, portal_kodu, ad, bag_tipi, tip, ust_panel_id, finans_katmani_aktif, aktif_arketipler, pasif_onay_saat, etiket_basligi, varsayilan_iban, varsayilan_alici_adi, varsayilan_banka_adi, sessiz_saat_aktif, sessiz_baslangic, sessiz_bitis'
       )
       .in('id', panelIdleri)
       .eq('aktif_mi', true)
@@ -518,6 +518,7 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
       return {
         id: p.id,
         panel_kodu: p.panel_kodu,
+        portal_kodu: baglam?.portal_kodu ?? p.portal_kodu ?? null,
         ad: baglam?.panel_adi ?? p.ad,
         bag_tipi: (p.bag_tipi as BagTipi) ?? 'ortak_havuz',
         tip: (baglam?.panel_tipi ?? p.tip ?? 'kurum') as PanelTipi,

@@ -668,6 +668,29 @@ if (userA && userB) {
     );
   }
 
+  // Paket 24C QA Kapisi: docs/portal, yerelYedekServisi, YeniKartModali < 68 KB
+  const portalHtmlVar = fs.existsSync(path.join(projeKok, 'docs', 'portal', 'index.html'));
+  const yedekServisKod = dosyaOku(path.join(srcKok, 'services', 'yerelYedekServisi.ts'));
+  const yeniKartBoyutKb = Buffer.byteLength(
+    dosyaOku(path.join(srcKok, 'components', 'YeniKartModali.tsx')),
+    'utf8'
+  ) / 1024;
+  const kriptoTamam =
+    yedekServisKod.includes('yerelYedekSifrele') &&
+    yedekServisKod.includes('yerelYedekCoz') &&
+    yedekServisKod.includes('portalHashUret');
+  if (portalHtmlVar && kriptoTamam && yeniKartBoyutKb < 68) {
+    gecti(
+      'Paket 24C Tek Linkli Portal & Şifreli Yerel Yedek',
+      `portal/index.html + yerelYedekServisi hazir, YeniKartModali=${yeniKartBoyutKb.toFixed(1)} KB (<68 KB)`
+    );
+  } else {
+    kaldi(
+      'Paket 24C Tek Linkli Portal & Şifreli Yerel Yedek',
+      `portalHtml=${portalHtmlVar}, kripto=${kriptoTamam}, YeniKartModali=${yeniKartBoyutKb.toFixed(1)} KB`
+    );
+  }
+
   await istemciA.auth.signOut();
   await istemciB.auth.signOut();
 }

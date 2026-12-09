@@ -95,6 +95,8 @@ interface YeniKartHedefSeciciProps {
   setSeciliYerelKisiler?: React.Dispatch<React.SetStateAction<YerelKisi[]>>;
   misafirPaylasimTipi?: 'kisi_basi' | 'esit';
   setMisafirPaylasimTipi?: (t: 'kisi_basi' | 'esit') => void;
+  misafirPortalAktif?: boolean;
+  setMisafirPortalAktif?: (v: boolean) => void;
   tahsilatMi?: boolean;
   tutarMetni?: string;
   tema: Tema;
@@ -163,6 +165,8 @@ export function YeniKartHedefSecici({
   setSeciliYerelKisiler,
   misafirPaylasimTipi = 'kisi_basi',
   setMisafirPaylasimTipi,
+  misafirPortalAktif = false,
+  setMisafirPortalAktif,
   tahsilatMi = false,
   tutarMetni = '',
   tema,
@@ -740,6 +744,8 @@ export function YeniKartHedefSecici({
           setSeciliYerelKisiler={(v) => setSeciliYerelKisiler?.(v)}
           paylasimTipi={misafirPaylasimTipi}
           setPaylasimTipi={(t) => setMisafirPaylasimTipi?.(t)}
+          portalAktif={misafirPortalAktif}
+          setPortalAktif={setMisafirPortalAktif}
           tahsilatMi={tahsilatMi}
           tutarMetni={tutarMetni}
           tema={tema}

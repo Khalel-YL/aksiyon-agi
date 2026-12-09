@@ -4,6 +4,11 @@ import { supabase } from '../supabase';
 import { ArketipTipi } from '../types';
 import { misafirKartLinkiUret } from '../utils/helpers';
 import { yeniIslemIdUret } from './offlineKuyrukServisi';
+import {
+  portalHashUret,
+  yerelYedekCoz,
+  yerelYedekSifrele,
+} from './yerelYedekServisi';
 
 export interface YerelKisi {
   id: string;
@@ -53,6 +58,8 @@ export interface TopluMisafirKartOlusturGirdisi {
   aliciEtiketleri: string[];
   altMaddeler?: string[] | null;
   istemciIslemId?: string | null;
+  portalAktif?: boolean;
+  portalHashleri?: string[] | null;
 }
 
 export interface TopluMisafirKartSonucSatiri {
@@ -568,6 +575,8 @@ export async function topluMisafirKartOlusturRpc(
     p_alt_maddeler:
       temizMaddeler && temizMaddeler.length > 0 ? temizMaddeler : null,
     p_istemci_islem_id: girdi.istemciIslemId ?? yeniIslemIdUret(),
+    p_portal_aktif: Boolean(girdi.portalAktif),
+    p_portal_hashleri: girdi.portalAktif ? girdi.portalHashleri ?? null : null,
   });
 
   if (error) {
@@ -590,6 +599,8 @@ export async function topluMisafirDagitimOlusturVeKaydet(params: {
   vadeTarihi?: string | null;
   seciliKisiler: YerelKisi[];
   altMaddeler?: string[] | null;
+  portalAktif?: boolean;
+  portalKodu?: string | null;
 }): Promise<{
   topluDagitimId: string;
   eslesmeler: YerelMisafirEslesme[];
@@ -597,6 +608,16 @@ export async function topluMisafirDagitimOlusturVeKaydet(params: {
   const anonimEtiketler = params.seciliKisiler.map(
     (k, idx) => k.etiket?.trim() || `Alıcı #${idx + 1}`
   );
+  const portalAcik = Boolean(params.portalAktif && params.portalKodu);
+  const portalHashleri = portalAcik
+    ? params.seciliKisiler.map((k, idx) =>
+        portalHashUret(
+          params.portalKodu ?? '',
+          k.telefon,
+          anonimEtiketler[idx]
+        )
+      )
+    : null;
   const sonuclar = await topluMisafirKartOlusturRpc({
     panelId: params.panelId,
     baslik: params.baslik,
@@ -609,6 +630,8 @@ export async function topluMisafirDagitimOlusturVeKaydet(params: {
     vadeTarihi: params.vadeTarihi ?? null,
     aliciEtiketleri: anonimEtiketler,
     altMaddeler: params.altMaddeler ?? null,
+    portalAktif: portalAcik,
+    portalHashleri,
   });
 
   const simdiIso = new Date().toISOString();
@@ -635,4 +658,76 @@ export async function topluMisafirDagitimOlusturVeKaydet(params: {
   const topluDagitimId =
     sonuclar[0]?.toplu_dagitim_id ?? eslesmeler[0]?.topluDagitimId ?? '';
   return { topluDagitimId, eslesmeler };
+}
+
+interface YerelYedekPaketi {
+  v: 1;
+  panelId?: string;
+  kisiler: YerelKisi[];
+  eslesmeler: YerelMisafirEslesme[];
+}
+
+export async function yerelRehberYedekOlustur(
+  panelId: string,
+  parola: string
+): Promise<{ sifreliMetin: string; kisiSayisi: number; eslesmeSayisi: number }> {
+  const [kisiler, tumEslesmeler] = await Promise.all([
+    yerelKisileriGetir(panelId),
+    yerelMisafirEslesmeleriGetir(),
+  ]);
+  const panelEslesmeleri = tumEslesmeler.filter((e: YerelMisafirEslesme) => e.panelId === panelId);
+  const paket: YerelYedekPaketi = {
+    v: 1,
+    panelId,
+    kisiler,
+    eslesmeler: panelEslesmeleri,
+  };
+  return {
+    sifreliMetin: yerelYedekSifrele(paket, parola),
+    kisiSayisi: kisiler.length,
+    eslesmeSayisi: panelEslesmeleri.length,
+  };
+}
+
+export async function yerelRehberYedektenGeriYukle(
+  panelId: string,
+  yedekMetni: string,
+  parola: string
+): Promise<{ eklenenKisi: number; eklenenEslesme: number }> {
+  const cozulmus = yerelYedekCoz<YerelYedekPaketi>(yedekMetni, parola);
+  const gelenKisiler = Array.isArray(cozulmus?.kisiler) ? cozulmus.kisiler : [];
+  const gelenEslesmeler = Array.isArray(cozulmus?.eslesmeler)
+    ? cozulmus.eslesmeler
+    : [];
+
+  let eklenenKisi = 0;
+  if (gelenKisiler.length > 0) {
+    const mevcutKisiler = await yerelKisileriGetir(panelId);
+    const oncekiSayi = mevcutKisiler.length;
+    const guncelListe = await yerelKisiEkleVeyaGuncelle(
+      panelId,
+      gelenKisiler.map((k) => ({
+        adSoyad: k.adSoyad,
+        telefon: k.telefon,
+        etiket: k.etiket,
+        grupAdi: k.grupAdi,
+      }))
+    );
+    eklenenKisi = Math.max(0, guncelListe.length - oncekiSayi);
+  }
+
+  let eklenenEslesme = 0;
+  if (gelenEslesmeler.length > 0) {
+    const mevcutEslesmeler = await yerelMisafirEslesmeleriGetir();
+    const mevcutKartIdleri = new Set(mevcutEslesmeler.map((e) => e.kartId));
+    const yeniEslesmeler = gelenEslesmeler
+      .filter((e) => e?.kartId && !mevcutKartIdleri.has(e.kartId))
+      .map((e) => ({ ...e, panelId: e.panelId || panelId }));
+    if (yeniEslesmeler.length > 0) {
+      await yerelMisafirEslesmeleriKaydet(yeniEslesmeler);
+      eklenenEslesme = yeniEslesmeler.length;
+    }
+  }
+
+  return { eklenenKisi, eklenenEslesme };
 }

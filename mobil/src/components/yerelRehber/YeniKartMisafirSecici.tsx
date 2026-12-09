@@ -43,6 +43,8 @@ interface YeniKartMisafirSeciciProps {
   setSeciliYerelKisiler: React.Dispatch<React.SetStateAction<YerelKisi[]>>;
   paylasimTipi: 'kisi_basi' | 'esit';
   setPaylasimTipi: (t: 'kisi_basi' | 'esit') => void;
+  portalAktif?: boolean;
+  setPortalAktif?: (v: boolean) => void;
   tahsilatMi: boolean;
   tutarMetni: string;
   tema: Tema;
@@ -70,6 +72,8 @@ export function YeniKartMisafirSecici({
   setSeciliYerelKisiler,
   paylasimTipi,
   setPaylasimTipi,
+  portalAktif = false,
+  setPortalAktif,
   tahsilatMi,
   tutarMetni,
   tema,
@@ -649,6 +653,55 @@ export function YeniKartMisafirSecici({
             >
               {seciliYerelKisiler.length} kişi seçildi
             </Text>
+          ) : null}
+
+          {seciliYerelKisiler.length > 0 && setPortalAktif ? (
+            <View
+              style={{
+                marginTop: 4,
+                padding: 10,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: portalAktif ? tema.vurgu : tema.sinir,
+                backgroundColor: portalAktif ? tema.vurguYumusak : tema.kart,
+                gap: 6,
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <Text
+                  style={{
+                    flex: 1,
+                    fontSize: 12.5,
+                    fontWeight: '700',
+                    color: tema.metin,
+                  }}
+                >
+                  Grup için tek portal linkini aç (İsteğe bağlı)
+                </Text>
+                <Switch
+                  testID="portal-aktif-switch"
+                  value={portalAktif}
+                  onValueChange={setPortalAktif}
+                  trackColor={{ false: tema.sinir, true: tema.vurgu }}
+                />
+              </View>
+              <Text
+                style={{
+                  fontSize: 11.5,
+                  color: tema.ikincilMetin,
+                  lineHeight: 16,
+                }}
+              >
+                Açılırsa kişiler gruba attığınız tek linkten Telefon + Etiket girerek kartını bulur. Hassas/özel borçlar için kapalı bırakıp kişiye özel link gönderin.
+              </Text>
+            </View>
           ) : null}
         </>
       )}

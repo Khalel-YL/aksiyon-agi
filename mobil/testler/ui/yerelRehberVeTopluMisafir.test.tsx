@@ -190,7 +190,7 @@ describe('Paket 23C — KVKK Yerel Rehber, Toplu Web Kartı & Seri WhatsApp Kuyr
       view.getByText(/Bu liste yalnızca telefonunuzda saklanır/i)
     ).toBeTruthy();
 
-    await fireEvent.press(view.getByText('Toplu Yapıştır (Excel / Liste)'));
+    await fireEvent.press(view.getByText(/^Toplu Yapıştır/));
     const listeInput = view.getByPlaceholderText(/Ahmet Yılmaz, 0532/i);
     await fireEvent.changeText(
       listeInput,

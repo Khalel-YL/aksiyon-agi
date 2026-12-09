@@ -22,6 +22,7 @@ import { UygulamaStilleri } from '../../styles';
 import { Tema } from '../../theme';
 import { PanelGorunumu } from '../../types';
 import { BottomSheetKapsayici } from '../BottomSheetKapsayici';
+import { YerelRehberYedekBolumu } from './YerelRehberYedekBolumu';
 
 interface YerelRehberModaliProps {
   panel: PanelGorunumu | null;
@@ -40,7 +41,9 @@ export function YerelRehberModali({
   onBilgiNotu,
   onKapat,
 }: YerelRehberModaliProps) {
-  const [sekme, setSekme] = useState<'kisilerim' | 'toplu_yapistir'>('kisilerim');
+  const [sekme, setSekme] = useState<'kisilerim' | 'toplu_yapistir' | 'yedek'>(
+    'kisilerim'
+  );
   const [kisiler, setKisiler] = useState<YerelKisi[]>([]);
   const [aramaMetni, setAramaMetni] = useState('');
   const [seciliGrup, setSeciliGrup] = useState<string>('Tümü');
@@ -265,7 +268,7 @@ export function YerelRehberModali({
         </Text>
       </View>
 
-      {/* 2 Sekme */}
+      {/* 3 Sekme */}
       <View
         style={{
           flexDirection: 'row',
@@ -281,7 +284,8 @@ export function YerelRehberModali({
         {(
           [
             ['kisilerim', `Kişilerim (${kisiler.length})`],
-            ['toplu_yapistir', 'Toplu Yapıştır (Excel / Liste)'],
+            ['toplu_yapistir', 'Toplu Yapıştır'],
+            ['yedek', 'Yedekle / Geri Yükle'],
           ] as const
         ).map(([kod, etiket]) => {
           const aktif = sekme === kod;
@@ -587,7 +591,7 @@ export function YerelRehberModali({
               ))
             )}
           </>
-        ) : (
+        ) : sekme === 'toplu_yapistir' ? (
           <>
             <View style={{ gap: 6 }}>
               <Text style={[styles.alanEtiketi, { marginBottom: 0 }]}>
@@ -678,7 +682,18 @@ export function YerelRehberModali({
               </Text>
             </TouchableOpacity>
           </>
-        )}
+        ) : panel ? (
+          <YerelRehberYedekBolumu
+            panelId={panel.id}
+            tema={tema}
+            styles={styles}
+            onBilgiNotu={onBilgiNotu}
+            onGeriYuklendi={async () => {
+              const guncel = await yerelKisileriGetir(panel.id);
+              setKisiler(guncel);
+            }}
+          />
+        ) : null}
       </ScrollView>
     </BottomSheetKapsayici>
   );

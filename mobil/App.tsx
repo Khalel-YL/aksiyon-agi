@@ -223,6 +223,7 @@ function UygulamaKok() {
   const [topluPaylasimBaglami, setTopluPaylasimBaglami] = useState<{
     panelId?: string | null;
     topluDagitimId?: string | null;
+    portalAktif?: boolean;
   } | null>(null);
   const [panelYasamKontrolSonucu, setPanelYasamKontrolSonucu] =
     useState<PanelYasamDongusuSonuc | null>(null);
@@ -1814,10 +1815,11 @@ function UygulamaKok() {
           topluDagitimId,
           baslik,
           adet,
+          portalAktif,
         }) => {
           setYeniKartAcikMi(false);
           setAktifSekme('gelenler');
-          setTopluPaylasimBaglami({ panelId, topluDagitimId });
+          setTopluPaylasimBaglami({ panelId, topluDagitimId, portalAktif });
           if (kullanici) {
             await verileriYukle(kullanici);
           }
