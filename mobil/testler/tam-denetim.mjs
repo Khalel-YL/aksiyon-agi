@@ -292,6 +292,39 @@ if (
   kaldi('HTTPS davet linki kontrolu', 'helpers.ts davet linki HTTPS yonlendirici kullanmiyor');
 }
 
+// Paket 21A QA Kapisi: 32 alt baslikta sifir-tekrarli detaySemasi kontrolu
+try {
+  const detayDosya = fs.readFileSync(path.join(mobilKok, 'src', 'config', 'kartDetaySemalari.ts'), 'utf8');
+  const detayKodlari = [...detayDosya.matchAll(/^\s{2}([a-z_]+):\s*\{/gm)].map((m) => m[1]);
+  const tumKodlar = [...semaIcerik.matchAll(/\n\s{8}kod:\s*'([^']+)'/g)].map((m) => m[1]);
+  const eksikDetay = tumKodlar.filter((k) => !detayKodlari.includes(k));
+  const cakismaListesi = [];
+
+  for (const kod of tumKodlar) {
+    const anaBlokEslesme = semaIcerik.match(new RegExp(`kod:\\s*'${kod}'[\\s\\S]*?\\n\\s{6}\\}`, 'm'));
+    const detayBlokEslesme = detayDosya.match(new RegExp(`\\n\\s{2}${kod}:\\s*\\{[\\s\\S]*?\\n\\s{2}\\}`, 'm'));
+    if (!anaBlokEslesme || !detayBlokEslesme) continue;
+
+    const anaAnahtarlar = [...anaBlokEslesme[0].matchAll(/anahtar:\s*'([^']+)'/g)].map((m) => m[1]);
+    const detayAnahtarlar = [...detayBlokEslesme[0].matchAll(/anahtar:\s*'([^']+)'/g)].map((m) => m[1]);
+    const kesisim = anaAnahtarlar.filter((a) => detayAnahtarlar.includes(a));
+    if (kesisim.length > 0) {
+      cakismaListesi.push(`${kod}:[${kesisim.join(',')}]`);
+    }
+    if ((kod === 'alisveris_liste' || kod === 'teklif_hakedis' || kod === 'karar_fikir') && !/adimlarGoster:\s*false/.test(detayBlokEslesme[0])) {
+      cakismaListesi.push(`${kod}:adimlarGoster!=false`);
+    }
+  }
+
+  if (tumKodlar.length === 32 && eksikDetay.length === 0 && cakismaListesi.length === 0 && semaIcerik.includes('detaySemasi')) {
+    gecti('32 Alt Baslik DetaySemasi (Sifir Tekrar)', '32/32 alt baslikta detaySemasi tanimli, anahtar cakismasi ve cift liste yok');
+  } else {
+    kaldi('32 Alt Baslik DetaySemasi (Sifir Tekrar)', `Eksik=[${eksikDetay.join(',')}] Cakisma=[${cakismaListesi.join(',')}]`);
+  }
+} catch (err) {
+  kaldi('32 Alt Baslik DetaySemasi (Sifir Tekrar)', err.message);
+}
+
 baslik('4. CANLI 2 KULLANICILI SUPABASE, RLS & LOG SISTEMI TESTI');
 const anaEnv = envOku(path.join(mobilKok, '.env'));
 const testEnv = envOku(path.join(mobilKok, '.env.test'));

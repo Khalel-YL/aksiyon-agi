@@ -23,6 +23,7 @@ import {
   KartKatilimNotu,
   KartKatilimcisi,
   KartKaydi,
+  KartSablonu,
   KopruDurumu,
   KopruTipi,
   KullaniciKaydi,
@@ -434,7 +435,7 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
     supabase
       .from('kartlar')
       .select(
-        'id, panel_id, gonderen_kullanici_id, hedef_kullanici_id, kalip, durum, baslik, aciklama, tutar, para_birimi, iban, alici_adi, banka_adi, vade_tarihi, odeme_aciklamasi, toplu_dagitim_id, acil_mi, olusturulma_tarihi, sablon_id, ust_kart_id, bagimli_kart_id, dis_baglanti_id, arketip, kapanis, mali_kritik, ortak_vitrin, hedef_miktar, tamamlanan_miktar, birim, onay_esik_yuzde, pasif_onay_bitis, ozel_alanlar, versiyon, finans_yonu, odenen_tutar, gecersiz_kilinma_gerekcesi, kapanis_tarihi, gorsel_zorunlu, kapanis_modu, revize_turu, son_revize_notu, duyuru_modu'
+        'id, panel_id, gonderen_kullanici_id, hedef_kullanici_id, kalip, durum, baslik, aciklama, tutar, para_birimi, iban, alici_adi, banka_adi, vade_tarihi, odeme_aciklamasi, toplu_dagitim_id, acil_mi, olusturulma_tarihi, sablon_id, ust_kart_id, bagimli_kart_id, dis_baglanti_id, arketip, kapanis, mali_kritik, ortak_vitrin, hedef_miktar, tamamlanan_miktar, birim, onay_esik_yuzde, pasif_onay_bitis, ozel_alanlar, versiyon, finans_yonu, odenen_tutar, gecersiz_kilinma_gerekcesi, kapanis_tarihi, gorsel_zorunlu, kapanis_modu, revize_turu, son_revize_notu, duyuru_modu, sonraki_takip_tarihi, sonraki_takip_notu, sonraki_takip_durumu, varlik_etiketi, erteleme_hatirlatma_tarihi'
       )
       .order('olusturulma_tarihi', { ascending: false }),
     supabase
@@ -1079,6 +1080,9 @@ export interface EvrenselKartOlusturGirdisi {
   gorselZorunlu?: boolean;
   kapanisModu?: KapanisModu;
   duyuruModu?: boolean;
+  sonrakiTakipTarihi?: string | null;
+  sonrakiTakipNotu?: string | null;
+  varlikEtiketi?: string | null;
 }
 
 export async function evrenselKartOlusturRpc(
@@ -1113,6 +1117,9 @@ export async function evrenselKartOlusturRpc(
     p_gorsel_zorunlu: Boolean(girdi.gorselZorunlu),
     p_kapanis_modu: girdi.kapanisModu ?? 'herkes_ayri',
     p_duyuru_modu: Boolean(girdi.duyuruModu),
+    p_sonraki_takip_tarihi: girdi.sonrakiTakipTarihi ?? null,
+    p_sonraki_takip_notu: girdi.sonrakiTakipNotu ?? null,
+    p_varlik_etiketi: girdi.varlikEtiketi ?? null,
   });
 
   const satir = Array.isArray(sonuc.veri) ? sonuc.veri[0] : sonuc.veri;
@@ -1845,4 +1852,95 @@ export async function panelDavetineYanitVerRpc(params: {
         ? satir
         : (satir as { panel_adi?: string } | null)?.panel_adi ?? 'Panel',
   };
+}
+
+export async function kartSonrakiTakipGuncelle(
+  kartId: string,
+  tarih: string | null,
+  not?: string | null,
+  durum?: 'yok' | 'planlandi' | 'hatirlatildi' | 'yeni_kart_acildi'
+): Promise<void> {
+  const { error } = await supabase.rpc('kart_sonraki_takip_guncelle', {
+    p_kart_id: kartId,
+    p_tarih: tarih,
+    p_not: not?.trim() || null,
+    p_durum: durum ?? null,
+  });
+  if (error) {
+    console.warn('[veriServisi] kart_sonraki_takip_guncelle hatası:', error.message);
+    throw new Error(error.message);
+  }
+}
+
+export async function kartHatirlatmaErtele(
+  kartId: string,
+  hatirlatmaTarihi: string | null
+): Promise<void> {
+  const { error } = await supabase.rpc('kart_hatirlatma_ertele', {
+    p_kart_id: kartId,
+    p_hatirlatma_tarihi: hatirlatmaTarihi,
+  });
+  if (error) {
+    console.warn('[veriServisi] kart_hatirlatma_ertele hatası:', error.message);
+    throw new Error(error.message);
+  }
+}
+
+export async function kartSablonlarimiGetir(
+  kapsam: 'bireysel' | 'kurumsal',
+  panelId?: string | null
+): Promise<KartSablonu[]> {
+  const { data, error } = await supabase.rpc('kart_sablonlarimi_getir', {
+    p_kapsam: kapsam,
+    p_panel_id: kapsam === 'kurumsal' ? panelId ?? null : null,
+  });
+  if (error) {
+    console.warn('[veriServisi] kart_sablonlarimi_getir hatası:', error.message);
+    return [];
+  }
+  return Array.isArray(data) ? (data as KartSablonu[]) : [];
+}
+
+export async function kartSablonuKaydet(girdi: {
+  kapsam: 'bireysel' | 'kurumsal';
+  panelId?: string | null;
+  ad: string;
+  arketip: ArketipTipi;
+  altTur?: string | null;
+  varsayilanBaslik?: string | null;
+  varsayilanNot?: string | null;
+  varsayilanAdimlar?: string[];
+  varsayilanOzelAlanlar?: Record<string, any>;
+  gorselZorunlu?: boolean;
+  varsayilanTakipGun?: number | null;
+}): Promise<KartSablonu> {
+  const { data, error } = await supabase.rpc('kart_sablonu_kaydet', {
+    p_kapsam: girdi.kapsam,
+    p_panel_id: girdi.kapsam === 'kurumsal' ? girdi.panelId ?? null : null,
+    p_ad: girdi.ad.trim(),
+    p_arketip: girdi.arketip,
+    p_alt_tur: girdi.altTur ?? null,
+    p_varsayilan_baslik: girdi.varsayilanBaslik ?? null,
+    p_varsayilan_not: girdi.varsayilanNot ?? null,
+    p_varsayilan_adimlar: girdi.varsayilanAdimlar ?? [],
+    p_varsayilan_ozel_alanlar: girdi.varsayilanOzelAlanlar ?? {},
+    p_gorsel_zorunlu: Boolean(girdi.gorselZorunlu),
+    p_varsayilan_takip_gun: girdi.varsayilanTakipGun ?? null,
+  });
+  if (error) {
+    console.warn('[veriServisi] kart_sablonu_kaydet hatası:', error.message);
+    throw new Error(error.message);
+  }
+  return data as KartSablonu;
+}
+
+export async function kartSablonuSil(sablonId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('kart_sablonu_sil', {
+    p_sablon_id: sablonId,
+  });
+  if (error) {
+    console.warn('[veriServisi] kart_sablonu_sil hatası:', error.message);
+    throw new Error(error.message);
+  }
+  return Boolean(data);
 }

@@ -40,6 +40,7 @@ import { supabase } from '../supabase';
 import { UygulamaStilleri } from '../styles';
 import { KALIP_GORSELLERI, Tema } from '../theme';
 import { KartDetayAksiyonCubugu } from './kartDetay/KartDetayAksiyonCubugu';
+import { KartBumerangVeErteleBolumu } from './kartDetay/KartBumerangVeErteleBolumu';
 import { KartDetayKatilimcilar } from './kartDetay/KartDetayKatilimcilar';
 import { KartDetayOdemeKutusu } from './kartDetay/KartDetayOdemeKutusu';
 import { KartDetayZamanCizelgesi } from './kartDetay/KartDetayZamanCizelgesi';
@@ -101,6 +102,8 @@ interface KartDetayModaliProps {
   onKapat: () => void;
   onDuzeltmeKaydiAc: (kart: KartKaydi) => void;
   onKartYenile?: (bilgiMesaji?: string) => Promise<void>;
+  onVarlikKarnesiAc?: (etiket: string) => void;
+  onBumerangYeniKartAc?: (kart: KartKaydi) => void;
 }
 
 const GIZLI_OZEL_ALANLAR = new Set([
@@ -113,6 +116,44 @@ const GIZLI_OZEL_ALANLAR = new Set([
 
 const OZEL_ALAN_ETIKETLERI: Record<string, string> = {
   ...DINAMIK_OZEL_ALAN_ETIKETLERI,
+  tahmini_butce: 'Tahmini Bütçe (₺)',
+  reyon_notu: 'Reyon / Marka Tercihi',
+  karar_kriteri: 'Öncelikli Kriter',
+  iletisim_tercihi: 'Dönüş Şekli',
+  tahmini_sure: 'Tahmini Süre',
+  katilim_durumu_notu: 'Masa / Rezervasyon',
+  randevu_ref: 'Randevu / Sıra No',
+  konaklama_bilgisi: 'Otel / Konaklama',
+  rezervasyon_kodu: 'PNR / Rezervasyon Kodu',
+  ev_butce: 'Tahmini Bütçe (₺)',
+  hatirlatma_kanali: 'Önem Derecesi',
+  rutin_notu: 'Uygulama Kuralı',
+  hediye_fikri: 'Hediye / Kutlama Fikri',
+  hediye_butcesi: 'Bütçe (₺)',
+  servis_iletisim: 'Yetkili Servis / Kurum',
+  tahmini_maliyet: 'Tahmini Ücret (₺)',
+  odeme_yontemi: 'Ödeme Şekli',
+  harcama_yeri: 'Harcama Yeri / Fiş No',
+  abone_tesisat_no: 'Abone / Tesisat No',
+  banka_hesap_adi: 'Banka / Kart Adı',
+  tahmini_efor: 'Tahmini Efor',
+  referans_kodu: 'Evrak / Form Kodu',
+  teslim_alan_kisi: 'Teslim Alan Yetkili',
+  toplanti_turu: 'Katılım Şekli',
+  yedek_personel: 'Yedek / Devralacak Kişi',
+  cikis_km_saat: 'Çıkış Sayaç / Durum',
+  hedef_cikti: 'Beklenen Çıktı',
+  servis_firmasi: 'Servis / Teknisyen',
+  bakim_maliyeti: 'Bakım Bedeli (₺)',
+  lokasyon_bolum: 'Sayaç Konumu',
+  sozlesme_no: 'Sözleşme No',
+  teslim_lokasyonu: 'Kullanım Yeri',
+  yetkili_telefon: 'Cari İrtibat Notu',
+  alici_iban: 'Alıcı IBAN',
+  fatura_fis_no: 'Fatura / Fiş No',
+  gecerlilik_gun: 'Teklif Geçerliliği',
+  teslim_kosulu: 'Teslim / Ödeme Koşulu',
+  aidat_iban: 'Tahsilat IBAN',
   oncelik: 'Öncelik',
   hedef_tarih: 'Tarih',
   tarih: 'Tarih',
@@ -259,6 +300,8 @@ export function KartDetayModali({
   onKapat,
   onDuzeltmeKaydiAc,
   onKartYenile,
+  onVarlikKarnesiAc,
+  onBumerangYeniKartAc,
 }: KartDetayModaliProps) {
   const [kopyalananAlan, setKopyalananAlan] = useState<
     'iban' | 'alici' | 'aciklama' | null
@@ -1966,6 +2009,25 @@ export function KartDetayModali({
             styles={styles}
           />
         ) : null}
+
+        <KartBumerangVeErteleBolumu
+          kart={kart}
+          kapaliMi={tamamlandi || kilitliMi}
+          denetciMi={denetciMi}
+          tema={tema}
+          styles={styles}
+          onVarlikKarnesiAc={(etiket) => {
+            onKapat();
+            onVarlikKarnesiAc?.(etiket);
+          }}
+          onBumerangYeniKartAc={(kaynak) => {
+            onKapat();
+            onBumerangYeniKartAc?.(kaynak);
+          }}
+          onGuncellendi={() => {
+            void onKartYenile?.();
+          }}
+        />
 
         <KartDetayZamanCizelgesi
           kart={kart}

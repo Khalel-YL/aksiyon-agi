@@ -88,6 +88,11 @@ interface KartlarSekmesiProps {
   gelenPanelDavetleri?: GelenPanelDaveti[];
   yanitlananDavetId?: string | null;
   onPanelDavetYanitla?: (talepId: string, karar: 'kabul' | 'red') => void;
+  varlikFiltresi?: string | null;
+  onVarlikFiltresiTemizle?: () => void;
+  onVarlikSec?: (etiket: string) => void;
+  onBumerangYeniKartAc?: (kart: KartKaydi) => void;
+  onBumerangTamamla?: (kart: KartKaydi) => void;
 }
 
 type AkisSegmenti = 'aktif' | 'tamamlanan';
@@ -142,6 +147,11 @@ export function KartlarSekmesi({
   gelenPanelDavetleri = [],
   yanitlananDavetId = null,
   onPanelDavetYanitla,
+  varlikFiltresi = null,
+  onVarlikFiltresiTemizle,
+  onVarlikSec,
+  onBumerangYeniKartAc,
+  onBumerangTamamla,
 }: KartlarSekmesiProps) {
   const [icAkisSegmenti, setIcAkisSegmenti] = useState<AkisSegmenti>('aktif');
   const akisSegmenti = disAkisSegmenti ?? icAkisSegmenti;
@@ -356,7 +366,28 @@ export function KartlarSekmesi({
     kullanici.hafta_sonu_sessiz
   );
 
+  const takipGunuGelenler = useMemo(() => {
+    const simdiMs = Date.now();
+    return kartlar.filter(
+      (k) =>
+        (k.sonraki_takip_durumu === 'planlandi' ||
+          k.sonraki_takip_durumu === 'hatirlatildi') &&
+        Boolean(k.sonraki_takip_tarihi) &&
+        new Date(k.sonraki_takip_tarihi!).getTime() <= simdiMs
+    );
+  }, [kartlar]);
+
   const { bekletilenSayisi, gorunenKartlar } = useMemo(() => {
+    if (varlikFiltresi) {
+      const karne = kartlar
+        .filter((k) => k.varlik_etiketi === varlikFiltresi)
+        .sort(
+          (a, b) =>
+            new Date(b.olusturulma_tarihi).getTime() -
+            new Date(a.olusturulma_tarihi).getTime()
+        );
+      return { bekletilenSayisi: 0, gorunenKartlar: karne };
+    }
     if (akisSegmenti === 'tamamlanan') {
       return { bekletilenSayisi: 0, gorunenKartlar: segmentKartlari };
     }
@@ -990,6 +1021,116 @@ export function KartlarSekmesi({
         </View>
       ) : null}
 
+      {varlikFiltresi ? (
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 13,
+            paddingVertical: 10,
+            borderRadius: 14,
+            borderWidth: 1,
+            borderColor: tema.vurgu,
+            backgroundColor: tema.vurguYumusak,
+            marginBottom: 10,
+            gap: 10,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+            <Ionicons name="pricetag" size={16} color={tema.vurgu} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 13, fontWeight: '800', color: tema.vurgu }}>
+                Varlık Karnesi: {varlikFiltresi}
+              </Text>
+              <Text style={{ fontSize: 11.5, color: tema.ikincilMetin }}>
+                {gorunenKartlar.length} kayıt kronolojik listeleniyor
+              </Text>
+            </View>
+          </View>
+          <TouchableOpacity
+            onPress={onVarlikFiltresiTemizle}
+            style={[styles.monokromHapButon, { paddingHorizontal: 11, paddingVertical: 6 }]}
+          >
+            <Text style={styles.monokromHapButonYazi}>Tümüne Dön</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
+      {!varlikFiltresi && takipGunuGelenler.length > 0 ? (
+        <View
+          style={{
+            padding: 12,
+            borderRadius: 14,
+            borderWidth: 1,
+            borderColor: tema.uyari,
+            backgroundColor: tema.uyariYumusak,
+            marginBottom: 10,
+            gap: 8,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+            <Ionicons name="repeat" size={16} color={tema.uyari} />
+            <Text style={{ fontSize: 13, fontWeight: '800', color: tema.metin }}>
+              Takip Günü Gelenler ({takipGunuGelenler.length})
+            </Text>
+          </View>
+          {takipGunuGelenler.slice(0, 3).map((tk) => (
+            <View
+              key={`bumerang-${tk.id}`}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                paddingTop: 6,
+                borderTopWidth: 1,
+                borderTopColor: tema.sinir,
+              }}
+            >
+              <TouchableOpacity
+                style={{ flex: 1 }}
+                onPress={() => onKartDetayAc(tk)}
+              >
+                <Text style={{ fontSize: 12.5, fontWeight: '700', color: tema.metin }} numberOfLines={1}>
+                  {tk.baslik}
+                </Text>
+                {tk.varlik_etiketi || tk.sonraki_takip_notu ? (
+                  <Text style={{ fontSize: 11, color: tema.ikincilMetin }} numberOfLines={1}>
+                    {[tk.varlik_etiketi, tk.sonraki_takip_notu].filter(Boolean).join(' · ')}
+                  </Text>
+                ) : null}
+              </TouchableOpacity>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                <TouchableOpacity
+                  onPress={() => onBumerangTamamla?.(tk)}
+                  style={{
+                    paddingHorizontal: 9,
+                    paddingVertical: 6,
+                    borderRadius: 999,
+                    backgroundColor: tema.kart,
+                    borderWidth: 1,
+                    borderColor: tema.sinir,
+                  }}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: tema.ikincilMetin }}>
+                    Tamam
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => onBumerangYeniKartAc?.(tk)}
+                  style={[styles.monokromHapButon, { paddingHorizontal: 10, paddingVertical: 6 }]}
+                >
+                  <Text style={[styles.monokromHapButonYazi, { fontSize: 11 }]}>
+                    Yeni Takip Kartı Aç
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
       {hata ? (
         <View
           style={{
@@ -1245,6 +1386,32 @@ export function KartlarSekmesi({
                       Görsel
                     </Text>
                   </View>
+                ) : null}
+                {kart.varlik_etiketi ? (
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => onVarlikSec?.(kart.varlik_etiketi!)}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 3,
+                      paddingHorizontal: 7,
+                      paddingVertical: 3,
+                      borderRadius: 999,
+                      backgroundColor: tema.vurguYumusak,
+                    }}
+                  >
+                    <Ionicons name="pricetag-outline" size={10} color={tema.vurgu} />
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        fontWeight: '700',
+                        color: tema.vurgu,
+                      }}
+                    >
+                      {kart.varlik_etiketi}
+                    </Text>
+                  </TouchableOpacity>
                 ) : null}
                 {kart.duyuru_modu ? (
                   <View

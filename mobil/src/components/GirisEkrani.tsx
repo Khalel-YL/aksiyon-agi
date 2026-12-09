@@ -184,3 +184,86 @@ export function GirisEkrani({
     </ScrollView>
   );
 }
+
+interface OturumDurumGorunumuProps {
+  oturumYukleniyor: boolean;
+  oturumHatasi: string | null;
+  yukleniyor: boolean;
+  tema: Tema;
+  styles: UygulamaStilleri;
+  onYenidenDene: () => void;
+  onCikisYap: () => void;
+}
+
+export function OturumDurumGorunumu({
+  oturumYukleniyor,
+  oturumHatasi,
+  yukleniyor,
+  tema,
+  styles,
+  onYenidenDene,
+  onCikisYap,
+}: OturumDurumGorunumuProps) {
+  if (oturumYukleniyor) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          paddingHorizontal: 28,
+          gap: 14,
+        }}
+      >
+        <View style={styles.girisIkonKutu}>
+          <Ionicons name="shield-checkmark-outline" size={26} color={tema.vurgu} />
+        </View>
+        <ActivityIndicator size="small" color={tema.vurgu} />
+        <Text style={styles.panelEtiket}>Oturum yükleniyor...</Text>
+      </View>
+    );
+  }
+
+  return (
+    <View
+      style={{
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 24,
+      }}
+    >
+      <View style={[styles.bosModKart, { width: '100%' }]}>
+        <View style={styles.bosModIkonDaire}>
+          <Ionicons name="cloud-offline-outline" size={24} color={tema.uyari} />
+        </View>
+        <Text style={styles.bosModBaslik}>Oturum Hazırlanamadı</Text>
+        <Text style={styles.bosModAciklama}>
+          {oturumHatasi ||
+            'Geçici bağlantı sorunu nedeniyle profiliniz yüklenemedi. Oturumunuz korunuyor.'}
+        </Text>
+        <TouchableOpacity
+          style={[styles.anaButon, yukleniyor && { opacity: 0.7 }]}
+          disabled={yukleniyor}
+          onPress={onYenidenDene}
+        >
+          {yukleniyor ? (
+            <ActivityIndicator color={tema.monokromButonYazi} />
+          ) : (
+            <>
+              <Ionicons name="refresh-outline" size={18} color={tema.monokromButonYazi} />
+              <Text style={styles.anaButonYazi}>Yeniden Dene</Text>
+            </>
+          )}
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.ikincilButon, { marginTop: 10, width: '100%' }]}
+          disabled={yukleniyor}
+          onPress={onCikisYap}
+        >
+          <Text style={[styles.ikincilButonYazi, { color: tema.hata }]}>Oturumu Kapat</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+}

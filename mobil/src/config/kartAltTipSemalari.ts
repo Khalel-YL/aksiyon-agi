@@ -1,4 +1,7 @@
 import { ArketipTipi, GorunumModu } from '../types';
+import { DETAY_SEMALARI, DetaySemasi } from './kartDetaySemalari';
+
+export type { DetaySemasi };
 
 export type TarihSecimModu =
   | 'yok'
@@ -39,9 +42,26 @@ export interface KartAltTipSemasi {
   checklistBaslik?: string;
   checklistPlaceholder?: string;
   ozelAlanlar: readonly AltTipOzelAlani[];
+  detaySemasi?: DetaySemasi;
 }
 
-export const KART_ALT_TIP_SEMALARI: Record<
+export function detaySemasiGetir(sema?: KartAltTipSemasi | null): DetaySemasi {
+  if (sema?.detaySemasi) return sema.detaySemasi;
+  if (sema?.kod && DETAY_SEMALARI[sema.kod]) return DETAY_SEMALARI[sema.kod];
+  return {
+    detayButonOzeti: 'Adımlar, not ve görsel ekle',
+    detayAlanlari: [],
+    adimlarGoster: sema?.checklistModu !== 'alisveris' && sema?.checklistModu !== 'kalemler' && sema?.checklistModu !== 'secenekler' && sema?.checklistModu !== 'adimlar',
+    adimlarBaslik: 'Adımlar',
+    adimlarPlaceholder: 'Örn: Adım ekle',
+    notPlaceholder: 'Varsa kısa not veya açıklama yazın...',
+    oncelikGoster: sema?.oncelikGoster ?? true,
+    bumerangGoster: false,
+    varlikEtiketiGoster: false,
+  };
+}
+
+const HAM_KART_ALT_TIP_SEMALARI: Record<
   GorunumModu,
   Record<ArketipTipi, readonly KartAltTipSemasi[]>
 > = {
@@ -790,6 +810,24 @@ export const KART_ALT_TIP_SEMALARI: Record<
     ],
   },
 };
+
+function semalariDetayla(
+  ham: Record<GorunumModu, Record<ArketipTipi, readonly KartAltTipSemasi[]>>
+): Record<GorunumModu, Record<ArketipTipi, readonly KartAltTipSemasi[]>> {
+  const sonuc = {} as Record<GorunumModu, Record<ArketipTipi, readonly KartAltTipSemasi[]>>;
+  for (const mod of Object.keys(ham) as GorunumModu[]) {
+    sonuc[mod] = {} as Record<ArketipTipi, readonly KartAltTipSemasi[]>;
+    for (const arketip of Object.keys(ham[mod]) as ArketipTipi[]) {
+      sonuc[mod][arketip] = ham[mod][arketip].map((item) => ({
+        ...item,
+        detaySemasi: item.detaySemasi ?? DETAY_SEMALARI[item.kod],
+      }));
+    }
+  }
+  return sonuc;
+}
+
+export const KART_ALT_TIP_SEMALARI = semalariDetayla(HAM_KART_ALT_TIP_SEMALARI);
 
 export function altTipSemasiBul(
   mod: GorunumModu,

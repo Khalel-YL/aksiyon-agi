@@ -21,7 +21,7 @@ import {
 import { AltMenuDock } from './src/components/AltMenuDock';
 import { BottomSheetKapsayici } from './src/components/BottomSheetKapsayici';
 import { GecmisSekmesi } from './src/components/GecmisSekmesi';
-import { GirisEkrani } from './src/components/GirisEkrani';
+import { GirisEkrani, OturumDurumGorunumu } from './src/components/GirisEkrani';
 import { HataSiniri } from './src/components/HataSiniri';
 import { HesapModali } from './src/components/HesapModali';
 import { IzoleKartDetayModali } from './src/components/IzoleKartDetayModali';
@@ -75,6 +75,7 @@ import {
   bekleyenKopruSayilariniGetir,
   gelenPanelDavetlerimiGetirRpc,
   kartDuzeltmeAc,
+  kartSonrakiTakipGuncelle,
   kodaGoreKatilRpc,
   kullaniciProfiliGetirVeyaOlustur,
   kullaniciVerileriniGetir,
@@ -216,6 +217,8 @@ function UygulamaKok() {
     useState<PanelYasamDongusuSonuc | null>(null);
   const [panelYasamYukleniyor, setPanelYasamYukleniyor] = useState(false);
   const [temaTercihi, setTemaTercihi] = useState<TemaTercihi>('sistem');
+  const [varlikFiltresi, setVarlikFiltresi] = useState<string | null>(null);
+  const [bumerangKaynakKart, setBumerangKaynakKart] = useState<KartKaydi | null>(null);
 
   const blurTargetRef = useRef<ComponentRef<typeof View> | null>(null);
   const aktifPushTokenRef = useRef<string | null>(null);
@@ -1216,6 +1219,8 @@ function UygulamaKok() {
     setAkisAramaAcik(false);
     setAkisAramaMetni('');
     setAkisHizliSuzgec('yok');
+    setVarlikFiltresi(null);
+    setBumerangKaynakKart(null);
     setFinansRefreshKey(0);
     await supabase.auth.signOut();
     setHesapModaliAcik(false);
@@ -1652,77 +1657,18 @@ function UygulamaKok() {
           ) : null}
         </View>
 
-        {oturumYukleniyor ? (
-          <View
-            style={{
-              flex: 1,
-              alignItems: 'center',
-              justifyContent: 'center',
-              paddingHorizontal: 28,
-              gap: 14,
+        {oturumYukleniyor || (!kullanici && aktifAuthKullanici) ? (
+          <OturumDurumGorunumu
+            oturumYukleniyor={oturumYukleniyor}
+            oturumHatasi={oturumHatasi}
+            yukleniyor={yukleniyor}
+            tema={tema}
+            styles={styles}
+            onYenidenDene={() => {
+              if (aktifAuthKullanici) void oturumuYukle(aktifAuthKullanici);
             }}
-          >
-            <View style={styles.girisIkonKutu}>
-              <Ionicons
-                name="shield-checkmark-outline"
-                size={26}
-                color={tema.vurgu}
-              />
-            </View>
-            <ActivityIndicator size="small" color={tema.vurgu} />
-            <Text style={styles.panelEtiket}>Oturum yükleniyor...</Text>
-          </View>
-        ) : !kullanici && aktifAuthKullanici ? (
-          <View
-            style={{
-              flex: 1,
-              alignItems: 'center',
-              justifyContent: 'center',
-              paddingHorizontal: 24,
-            }}
-          >
-            <View style={[styles.bosModKart, { width: '100%' }]}>
-              <View style={styles.bosModIkonDaire}>
-                <Ionicons
-                  name="cloud-offline-outline"
-                  size={24}
-                  color={tema.uyari}
-                />
-              </View>
-              <Text style={styles.bosModBaslik}>Oturum Hazırlanamadı</Text>
-              <Text style={styles.bosModAciklama}>
-                {oturumHatasi ||
-                  'Geçici bağlantı sorunu nedeniyle profiliniz yüklenemedi. Oturumunuz korunuyor.'}
-              </Text>
-              <TouchableOpacity
-                style={[styles.anaButon, yukleniyor && { opacity: 0.7 }]}
-                disabled={yukleniyor}
-                onPress={() => void oturumuYukle(aktifAuthKullanici)}
-              >
-                {yukleniyor ? (
-                  <ActivityIndicator color={tema.monokromButonYazi} />
-                ) : (
-                  <>
-                    <Ionicons
-                      name="refresh-outline"
-                      size={18}
-                      color={tema.monokromButonYazi}
-                    />
-                    <Text style={styles.anaButonYazi}>Yeniden Dene</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.ikincilButon, { marginTop: 10, width: '100%' }]}
-                disabled={yukleniyor}
-                onPress={() => void cikisYap()}
-              >
-                <Text style={[styles.ikincilButonYazi, { color: tema.hata }]}>
-                  Oturumu Kapat
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+            onCikisYap={() => void cikisYap()}
+          />
         ) : !kullanici ? (
           <GirisEkrani
             girisModu={girisModu}
@@ -1863,6 +1809,18 @@ function UygulamaKok() {
                 }}
                 hizliSuzgec={akisHizliSuzgec}
                 setHizliSuzgec={setAkisHizliSuzgec}
+                varlikFiltresi={varlikFiltresi}
+                onVarlikFiltresiTemizle={() => setVarlikFiltresi(null)}
+                onVarlikSec={(etiket) => setVarlikFiltresi(etiket)}
+                onBumerangYeniKartAc={(tk) => {
+                  setBumerangKaynakKart(tk);
+                  setYeniKartAcikMi(true);
+                }}
+                onBumerangTamamla={(tk) => {
+                  void kartSonrakiTakipGuncelle(tk.id, null, null, 'yeni_kart_acildi').then(() => {
+                    if (kullanici) void verileriYukle(kullanici);
+                  });
+                }}
                 yukleniyor={yukleniyor}
                 gelenPanelDavetleri={gelenPanelDavetleri}
                 yanitlananDavetId={yanitlananDavetId}
@@ -2078,6 +2036,14 @@ function UygulamaKok() {
             await verileriYukle(kullanici);
           }
         }}
+        onVarlikKarnesiAc={(etiket) => {
+          setVarlikFiltresi(etiket);
+          setAktifSekme('gelenler');
+        }}
+        onBumerangYeniKartAc={(tk) => {
+          setBumerangKaynakKart(tk);
+          setYeniKartAcikMi(true);
+        }}
       />
 
       <YeniKartModali
@@ -2095,7 +2061,11 @@ function UygulamaKok() {
         acceptedConnections={bireyselBaglantilar.accepted}
         personalGroups={personalGroups}
         uyeAcikIsSayilari={uyeAcikIsSayilari}
-        onKapat={() => setYeniKartAcikMi(false)}
+        baslangicBumerangKart={bumerangKaynakKart}
+        onKapat={() => {
+          setYeniKartAcikMi(false);
+          setBumerangKaynakKart(null);
+        }}
         onBireyselDavetAc={() => {
           setYeniKartAcikMi(false);
           setKisiselDavetSekme('olustur');

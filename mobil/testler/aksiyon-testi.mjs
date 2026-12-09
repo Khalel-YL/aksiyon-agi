@@ -1073,6 +1073,102 @@ await adim(
   }
 );
 
+// 11) Bumerang takipli + varlik etiketli kart olustur -> sablon kaydet & listele -> kart erteleme/takip RPC'lerini dogrula -> temizle
+await adim(
+  '11. Bumerang takipli + varlik etiketli kart, sablon ve erteleme RPC dogrulamasi',
+  async () => {
+    let kartId = null;
+    let sablonId = null;
+    try {
+      const takipTarihi = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString();
+      const erteleTarihi = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+
+      const { data: olusturSonuc, error: olusturErr } = await istemciA.rpc('evrensel_kart_olustur', {
+        p_panel_id: testPaneli.panel_id,
+        p_baslik: '[E2E-TEST] Paket 21A Bumerang & Varlik Karti',
+        p_arketip: 'varlik_dongu',
+        p_kapanis: 'tekil',
+        p_mali_kritik: false,
+        p_aciklama: 'E2E paket 21A test',
+        p_ozel_alanlar: { alt_tur: 'bakim_dongusu', alt_tur_etiket: 'Bakım Döngüsü' },
+        p_hedef_kullanici_id: profilA.id,
+        p_sonraki_takip_tarihi: takipTarihi,
+        p_sonraki_takip_notu: '90 gun sonra filtre kontrolu',
+        p_varlik_etiketi: '27 E2E 21A',
+        p_istemci_islem_id: crypto.randomUUID(),
+      });
+      if (olusturErr) hataFirlat('evrensel_kart_olustur (21A)', olusturErr);
+      kartId = typeof olusturSonuc === 'string' ? olusturSonuc : olusturSonuc?.id ?? olusturSonuc?.kart_id;
+      if (!kartId) throw new Error('kartId donmedi.');
+
+      const { data: okunan, error: okuErr } = await istemciA
+        .from('kartlar')
+        .select('id, varlik_etiketi, sonraki_takip_durumu, sonraki_takip_notu')
+        .eq('id', kartId)
+        .single();
+      if (okuErr) hataFirlat('kart okuma (21A)', okuErr);
+      if (okunan?.varlik_etiketi !== '27 E2E 21A' || okunan?.sonraki_takip_durumu !== 'planlandi') {
+        throw new Error(`Varlik/bumerang alanlari eksik: ${JSON.stringify(okunan)}`);
+      }
+
+      const { data: ertSonuc, error: ertErr } = await istemciA.rpc('kart_hatirlatma_ertele', {
+        p_kart_id: kartId,
+        p_hatirlatma_tarihi: erteleTarihi,
+      });
+      if (ertErr) hataFirlat('kart_hatirlatma_ertele', ertErr);
+      if (!ertSonuc?.ok) throw new Error('kart_hatirlatma_ertele ok=false');
+
+      const { data: takipSonuc, error: takipErr } = await istemciA.rpc('kart_sonraki_takip_guncelle', {
+        p_kart_id: kartId,
+        p_tarih: takipTarihi,
+        p_not: 'Guncel takip notu',
+        p_durum: 'yeni_kart_acildi',
+      });
+      if (takipErr) hataFirlat('kart_sonraki_takip_guncelle', takipErr);
+      if (takipSonuc?.sonraki_takip_durumu !== 'yeni_kart_acildi') {
+        throw new Error(`Takip durumu guncellenmedi: ${takipSonuc?.sonraki_takip_durumu}`);
+      }
+
+      const { data: sablonSonuc, error: sablonErr } = await istemciA.rpc('kart_sablonu_kaydet', {
+        p_kapsam: 'kurumsal',
+        p_panel_id: testPaneli.panel_id,
+        p_ad: '[E2E-TEST] Arac Bakim Sablonu',
+        p_arketip: 'varlik_dongu',
+        p_alt_tur: 'bakim_dongusu',
+        p_varsayilan_baslik: 'Periyodik Bakim',
+        p_varsayilan_adimlar: ['Yag kontrolu', 'Filtre degisimi'],
+        p_gorsel_zorunlu: true,
+        p_varsayilan_takip_gun: 90,
+      });
+      if (sablonErr) hataFirlat('kart_sablonu_kaydet', sablonErr);
+      sablonId = sablonSonuc?.id ?? null;
+      if (!sablonId) throw new Error('sablonId donmedi.');
+
+      const { data: sablonlar, error: listErr } = await istemciA.rpc('kart_sablonlarimi_getir', {
+        p_kapsam: 'kurumsal',
+        p_panel_id: testPaneli.panel_id,
+      });
+      if (listErr) hataFirlat('kart_sablonlarimi_getir', listErr);
+      if (!Array.isArray(sablonlar) || !sablonlar.some((s) => s.id === sablonId)) {
+        throw new Error('Kaydedilen sablon listede gorunmedi.');
+      }
+
+      return `kart=${kartId.slice(0, 8)}, sablon=${sablonId.slice(0, 8)} (bumerang+varlik+ertele+sablon OK)`;
+    } finally {
+      if (sablonId) {
+        await istemciA.rpc('kart_sablonu_sil', { p_sablon_id: sablonId });
+      }
+      if (kartId) {
+        await testKaydiTemizle('kartlar', kartId);
+        const { data: kalanSatir } = await istemciA.from('kartlar').select('id').eq('id', kartId);
+        if (kalanSatir && kalanSatir.length > 0) {
+          throw new Error(`Paket 21A test karti temizlenemedi (${kartId})`);
+        }
+      }
+    }
+  }
+);
+
 await istemciA.auth.signOut();
 await istemciB.auth.signOut();
 

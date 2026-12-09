@@ -29,6 +29,10 @@ import {
   kartAltMaddeleriEkleRpc,
   kartEkiYukle,
   kartOdemeDetayiGuncelleRpc,
+  kartSablonlarimiGetir,
+  kartSablonuKaydet,
+  kartSablonuSil,
+  kartSonrakiTakipGuncelle,
   panelUyeleriniGetirRpc,
   topluKartDagitRpc,
 } from '../services/veriServisi';
@@ -42,6 +46,8 @@ import {
   HazirKartEki,
   KapanisKurali,
   KapanisModu,
+  KartKaydi,
+  KartSablonu,
   KullaniciKaydi,
   PersonalGroupRow,
   PanelGorunumu,
@@ -70,13 +76,16 @@ import {
 import {
   altTipListesiGetir,
   altTipSemasiBul,
+  detaySemasiGetir,
 } from '../config/kartAltTipSemalari';
 import { AkilliTurSecici } from './AkilliTurSecici';
 import { BottomSheetKapsayici } from './BottomSheetKapsayici';
 import { KvkkGorselModali } from './KvkkGorselModali';
 import { AltTipOzelAlanlari, TeklifKalemi } from './yeniKart/AltTipOzelAlanlari';
+import { gunSonrasiTarihIso } from './yeniKart/BumerangTakipSecici';
+import { DetayEkleBolumu } from './yeniKart/DetayEkleBolumu';
 import { ModernTarihSaatSecici } from './yeniKart/ModernTarihSaatSecici';
-import { YeniKartEkVeAltMaddeler } from './yeniKart/YeniKartEkVeAltMaddeler';
+import { SablonlarimSeridi } from './yeniKart/SablonlarimSeridi';
 import { YeniKartHedefSecici } from './yeniKart/YeniKartHedefSecici';
 
 type OncelikSeviyesi = 'Normal' | 'Yüksek' | 'Acil';
@@ -132,6 +141,7 @@ interface YeniKartModaliProps {
   acceptedConnections?: EnrichedConnection[];
   personalGroups?: PersonalGroupRow[];
   uyeAcikIsSayilari?: Record<string, number>;
+  baslangicBumerangKart?: KartKaydi | null;
   onKapat: () => void;
   onBireyselDavetAc?: () => void;
   onEvrenselKartOlusturuldu?: (bilgi: {
@@ -157,6 +167,7 @@ export function YeniKartModali({
   acceptedConnections = [],
   personalGroups = [],
   uyeAcikIsSayilari = {},
+  baslangicBumerangKart = null,
   onKapat,
   onBireyselDavetAc,
   onEvrenselKartOlusturuldu,
@@ -213,6 +224,13 @@ export function YeniKartModali({
   const [seciliCemberUyeleri, setSeciliCemberUyeleri] = useState<string[]>([]);
   const [izoleKaydediliyor, setIzoleKaydediliyor] = useState(false);
   const [formHatasi, setFormHatasi] = useState('');
+  const [varlikEtiketi, setVarlikEtiketi] = useState('');
+  const [bumerangGun, setBumerangGun] = useState<number | null>(null);
+  const [bumerangOzelTarih, setBumerangOzelTarih] = useState('');
+  const [bumerangNotu, setBumerangNotu] = useState('');
+  const [sablonlar, setSablonlar] = useState<KartSablonu[]>([]);
+  const [seciliSablonId, setSeciliSablonId] = useState<string | null>(null);
+  const [sablonKaydediliyor, setSablonKaydediliyor] = useState(false);
 
   const siraliBaglantilar = [...acceptedConnections].sort((a, b) => {
     const aEs = a.connection?.relation_type === 'spouse' ? 0 : 1;
@@ -364,6 +382,11 @@ export function YeniKartModali({
     setIzoleKaydediliyor(false);
     setUyeCevrimdisiNotu('');
     setFormHatasi('');
+    setVarlikEtiketi('');
+    setBumerangGun(null);
+    setBumerangOzelTarih('');
+    setBumerangNotu('');
+    setSeciliSablonId(null);
   };
 
   useEffect(() => {
@@ -388,10 +411,43 @@ export function YeniKartModali({
       ) {
         setYeniPanelId(hedefVarsayilan.id);
       }
+      if (baslangicBumerangKart) {
+        if (baslangicBumerangKart.arketip) {
+          setStandartArketip(baslangicBumerangKart.arketip);
+        }
+        const altTur = String(baslangicBumerangKart.ozel_alanlar?.alt_tur ?? '');
+        if (altTur) setSeciliAltTur(altTur);
+        setYeniBaslik(`${baslangicBumerangKart.baslik} (Takip)`);
+        setBaslikElleDuzenlendi(true);
+        if (baslangicBumerangKart.varlik_etiketi) {
+          setVarlikEtiketi(baslangicBumerangKart.varlik_etiketi);
+        }
+        if (baslangicBumerangKart.sonraki_takip_notu) {
+          setYeniOzet(baslangicBumerangKart.sonraki_takip_notu);
+        }
+        if (baslangicBumerangKart.hedef_kullanici_id) {
+          setHedefKullaniciId(baslangicBumerangKart.hedef_kullanici_id);
+        }
+      }
     } else {
       formuSifirla();
     }
-  }, [acikMi, gorunumModu]);
+  }, [acikMi, gorunumModu, baslangicBumerangKart]);
+
+  useEffect(() => {
+    if (!acikMi || !kullanici) return;
+    let iptal = false;
+    kartSablonlarimiGetir(gorunumModu, seciliYeniPanelId || null)
+      .then((liste) => {
+        if (!iptal) setSablonlar(liste);
+      })
+      .catch(() => {
+        if (!iptal) setSablonlar([]);
+      });
+    return () => {
+      iptal = true;
+    };
+  }, [acikMi, gorunumModu, seciliYeniPanelId, kullanici?.id]);
 
   useEffect(() => {
     if (!acikMi) return;
@@ -935,9 +991,16 @@ export function YeniKartModali({
           ? null
           : hedefKullaniciId || kullanici.id;
 
+      const bumerangTarihIso = bumerangGun
+        ? gunSonrasiTarihIso(bumerangGun)
+        : /^\d{4}-\d{2}-\d{2}$/.test(bumerangOzelTarih.trim())
+        ? `${bumerangOzelTarih.trim()}T09:00:00+03:00`
+        : null;
+
       const sonuc = await evrenselKartOlusturRpc({
         panelId: seciliYeniPanelId,
         baslik: yeniBaslik.trim(),
+        sablonId: seciliSablonId,
         arketip: standartArketip,
         kapanis: seciliKapanis,
         maliKritik: tahsilatMi,
@@ -957,7 +1020,19 @@ export function YeniKartModali({
             : 'herkes_ayri',
         duyuruModu: duyuruAktifMi,
         katilimcilar: katilimciListesi,
+        sonrakiTakipTarihi: bumerangTarihIso,
+        sonrakiTakipNotu: bumerangTarihIso ? bumerangNotu.trim() || null : null,
+        varlikEtiketi: varlikEtiketi.trim() || null,
       });
+
+      if (!sonuc.kuyrugaAlindi && sonuc.kartId && baslangicBumerangKart) {
+        kartSonrakiTakipGuncelle(
+          baslangicBumerangKart.id,
+          baslangicBumerangKart.sonraki_takip_tarihi ?? null,
+          baslangicBumerangKart.sonraki_takip_notu ?? null,
+          'yeni_kart_acildi'
+        ).catch((err) => console.warn('[YeniKartModali] Bumerang güncelleme:', err));
+      }
 
       const uyariNotlari: string[] = [];
       if (!sonuc.kuyrugaAlindi && sonuc.kartId) {
@@ -1081,6 +1156,77 @@ export function YeniKartModali({
         Boolean(String(ozelAlanDegerleri[a.anahtar] ?? '').trim())
     );
 
+  const aktifDetaySemasi = detaySemasiGetir(seciliAltSema);
+
+  const sablonUygula = (s: KartSablonu) => {
+    setSeciliSablonId(s.id);
+    setStandartArketip(s.arketip);
+    setSeciliAltTur(s.alt_tur ?? null);
+    if (s.varsayilan_baslik) {
+      setYeniBaslik(s.varsayilan_baslik);
+      setBaslikElleDuzenlendi(true);
+    }
+    if (s.varsayilan_not) setYeniOzet(s.varsayilan_not);
+    if (Array.isArray(s.varsayilan_adimlar) && s.varsayilan_adimlar.length > 0) {
+      setAltMaddeler(s.varsayilan_adimlar.map(String));
+    }
+    if (s.varsayilan_ozel_alanlar && typeof s.varsayilan_ozel_alanlar === 'object') {
+      setOzelAlanDegerleri(s.varsayilan_ozel_alanlar);
+      if (s.varsayilan_ozel_alanlar.varlik_etiketi) {
+        setVarlikEtiketi(String(s.varsayilan_ozel_alanlar.varlik_etiketi));
+      }
+    }
+    setGorselZorunlu(Boolean(s.gorsel_zorunlu));
+    if (s.varsayilan_takip_gun) {
+      setBumerangGun(s.varsayilan_takip_gun);
+      setBumerangOzelTarih('');
+    }
+    setFormHatasi('');
+  };
+
+  const sablonSil = async (sablonId: string) => {
+    try {
+      await kartSablonuSil(sablonId);
+      setSablonlar((prev) => prev.filter((x) => x.id !== sablonId));
+      if (seciliSablonId === sablonId) setSeciliSablonId(null);
+    } catch (e: unknown) {
+      setFormHatasi(kullaniciDostuHataMesaji(e, 'Şablon silinemedi.'));
+    }
+  };
+
+  const sablonKaydet = async (ad: string) => {
+    if (!standartArketip) {
+      setFormHatasi('Şablon kaydetmek için önce bir kategori seçin.');
+      return;
+    }
+    setSablonKaydediliyor(true);
+    try {
+      const yeni = await kartSablonuKaydet({
+        kapsam: gorunumModu,
+        panelId: gorunumModu === 'kurumsal' ? seciliYeniPanelId || null : null,
+        ad,
+        arketip: standartArketip,
+        altTur: seciliAltSema?.kod ?? seciliAltTur,
+        varsayilanBaslik: yeniBaslik.trim() || null,
+        varsayilanNot: yeniOzet.trim() || null,
+        varsayilanAdimlar: altMaddeler,
+        varsayilanOzelAlanlar: {
+          ...ozelAlanDegerleri,
+          ...(varlikEtiketi.trim() ? { varlik_etiketi: varlikEtiketi.trim() } : {}),
+        },
+        gorselZorunlu,
+        varsayilanTakipGun: bumerangGun,
+      });
+      setSablonlar((prev) => [yeni, ...prev]);
+      setSeciliSablonId(yeni.id);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    } catch (e: unknown) {
+      setFormHatasi(kullaniciDostuHataMesaji(e, 'Şablon kaydedilemedi.'));
+    } finally {
+      setSablonKaydediliyor(false);
+    }
+  };
+
   const detayOzetParcalari: string[] = [];
   if (aktifTarihVarMi) detayOzetParcalari.push('Tarih');
   if (oncelik !== 'Normal') detayOzetParcalari.push(oncelik);
@@ -1088,10 +1234,17 @@ export function YeniKartModali({
     detayOzetParcalari.push(`${altMaddeler.length} madde`);
   }
   if (hazirEkler.length > 0) detayOzetParcalari.push(`${hazirEkler.length} ek`);
+  if (varlikEtiketi.trim()) detayOzetParcalari.push(varlikEtiketi.trim());
+  if (bumerangGun || bumerangOzelTarih) detayOzetParcalari.push('Takip');
   if (yeniOzet.trim()) detayOzetParcalari.push('Not');
   if (seciliKapanis !== 'tekil') detayOzetParcalari.push(seciliAkisEtiketi);
   if (seciliDisBaglantiId) detayOzetParcalari.push('Dış Bağlantı');
-  const detayOzetMetni = detayOzetParcalari.join(' · ');
+  const detayOzetMetni =
+    detayOzetParcalari.length > 0
+      ? detayOzetParcalari.join(' · ')
+      : seciliAltSema
+      ? aktifDetaySemasi.detayButonOzeti
+      : '';
 
   useEffect(() => {
     if (kendimeMi) {
@@ -1171,6 +1324,15 @@ export function YeniKartModali({
         contentContainerStyle={{ paddingTop: 12, paddingBottom: 24 }}
         showsVerticalScrollIndicator={false}
       >
+        {/* 0) Tek Tıkla Şablonlarım Şeridi */}
+        <SablonlarimSeridi
+          sablonlar={sablonlar}
+          seciliSablonId={seciliSablonId}
+          onSablonSec={sablonUygula}
+          onSablonSil={(id) => void sablonSil(id)}
+          tema={tema}
+        />
+
         {/* 1) Model A Akıllı Tür Seçici */}
         <Text style={styles.alanEtiketi}>Ne için?</Text>
         <AkilliTurSecici
@@ -1503,323 +1665,50 @@ export function YeniKartModali({
         </TouchableOpacity>
 
         {akisDetayAcik ? (
-          <View
-            style={{
-              borderRadius: 14,
-              borderWidth: 1,
-              borderColor: tema.sinir,
-              backgroundColor: tema.ikincilYuzey,
-              padding: 12,
-              marginBottom: 12,
-              gap: 12,
+          <DetayEkleBolumu
+            detaySemasi={aktifDetaySemasi}
+            ozelAlanDegerleri={ozelAlanDegerleri}
+            onAlanDegistir={(k, v) =>
+              setOzelAlanDegerleri((prev) => ({ ...prev, [k]: v }))
+            }
+            varlikEtiketi={varlikEtiketi}
+            setVarlikEtiketi={setVarlikEtiketi}
+            yeniOzet={yeniOzet}
+            setYeniOzet={setYeniOzet}
+            oncelik={oncelik}
+            setOncelik={setOncelik}
+            tahsilatMi={tahsilatMi}
+            iban={iban}
+            setIban={setIban}
+            aliciAdi={aliciAdi}
+            setAliciAdi={setAliciAdi}
+            bankaAdi={bankaAdi}
+            setBankaAdi={setBankaAdi}
+            disBaglantilar={disBaglantilar}
+            topluMod={topluMod}
+            seciliDisBaglantiId={seciliDisBaglantiId}
+            setSeciliDisBaglantiId={setSeciliDisBaglantiId}
+            altMaddeGirdisi={altMaddeGirdisi}
+            setAltMaddeGirdisi={setAltMaddeGirdisi}
+            altMaddeler={altMaddeler}
+            setAltMaddeler={setAltMaddeler}
+            hazirEkler={hazirEkler}
+            setHazirEkler={setHazirEkler}
+            gorselSeciliyor={gorselSeciliyor}
+            onGorselSec={kvkkGorselSec}
+            bumerangGun={bumerangGun}
+            bumerangOzelTarih={bumerangOzelTarih}
+            bumerangNotu={bumerangNotu}
+            onBumerangSec={(gun, ozel) => {
+              setBumerangGun(gun);
+              if (ozel !== undefined) setBumerangOzelTarih(ozel);
             }}
-          >
-
-            {altMaddeKonfig.olusturmadaOneCikar ? (
-              <View style={{ gap: 8 }}>
-                <Text style={[styles.alanEtiketi, { marginBottom: 0 }]}>
-                  {altMaddeKonfig.baslik} (İsteğe Bağlı)
-                </Text>
-                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                  <TextInput
-                    style={[styles.girdi, { flex: 1, marginBottom: 0, paddingVertical: 8 }]}
-                    value={altMaddeGirdisi}
-                    onChangeText={setAltMaddeGirdisi}
-                    placeholder={altMaddeKonfig.placeholder}
-                    placeholderTextColor={tema.placeholder}
-                    maxLength={140}
-                    returnKeyType="done"
-                    onSubmitEditing={() => {
-                      const temiz = altMaddeGirdisi.trim();
-                      if (!temiz) return;
-                      setAltMaddeler((onceki) => [...onceki, temiz]);
-                      setAltMaddeGirdisi('');
-                    }}
-                  />
-                  <TouchableOpacity
-                    onPress={() => {
-                      const temiz = altMaddeGirdisi.trim();
-                      if (!temiz) return;
-                      setAltMaddeler((onceki) => [...onceki, temiz]);
-                      setAltMaddeGirdisi('');
-                      Haptics.selectionAsync().catch(() => {});
-                    }}
-                    disabled={!altMaddeGirdisi.trim()}
-                    style={[
-                      styles.monokromHapButon,
-                      { paddingHorizontal: 12, paddingVertical: 9 },
-                      !altMaddeGirdisi.trim() && { opacity: 0.45 },
-                    ]}
-                  >
-                    <Text style={styles.monokromHapButonYazi}>+ Ekle</Text>
-                  </TouchableOpacity>
-                </View>
-                {altMaddeler.length > 0 ? (
-                  <View style={{ gap: 6 }}>
-                    {altMaddeler.map((madde, idx) => (
-                      <View
-                        key={`${madde}-${idx}`}
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          paddingHorizontal: 10,
-                          paddingVertical: 7,
-                          borderRadius: 10,
-                          backgroundColor: tema.kart,
-                          borderWidth: 1,
-                          borderColor: tema.sinir,
-                          gap: 8,
-                        }}
-                      >
-                        <Text
-                          style={{ flex: 1, fontSize: 12.5, color: tema.metin }}
-                          numberOfLines={2}
-                        >
-                          {idx + 1}. {madde}
-                        </Text>
-                        <TouchableOpacity
-                          onPress={() =>
-                            setAltMaddeler((onceki) =>
-                              onceki.filter((_, i) => i !== idx)
-                            )
-                          }
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        >
-                          <Ionicons
-                            name="close-circle"
-                            size={18}
-                            color={tema.solukMetin}
-                          />
-                        </TouchableOpacity>
-                      </View>
-                    ))}
-                  </View>
-                ) : null}
-              </View>
-            ) : null}
-
-            {/* Kısa Not */}
-            <View>
-              <Text style={styles.alanEtiketi}>Kısa Not</Text>
-              <TextInput
-                style={[
-                  styles.girdi,
-                  { minHeight: 72, textAlignVertical: 'top', marginBottom: 0 },
-                ]}
-                value={yeniOzet}
-                onChangeText={setYeniOzet}
-                placeholder="İsteğe bağlı kısa açıklama veya detay..."
-                placeholderTextColor={tema.placeholder}
-                multiline
-              />
-            </View>
-
-            {/* Öncelik (Alışveriş ve Tek Seferlik Hatırlatmada gizli) */}
-            {seciliAltSema?.kod !== 'alisveris_liste' &&
-            seciliAltSema?.kod !== 'tek_seferlik' ? (
-              <View>
-              <Text style={styles.alanEtiketi}>Öncelik</Text>
-              <View style={[styles.filtreSatir, { marginBottom: 0 }]}>
-                {(['Normal', 'Yüksek', 'Acil'] as OncelikSeviyesi[]).map(
-                  (sev) => {
-                    const aktifMi = oncelik === sev;
-                    return (
-                      <TouchableOpacity
-                        key={sev}
-                        style={[
-                          styles.filtreHap,
-                          aktifMi && styles.aktifFiltreHap,
-                          aktifMi &&
-                            sev === 'Acil' && {
-                              backgroundColor: '#FF385C',
-                              borderColor: '#FF385C',
-                            },
-                        ]}
-                        onPress={() => {
-                          setOncelik(sev);
-                          Haptics.selectionAsync().catch(() => {});
-                        }}
-                      >
-                        <Text
-                          style={[
-                            styles.filtreYazi,
-                            aktifMi && styles.aktifFiltreYazi,
-                            aktifMi &&
-                              sev === 'Acil' && {
-                                color: '#FFFFFF',
-                                fontWeight: '700',
-                              },
-                          ]}
-                        >
-                          {sev}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  }
-                )}
-              </View>
-            </View>
-            ) : null}
-
-            {/* IBAN / Alıcı (Yalnızca Tahsilat Modunda) */}
-            {tahsilatMi ? (
-              <View>
-                <TouchableOpacity
-                  onPress={() => setIbanAlaniAcik((o) => !o)}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    paddingHorizontal: 12,
-                    paddingVertical: 10,
-                    borderRadius: 12,
-                    borderWidth: 1,
-                    borderColor: tema.sinir,
-                    backgroundColor: tema.kart,
-                  }}
-                >
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 8,
-                      flex: 1,
-                    }}
-                  >
-                    <Ionicons
-                      name="wallet-outline"
-                      size={16}
-                      color={tema.metin}
-                    />
-                    <Text
-                      style={{
-                        fontSize: 12.5,
-                        fontWeight: '600',
-                        color: tema.metin,
-                      }}
-                      numberOfLines={1}
-                    >
-                      {iban.trim()
-                        ? `IBAN: ${iban.slice(0, 14)}...`
-                        : 'IBAN / Alıcı Bilgisi'}
-                    </Text>
-                  </View>
-                  <Ionicons
-                    name={ibanAlaniAcik ? 'chevron-up' : 'chevron-down'}
-                    size={16}
-                    color={tema.ikincilMetin}
-                  />
-                </TouchableOpacity>
-
-                {ibanAlaniAcik ? (
-                  <View style={{ marginTop: 10 }}>
-                    <Text style={styles.alanEtiketi}>IBAN</Text>
-                    <TextInput
-                      style={styles.girdi}
-                      value={iban}
-                      onChangeText={(metin) =>
-                        setIban(ibanBicimle(ibanTemizle(metin).slice(0, 26)))
-                      }
-                      placeholder="TR00 0000 0000 0000 0000 0000 00"
-                      placeholderTextColor={tema.placeholder}
-                      autoCapitalize="characters"
-                    />
-
-                    <Text style={styles.alanEtiketi}>Alıcı Adı</Text>
-                    <TextInput
-                      style={styles.girdi}
-                      value={aliciAdi}
-                      onChangeText={setAliciAdi}
-                      placeholder="Örn: Güneş Sitesi Yönetimi"
-                      placeholderTextColor={tema.placeholder}
-                    />
-
-                    <Text style={styles.alanEtiketi}>Banka Adı</Text>
-                    <TextInput
-                      style={[styles.girdi, { marginBottom: 0 }]}
-                      value={bankaAdi}
-                      onChangeText={setBankaAdi}
-                      placeholder="Örn: Ziraat Bankası"
-                      placeholderTextColor={tema.placeholder}
-                    />
-                  </View>
-                ) : null}
-              </View>
-            ) : null}
-
-            {/* Dış Bağlantı (Varsa) */}
-            {disBaglantilar.length > 0 && !topluMod ? (
-              <View>
-                <Text style={styles.alanEtiketi}>Dış Bağlantı</Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  overScrollMode="never"
-                  contentContainerStyle={{ gap: 8 }}
-                >
-                  <TouchableOpacity
-                    style={[
-                      styles.filtreHap,
-                      !seciliDisBaglantiId && styles.aktifFiltreHap,
-                    ]}
-                    onPress={() => setSeciliDisBaglantiId('')}
-                  >
-                    <Text
-                      style={[
-                        styles.filtreYazi,
-                        !seciliDisBaglantiId && styles.aktifFiltreYazi,
-                      ]}
-                    >
-                      Panel Üyesi
-                    </Text>
-                  </TouchableOpacity>
-                  {disBaglantilar.map((db) => {
-                    const aktifMi = seciliDisBaglantiId === db.id;
-                    return (
-                      <TouchableOpacity
-                        key={db.id}
-                        style={[
-                          styles.filtreHap,
-                          aktifMi && styles.aktifFiltreHap,
-                        ]}
-                        onPress={() => setSeciliDisBaglantiId(db.id)}
-                      >
-                        <Text
-                          style={[
-                            styles.filtreYazi,
-                            aktifMi && styles.aktifFiltreYazi,
-                          ]}
-                        >
-                          {db.ad_soyad}
-                          {db.etiket ? ` · ${db.etiket}` : ''}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-              </View>
-            ) : null}
-
-            {/* Alt Maddeler / Kontrol Listesi & Görsel Ekleme */}
-            <YeniKartEkVeAltMaddeler
-              altMaddelerGoster={!altMaddeKonfig.olusturmadaOneCikar}
-              altMaddeBaslik={altMaddeKonfig.baslik}
-              altMaddePlaceholder={altMaddeKonfig.placeholder}
-              altMaddeGirdisi={altMaddeGirdisi}
-              setAltMaddeGirdisi={setAltMaddeGirdisi}
-              altMaddeler={altMaddeler}
-              setAltMaddeler={setAltMaddeler}
-              topluMod={topluMod}
-              tahsilatMi={tahsilatMi}
-              hazirEkler={hazirEkler}
-              setHazirEkler={setHazirEkler}
-              gorselSeciliyor={gorselSeciliyor}
-              onGorselSec={kvkkGorselSec}
-              tema={tema}
-              styles={styles}
-            />
-          </View>
+            onBumerangNotDegis={setBumerangNotu}
+            sablonKaydediliyor={sablonKaydediliyor}
+            onSablonKaydet={sablonKaydet}
+            tema={tema}
+            styles={styles}
+          />
         ) : null}
       </ScrollView>
 

@@ -124,10 +124,19 @@ export interface KartSablonu {
   kapsam?: GorunumModu | null;
   ozel_akis?: boolean | null;
   arketip: ArketipTipi;
-  varsayilan_kapanis: KapanisKurali;
-  mali_kritik: boolean;
-  alan_semasi: AlanSemasiAlani[];
-  aktif: boolean;
+  varsayilan_kapanis?: KapanisKurali;
+  mali_kritik?: boolean;
+  alan_semasi?: AlanSemasiAlani[];
+  aktif?: boolean;
+  olusturan_id?: string | null;
+  alt_tur?: string | null;
+  varsayilan_baslik?: string | null;
+  varsayilan_not?: string | null;
+  varsayilan_adimlar?: string[];
+  varsayilan_ozel_alanlar?: Record<string, any>;
+  gorsel_zorunlu?: boolean;
+  varsayilan_takip_gun?: number | null;
+  olusturulma_tarihi?: string;
 }
 
 export interface KartKatilimcisi {
@@ -348,6 +357,11 @@ export interface KartKaydi {
   revize_turu?: number | null;
   son_revize_notu?: string | null;
   duyuru_modu?: boolean | null;
+  sonraki_takip_tarihi?: string | null;
+  sonraki_takip_notu?: string | null;
+  sonraki_takip_durumu?: 'yok' | 'planlandi' | 'hatirlatildi' | 'yeni_kart_acildi' | null;
+  varlik_etiketi?: string | null;
+  erteleme_hatirlatma_tarihi?: string | null;
   katilimcilar?: KartKatilimcisi[];
 }
 
