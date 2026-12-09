@@ -44,6 +44,7 @@
     "test:tam": "node testler/tam-denetim.mjs",
     "test:aksiyon": "node testler/aksiyon-testi.mjs",
     "test:ui": "jest --runInBand",
+    "test:cihaz": "powershell -ExecutionPolicy Bypass -File testler/canli-cihaz/calistir.ps1",
     "dogrula": "npx tsc --noEmit && npm run test:tam && npm run test:ui && npm run test:aksiyon",
     "yayinla": "eas update --channel preview --environment preview --message \"Canli guncelleme\" --non-interactive"
   },

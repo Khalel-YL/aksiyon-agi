@@ -1,20 +1,16 @@
 # Son Değişiklik Kaydı
 
 ## Tarih ve Özet
-- **Tarih:** 2026-12-09 (Paket 21B)
-- **Gerçek UI Etkileşim Test Altyapısı (`npm run test:ui`):** `mobil/package.json` `devDependencies` altına `jest`, `jest-expo`, `@testing-library/react-native` ve `@types/jest` eklenerek (native `dependencies` ve `app.json` değiştirilmeden) gerçek render + `fireEvent.press` test ortamı kuruldu ve `npm run dogrula` hattına bağlandı.
-- **32 Alt Başlık ve Çekirdek Akış UI Testleri:** `mobil/testler/ui/` altında `yeniKart32AltTip.test.tsx`, `kartDetayMekanikleri.test.tsx` ve `kurumsalVeKopruler.test.tsx` yazıldı; 32 alt başlık matrisi, katı 5+5 izolasyon, state sıfırlama, zorunlu görsel kanıt, kapanan kart kilidi, duyuru modu, kasa izolasyonu ve HTTPS davet linkleri test edildi.
-- **UI Testinin Yakaladığı Gerçek Hata Onarımı:** `PanelKopruleriModali.tsx` içinde `seciliHedefId` ilk render'da zaten bağlı olan panelde takılı kalıyor ve `digerPaneller` filtrelendikten sonra güncellenmiyordu; `useEffect` senkronizasyonu eklenerek düzeltildi.
-- **Kalıcı QA Kuralı:** `AGENTS.md` ve `mobil/AGENTS.md` dosyalarına tüm UI değişikliklerinde gerçek render + `fireEvent.press` testi zorunluluğu eklendi.
+- **Tarih:** 2026-12-09 (Canlı Cihaz USB Test Altyapısı: ADB + Java 17 + Maestro)
+- **Windows Canlı Cihaz Araçları Kuruldu:** `C:\android-platform-tools\adb.exe` (`37.0.3-16887417`), Temurin OpenJDK 17 (`17.0.21.1`) ve `C:\maestro\bin\maestro.bat` (`2.13.0`) kurularak kullanıcı `PATH` ve `JAVA_HOME` değişkenlerine eklendi.
+- **Canlı Cihaz Akışı ve Ekran Görüntüsü Betikleri:** `mobil/testler/canli-cihaz/` altında `01-temel-gezinme.yaml`, `ekran-al.ps1` ve ADB+UIAutomator yedekli `calistir.ps1` oluşturuldu; `mobil/package.json` içine `"test:cihaz"` scripti eklendi ve `.gitignore` içine `mobil/testler/canli-cihaz/ekranlar/` eklendi.
+- **Gerçek Telefonda Canlı Doğrulama:** Bağlı Android cihazda (`a729470d`, `com.aksiyonagi.mobil`) `npm run test:cihaz` ile Maestro akışı uçtan uca çalıştırıldı; Merkez Orb Bireysel/Kurumsal geçişi, Yeni Kart (Bireysel Yapılacak + Kurumsal Alacak/Tahsilat) ve Kurumsal Özet (Operasyon + Kasa) ekran görüntüleri incelendi.
+- **Kalıcı Kural:** `mobil/AGENTS.md` dosyasına USB bağlıyken büyük UI değişikliklerinden sonra `npm run test:cihaz` ile görsel QA yapılması kuralı eklendi.
 
 ## Doğrulama
-- `npx tsc --noEmit`: **0 hata**
-- `npm run test:tam`: **39 GEÇTİ | 0 UYARI | 0 KALDI**
-- `npm run test:ui`: **3/3 test paketi, 15/15 test GEÇTİ**
-- `npm run test:aksiyon`: **11 GEÇTİ | 0 KALDI**
+- `npm run dogrula`: **0 hata** (`tsc --noEmit` 0 hata, `test:tam` 39/39, `test:ui` 15/15, `test:aksiyon` 11/11)
+- `npm run test:cihaz` (Maestro `2.13.0` + `adb` `37.0.3-16887417` üzerinde `a729470d`): **TÜM ADIMLAR COMPLETED**
 
 ## Değişen Dosyalar
-- `AGENTS.md`, `mobil/AGENTS.md`, `ortak/PROJE_DURUMU.md`, `SON_DEGISIKLIK.md`
-- `mobil/package.json`, `mobil/package-lock.json`, `mobil/tsconfig.json`, `mobil/jest.config.js`
-- `mobil/src/components/PanelKopruleriModali.tsx`
-- `mobil/testler/ui/setup.ts`, `mobil/testler/ui/testYardimcilari.ts`, `mobil/testler/ui/yeniKart32AltTip.test.tsx`, `mobil/testler/ui/kartDetayMekanikleri.test.tsx`, `mobil/testler/ui/kurumsalVeKopruler.test.tsx`
+- `.gitignore`, `SON_DEGISIKLIK.md`, `mobil/AGENTS.md`, `mobil/package.json`
+- `mobil/testler/canli-cihaz/01-temel-gezinme.yaml`, `mobil/testler/canli-cihaz/ekran-al.ps1`, `mobil/testler/canli-cihaz/calistir.ps1`

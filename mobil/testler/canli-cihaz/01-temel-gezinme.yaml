@@ -1,0 +1,63 @@
+appId: com.aksiyonagi.mobil
+name: Aksiyon Agi — Temel Gezinme ve Yeni Kart / Kurumsal Ozet Denetimi
+---
+- launchApp:
+    clearState: false
+- waitForAnimationToEnd
+
+# 1. Merkez Orb ile Bireysel <-> Kurumsal gecisini dogrula
+- tapOn: "Mod değiştirici Merkez Orb"
+- waitForAnimationToEnd
+- tapOn: "Mod değiştirici Merkez Orb"
+- waitForAnimationToEnd
+
+# 2. + Yeni (Yeni Kart) ekranini ac -> baslangicta secimsiz 2x2
+- tapOn: "Yeni"
+- waitForAnimationToEnd
+- assertVisible: "Görev"
+- assertVisible: "Buluşma / Plan"
+- assertVisible: "Hatırlatma"
+- assertVisible: "Hesap / Paylaşım"
+
+# Bireysel: Gorev -> Yapilacak -> Detay Ekle
+- tapOn: "Görev"
+- waitForAnimationToEnd
+- tapOn: "Yapılacak"
+- waitForAnimationToEnd
+- tapOn: "Detay Ekle"
+- waitForAnimationToEnd
+- takeScreenshot: "01-bireysel-yapilacak-detay"
+
+# Kapat ve Kurumsal moda gec
+- back
+- waitForAnimationToEnd
+- tapOn: "Mod değiştirici Merkez Orb"
+- waitForAnimationToEnd
+
+# 3. Kurumsal: Tahsilat / Odeme -> Alacak / Tahsilat -> Detay Ekle
+- tapOn: "Yeni"
+- waitForAnimationToEnd
+- tapOn: "Tahsilat / Ödeme"
+- waitForAnimationToEnd
+- tapOn: "Alacak / Tahsilat"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Detay Ekle"
+    direction: DOWN
+- tapOn: "Detay Ekle"
+- waitForAnimationToEnd
+- takeScreenshot: "02-kurumsal-tahsilat-detay"
+
+# Kapat ve Kurumsal Ozet (Operasyon + Kasa) ekranina gec
+- back
+- waitForAnimationToEnd
+- tapOn: "Özet"
+- waitForAnimationToEnd
+- takeScreenshot: "03-kurumsal-ozet-operasyon"
+- runFlow:
+    when:
+      visible: "Kasa"
+    commands:
+      - tapOn: "Kasa"
+      - waitForAnimationToEnd
+      - takeScreenshot: "04-kurumsal-ozet-kasa"
