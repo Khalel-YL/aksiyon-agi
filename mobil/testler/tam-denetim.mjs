@@ -303,18 +303,21 @@ const webDosyalar = [
   path.resolve(mobilKok, '..', 'docs', 'kart', 'index.html'),
   path.resolve(mobilKok, '..', 'docs', 'gizlilik', 'index.html'),
   path.resolve(mobilKok, '..', 'docs', 'hesap-silme', 'index.html'),
+  path.resolve(mobilKok, '..', 'docs', 'sifre-sifirla', 'index.html'),
 ];
 const eksikWebDosya = webDosyalar.filter((d) => !fs.existsSync(d));
 const misafirUrlEslesme = helpersIcerik.match(/export const MISAFIR_KART_WEB_URL\s*=\s*\n?\s*'([^']+)'/);
 const gizlilikUrlEslesme = helpersIcerik.match(/export const GIZLILIK_POLITIKASI_URL\s*=\s*\n?\s*'([^']+)'/);
 const hesapSilmeUrlEslesme = helpersIcerik.match(/export const HESAP_SILME_URL\s*=\s*\n?\s*'([^']+)'/);
+const sifreSifirlaUrlEslesme = helpersIcerik.match(/export const SIFRE_SIFIRLAMA_URL\s*=\s*\n?\s*'([^']+)'/);
 if (
   eksikWebDosya.length === 0 &&
   misafirUrlEslesme?.[1]?.startsWith(webTabanUrl) &&
   gizlilikUrlEslesme?.[1]?.startsWith(webTabanUrl) &&
-  hesapSilmeUrlEslesme?.[1]?.startsWith(webTabanUrl)
+  hesapSilmeUrlEslesme?.[1]?.startsWith(webTabanUrl) &&
+  sifreSifirlaUrlEslesme?.[1]?.startsWith(webTabanUrl)
 ) {
-  gecti('Public web vitrini & Google Play URL kontrolu', `4/4 HTML sayfasi ve aksiyon-agi-web URL sabitleri hazir`);
+  gecti('Public web vitrini & Google Play URL kontrolu', `5/5 HTML sayfasi ve aksiyon-agi-web URL sabitleri hazir`);
 } else {
   kaldi('Public web vitrini & Google Play URL kontrolu', `Eksik HTML veya aksiyon-agi-web tabanli URL uyusmazligi`);
 }
@@ -483,13 +486,37 @@ try {
   kaldi('32 Alt Baslik Turkce Etiket Sozlugu', err.message);
 }
 
-// Paket 23A QA Kapisi 3: GirisEkrani Sifre etiketi ve secureTextEntry kontrolu
+// Paket 23A & 24A QA Kapisi 3: GirisEkrani Sifre etiketi, secureTextEntry ve telefonToDevEmail temizligi
 try {
   const girisIcerik = fs.readFileSync(path.join(mobilKok, 'src', 'components', 'GirisEkrani.tsx'), 'utf8');
+  const appIcerik = fs.readFileSync(path.join(mobilKok, 'App.tsx'), 'utf8');
+  const authServisYol = path.join(srcKok, 'services', 'authServisi.ts');
+  const sifreSifirlaHtmlYol = path.resolve(mobilKok, '..', 'docs', 'sifre-sifirla', 'index.html');
+  const appBoyutKb = Math.round((Buffer.byteLength(appIcerik, 'utf8') / 1024) * 10) / 10;
+
   if (!girisIcerik.includes('Geliştirme Giriş Kodu') && girisIcerik.includes('secureTextEntry')) {
     gecti('GirisEkrani Sifre & Gizlilik kontrolu', 'Sifre etiketi ve secureTextEntry aktif, eski gelistirme metni yok');
   } else {
     kaldi('GirisEkrani Sifre & Gizlilik kontrolu', 'Gelistirme Giris Kodu metni kalmis veya secureTextEntry eksik');
+  }
+
+  const devEmailTemiz =
+    !appIcerik.includes('telefonToDevEmail') && !girisIcerik.includes('telefonToDevEmail');
+  if (
+    fs.existsSync(authServisYol) &&
+    fs.existsSync(sifreSifirlaHtmlYol) &&
+    devEmailTemiz &&
+    appBoyutKb < 70
+  ) {
+    gecti(
+      'Paket 24A Kimlik Mimarisi & Dosya Siniri',
+      `authServisi.ts + sifre-sifirla HTML hazir, uretim girisi telefonToDevEmail icermiyor, App.tsx=${appBoyutKb} KB (<70 KB)`
+    );
+  } else {
+    kaldi(
+      'Paket 24A Kimlik Mimarisi & Dosya Siniri',
+      `authServisi=${fs.existsSync(authServisYol)}, html=${fs.existsSync(sifreSifirlaHtmlYol)}, devEmailTemiz=${devEmailTemiz}, AppKB=${appBoyutKb}`
+    );
   }
 } catch (err) {
   kaldi('GirisEkrani Sifre & Gizlilik kontrolu', err.message);

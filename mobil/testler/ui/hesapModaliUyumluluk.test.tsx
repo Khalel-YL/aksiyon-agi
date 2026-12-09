@@ -2,7 +2,7 @@ import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import React from 'react';
 import { Linking } from 'react-native';
 import { HesapModali } from '../../src/components/HesapModali';
-import * as veriServisi from '../../src/services/veriServisi';
+import * as authServisi from '../../src/services/authServisi';
 import { GIZLILIK_POLITIKASI_URL } from '../../src/utils/helpers';
 import {
   TEST_KULLANICI,
@@ -15,7 +15,14 @@ jest.mock('../../src/services/veriServisi', () => {
   return {
     ...gercek,
     arsivPanellerimiGetir: jest.fn(async () => []),
-    hesabimiSilRpc: jest.fn(async () => true),
+  };
+});
+
+jest.mock('../../src/services/authServisi', () => {
+  const gercek = jest.requireActual('../../src/services/authServisi');
+  return {
+    ...gercek,
+    hesabiTamamenSil: jest.fn(async () => true),
   };
 });
 
@@ -87,7 +94,7 @@ describe('HesapModali Google Play uyumluluk testleri', () => {
     await fireEvent.press(getByText('Kalıcı Olarak Sil'));
 
     await waitFor(() => {
-      expect(veriServisi.hesabimiSilRpc).toHaveBeenCalledWith('SİL');
+      expect(authServisi.hesabiTamamenSil).toHaveBeenCalledWith('SİL');
       expect(onKapat).toHaveBeenCalled();
       expect(onCikisYap).toHaveBeenCalled();
     });

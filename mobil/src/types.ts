@@ -31,8 +31,11 @@ export type KartDurumu =
 
 export interface KullaniciKaydi {
   id: string;
-  auth_user_id: string;
-  telefon_e164: string;
+  auth_user_id: string | null;
+  telefon_e164: string | null;
+  eposta?: string | null;
+  telefon_dogrulandi_mi?: boolean;
+  auth_yontemi?: 'eposta' | 'sms_otp';
   ad_soyad: string;
   sessiz_saat_aktif?: boolean;
   sessiz_baslangic?: string;

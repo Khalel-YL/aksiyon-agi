@@ -149,10 +149,12 @@ describe('Paket 23A — KisiselOzet, Double-Submit ve GirisEkrani UI testleri', 
         setGirisModu={jest.fn()}
         adSoyad=""
         setAdSoyad={jest.fn()}
-        telefon="+905000000000"
+        eposta="ornek@eposta.com"
+        setEposta={jest.fn()}
+        telefon=""
         setTelefon={jest.fn()}
-        girisKodu="123456"
-        setGirisKodu={jest.fn()}
+        sifre="123456"
+        setSifre={jest.fn()}
         yukleniyor={false}
         durumNotu=""
         tema={tema}
@@ -161,6 +163,7 @@ describe('Paket 23A — KisiselOzet, Double-Submit ve GirisEkrani UI testleri', 
       />
     );
 
+    expect(view.getByText('E-posta Adresi')).toBeTruthy();
     expect(view.getByText('Şifre')).toBeTruthy();
     expect(view.queryByText(/Geliştirme Giriş Kodu/i)).toBeNull();
 

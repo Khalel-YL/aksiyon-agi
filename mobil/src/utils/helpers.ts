@@ -248,6 +248,9 @@ export const GIZLILIK_POLITIKASI_URL =
 export const HESAP_SILME_URL =
   'https://khalel-yl.github.io/aksiyon-agi-web/hesap-silme/';
 
+export const SIFRE_SIFIRLAMA_URL =
+  'https://khalel-yl.github.io/aksiyon-agi-web/sifre-sifirla/';
+
 export const misafirKartLinkiUret = (erisimKodu: string): string => {
   return `${MISAFIR_KART_WEB_URL}?t=${encodeURIComponent(erisimKodu.trim())}`;
 };

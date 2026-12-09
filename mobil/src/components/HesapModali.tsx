@@ -24,9 +24,9 @@ import {
   yerelLoglariGetir,
   yerelLoglariTemizle,
 } from '../services/logServisi';
+import { hesabiTamamenSil } from '../services/authServisi';
 import {
   arsivPanellerimiGetir,
-  hesabimiSilRpc,
   kullaniciAdSoyadGuncelle,
   kullaniciSessizSaatGuncelleRpc,
   panelYasamDongusuIslem,
@@ -266,9 +266,9 @@ export function HesapModali({
     setHesapSiliniyor(true);
     setHesapSilHatasi('');
     try {
-      await hesabimiSilRpc(temiz);
+      await hesabiTamamenSil(temiz);
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      onBilgiNotu('Hesabınız silindi ve oturumunuz kapatıldı.');
+      onBilgiNotu('Hesabınız ve kimlik kaydınız silindi.');
       onKapat();
       onCikisYap();
     } catch (e: any) {
@@ -397,10 +397,22 @@ export function HesapModali({
                 </View>
               </View>
             ) : null}
+            {kullanici.eposta ? (
+              <View style={styles.detayBilgiSatir}>
+                <Text style={styles.detayEtiket}>E-posta</Text>
+                <Text
+                  style={[styles.detayDeger, { flex: 1, textAlign: 'right' }]}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                >
+                  {kullanici.eposta}
+                </Text>
+              </View>
+            ) : null}
             <View style={styles.detayBilgiSatir}>
               <Text style={styles.detayEtiket}>Telefon</Text>
               <Text style={styles.detayDeger}>
-                {kullanici.telefon_e164}
+                {kullanici.telefon_e164 || 'Belirtilmedi'}
               </Text>
             </View>
             <View style={styles.detayBilgiSatir}>
@@ -1008,7 +1020,7 @@ export function HesapModali({
             {hesapSilOnayAcik ? (
               <View style={{ gap: 8, marginTop: 4 }}>
                 <Text style={[styles.kisiSatiri, { lineHeight: 18 }]}>
-                  Bu işlem hesabınızı ve kişisel bilgilerinizi kalıcı olarak anonimleştirir, aktif bağlantılarınızı sonlandırır ve oturumunuzu kapatır.
+                  Bu işlem profilinizi anonimleştirir, kimlik doğrulama kaydınızı kalıcı olarak siler ve aktif bağlantılarınızı sonlandırır.
                 </Text>
                 <TouchableOpacity
                   onPress={() => void baglantiyiAc(HESAP_SILME_URL)}

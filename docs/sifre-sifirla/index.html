@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Aksiyon Ağı — Şifre Yenileme</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: rgba(15, 23, 42, 0.1);
+      --accent: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --ok: #15803d;
+      --ok-soft: #f0fdf4;
+      --err: #b91c1c;
+      --err-soft: #fef2f2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(180deg, #e8f0fe 0%, var(--bg) 260px);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 14px 48px;
+      line-height: 1.55;
+    }
+    .wrap { max-width: 480px; margin: 0 auto; }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      font-size: 13px;
+    }
+    .topbar a { color: var(--accent); text-decoration: none; font-weight: 700; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 24px 20px;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+    }
+    .pill {
+      display: inline-block;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      margin-bottom: 10px;
+    }
+    h1 { margin: 0 0 8px; font-size: 22px; line-height: 1.3; }
+    .sub { font-size: 14px; color: var(--muted); margin: 0 0 18px; }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      margin: 12px 0 6px;
+      color: var(--text);
+    }
+    .input-wrap {
+      display: flex;
+      align-items: center;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #f8fafc;
+      padding: 0 8px 0 12px;
+    }
+    .input-wrap input {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      padding: 12px 6px 12px 0;
+      font-size: 15px;
+      color: var(--text);
+      outline: none;
+    }
+    .toggle-btn {
+      border: 0;
+      background: transparent;
+      color: var(--accent);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 6px 8px;
+      white-space: nowrap;
+    }
+    .btn {
+      width: 100%;
+      margin-top: 18px;
+      border: 0;
+      border-radius: 14px;
+      padding: 14px 18px;
+      font-size: 15px;
+      font-weight: 700;
+      background: #0f172a;
+      color: #ffffff;
+      cursor: pointer;
+    }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .box {
+      border-radius: 14px;
+      padding: 13px 15px;
+      font-size: 14px;
+      margin-top: 12px;
+    }
+    .box.info {
+      background: var(--accent-soft);
+      border: 1px solid rgba(29, 78, 216, 0.18);
+      color: #1e3a8a;
+    }
+    .box.ok {
+      background: var(--ok-soft);
+      border: 1px solid rgba(21, 128, 61, 0.22);
+      color: var(--ok);
+    }
+    .box.err {
+      background: var(--err-soft);
+      border: 1px solid rgba(185, 28, 28, 0.22);
+      color: var(--err);
+    }
+    .hidden { display: none; }
+    .footer {
+      text-align: center;
+      margin-top: 18px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .footer a { color: var(--accent); text-decoration: none; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <a href="../">← Aksiyon Ağı</a>
+      <a href="../gizlilik/">Gizlilik</a>
+    </div>
+
+    <main class="card">
+      <div class="pill">AKSİYON AĞI · ŞİFRE YENİLEME</div>
+      <h1>Yeni Şifre Belirle</h1>
+      <p class="sub">
+        E-posta adresinize gönderilen bağlantı ile hesabınız için yeni bir şifre belirleyebilirsiniz.
+      </p>
+
+      <div id="durum-alani" class="box info">Doğrulama bağlantısı kontrol ediliyor...</div>
+
+      <form id="sifre-form" class="hidden" novalidate>
+        <label for="yeni-sifre">Yeni Şifre (en az 6 karakter)</label>
+        <div class="input-wrap">
+          <input id="yeni-sifre" type="password" minlength="6" autocomplete="new-password" placeholder="En az 6 karakter" required />
+          <button type="button" class="toggle-btn" data-hedef="yeni-sifre">Göster</button>
+        </div>
+
+        <label for="yeni-sifre-tekrar">Yeni Şifre (Tekrar)</label>
+        <div class="input-wrap">
+          <input id="yeni-sifre-tekrar" type="password" minlength="6" autocomplete="new-password" placeholder="Şifrenizi tekrar girin" required />
+          <button type="button" class="toggle-btn" data-hedef="yeni-sifre-tekrar">Göster</button>
+        </div>
+
+        <button id="kaydet-btn" type="submit" class="btn">Şifremi Güncelle</button>
+      </form>
+    </main>
+
+    <div class="footer">
+      Sorun yaşıyorsanız: <a href="mailto:destek@aksiyonagi.app">destek@aksiyonagi.app</a>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    (function () {
+      var SUPABASE_URL = 'https://fjzymjltrkmzrrhplnci.supabase.co';
+      var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZqenltamx0cmttenJyaHBsbmNpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNzE2MTksImV4cCI6MjExMTY0NzYxOX0.i0iJtgGPG0kTR0MYtLql8jOJ47j7nVHTdot4b--gWcU';
+
+      var durumAlani = document.getElementById('durum-alani');
+      var formEl = document.getElementById('sifre-form');
+      var sifre1El = document.getElementById('yeni-sifre');
+      var sifre2El = document.getElementById('yeni-sifre-tekrar');
+      var kaydetBtn = document.getElementById('kaydet-btn');
+
+      function durumGoster(tip, metin) {
+        durumAlani.className = 'box ' + tip;
+        durumAlani.textContent = metin;
+        durumAlani.classList.remove('hidden');
+      }
+
+      function hataTurkcelestir(mesaj) {
+        var m = String(mesaj || '').toLowerCase();
+        if (m.indexOf('expired') !== -1 || m.indexOf('invalid') !== -1) {
+          return 'Şifre sıfırlama bağlantısı geçersiz veya süresi dolmuş. Lütfen uygulamadan yeniden şifre sıfırlama isteği gönderin.';
+        }
+        if (m.indexOf('same password') !== -1 || m.indexOf('different from the old') !== -1) {
+          return 'Yeni şifre mevcut şifrenizden farklı olmalıdır.';
+        }
+        if (m.indexOf('at least') !== -1 || m.indexOf('6 characters') !== -1) {
+          return 'Şifreniz en az 6 karakter olmalıdır.';
+        }
+        if (m.indexOf('rate limit') !== -1) {
+          return 'Çok fazla deneme yapıldı. Lütfen birkaç dakika bekleyip tekrar deneyin.';
+        }
+        return mesaj || 'İşlem tamamlanamadı. Lütfen tekrar deneyin.';
+      }
+
+      document.querySelectorAll('.toggle-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var hedef = document.getElementById(btn.getAttribute('data-hedef'));
+          if (!hedef) return;
+          var gizli = hedef.type === 'password';
+          hedef.type = gizli ? 'text' : 'password';
+          btn.textContent = gizli ? 'Gizle' : 'Göster';
+        });
+      });
+
+      if (!window.supabase || !window.supabase.createClient) {
+        durumGoster('err', 'Şifre yenileme bileşeni yüklenemedi. Lütfen internet bağlantınızı kontrol edip sayfayı yenileyin.');
+        return;
+      }
+
+      var istemci = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+      });
+
+      async function kurtarmaOturumunuHazirla() {
+        var hashParams = new URLSearchParams((window.location.hash || '').replace(/^#/, ''));
+        var queryParams = new URLSearchParams(window.location.search || '');
+
+        var urlHata = hashParams.get('error_description') || queryParams.get('error_description') || hashParams.get('error') || queryParams.get('error');
+        if (urlHata) {
+          durumGoster('err', hataTurkcelestir(urlHata));
+          return;
+        }
+
+        var accessToken = hashParams.get('access_token');
+        var refreshToken = hashParams.get('refresh_token');
+        var hashTip = hashParams.get('type');
+        var tokenHash = queryParams.get('token_hash');
+        var queryTip = queryParams.get('type') || 'recovery';
+        var code = queryParams.get('code');
+
+        try {
+          if (accessToken && refreshToken && (!hashTip || hashTip === 'recovery')) {
+            var setRes = await istemci.auth.setSession({
+              access_token: accessToken,
+              refresh_token: refreshToken
+            });
+            if (setRes.error) {
+              durumGoster('err', hataTurkcelestir(setRes.error.message));
+              return;
+            }
+            durumGoster('info', 'Doğrulama başarılı. Aşağıya yeni şifrenizi girin.');
+            formEl.classList.remove('hidden');
+            return;
+          }
+
+          if (tokenHash && queryTip === 'recovery') {
+            var otpRes = await istemci.auth.verifyOtp({
+              token_hash: tokenHash,
+              type: 'recovery'
+            });
+            if (otpRes.error) {
+              durumGoster('err', hataTurkcelestir(otpRes.error.message));
+              return;
+            }
+            durumGoster('info', 'Doğrulama başarılı. Aşağıya yeni şifrenizi girin.');
+            formEl.classList.remove('hidden');
+            return;
+          }
+
+          if (code) {
+            var codeRes = await istemci.auth.exchangeCodeForSession(code);
+            if (codeRes.error) {
+              durumGoster('err', hataTurkcelestir(codeRes.error.message));
+              return;
+            }
+            durumGoster('info', 'Doğrulama başarılı. Aşağıya yeni şifrenizi girin.');
+            formEl.classList.remove('hidden');
+            return;
+          }
+
+          durumGoster(
+            'info',
+            'Bu sayfaya Aksiyon Ağı uygulamasındaki "Şifremi Unuttum" adımıyla e-postanıza gelen bağlantıya dokunarak ulaşabilirsiniz.'
+          );
+        } catch (err) {
+          durumGoster('err', hataTurkcelestir(err && err.message ? err.message : String(err)));
+        }
+      }
+
+      formEl.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var s1 = String(sifre1El.value || '');
+        var s2 = String(sifre2El.value || '');
+
+        if (s1.length < 6) {
+          durumGoster('err', 'Yeni şifreniz en az 6 karakter olmalıdır.');
+          return;
+        }
+        if (s1 !== s2) {
+          durumGoster('err', 'Girdiğiniz iki şifre birbiriyle eşleşmiyor.');
+          return;
+        }
+
+        kaydetBtn.disabled = true;
+        kaydetBtn.textContent = 'Güncelleniyor...';
+        try {
+          var res = await istemci.auth.updateUser({ password: s1 });
+          if (res.error) {
+            durumGoster('err', hataTurkcelestir(res.error.message));
+            return;
+          }
+          await istemci.auth.signOut().catch(function () {});
+          formEl.classList.add('hidden');
+          durumGoster(
+            'ok',
+            'Şifreniz güncellendi, Aksiyon Ağı uygulamasına dönüp giriş yapabilirsiniz.'
+          );
+        } catch (err) {
+          durumGoster('err', hataTurkcelestir(err && err.message ? err.message : String(err)));
+        } finally {
+          kaydetBtn.disabled = false;
+          kaydetBtn.textContent = 'Şifremi Güncelle';
+        }
+      });
+
+      kurtarmaOturumunuHazirla();
+    })();
+  </script>
+</body>
+</html>

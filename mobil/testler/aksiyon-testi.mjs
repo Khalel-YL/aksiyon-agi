@@ -1498,6 +1498,144 @@ await adim(
   }
 );
 
+// 15) Paket 24A: Numara Gaspi Korumasi + Gercek Hesap Silme (auth.users dahil) -> sifir artik
+await adim(
+  '15. Paket 24A: Numara gaspi korumasi (eslesen=0) + hesap-sil Edge Function (auth.users silme) -> sifir artik',
+  async () => {
+    const zamanDamgasi = Date.now();
+    const geciciEposta = `e2e.p24a.${zamanDamgasi}@gmail.com`;
+    const geciciSifre = `P24a_${zamanDamgasi}!`;
+    const rastgeleSon7 = String(zamanDamgasi).slice(-7);
+    const geciciTelefon = `+90599${rastgeleSon7}`;
+
+    const istemciGecici = createClient(SUPABASE_URL, SUPABASE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    let misafirKartId = null;
+    let silinenKullaniciId = null;
+    let geciciAuthSilindi = false;
+
+    try {
+      const { data: signUpData, error: signUpErr } = await istemciGecici.auth.signUp({
+        email: geciciEposta,
+        password: geciciSifre,
+      });
+      if (signUpErr) hataFirlat('Gecici kullanici signUp', signUpErr);
+      if (!signUpData?.session || !signUpData?.user?.id) {
+        throw new Error('Gecici kullaniciya oturum donmedi (Confirm Email acik olabilir).');
+      }
+
+      const { data: yeniKul, error: kulErr } = await istemciGecici
+        .from('kullanicilar')
+        .insert({
+          auth_user_id: signUpData.user.id,
+          telefon_e164: geciciTelefon,
+          eposta: geciciEposta,
+          telefon_dogrulandi_mi: false,
+          auth_yontemi: 'eposta',
+          ad_soyad: 'E2E Paket24A Test',
+          aktif_mi: true,
+        })
+        .select('id, telefon_dogrulandi_mi')
+        .single();
+      if (kulErr || !yeniKul?.id) hataFirlat('Gecici kullanicilar insert', kulErr || 'Bos satir');
+      if (yeniKul.telefon_dogrulandi_mi !== false) {
+        throw new Error('Yeni kullanicinin telefon_dogrulandi_mi false olmali.');
+      }
+      silinenKullaniciId = yeniKul.id;
+
+      // 15a: Numara gaspi korumasi
+      const { data: kartSonuc, error: kartErr } = await istemciA.rpc('evrensel_kart_olustur', {
+        p_panel_id: testPaneli.panel_id,
+        p_baslik: `[E2E-TEST] Paket 24A Numara Gaspi ${zamanDamgasi}`,
+        p_arketip: 'surec_gorev',
+        p_kapanis: 'tekil',
+        p_mali_kritik: false,
+        p_misafir_alici_adi: 'E2E Misafir',
+        p_misafir_alici_telefon: geciciTelefon,
+        p_istemci_islem_id: crypto.randomUUID(),
+      });
+      if (kartErr) hataFirlat('evrensel_kart_olustur (misafir 24A)', kartErr);
+      misafirKartId = typeof kartSonuc === 'string' ? kartSonuc : kartSonuc?.id ?? kartSonuc?.kart_id;
+      if (!misafirKartId) throw new Error('Misafir kart ID donmedi.');
+
+      const { data: eslesmeSonuc, error: eslesmeErr } = await istemciGecici.rpc(
+        'misafir_gecmis_kartlarimi_eslestir'
+      );
+      if (eslesmeErr) hataFirlat('misafir_gecmis_kartlarimi_eslestir', eslesmeErr);
+      if (
+        Number(eslesmeSonuc?.eslesen_adet ?? -1) !== 0 ||
+        (Array.isArray(eslesmeSonuc?.kart_idler) && eslesmeSonuc.kart_idler.length !== 0)
+      ) {
+        throw new Error(`Numara gaspi korumasi basarisiz: ${JSON.stringify(eslesmeSonuc)}`);
+      }
+
+      const { data: kartKontrol, error: kartOkuErr } = await istemciA
+        .from('kartlar')
+        .select('id, hedef_kullanici_id')
+        .eq('id', misafirKartId)
+        .single();
+      if (kartOkuErr) hataFirlat('Misafir kart kontrol', kartOkuErr);
+      if (kartKontrol?.hedef_kullanici_id !== null) {
+        throw new Error('Dogrulanmamis kullanici misafir karti sahiplendi!');
+      }
+
+      await testKaydiTemizle('kartlar', misafirKartId);
+      misafirKartId = null;
+
+      // 15b: Gercek hesap silme (hesap-sil Edge Function -> anonimlestirme + auth.users silme)
+      const { data: silYanit, error: silErr } = await istemciGecici.functions.invoke('hesap-sil', {
+        body: { onayMetni: 'SİL' },
+      });
+      if (silErr) hataFirlat('hesap-sil Edge Function', silErr);
+      if (!silYanit?.ok || silYanit?.silinen_kullanici_id !== silinenKullaniciId) {
+        throw new Error(`hesap-sil yaniti beklenenden farkli: ${JSON.stringify(silYanit)}`);
+      }
+      geciciAuthSilindi = true;
+
+      // Silinen auth.users hesabiyla tekrar giris basarisiz olmali
+      const { error: tekrarGirisErr } = await istemciGecici.auth.signInWithPassword({
+        email: geciciEposta,
+        password: geciciSifre,
+      });
+      if (!tekrarGirisErr) {
+        throw new Error('auth.users silinmis olmasina ragmen tekrar giris basarili oldu!');
+      }
+
+      // Anonimlestirilmis gecici satiri guvenle temizle (ve ON DELETE SET NULL + eposta=NULL kanitla)
+      const { data: temizOk, error: temizErr } = await istemciA.rpc('e2e_test_kaydi_temizle', {
+        p_tablo: 'silinen_e2e_kullanici',
+        p_kayit_id: silinenKullaniciId,
+      });
+      if (temizErr || !temizOk) {
+        throw new Error(
+          `Silinen E2E kullanici satiri dogrulanip temizlenemedi (${silinenKullaniciId}): ${hamHataMetni(temizErr || 'false')}`
+        );
+      }
+      silinenKullaniciId = null;
+
+      return 'eslesen_adet=0 OK, hesap-sil auth.users silindi & artik=0 OK';
+    } finally {
+      if (misafirKartId) {
+        await testKaydiTemizle('kartlar', misafirKartId).catch(() => {});
+      }
+      if (!geciciAuthSilindi && silinenKullaniciId) {
+        await istemciGecici.functions.invoke('hesap-sil', { body: { onayMetni: 'SİL' } }).catch(() => {});
+      }
+      if (silinenKullaniciId) {
+        await istemciA
+          .rpc('e2e_test_kaydi_temizle', {
+            p_tablo: 'silinen_e2e_kullanici',
+            p_kayit_id: silinenKullaniciId,
+          })
+          .catch(() => {});
+      }
+      await istemciGecici.auth.signOut().catch(() => {});
+    }
+  }
+);
+
 await istemciA.auth.signOut();
 await istemciB.auth.signOut();
 

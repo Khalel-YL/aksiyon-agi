@@ -59,7 +59,7 @@ export function BireyselModallar({
     <>
       <IzoleKartDetayModali
         kart={seciliDetayIzoleKart}
-        aktifAuthUserId={kullanici?.auth_user_id}
+        aktifAuthUserId={kullanici?.auth_user_id ?? undefined}
         tema={tema}
         styles={styles}
         blurTargetRef={blurTargetRef}

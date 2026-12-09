@@ -74,6 +74,12 @@ import {
   yerelRehberOnbelleginiSifirla,
 } from './src/services/yerelRehberServisi';
 import {
+  authHatasiniTurkceyeCevir,
+  epostaGecerliMi,
+  epostaIleGirisYap,
+  epostaIleKayitOl,
+} from './src/services/authServisi';
+import {
   bekleyenKopruSayilariniGetir,
   gelenPanelDavetlerimiGetirRpc,
   kartDuzeltmeAc,
@@ -86,8 +92,6 @@ import {
   panelKopruleriniGetir,
   panelYasamDongusuIslem,
   sureliDavetIleKatilRpc,
-  telefonIleGirisYap,
-  telefonIleKayitOl,
   yeniPanelEkle,
   zamanliTetikleyicileriTetikle,
 } from './src/services/veriServisi';
@@ -121,15 +125,15 @@ import {
   davetUrlSiniflandir,
   gercekAdSoyadDogrula,
   kullaniciDostuHataMesaji,
-  telefonToDevEmail,
 } from './src/utils/helpers';
 
 const MOD_SIRASI: GorunumModu[] = ['bireysel', 'kurumsal'];
 
 function UygulamaKok() {
-  const [telefon, setTelefon] = useState(__DEV__ ? '+905000000000' : '');
-  const [adSoyad, setAdSoyad] = useState(__DEV__ ? 'İbrahim Halil' : '');
-  const [girisKodu, setGirisKodu] = useState(__DEV__ ? '123456' : '');
+  const [eposta, setEposta] = useState('');
+  const [telefon, setTelefon] = useState('');
+  const [adSoyad, setAdSoyad] = useState('');
+  const [sifre, setSifre] = useState('');
 
   const [yukleniyor, setYukleniyor] = useState(false);
   const [oturumYukleniyor, setOturumYukleniyor] = useState(true);
@@ -1055,17 +1059,24 @@ function UygulamaKok() {
 
   const canliGirisYap = async () => {
     let temizAd = '';
+    const temizEposta = eposta.trim();
+    const temizTel = telefon.trim();
+    const temizSifre = sifre.trim();
+
     if (girisModu === 'kayit') {
       const adKontrol = gercekAdSoyadDogrula(adSoyad);
       if (!adKontrol.gecerli) {
         return setDurumNotu(adKontrol.hata ?? 'Lütfen geçerli Ad Soyad girin.');
       }
       temizAd = adKontrol.temiz;
+      if (!epostaGecerliMi(temizEposta)) {
+        return setDurumNotu('Lütfen geçerli bir e-posta adresi girin.');
+      }
+    } else if (!temizEposta) {
+      return setDurumNotu('Lütfen e-posta adresinizi girin.');
     }
-    const temizTel = telefon.trim();
-    const temizKod = girisKodu.trim();
-    if (!temizTel) return setDurumNotu('Lütfen telefon numaranı gir.');
-    if (temizKod.length < 6) {
+
+    if (temizSifre.length < 6) {
       return setDurumNotu('Şifre en az 6 karakter olmalıdır.');
     }
 
@@ -1075,31 +1086,31 @@ function UygulamaKok() {
     );
     manuelGirisSuruyorRef.current = true;
     try {
-      const devEmail = telefonToDevEmail(temizTel);
       const sonuc =
         girisModu === 'giris'
-          ? await telefonIleGirisYap(devEmail, temizKod)
-          : await telefonIleKayitOl(devEmail, temizKod);
+          ? await epostaIleGirisYap(temizEposta, sifre)
+          : await epostaIleKayitOl(temizEposta, sifre);
       if (sonuc.onayBekliyor || !sonuc.user) {
         setDurumNotu(
-          'Hesap oluşturuldu ancak doğrulama tamamlanmadı. Lütfen tekrar dene veya destekle iletişime geç.'
+          'Hesap oluşturuldu! Giriş yapmak için e-posta adresinize gönderilen doğrulama bağlantısına dokunun.'
         );
         return;
       }
+      const gercekEposta = sonuc.user.email ?? temizEposta.toLowerCase();
       setAktifAuthKullanici({
         id: sonuc.user.id,
-        email: sonuc.user.email ?? devEmail,
+        email: gercekEposta,
       });
       setOturumHatasi(null);
       await profiliHazirlaVeYukle(
         sonuc.user.id,
         temizTel,
         temizAd,
-        sonuc.user.email ?? devEmail
+        gercekEposta
       );
       setDurumNotu('');
     } catch (e: unknown) {
-      setDurumNotu(kullaniciDostuHataMesaji(e, 'Bağlantı hatası oluştu.'));
+      setDurumNotu(authHatasiniTurkceyeCevir(e, 'Bağlantı hatası oluştu.'));
     } finally {
       manuelGirisSuruyorRef.current = false;
       setYukleniyor(false);
@@ -1198,6 +1209,7 @@ function UygulamaKok() {
         console.warn('[App] Panel üye önbelleği temizlenemedi:', err);
       });
     void kuyruguTemizle();
+    setSifre('');
     setDurumNotu('');
   };
 
@@ -1516,10 +1528,12 @@ function UygulamaKok() {
             setGirisModu={setGirisModu}
             adSoyad={adSoyad}
             setAdSoyad={setAdSoyad}
+            eposta={eposta}
+            setEposta={setEposta}
             telefon={telefon}
             setTelefon={setTelefon}
-            girisKodu={girisKodu}
-            setGirisKodu={setGirisKodu}
+            sifre={sifre}
+            setSifre={setSifre}
             yukleniyor={yukleniyor}
             durumNotu={durumNotu}
             tema={tema}
@@ -1636,7 +1650,7 @@ function UygulamaKok() {
                 setAkisSegmenti={setAkisSegmenti}
                 onTekrarDene={() => void yenile()}
                 onIzoleKartDetayAc={(izole) => setDetayIzoleKartId(izole.id)}
-                aktifAuthUserId={kullanici.auth_user_id}
+                aktifAuthUserId={kullanici.auth_user_id ?? undefined}
                 onayliEsAdi={
                   bireyselBaglantilar?.accepted?.find(
                     (c) => c?.connection?.relation_type === 'spouse'

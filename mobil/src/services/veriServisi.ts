@@ -169,104 +169,30 @@ async function baslangicPanelleriniHazirla(
   return olusanPaneller;
 }
 
-function telefonNormalizeEt(tel: string, devEmail?: string | null): string {
-  let rakamlar = (tel || '').replace(/\D/g, '');
-  if (!rakamlar && devEmail) {
-    const eslesme = devEmail.match(/aksiyon\.(\d+)@/i);
-    if (eslesme?.[1]) {
-      rakamlar = eslesme[1];
-    }
-  }
-  if (!rakamlar) return '';
+const KULLANICI_SECIM_SUTUNLARI =
+  'id, auth_user_id, telefon_e164, eposta, telefon_dogrulandi_mi, auth_yontemi, ad_soyad, sessiz_saat_aktif, sessiz_baslangic, sessiz_bitis, hafta_sonu_sessiz';
+
+function telefonNormalizeEt(tel: string): string {
+  const rakamlar = (tel || '').replace(/\D/g, '');
+  if (!rakamlar || rakamlar.length < 10) return '';
   if (rakamlar.startsWith('0') && rakamlar.length === 11) {
     return `+9${rakamlar}`;
   }
+  if (rakamlar.length === 10 && rakamlar.startsWith('5')) {
+    return `+90${rakamlar}`;
+  }
   return `+${rakamlar}`;
-}
-
-export async function telefonIleGirisYap(devEmail: string, sifre: string) {
-  const { data: girisData, error: girisHata } =
-    await supabase.auth.signInWithPassword({
-      email: devEmail,
-      password: sifre,
-    });
-
-  if (girisHata) {
-    const kucuk = (girisHata.message || '').toLowerCase();
-    if (
-      kucuk.includes('invalid login credentials') ||
-      kucuk.includes('invalid')
-    ) {
-      throw new Error(
-        'Telefon numarası veya giriş kodu hatalı. Yeni kullanıcıysanız "Hesap Oluştur" sekmesine geçin.'
-      );
-    }
-    throw new Error(girisHata.message);
-  }
-
-  if (!girisData.user) throw new Error('Kullanıcı oturumu alınamadı.');
-  return { user: girisData.user, onayBekliyor: false };
-}
-
-export async function telefonIleKayitOl(devEmail: string, sifre: string) {
-  const { data: kayitData, error: kayitHata } = await supabase.auth.signUp({
-    email: devEmail,
-    password: sifre,
-  });
-
-  if (kayitHata) {
-    const kucuk = (kayitHata.message || '').toLowerCase();
-    if (
-      kucuk.includes('already registered') ||
-      kucuk.includes('already exists')
-    ) {
-      throw new Error(
-        'Bu telefon numarası zaten kayıtlı. "Giriş Yap" sekmesinden devam edin.'
-      );
-    }
-    throw new Error(kayitHata.message);
-  }
-
-  if (!kayitData.session || !kayitData.user) {
-    return { user: null, onayBekliyor: true };
-  }
-  return { user: kayitData.user, onayBekliyor: false };
-}
-
-export async function telefonIleGirisVeyaKayit(devEmail: string, sifre: string) {
-  let { data: girisData, error: girisHata } = await supabase.auth.signInWithPassword({
-    email: devEmail,
-    password: sifre,
-  });
-
-  if (girisHata) {
-    const { data: kayitData, error: kayitHata } = await supabase.auth.signUp({
-      email: devEmail,
-      password: sifre,
-    });
-    if (kayitHata) throw new Error(kayitHata.message);
-    if (!kayitData.session || !kayitData.user) {
-      return { user: null, onayBekliyor: true };
-    }
-    girisData = { user: kayitData.user, session: kayitData.session };
-  }
-
-  if (!girisData.user) throw new Error('Kullanıcı oturumu alınamadı.');
-  return { user: girisData.user, onayBekliyor: false };
 }
 
 export async function kullaniciProfiliGetirVeyaOlustur(
   authUserId: string,
   tel: string,
   ad: string,
-  devEmail?: string | null
+  eposta?: string | null
 ): Promise<KullaniciKaydi> {
-  const secimSutunlari =
-    'id, auth_user_id, telefon_e164, ad_soyad, sessiz_saat_aktif, sessiz_baslangic, sessiz_bitis, hafta_sonu_sessiz';
-
   const { data: mevcut, error: okumaHata } = await supabase
     .from('kullanicilar')
-    .select(secimSutunlari)
+    .select(KULLANICI_SECIM_SUTUNLARI)
     .eq('auth_user_id', authUserId)
     .maybeSingle();
 
@@ -274,8 +200,9 @@ export async function kullaniciProfiliGetirVeyaOlustur(
     throw new Error('Kullanıcı kaydı kontrol edilemedi: ' + okumaHata.message);
   }
 
-  const normalizeTel = telefonNormalizeEt(tel, devEmail);
+  const normalizeTel = telefonNormalizeEt(tel);
   const temizAd = ad.trim();
+  const temizEposta = (eposta ?? '').trim().toLowerCase();
 
   if (mevcut) {
     const guncelleme: Record<string, string> = {};
@@ -290,13 +217,16 @@ export async function kullaniciProfiliGetirVeyaOlustur(
     if (!(mevcut.telefon_e164 ?? '').trim() && normalizeTel) {
       guncelleme.telefon_e164 = normalizeTel;
     }
+    if (!(mevcut.eposta ?? '').trim() && temizEposta) {
+      guncelleme.eposta = temizEposta;
+    }
 
     if (Object.keys(guncelleme).length > 0) {
       const { data: guncel, error: guncelHata } = await supabase
         .from('kullanicilar')
         .update(guncelleme)
         .eq('id', mevcut.id)
-        .select(secimSutunlari)
+        .select(KULLANICI_SECIM_SUTUNLARI)
         .single();
       if (guncelHata) {
         console.warn('[veriServisi] Profil tamamlama uyarısı:', guncelHata.message);
@@ -312,15 +242,22 @@ export async function kullaniciProfiliGetirVeyaOlustur(
     .from('kullanicilar')
     .insert({
       auth_user_id: authUserId,
-      telefon_e164: normalizeTel || tel.trim(),
+      telefon_e164: normalizeTel || null,
+      eposta: temizEposta || null,
+      telefon_dogrulandi_mi: false,
+      auth_yontemi: 'eposta',
       ad_soyad: temizAd || 'Kullanıcı',
       aktif_mi: true,
     })
-    .select(secimSutunlari)
+    .select(KULLANICI_SECIM_SUTUNLARI)
     .single();
 
   if (kayitHata || !yeniKayit) {
-    throw new Error('Profil oluşturulamadı: ' + (kayitHata?.message ?? ''));
+    const mesaj = kayitHata?.message ?? '';
+    if (mesaj.includes('kullanicilar_telefon_e164_key')) {
+      throw new Error('Bu telefon numarası başka bir hesapta kayıtlı görünüyor.');
+    }
+    throw new Error('Profil oluşturulamadı: ' + mesaj);
   }
   return yeniKayit as KullaniciKaydi;
 }
@@ -1684,9 +1621,7 @@ export async function kullaniciAdSoyadGuncelle(
     .from('kullanicilar')
     .update({ ad_soyad: adSoyad.trim() })
     .eq('id', kullaniciId)
-    .select(
-      'id, auth_user_id, telefon_e164, ad_soyad, sessiz_saat_aktif, sessiz_baslangic, sessiz_bitis, hafta_sonu_sessiz'
-    )
+    .select(KULLANICI_SECIM_SUTUNLARI)
     .single();
   if (error || !data) {
     console.warn('[veriServisi] kullaniciAdSoyadGuncelle hatası:', error?.message);
@@ -2012,15 +1947,4 @@ export async function kartSablonuSil(sablonId: string): Promise<boolean> {
     throw new Error(error.message);
   }
   return Boolean(data);
-}
-
-export async function hesabimiSilRpc(onayMetni: string): Promise<boolean> {
-  const { data, error } = await supabase.rpc('hesabimi_sil', {
-    p_onay_metni: onayMetni,
-  });
-  if (error) {
-    console.warn('[veriServisi] hesabimi_sil hatası:', error.message);
-    throw new Error(error.message);
-  }
-  return Boolean((data as { ok?: boolean } | null)?.ok ?? true);
 }
