@@ -87,7 +87,8 @@ import {
   panelKopruleriniGetir,
   panelYasamDongusuIslem,
   sureliDavetIleKatilRpc,
-  telefonIleGirisVeyaKayit,
+  telefonIleGirisYap,
+  telefonIleKayitOl,
   yeniPanelEkle,
   zamanliTetikleyicileriTetikle,
 } from './src/services/veriServisi';
@@ -129,6 +130,13 @@ function UygulamaKok() {
   const [girisKodu, setGirisKodu] = useState(__DEV__ ? '123456' : '');
 
   const [yukleniyor, setYukleniyor] = useState(false);
+  const [oturumYukleniyor, setOturumYukleniyor] = useState(true);
+  const [oturumHatasi, setOturumHatasi] = useState<string | null>(null);
+  const [aktifAuthKullanici, setAktifAuthKullanici] = useState<{
+    id: string;
+    email?: string | null;
+  } | null>(null);
+  const [girisModu, setGirisModu] = useState<'giris' | 'kayit'>('giris');
   const [yenileniyor, setYenileniyor] = useState(false);
   const [islemdekiKartId, setIslemdekiKartId] = useState<string | null>(null);
   const [durumNotu, setDurumNotu] = useState('');
@@ -142,6 +150,8 @@ function UygulamaKok() {
   const [panelEtiketleri, setPanelEtiketleri] = useState<Record<string, string>>({});
 
   const [aktifSekme, setAktifSekme] = useState<SekmeAdi>('gelenler');
+  const [oncekiSekme, setOncekiSekme] = useState<SekmeAdi>('gelenler');
+  const [kurumsalOzetUstSekme, setKurumsalOzetUstSekme] = useState<'operasyon' | 'kasa'>('operasyon');
   const [gorunumModu, setGorunumModu] = useState<GorunumModu>('bireysel');
   const [kartYonFiltresi, setKartYonFiltresi] = useState<KartYonFiltresi>('tumu');
   const [seciliPanelFiltresi, setSeciliPanelFiltresi] = useState<string | null>(null);
@@ -215,10 +225,16 @@ function UygulamaKok() {
   const aktifPushTokenRef = useRef<string | null>(null);
   const cikisOnayZamaniRef = useRef<number>(0);
   const panellerRef = useRef<PanelGorunumu[]>([]);
+  const kullaniciRef = useRef<KullaniciKaydi | null>(null);
+  const manuelGirisSuruyorRef = useRef(false);
 
   useEffect(() => {
     panellerRef.current = paneller;
   }, [paneller]);
+
+  useEffect(() => {
+    kullaniciRef.current = kullanici;
+  }, [kullanici]);
 
   useEffect(() => {
     AsyncStorage.getItem('aksiyon_tema_tercihi')
@@ -348,17 +364,63 @@ function UygulamaKok() {
   };
 
   const profiliHazirlaVeYukle = useCallback(
-    async (authUserId: string, tel: string, ad: string) => {
+    async (
+      authUserId: string,
+      tel: string,
+      ad: string,
+      devEmail?: string | null
+    ) => {
       const aktifKullanici = await kullaniciProfiliGetirVeyaOlustur(
         authUserId,
         tel,
-        ad
+        ad,
+        devEmail
       );
       setKullanici(aktifKullanici);
       await verileriYukle(aktifKullanici);
     },
     [verileriYukle]
   );
+
+  const oturumuYukle = useCallback(
+    async (sessionUser: { id: string; email?: string | null }) => {
+      setAktifAuthKullanici({
+        id: sessionUser.id,
+        email: sessionUser.email ?? null,
+      });
+      setOturumHatasi(null);
+      try {
+        setYukleniyor(true);
+        await profiliHazirlaVeYukle(
+          sessionUser.id,
+          telefon,
+          adSoyad,
+          sessionUser.email ?? null
+        );
+      } catch (e: unknown) {
+        const mesaj = kullaniciDostuHataMesaji(
+          e,
+          'Oturum verileri yüklenemedi. İnternet bağlantınızı kontrol edip tekrar deneyin.'
+        );
+        console.warn('[App] Oturum yükleme hatası (oturum korunuyor):', e);
+        setOturumHatasi(mesaj);
+      } finally {
+        setYukleniyor(false);
+      }
+    },
+    [profiliHazirlaVeYukle, telefon, adSoyad]
+  );
+
+  const gecmisiAc = useCallback(() => {
+    if (aktifSekme !== 'gecmis') {
+      setOncekiSekme(aktifSekme);
+    }
+    setAktifSekme('gecmis');
+  }, [aktifSekme]);
+
+  const gecmistenGeriDon = useCallback(() => {
+    setAktifSekme(oncekiSekme === 'gecmis' ? 'gelenler' : oncekiSekme);
+  }, [oncekiSekme]);
 
   useEffect(() => {
     if (!kullanici?.id) return;
@@ -451,6 +513,21 @@ function UygulamaKok() {
         return true;
       }
 
+      if (kullanici && aktifSekme === 'gecmis') {
+        gecmistenGeriDon();
+        return true;
+      }
+
+      if (
+        kullanici &&
+        aktifSekme === 'ozet' &&
+        gorunumModu === 'kurumsal' &&
+        kurumsalOzetUstSekme === 'kasa'
+      ) {
+        setKurumsalOzetUstSekme('operasyon');
+        return true;
+      }
+
       if (kullanici && aktifSekme !== 'gelenler') {
         setAktifSekme('gelenler');
         return true;
@@ -473,6 +550,10 @@ function UygulamaKok() {
   }, [
     kullanici,
     aktifSekme,
+    oncekiSekme,
+    gorunumModu,
+    kurumsalOzetUstSekme,
+    gecmistenGeriDon,
     seciliGizlilikBaglanti,
     kisiselQrTarayiciAcik,
     kisiselDavetModalAcik,
@@ -631,6 +712,7 @@ function UygulamaKok() {
         { event: '*', schema: 'public', table: 'personal_connections' },
         () => {
           void bireyselVerileriYukle();
+          setCemberRefreshKey((k) => k + 1);
         }
       )
       .on(
@@ -659,6 +741,7 @@ function UygulamaKok() {
         { event: '*', schema: 'public', table: 'personal_groups' },
         () => {
           void bireyselVerileriYukle();
+          setCemberRefreshKey((k) => k + 1);
         }
       )
       .on(
@@ -701,18 +784,65 @@ function UygulamaKok() {
   }, [seciliPanelFiltresi]);
 
   useEffect(() => {
-    supabase.auth.getSession().then(async ({ data }) => {
-      const sessionUser = data.session?.user;
-      if (!sessionUser) return;
+    let aktif = true;
+
+    const baslangicOturumunuKontrolEt = async () => {
       try {
-        setYukleniyor(true);
-        await profiliHazirlaVeYukle(sessionUser.id, telefon, adSoyad);
-      } catch (e: any) {
-        setDurumNotu('Oturum yüklenemedi: ' + (e?.message ?? String(e)));
+        const { data, error } = await supabase.auth.getSession();
+        if (!aktif) return;
+        if (error) {
+          console.warn('[App] getSession hatası:', error.message);
+        }
+        const sessionUser = data.session?.user;
+        if (sessionUser) {
+          await oturumuYukle(sessionUser);
+        }
+      } catch (e: unknown) {
+        if (aktif) {
+          console.warn('[App] Başlangıç oturumu kontrol hatası:', e);
+        }
       } finally {
-        setYukleniyor(false);
+        if (aktif) {
+          setOturumYukleniyor(false);
+        }
+      }
+    };
+
+    void baslangicOturumunuKontrolEt();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!aktif) return;
+      if (event === 'SIGNED_OUT' || !session?.user) {
+        if (!manuelGirisSuruyorRef.current) {
+          setAktifAuthKullanici(null);
+          setOturumHatasi(null);
+          setKullanici(null);
+        }
+        return;
+      }
+
+      if (
+        (event === 'SIGNED_IN' ||
+          event === 'TOKEN_REFRESHED' ||
+          event === 'INITIAL_SESSION') &&
+        session.user
+      ) {
+        if (
+          !manuelGirisSuruyorRef.current &&
+          (!kullaniciRef.current ||
+            kullaniciRef.current.auth_user_id !== session.user.id)
+        ) {
+          void oturumuYukle(session.user);
+        }
       }
     });
+
+    return () => {
+      aktif = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -1022,6 +1152,7 @@ function UygulamaKok() {
     setAkisAramaAcik(false);
     setAkisAramaMetni('');
     setAkisHizliSuzgec('yok');
+    setKurumsalOzetUstSekme('operasyon');
     setGorunumModu((onceki) => {
       const indeks = MOD_SIRASI.indexOf(onceki);
       return MOD_SIRASI[(indeks + 1) % MOD_SIRASI.length];
@@ -1029,9 +1160,13 @@ function UygulamaKok() {
   };
 
   const canliGirisYap = async () => {
-    const adKontrol = gercekAdSoyadDogrula(adSoyad);
-    if (!adKontrol.gecerli) {
-      return setDurumNotu(adKontrol.hata ?? 'Lütfen geçerli Ad Soyad girin.');
+    let temizAd = '';
+    if (girisModu === 'kayit') {
+      const adKontrol = gercekAdSoyadDogrula(adSoyad);
+      if (!adKontrol.gecerli) {
+        return setDurumNotu(adKontrol.hata ?? 'Lütfen geçerli Ad Soyad girin.');
+      }
+      temizAd = adKontrol.temiz;
     }
     const temizTel = telefon.trim();
     const temizKod = girisKodu.trim();
@@ -1041,23 +1176,38 @@ function UygulamaKok() {
     }
 
     setYukleniyor(true);
-    setDurumNotu('Kimlik doğrulanıyor...');
+    setDurumNotu(
+      girisModu === 'giris' ? 'Oturum açılıyor...' : 'Hesap oluşturuluyor...'
+    );
+    manuelGirisSuruyorRef.current = true;
     try {
-      const sonuc = await telefonIleGirisVeyaKayit(
-        telefonToDevEmail(temizTel),
-        temizKod
-      );
+      const devEmail = telefonToDevEmail(temizTel);
+      const sonuc =
+        girisModu === 'giris'
+          ? await telefonIleGirisYap(devEmail, temizKod)
+          : await telefonIleKayitOl(devEmail, temizKod);
       if (sonuc.onayBekliyor || !sonuc.user) {
         setDurumNotu(
           'Hesap oluşturuldu ancak doğrulama tamamlanmadı. Lütfen tekrar dene veya destekle iletişime geç.'
         );
         return;
       }
-      await profiliHazirlaVeYukle(sonuc.user.id, temizTel, adKontrol.temiz);
+      setAktifAuthKullanici({
+        id: sonuc.user.id,
+        email: sonuc.user.email ?? devEmail,
+      });
+      setOturumHatasi(null);
+      await profiliHazirlaVeYukle(
+        sonuc.user.id,
+        temizTel,
+        temizAd,
+        sonuc.user.email ?? devEmail
+      );
       setDurumNotu('');
     } catch (e: any) {
-      setDurumNotu('Bağlantı hatası: ' + (e?.message ?? String(e)));
+      setDurumNotu(e?.message ?? 'Bağlantı hatası oluştu.');
     } finally {
+      manuelGirisSuruyorRef.current = false;
       setYukleniyor(false);
     }
   };
@@ -1074,6 +1224,9 @@ function UygulamaKok() {
     await supabase.auth.signOut();
     setHesapModaliAcik(false);
     setOnboardingAcik(false);
+    setAktifAuthKullanici(null);
+    setOturumHatasi(null);
+    setGirisModu('giris');
     setKullanici(null);
     setPaneller([]);
     setKartlar([]);
@@ -1083,6 +1236,8 @@ function UygulamaKok() {
     setYeniPanelId('');
     setSeciliPanelFiltresi(null);
     setAktifSekme('gelenler');
+    setOncekiSekme('gelenler');
+    setKurumsalOzetUstSekme('operasyon');
     setGorunumModu('bireysel');
     setKartYonFiltresi('tumu');
     setYeniKartAcikMi(false);
@@ -1152,6 +1307,7 @@ function UygulamaKok() {
       const kuyrukSonuc = await kuyruguBosalt();
       setBekleyenKuyrukSayisi(kuyrukSonuc.kalan);
       await verileriYukle(kullanici);
+      setCemberRefreshKey((k) => k + 1);
       setFinansRefreshKey((k) => k + 1);
       if (kuyrukSonuc.gonderilen > 0) {
         setDurumNotu('Senkronize edildi');
@@ -1442,7 +1598,7 @@ function UygulamaKok() {
               <TouchableOpacity
                 style={styles.avatarButon}
                 activeOpacity={0.8}
-                onPress={() => setAktifSekme('gelenler')}
+                onPress={gecmistenGeriDon}
               >
                 <Ionicons name="chevron-back" size={18} color={tema.metin} />
               </TouchableOpacity>
@@ -1504,8 +1660,81 @@ function UygulamaKok() {
           ) : null}
         </View>
 
-        {!kullanici ? (
+        {oturumYukleniyor ? (
+          <View
+            style={{
+              flex: 1,
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingHorizontal: 28,
+              gap: 14,
+            }}
+          >
+            <View style={styles.girisIkonKutu}>
+              <Ionicons
+                name="shield-checkmark-outline"
+                size={26}
+                color={tema.vurgu}
+              />
+            </View>
+            <ActivityIndicator size="small" color={tema.vurgu} />
+            <Text style={styles.panelEtiket}>Oturum yükleniyor...</Text>
+          </View>
+        ) : !kullanici && aktifAuthKullanici ? (
+          <View
+            style={{
+              flex: 1,
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingHorizontal: 24,
+            }}
+          >
+            <View style={[styles.bosModKart, { width: '100%' }]}>
+              <View style={styles.bosModIkonDaire}>
+                <Ionicons
+                  name="cloud-offline-outline"
+                  size={24}
+                  color={tema.uyari}
+                />
+              </View>
+              <Text style={styles.bosModBaslik}>Oturum Hazırlanamadı</Text>
+              <Text style={styles.bosModAciklama}>
+                {oturumHatasi ||
+                  'Geçici bağlantı sorunu nedeniyle profiliniz yüklenemedi. Oturumunuz korunuyor.'}
+              </Text>
+              <TouchableOpacity
+                style={[styles.anaButon, yukleniyor && { opacity: 0.7 }]}
+                disabled={yukleniyor}
+                onPress={() => void oturumuYukle(aktifAuthKullanici)}
+              >
+                {yukleniyor ? (
+                  <ActivityIndicator color={tema.monokromButonYazi} />
+                ) : (
+                  <>
+                    <Ionicons
+                      name="refresh-outline"
+                      size={18}
+                      color={tema.monokromButonYazi}
+                    />
+                    <Text style={styles.anaButonYazi}>Yeniden Dene</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.ikincilButon, { marginTop: 10, width: '100%' }]}
+                disabled={yukleniyor}
+                onPress={() => void cikisYap()}
+              >
+                <Text style={[styles.ikincilButonYazi, { color: tema.hata }]}>
+                  Oturumu Kapat
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : !kullanici ? (
           <GirisEkrani
+            girisModu={girisModu}
+            setGirisModu={setGirisModu}
             adSoyad={adSoyad}
             setAdSoyad={setAdSoyad}
             telefon={telefon}
@@ -1656,6 +1885,8 @@ function UygulamaKok() {
                 <PersonalConnectionsPanel
                   tema={tema}
                   styles={styles}
+                  disBaglantilar={bireyselBaglantilar}
+                  disGruplar={personalGroups}
                   refreshKey={cemberRefreshKey}
                   onOpenPrivacy={(baglanti) => {
                     setSeciliGizlilikBaglanti(baglanti);
@@ -1723,9 +1954,11 @@ function UygulamaKok() {
                   styles={styles}
                   blurTargetRef={blurTargetRef}
                   finansRefreshKey={finansRefreshKey}
+                  ustSekme={kurumsalOzetUstSekme}
+                  onUstSekmeDegistir={setKurumsalOzetUstSekme}
                   onBilgiNotu={(mesaj) => setDurumNotu(mesaj)}
                   onKartDetayAc={(kart) => setDetayKartId(kart.id)}
-                  onGecmisAc={() => setAktifSekme('gecmis')}
+                  onGecmisAc={gecmisiAc}
                   onAktifKartlarAc={(filtre) => {
                     setAkisHizliSuzgec(
                       filtre && filtre !== 'tumu' ? filtre : 'yok'
@@ -1756,7 +1989,7 @@ function UygulamaKok() {
                   onKartDetayAc={(kart) => setDetayKartId(kart.id)}
                   onIzoleKartDetayAc={(izole) => setDetayIzoleKartId(izole.id)}
                   onCemberAc={() => setAktifSekme('paneller')}
-                  onGecmisAc={() => setAktifSekme('gecmis')}
+                  onGecmisAc={gecmisiAc}
                   onAktifKartlarAc={() => {
                     setAkisHizliSuzgec('yok');
                     setAkisSegmenti('aktif');
@@ -1819,6 +2052,7 @@ function UygulamaKok() {
             setAkisAramaAcik(false);
             setAkisAramaMetni('');
             setAkisHizliSuzgec('yok');
+            setKurumsalOzetUstSekme('operasyon');
             setGorunumModu(hedef);
           }}
           onYeniKartAc={yeniKartModaliniAc}

@@ -69,6 +69,8 @@ interface KurumsalOzetSekmesiProps {
   styles: UygulamaStilleri;
   blurTargetRef?: RefObject<ComponentRef<typeof View> | null>;
   finansRefreshKey?: number;
+  ustSekme?: 'operasyon' | 'kasa';
+  onUstSekmeDegistir?: (sekme: 'operasyon' | 'kasa') => void;
   onVeriYenile?: () => Promise<void>;
   onGecmisAc?: () => void;
   onBilgiNotu?: (mesaj: string) => void;
@@ -153,6 +155,8 @@ export function KurumsalOzetSekmesi({
   styles,
   blurTargetRef,
   finansRefreshKey = 0,
+  ustSekme: disUstSekme,
+  onUstSekmeDegistir,
   onVeriYenile,
   onGecmisAc,
   onBilgiNotu,
@@ -160,17 +164,34 @@ export function KurumsalOzetSekmesi({
   onAktifKartlarAc,
   onTamamlananKartlarAc,
 }: KurumsalOzetSekmesiProps) {
-  const finansPanelleri = useMemo(
-    () =>
-      paneller.filter(
-        (p) => p.tip !== 'kisisel' && p.finans_katmani_aktif === true
-      ),
+  const kurumsalPaneller = useMemo(
+    () => paneller.filter((p) => p.tip !== 'kisisel'),
     [paneller]
   );
 
-  const [ustSekme, setUstSekme] = useState<'operasyon' | 'kasa'>('operasyon');
+  const finansPanelleri = useMemo(
+    () =>
+      kurumsalPaneller.filter((p) => p.finans_katmani_aktif === true),
+    [kurumsalPaneller]
+  );
+
+  const [icUstSekme, setIcUstSekme] = useState<'operasyon' | 'kasa'>('operasyon');
+  const ustSekme = disUstSekme ?? icUstSekme;
+  const ustSekmeSec = useCallback(
+    (yeniSekme: 'operasyon' | 'kasa') => {
+      if (onUstSekmeDegistir) {
+        onUstSekmeDegistir(yeniSekme);
+      } else {
+        setIcUstSekme(yeniSekme);
+      }
+    },
+    [onUstSekmeDegistir]
+  );
+
   const [seciliKisiUid, setSeciliKisiUid] = useState<string | null>(null);
   const [seciliPanelId, setSeciliPanelId] = useState<string | null>(null);
+  const [konsolideSecildi, setKonsolideSecildi] = useState(false);
+  const [isletmeSeciciAcik, setIsletmeSeciciAcik] = useState(false);
   const [donemGun, setDonemGun] = useState<30 | 60 | 90>(30);
   const [ongoruSekmesi, setOngoruSekmesi] = useState<30 | 60 | 90>(30);
   const [yonFiltresi, setYonFiltresi] = useState<FinansYonu | null>(null);
@@ -264,6 +285,7 @@ export function KurumsalOzetSekmesi({
         kartlar: KartKaydi[];
         acilSayisi: number;
         onaySayisi: number;
+        panelAdlari: string[];
       }
     >();
 
@@ -278,10 +300,21 @@ export function KurumsalOzetSekmesi({
           kullaniciAdlari[uid] ||
           (kullanici && kullanici.id === uid ? kullanici.ad_soyad : '') ||
           'Ekip Üyesi';
-        grup = { uid, ad, kartlar: [], acilSayisi: 0, onaySayisi: 0 };
+        grup = {
+          uid,
+          ad,
+          kartlar: [],
+          acilSayisi: 0,
+          onaySayisi: 0,
+          panelAdlari: [],
+        };
         harita.set(uid, grup);
       }
       grup.kartlar.push(k);
+      const pAd = panelAdiBul(k.panel_id, paneller);
+      if (pAd && !grup.panelAdlari.includes(pAd)) {
+        grup.panelAdlari.push(pAd);
+      }
       if (k.acil_mi) grup.acilSayisi += 1;
       if (k.durum === 'teyit_bekliyor' || k.durum === 'ihtilafli') {
         grup.onaySayisi += 1;
@@ -291,7 +324,7 @@ export function KurumsalOzetSekmesi({
     return Array.from(harita.values()).sort(
       (a, b) => b.kartlar.length - a.kartlar.length
     );
-  }, [modPanelKartlari, kullaniciAdlari, kullanici]);
+  }, [modPanelKartlari, kullaniciAdlari, kullanici, paneller]);
 
   const seciliKisiGrubu = useMemo(
     () => kisiGruplari.find((g) => g.uid === seciliKisiUid) ?? null,
@@ -307,20 +340,41 @@ export function KurumsalOzetSekmesi({
 
   useEffect(() => {
     if (finansPanelleri.length === 0 && ustSekme !== 'operasyon') {
-      setUstSekme('operasyon');
+      ustSekmeSec('operasyon');
     }
-  }, [finansPanelleri.length, ustSekme]);
+  }, [finansPanelleri.length, ustSekme, ustSekmeSec]);
+
+  useEffect(() => {
+    if (ustSekme !== 'kasa' || finansPanelleri.length === 0) return;
+    const seciliFinansPaneliMi = Boolean(
+      seciliPanelId && finansPanelleri.some((p) => p.id === seciliPanelId)
+    );
+    if (finansPanelleri.length > 1) {
+      if ((seciliPanelId === null && !konsolideSecildi) || (seciliPanelId !== null && !seciliFinansPaneliMi)) {
+        setSeciliPanelId(finansPanelleri[0].id);
+      }
+    } else if (seciliPanelId !== null && !seciliFinansPaneliMi) {
+      setSeciliPanelId(finansPanelleri[0].id);
+    }
+  }, [ustSekme, finansPanelleri, seciliPanelId, konsolideSecildi]);
+
+  const finansSorguPanelId = useMemo(() => {
+    if (seciliPanelId && finansPanelleri.some((p) => p.id === seciliPanelId)) {
+      return seciliPanelId;
+    }
+    return null;
+  }, [seciliPanelId, finansPanelleri]);
 
   const saltOkunurDenetimMi = useMemo(() => {
-    if (seciliPanelId) {
-      const p = finansPanelleri.find((x) => x.id === seciliPanelId);
+    if (finansSorguPanelId) {
+      const p = finansPanelleri.find((x) => x.id === finansSorguPanelId);
       return p?.rol === 'mali_musavir_denetci';
     }
     return (
       finansPanelleri.length > 0 &&
       finansPanelleri.every((p) => p.rol === 'mali_musavir_denetci')
     );
-  }, [seciliPanelId, finansPanelleri]);
+  }, [finansSorguPanelId, finansPanelleri]);
 
   const yazmaYetkiliPaneller = useMemo(
     () =>
@@ -340,7 +394,7 @@ export function KurumsalOzetSekmesi({
     setYukleniyor(true);
     setHata(null);
     try {
-      const veri = await kurumsalFinansOzetiGetir(seciliPanelId, donemGun);
+      const veri = await kurumsalFinansOzetiGetir(finansSorguPanelId, donemGun);
       setOzet(veri);
     } catch (e: unknown) {
       console.warn('[KurumsalOzetSekmesi] Özet yüklenemedi:', e);
@@ -350,16 +404,16 @@ export function KurumsalOzetSekmesi({
     } finally {
       setYukleniyor(false);
     }
-  }, [finansPanelleri.length, seciliPanelId, donemGun]);
+  }, [finansPanelleri.length, finansSorguPanelId, donemGun]);
 
   useEffect(() => {
     if (
       seciliPanelId &&
-      !finansPanelleri.some((p) => p.id === seciliPanelId)
+      !kurumsalPaneller.some((p) => p.id === seciliPanelId)
     ) {
       setSeciliPanelId(null);
     }
-  }, [finansPanelleri, seciliPanelId]);
+  }, [kurumsalPaneller, seciliPanelId]);
 
   useEffect(() => {
     void ozetYukle();
@@ -369,8 +423,8 @@ export function KurumsalOzetSekmesi({
     if (!tahsilatSheetTipi) return [];
     const finansPanelIdleri = new Set(finansPanelleri.map((p) => p.id));
     return kartlar.filter((k) => {
-      if (seciliPanelId && k.panel_id !== seciliPanelId) return false;
-      if (!seciliPanelId && !finansPanelIdleri.has(k.panel_id)) return false;
+      if (finansSorguPanelId && k.panel_id !== finansSorguPanelId) return false;
+      if (!finansSorguPanelId && !finansPanelIdleri.has(k.panel_id)) return false;
       if (
         k.durum === 'tamamlandi' ||
         k.durum === 'gecersiz_kilindi' ||
@@ -391,7 +445,7 @@ export function KurumsalOzetSekmesi({
       }
       return true;
     });
-  }, [tahsilatSheetTipi, kartlar, finansPanelleri, seciliPanelId]);
+  }, [tahsilatSheetTipi, kartlar, finansPanelleri, finansSorguPanelId]);
 
   const tahsilatSheetHareketleri = useMemo(() => {
     if (!tahsilatSheetTipi || !ozet?.bekleyen_hareketler) return [];
@@ -614,6 +668,261 @@ export function KurumsalOzetSekmesi({
   const finansAcikMi =
     finansPanelleri.length > 0 &&
     !(ozet && ozet.aktif_finans_panel_sayisi === 0);
+
+  const cokluIsletmeVar = kurumsalPaneller.length > 1;
+  const konsolideMod =
+    seciliPanelId === null &&
+    (ustSekme === 'kasa' ? finansPanelleri.length > 1 : cokluIsletmeVar);
+  const seciliPanelObj = seciliPanelId
+    ? kurumsalPaneller.find((p) => p.id === seciliPanelId) ?? null
+    : null;
+  const seciliIsletmeEtiketi = seciliPanelObj
+    ? seciliPanelObj.ad
+    : `Tüm İşletmeler (${kurumsalPaneller.length})`;
+
+  const isletmeSeciciKapsulu = cokluIsletmeVar ? (
+    <TepkiliKart
+      onPress={() => {
+        void Haptics.selectionAsync();
+        setIsletmeSeciciAcik(true);
+      }}
+      style={[
+        styles.kart,
+        {
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          paddingVertical: 11,
+          paddingHorizontal: 14,
+          marginBottom: 0,
+          gap: 10,
+        },
+      ]}
+    >
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 9,
+          flex: 1,
+        }}
+      >
+        <View
+          style={{
+            width: 28,
+            height: 28,
+            borderRadius: 9,
+            backgroundColor: tema.vurguYumusak,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Ionicons name="business-outline" size={15} color={tema.vurgu} />
+        </View>
+        <Text
+          style={{
+            flex: 1,
+            fontSize: 13.5,
+            fontWeight: '700',
+            color: tema.metin,
+          }}
+          numberOfLines={1}
+        >
+          {seciliIsletmeEtiketi}
+        </Text>
+      </View>
+      <Ionicons name="chevron-down" size={16} color={tema.ikincilMetin} />
+    </TepkiliKart>
+  ) : null;
+
+  const kisiKartlariSheet = (
+    <BottomSheetKapsayici
+      acikMi={Boolean(seciliKisiGrubu)}
+      onKapat={() => setSeciliKisiUid(null)}
+      tema={tema}
+      styles={styles}
+      blurTargetRef={blurTargetRef}
+    >
+      <View style={styles.modalUst}>
+        <Text style={styles.modalBaslik}>
+          {seciliKisiGrubu?.ad ?? 'Açık Kartlar'}
+        </Text>
+        <TouchableOpacity
+          style={styles.modalKapatButon}
+          onPress={() => setSeciliKisiUid(null)}
+        >
+          <Ionicons name="close" size={18} color={tema.ikincilMetin} />
+        </TouchableOpacity>
+      </View>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        style={{ maxHeight: 400 }}
+        contentContainerStyle={{ gap: 8, paddingBottom: 16 }}
+      >
+        {(seciliKisiGrubu?.kartlar ?? []).map((k) => (
+          <TepkiliKart
+            key={k.id}
+            onPress={() => {
+              setSeciliKisiUid(null);
+              onKartDetayAc?.(k);
+            }}
+            style={[
+              styles.kart,
+              {
+                marginBottom: 0,
+                padding: 12,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+              },
+            ]}
+          >
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text
+                style={{
+                  fontSize: 13.5,
+                  fontWeight: '700',
+                  color: tema.metin,
+                }}
+                numberOfLines={1}
+              >
+                {k.baslik}
+              </Text>
+              <Text style={styles.panelEtiket} numberOfLines={1}>
+                {panelAdiBul(k.panel_id, paneller)}
+                {k.vade_tarihi ? ` · Vade: ${tarihKisaBicimle(k.vade_tarihi)}` : ''}
+              </Text>
+            </View>
+            <Ionicons
+              name="chevron-forward"
+              size={15}
+              color={tema.solukMetin}
+            />
+          </TepkiliKart>
+        ))}
+      </ScrollView>
+    </BottomSheetKapsayici>
+  );
+
+  const isletmeSeciciSheet = (
+    <BottomSheetKapsayici
+      acikMi={isletmeSeciciAcik}
+      onKapat={() => setIsletmeSeciciAcik(false)}
+      tema={tema}
+      styles={styles}
+      blurTargetRef={blurTargetRef}
+    >
+      <View style={styles.modalUst}>
+        <Text style={styles.modalBaslik}>İşletme Seç</Text>
+        <TouchableOpacity
+          style={styles.modalKapatButon}
+          onPress={() => setIsletmeSeciciAcik(false)}
+        >
+          <Ionicons name="close" size={18} color={tema.ikincilMetin} />
+        </TouchableOpacity>
+      </View>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        style={{ maxHeight: 420 }}
+        contentContainerStyle={{ gap: 8, paddingBottom: 16 }}
+      >
+        <TepkiliKart
+          onPress={() => {
+            void Haptics.selectionAsync();
+            setKonsolideSecildi(true);
+            setSeciliPanelId(null);
+            setIsletmeSeciciAcik(false);
+          }}
+          style={[
+            styles.kart,
+            {
+              marginBottom: 0,
+              padding: 13,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              borderColor: seciliPanelId === null ? tema.vurgu : tema.sinir,
+            },
+          ]}
+        >
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text
+              style={{
+                fontSize: 14,
+                fontWeight: '700',
+                color: tema.metin,
+              }}
+            >
+              Tüm İşletmeler (Konsolide)
+            </Text>
+            <Text style={styles.panelEtiket}>
+              {kurumsalPaneller.length} işletme · Birleşik görünüm
+            </Text>
+          </View>
+          {seciliPanelId === null ? (
+            <Ionicons name="checkmark-circle" size={20} color={tema.vurgu} />
+          ) : null}
+        </TepkiliKart>
+
+        {kurumsalPaneller.map((p) => {
+          const aktifMi = seciliPanelId === p.id;
+          return (
+            <TepkiliKart
+              key={p.id}
+              onPress={() => {
+                void Haptics.selectionAsync();
+                setKonsolideSecildi(false);
+                setSeciliPanelId(p.id);
+                setIsletmeSeciciAcik(false);
+                if (ustSekme === 'kasa' && !p.finans_katmani_aktif) {
+                  ustSekmeSec('operasyon');
+                }
+              }}
+              style={[
+                styles.kart,
+                {
+                  marginBottom: 0,
+                  padding: 13,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  borderColor: aktifMi ? tema.vurgu : tema.sinir,
+                },
+              ]}
+            >
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text
+                  style={{
+                    fontSize: 14,
+                    fontWeight: '700',
+                    color: tema.metin,
+                  }}
+                  numberOfLines={1}
+                >
+                  {p.ad}
+                </Text>
+                <Text style={styles.panelEtiket}>
+                  {p.finans_katmani_aktif
+                    ? 'Finans & Operasyon'
+                    : 'Yalnızca Operasyon'}
+                </Text>
+              </View>
+              {aktifMi ? (
+                <Ionicons
+                  name="checkmark-circle"
+                  size={20}
+                  color={tema.vurgu}
+                />
+              ) : null}
+            </TepkiliKart>
+          );
+        })}
+      </ScrollView>
+    </BottomSheetKapsayici>
+  );
 
   const operasyonIcerigi = (
     <>
@@ -841,6 +1150,15 @@ export function KurumsalOzetSekmesi({
                   </Text>
                   <Text style={styles.panelEtiket}>
                     {grup.kartlar.length} açık kart
+                    {konsolideMod && grup.panelAdlari.length > 0
+                      ? ` · ${
+                          grup.panelAdlari.length === 1
+                            ? grup.panelAdlari[0]
+                            : `${grup.panelAdlari[0]} +${
+                                grup.panelAdlari.length - 1
+                              }`
+                        }`
+                      : ''}
                   </Text>
                 </View>
               </View>
@@ -966,6 +1284,9 @@ export function KurumsalOzetSekmesi({
                   </Text>
                   <Text style={styles.panelEtiket} numberOfLines={1}>
                     {yapanAd}
+                    {konsolideMod && ilgiliKart
+                      ? ` • ${panelAdiBul(ilgiliKart.panel_id, paneller)}`
+                      : ''}
                     {saat ? ` • ${saat}` : ''}
                   </Text>
                 </View>
@@ -987,7 +1308,7 @@ export function KurumsalOzetSekmesi({
         <TepkiliKart
           onPress={() => {
             void Haptics.selectionAsync();
-            setUstSekme('kasa');
+            ustSekmeSec('kasa');
           }}
           style={[
             styles.kart,
@@ -1038,76 +1359,11 @@ export function KurumsalOzetSekmesi({
   // Finans Kapalı Durumu: 2'li segment gösterilmez, doğrudan temiz Operasyon görünümü
   if (!finansAcikMi) {
     return (
-      <View style={{ gap: 12, paddingBottom: 24 }}>
+      <View style={{ gap: 14, paddingBottom: 24 }}>
+        {isletmeSeciciKapsulu}
         {operasyonIcerigi}
-
-        <BottomSheetKapsayici
-          acikMi={Boolean(seciliKisiGrubu)}
-          onKapat={() => setSeciliKisiUid(null)}
-          tema={tema}
-          styles={styles}
-          blurTargetRef={blurTargetRef}
-        >
-          <View style={styles.modalUst}>
-            <Text style={styles.modalBaslik}>
-              {seciliKisiGrubu?.ad ?? 'Açık Kartlar'}
-            </Text>
-            <TouchableOpacity
-              style={styles.modalKapatButon}
-              onPress={() => setSeciliKisiUid(null)}
-            >
-              <Ionicons name="close" size={18} color={tema.ikincilMetin} />
-            </TouchableOpacity>
-          </View>
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            style={{ maxHeight: 400 }}
-            contentContainerStyle={{ gap: 8, paddingBottom: 16 }}
-          >
-            {(seciliKisiGrubu?.kartlar ?? []).map((k) => (
-              <TepkiliKart
-                key={k.id}
-                onPress={() => {
-                  setSeciliKisiUid(null);
-                  onKartDetayAc?.(k);
-                }}
-                style={[
-                  styles.kart,
-                  {
-                    marginBottom: 0,
-                    padding: 12,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 10,
-                  },
-                ]}
-              >
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text
-                    style={{
-                      fontSize: 13.5,
-                      fontWeight: '700',
-                      color: tema.metin,
-                    }}
-                    numberOfLines={1}
-                  >
-                    {k.baslik}
-                  </Text>
-                  <Text style={styles.panelEtiket} numberOfLines={1}>
-                    {panelAdiBul(k.panel_id, paneller)}
-                    {k.vade_tarihi ? ` · Vade: ${tarihKisaBicimle(k.vade_tarihi)}` : ''}
-                  </Text>
-                </View>
-                <Ionicons
-                  name="chevron-forward"
-                  size={15}
-                  color={tema.solukMetin}
-                />
-              </TepkiliKart>
-            ))}
-          </ScrollView>
-        </BottomSheetKapsayici>
+        {kisiKartlariSheet}
+        {isletmeSeciciSheet}
       </View>
     );
   }
@@ -1125,7 +1381,7 @@ export function KurumsalOzetSekmesi({
     : ['#1E3A8A', '#3B5BDB'];
 
   return (
-    <View style={{ gap: 12, paddingBottom: 24 }}>
+    <View style={{ gap: 14, paddingBottom: 24 }}>
       {saltOkunurDenetimMi ? (
         <View
           style={{
@@ -1146,48 +1402,8 @@ export function KurumsalOzetSekmesi({
         </View>
       ) : null}
 
-      {/* Çoklu Panelde Yatay Panel Filtresi (Tek panelde sıfır gürültü) */}
-      {finansPanelleri.length > 1 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          overScrollMode="never"
-          contentContainerStyle={{ gap: 8 }}
-        >
-          <TouchableOpacity
-            style={[
-              styles.filtreHap,
-              seciliPanelId === null && styles.aktifFiltreHap,
-            ]}
-            onPress={() => setSeciliPanelId(null)}
-          >
-            <Text
-              style={[
-                styles.filtreYazi,
-                seciliPanelId === null && styles.aktifFiltreYazi,
-              ]}
-            >
-              Tümü
-            </Text>
-          </TouchableOpacity>
-          {finansPanelleri.map((p) => {
-            const aktifMi = seciliPanelId === p.id;
-            return (
-              <TouchableOpacity
-                key={p.id}
-                style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
-                onPress={() => setSeciliPanelId(p.id)}
-              >
-                <Text
-                  style={[styles.filtreYazi, aktifMi && styles.aktifFiltreYazi]}
-                >
-                  {p.ad}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-      ) : null}
+      {/* Çoklu İşletmede Tek Satırlık Sade İşletme Seçici */}
+      {isletmeSeciciKapsulu}
 
       {/* Üst 2'li Sekme Geçişi: Operasyon | Kasa */}
       <View
@@ -1214,7 +1430,7 @@ export function KurumsalOzetSekmesi({
               activeOpacity={0.82}
               onPress={() => {
                 void Haptics.selectionAsync();
-                setUstSekme(kod);
+                ustSekmeSec(kod);
               }}
               style={{
                 flex: 1,
@@ -1350,17 +1566,20 @@ export function KurumsalOzetSekmesi({
                     }}
                     numberOfLines={1}
                   >
-                    Net Kasa
+                    {finansSorguPanelId === null && finansPanelleri.length > 1
+                      ? `Konsolide Kasa (${ozet.aktif_finans_panel_sayisi} İşletme)`
+                      : 'Net Kasa'}
                   </Text>
-                  {finansPanelleri.length > 1 ? (
+                  {finansSorguPanelId ? (
                     <Text
                       style={{
                         fontSize: 10.5,
                         fontWeight: '600',
                         color: 'rgba(255, 255, 255, 0.65)',
                       }}
+                      numberOfLines={1}
                     >
-                      {ozet.aktif_finans_panel_sayisi} panel
+                      {panelAdiBul(finansSorguPanelId, paneller)}
                     </Text>
                   ) : null}
                 </View>
@@ -1874,16 +2093,19 @@ export function KurumsalOzetSekmesi({
                 ) : null}
               </View>
 
-              {/* Çoklu Panelde Tıklanabilir Panel Kırılımı */}
+              {/* Çoklu Panelde Tıklanabilir İşletme Bazlı Net Dağılım */}
               {finansPanelleri.length > 1 &&
-              seciliPanelId === null &&
+              finansSorguPanelId === null &&
               ozet.panel_kirilimi.length > 1 ? (
                 <View style={[styles.kart, { gap: 8 }]}>
-                  <Text style={styles.kartBaslik}>Panel Kırılımı</Text>
+                  <Text style={styles.kartBaslik}>İşletme Bazlı Net Dağılım</Text>
                   {ozet.panel_kirilimi.map((pk) => (
                     <TepkiliKart
                       key={pk.panel_id}
-                      onPress={() => setSeciliPanelId(pk.panel_id)}
+                      onPress={() => {
+                        setKonsolideSecildi(false);
+                        setSeciliPanelId(pk.panel_id);
+                      }}
                       style={{
                         flexDirection: 'row',
                         alignItems: 'center',
@@ -2308,73 +2530,10 @@ export function KurumsalOzetSekmesi({
       )}
 
       {/* Kişi Açık Kartları Çekmecesi */}
-      <BottomSheetKapsayici
-        acikMi={Boolean(seciliKisiGrubu)}
-        onKapat={() => setSeciliKisiUid(null)}
-        tema={tema}
-        styles={styles}
-        blurTargetRef={blurTargetRef}
-      >
-        <View style={styles.modalUst}>
-          <Text style={styles.modalBaslik}>
-            {seciliKisiGrubu?.ad ?? 'Açık Kartlar'}
-          </Text>
-          <TouchableOpacity
-            style={styles.modalKapatButon}
-            onPress={() => setSeciliKisiUid(null)}
-          >
-            <Ionicons name="close" size={18} color={tema.ikincilMetin} />
-          </TouchableOpacity>
-        </View>
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          style={{ maxHeight: 400 }}
-          contentContainerStyle={{ gap: 8, paddingBottom: 16 }}
-        >
-          {(seciliKisiGrubu?.kartlar ?? []).map((k) => (
-            <TepkiliKart
-              key={k.id}
-              onPress={() => {
-                setSeciliKisiUid(null);
-                onKartDetayAc?.(k);
-              }}
-              style={[
-                styles.kart,
-                {
-                  marginBottom: 0,
-                  padding: 12,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                },
-              ]}
-            >
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text
-                  style={{
-                    fontSize: 13.5,
-                    fontWeight: '700',
-                    color: tema.metin,
-                  }}
-                  numberOfLines={1}
-                >
-                  {k.baslik}
-                </Text>
-                <Text style={styles.panelEtiket} numberOfLines={1}>
-                  {panelAdiBul(k.panel_id, paneller)}
-                  {k.vade_tarihi ? ` · Vade: ${tarihKisaBicimle(k.vade_tarihi)}` : ''}
-                </Text>
-              </View>
-              <Ionicons
-                name="chevron-forward"
-                size={15}
-                color={tema.solukMetin}
-              />
-            </TepkiliKart>
-          ))}
-        </ScrollView>
-      </BottomSheetKapsayici>
+      {kisiKartlariSheet}
+
+      {/* İşletme Seçici Çekmecesi */}
+      {isletmeSeciciSheet}
 
       {/* Hızlı Hareket Ekle Modalı */}
       <BottomSheetKapsayici

@@ -1,24 +1,26 @@
 # Son Değişiklik Kaydı
 
 ## Tarih ve Özet
-- **Tarih:** 2026-12-09 (Paket 15)
-- `mobil/package.json` içine `dogrula` ve `yayinla` scriptleri, `AGENTS.md` içine ise veritabanı/servis dokunuşlarında `npm run dogrula` zorunluluğu eklendi.
-- `mobil/testler/aksiyon-testi.mjs` dosyasına 6. E2E adımı olarak vadeli alacak oluşturma, bekleyende doğrulama, `finans_hareketi_tahsil_et` ile kasaya işleme ve sıfır artık kayıtla temizleme senaryosu eklendi.
-- `App.tsx` ve `KartlarSekmesi.tsx` güncellenerek `KurumsalOzetSekmesi`'ne kullanıcı, hareketler, kullanıcı adları ve Akış yönlendirme prop'ları bağlandı; `teyit` hızlı süzgecinde hem `teyit_bekliyor` hem `ihtilafli` açık kartların gösterilmesi sağlandı.
-- `KurumsalOzetSekmesi.tsx` içine finans açık panellerde `Operasyon | Kasa` segmenti, 2×2 tıklanabilir Operasyon kartları, `Kimde Ne Bekliyor?` kişi grubu çekmecesi, `Son Aksiyonlar`, tek satırlık Kasa Özet köprüsü ve Kasa Hero'sunda yüksek kontrastlı tam genişlikli `Gelir / Gider Kaydet` ana aksiyon butonu eklendi.
+- **Tarih:** 2026-12-09 (Paket 16)
+- **Oturum Kalıcılığı & Giriş:** `App.tsx`, `veriServisi.ts` ve `GirisEkrani.tsx` güncellendi; `oturumYukleniyor` açılış yükleme ekranı, `onAuthStateChange` dinleyicisi, geçici ağ hatalarında oturumu koruyan yeniden deneme ekranı, eksik profil tamamlama (`telefonNormalizeEt`) ve varsayılan `Giriş Yap | Hesap Oluştur` ayrımı eklendi.
+- **Çemberim Çift Yönlü Görünürlük:** `App.tsx` Realtime/yenileme akışı `cemberRefreshKey` + `disBaglantilar`/`disGruplar` prop senkronuyla birleştirildi; `PersonalConnectionsPanel.tsx` içindeki bekleyen davetleri gizleyen boş ekran koşulu düzeltildi.
+- **Geri Navigasyon & Çoklu İşletme Sadeleştirmesi:** `oncekiSekme` ile `İşlem Geçmişi` geri dönüşü ve `Kasa -> Operasyon` Android donanım geri tuşu akışı eklendi; `KurumsalOzetSekmesi.tsx` üst çipleri tek satırlık İşletme Seçici çekmecesine dönüştürülüp `Kasa`'da tek işletme / açık `Konsolide Kasa` ayrımı getirildi.
+- **7. E2E Testi & Otomatik OTA Protokolü:** `aksiyon-testi.mjs` içine 7. Çemberim çift yönlü doğrulama adımı, `AGENTS.md` içine otomatik `eas update` protokolü ve `mobil/package.json` `yayinla` scriptine `--non-interactive` eklendi.
 
 ## Doğrulama
 - `mobil/` içinde `npm run dogrula`:
   - `npx tsc --noEmit`: **0 hata**
   - `npm run test:tam`: **29 GEÇTİ | 1 UYARI | 0 KALDI**
-  - `npm run test:aksiyon`: **6 GEÇTİ | 0 KALDI** (tüm canlı E2E test kayıtları sıfır artık ile temizlendi)
+  - `npm run test:aksiyon`: **7/7 GEÇTİ | 0 KALDI**
 
 ## Değişen Dosyalar
 - `AGENTS.md`
 - `mobil/package.json`
-- `mobil/testler/aksiyon-testi.mjs`
-- `mobil/App.tsx`
-- `mobil/src/components/KartlarSekmesi.tsx`
+- `mobil/src/services/veriServisi.ts`
+- `mobil/src/components/GirisEkrani.tsx`
+- `mobil/src/components/PersonalConnectionsPanel.tsx`
 - `mobil/src/components/KurumsalOzetSekmesi.tsx`
+- `mobil/App.tsx`
+- `mobil/testler/aksiyon-testi.mjs`
 - `ortak/PROJE_DURUMU.md`
 - `SON_DEGISIKLIK.md`

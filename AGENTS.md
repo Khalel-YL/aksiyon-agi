@@ -47,3 +47,4 @@ Tamamlanan ve doğrulanan (`mobil/` içinde `npx tsc --noEmit` **0 hata** ile ge
   3) Açık ve koyu tema kontrast kontrolü,
   4) SQL ↔ TypeScript şema/RPC/rol (`yedek_sahip` dahil) birebir eşleşme kontrolü.
   Veritabanı veya servis dokunuşu içeren her görev bitiminde `mobil/` içinde `npm run dogrula` (`tsc --noEmit` + `test:tam` + `test:aksiyon`) çalıştırılır; 0 hata ve tüm canlı adımlar yeşil geçmeden kullanıcıya teslim edilmez.
+  `npm run dogrula` 0 hata + tüm canlı E2E testleri yeşil geçtikten ve `main` dalına push tamamlandıktan sonra ajan, kullanıcıya manuel komut bırakmadan kendisi `mobil/` içinde `eas update --channel preview --message "<Paket Özeti>" --non-interactive` komutunu çalıştırıp OTA güncellemesini canlıya alır ve yayın URL/ID bilgisini raporda paylaşır.

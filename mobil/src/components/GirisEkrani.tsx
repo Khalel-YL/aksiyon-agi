@@ -12,6 +12,8 @@ import { UygulamaStilleri } from '../styles';
 import { Tema } from '../theme';
 
 interface GirisEkraniProps {
+  girisModu: 'giris' | 'kayit';
+  setGirisModu: (mod: 'giris' | 'kayit') => void;
   adSoyad: string;
   setAdSoyad: (deger: string) => void;
   telefon: string;
@@ -26,6 +28,8 @@ interface GirisEkraniProps {
 }
 
 export function GirisEkrani({
+  girisModu,
+  setGirisModu,
   adSoyad,
   setAdSoyad,
   telefon,
@@ -59,14 +63,71 @@ export function GirisEkrani({
           de kurumsal yıldız panellerini tek kimlikten yönet.
         </Text>
 
-        <Text style={styles.alanEtiketi}>Ad Soyad</Text>
-        <TextInput
-          style={styles.girdi}
-          value={adSoyad}
-          onChangeText={setAdSoyad}
-          placeholder="Adınız Soyadınız"
-          placeholderTextColor={tema.placeholder}
-        />
+        {/* Monokrom 2'li mod seçici: Giriş Yap (varsayılan) | Hesap Oluştur */}
+        <View
+          style={{
+            flexDirection: 'row',
+            backgroundColor: tema.ikincilYuzey,
+            borderRadius: 14,
+            padding: 3,
+            borderWidth: 1,
+            borderColor: tema.sinir,
+            marginBottom: 14,
+            gap: 4,
+          }}
+        >
+          {(
+            [
+              ['giris', 'Giriş Yap'],
+              ['kayit', 'Hesap Oluştur'],
+            ] as const
+          ).map(([kod, etiket]) => {
+            const aktifMi = girisModu === kod;
+            return (
+              <TouchableOpacity
+                key={kod}
+                activeOpacity={0.82}
+                disabled={yukleniyor}
+                onPress={() => setGirisModu(kod)}
+                style={{
+                  flex: 1,
+                  paddingVertical: 9,
+                  borderRadius: 11,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: aktifMi
+                    ? tema.monokromButonZemin
+                    : 'transparent',
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 13,
+                    fontWeight: '700',
+                    color: aktifMi
+                      ? tema.monokromButonYazi
+                      : tema.ikincilMetin,
+                  }}
+                >
+                  {etiket}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {girisModu === 'kayit' ? (
+          <>
+            <Text style={styles.alanEtiketi}>Ad Soyad</Text>
+            <TextInput
+              style={styles.girdi}
+              value={adSoyad}
+              onChangeText={setAdSoyad}
+              placeholder="Adınız Soyadınız"
+              placeholderTextColor={tema.placeholder}
+            />
+          </>
+        ) : null}
 
         <Text style={styles.alanEtiketi}>Telefon Numarası</Text>
         <TextInput
@@ -102,7 +163,9 @@ export function GirisEkrani({
                 size={20}
                 color={tema.monokromButonYazi}
               />
-              <Text style={styles.anaButonYazi}>Bağlan ve Başla</Text>
+              <Text style={styles.anaButonYazi}>
+                {girisModu === 'giris' ? 'Giriş Yap' : 'Hesap Oluştur'}
+              </Text>
             </>
           )}
         </TouchableOpacity>

@@ -527,6 +527,136 @@ await adim('6. Vadeli alacak olustur -> bekleyende dogrula -> tahsil et (kasaya 
   }
 });
 
+// 7) Bireysel cember baglantisi (A <-> B) cift yonlu gorunurluk ve davet dogrulamasi
+await adim('7. Bireysel cember baglantisi (A <-> B) olustur -> hem A hem B tarafinda gorundugunu dogrula -> temizle', async () => {
+  let geciciInviteId = null;
+  let geciciConnId = null;
+
+  try {
+    const { data: mevcutBaglar, error: bagSorguErr } = await istemciA
+      .from('personal_connections')
+      .select('id, requester_id, addressee_id, relation_type, status')
+      .or(
+        `and(requester_id.eq.${userA.id},addressee_id.eq.${userB.id}),and(requester_id.eq.${userB.id},addressee_id.eq.${userA.id})`
+      );
+    if (bagSorguErr) hataFirlat('personal_connections mevcut kontrol', bagSorguErr);
+
+    const mevcutKabul = (mevcutBaglar || []).find((b) => b.status === 'accepted');
+
+    if (mevcutKabul) {
+      // Mevcut gercek baglantiya dokunmadan A ve B tarafinda cift yonlu SELECT + isim RPC dogrula
+      const [{ data: aBag, error: aBagErr }, { data: bBag, error: bBagErr }] =
+        await Promise.all([
+          istemciA
+            .from('personal_connections')
+            .select('id, status')
+            .eq('id', mevcutKabul.id)
+            .single(),
+          istemciB
+            .from('personal_connections')
+            .select('id, status')
+            .eq('id', mevcutKabul.id)
+            .single(),
+        ]);
+      if (aBagErr || !aBag) hataFirlat('A tarafinda cember baglantisi okunamadi', aBagErr || 'Bos');
+      if (bBagErr || !bBag) hataFirlat('B tarafinda cember baglantisi okunamadi', bBagErr || 'Bos');
+
+      const [{ data: aAdlar, error: aAdErr }, { data: bAdlar, error: bAdErr }] =
+        await Promise.all([
+          istemciA.rpc('get_connected_user_names', { p_auth_user_ids: [userB.id] }),
+          istemciB.rpc('get_connected_user_names', { p_auth_user_ids: [userA.id] }),
+        ]);
+      if (aAdErr) hataFirlat('A get_connected_user_names', aAdErr);
+      if (bAdErr) hataFirlat('B get_connected_user_names', bAdErr);
+
+      const aBAd = (Array.isArray(aAdlar) ? aAdlar : []).find((r) => r.auth_user_id === userB.id);
+      const bAAd = (Array.isArray(bAdlar) ? bAdlar : []).find((r) => r.auth_user_id === userA.id);
+      if (!aBAd?.ad_soyad || !bAAd?.ad_soyad) {
+        throw new Error('Cift yonlu ad cozumlemesi eksik kaldi.');
+      }
+
+      // Ayrica izole davet olustur -> B tarafinda onizle -> iptal ederek temizle
+      const { data: inv, error: invErr } = await istemciA.rpc('create_personal_invite', {
+        p_relation_type: 'close_friend',
+        p_expires_minutes: 15,
+        p_note: '[E2E-TEST] Cember',
+      });
+      if (invErr) hataFirlat('create_personal_invite', invErr);
+      const invKayit = Array.isArray(inv) ? inv[0] : inv;
+      geciciInviteId = invKayit?.id ?? null;
+      const invCode = invKayit?.invite_code;
+      if (!geciciInviteId || !invCode) throw new Error('Davet ID/kodu donmedi.');
+
+      const { data: preview, error: prevErr } = await istemciB.rpc('preview_personal_invite', {
+        p_invite_code: invCode,
+      });
+      if (prevErr) hataFirlat('B preview_personal_invite', prevErr);
+      const prevKayit = Array.isArray(preview) ? preview[0] : preview;
+      if (!prevKayit || prevKayit.invite_code !== invCode) {
+        throw new Error('B tarafi A davetini onizleyemedi.');
+      }
+
+      return `mevcut=${mevcutKabul.id.slice(0, 8)} (A<->B cift yonlu + davet onizleme=${invCode})`;
+    }
+
+    // Mevcut baglanti yoksa gecici baglanti kur -> A ve B dogrula -> temizle
+    const { data: inv, error: invErr } = await istemciA.rpc('create_personal_invite', {
+      p_relation_type: 'close_friend',
+      p_expires_minutes: 15,
+      p_note: '[E2E-TEST] Cember',
+    });
+    if (invErr) hataFirlat('create_personal_invite', invErr);
+    const invKayit = Array.isArray(inv) ? inv[0] : inv;
+    geciciInviteId = invKayit?.id ?? null;
+    const invCode = invKayit?.invite_code;
+    if (!geciciInviteId || !invCode) throw new Error('Davet ID/kodu donmedi.');
+
+    const { data: redeem, error: redeemErr } = await istemciB.rpc('redeem_personal_invite', {
+      p_invite_code: invCode,
+    });
+    if (redeemErr) hataFirlat('redeem_personal_invite', redeemErr);
+    const redeemKayit = Array.isArray(redeem) ? redeem[0] : redeem;
+    geciciConnId = redeemKayit?.connection_id ?? null;
+    if (!geciciConnId) throw new Error('Baglanti ID donmedi.');
+
+    const { error: onayErr } = await istemciA
+      .from('personal_connections')
+      .update({ status: 'accepted' })
+      .eq('id', geciciConnId)
+      .eq('addressee_id', userA.id);
+    if (onayErr) hataFirlat('A baglanti onayi', onayErr);
+
+    const [{ data: aBag }, { data: bBag }] = await Promise.all([
+      istemciA.from('personal_connections').select('id, status').eq('id', geciciConnId).single(),
+      istemciB.from('personal_connections').select('id, status').eq('id', geciciConnId).single(),
+    ]);
+    if (aBag?.status !== 'accepted' || bBag?.status !== 'accepted') {
+      throw new Error('Baglanti her iki tarafta accepted olarak gorunmedi.');
+    }
+
+    return `yeni=${geciciConnId.slice(0, 8)} (A<->B accepted dogrulandi)`;
+  } finally {
+    if (geciciConnId) {
+      const { error: silErr } = await istemciA
+        .from('personal_connections')
+        .delete()
+        .eq('id', geciciConnId);
+      if (silErr) {
+        throw new Error(`Gecici cember baglantisi silinemedi: ${hamHataMetni(silErr)}`);
+      }
+      geciciInviteId = null;
+    }
+    if (geciciInviteId) {
+      const { error: iptalErr } = await istemciA.rpc('revoke_personal_invite', {
+        p_invite_id: geciciInviteId,
+      });
+      if (iptalErr) {
+        throw new Error(`Gecici davet iptal edilemedi: ${hamHataMetni(iptalErr)}`);
+      }
+    }
+  }
+});
+
 await istemciA.auth.signOut();
 await istemciB.auth.signOut();
 

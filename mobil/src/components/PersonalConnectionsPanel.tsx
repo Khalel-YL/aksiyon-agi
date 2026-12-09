@@ -37,6 +37,8 @@ import { TepkiliKart } from './TepkiliKart';
 interface PersonalConnectionsPanelProps {
   tema?: Tema;
   styles?: UygulamaStilleri;
+  disBaglantilar?: ConnectionsWithPrivacyResult;
+  disGruplar?: PersonalGroupRow[];
   onChanged?: () => void;
   onOpenPrivacy?: (connection: EnrichedConnection) => void;
   onOpenInviteCreate?: () => void;
@@ -47,6 +49,8 @@ interface PersonalConnectionsPanelProps {
 export function PersonalConnectionsPanel({
   tema: disTema,
   styles: disStyles,
+  disBaglantilar,
+  disGruplar,
   onChanged,
   onOpenPrivacy,
   onOpenInviteCreate,
@@ -204,6 +208,19 @@ export function PersonalConnectionsPanel({
   useEffect(() => {
     void listeyiYukle();
   }, [listeyiYukle, refreshKey]);
+
+  useEffect(() => {
+    if (disBaglantilar) {
+      setVeriler(disBaglantilar);
+      setYukleniyor(false);
+    }
+  }, [disBaglantilar]);
+
+  useEffect(() => {
+    if (disGruplar) {
+      setGruplar(disGruplar);
+    }
+  }, [disGruplar]);
 
   const davetYanitla = async (
     baglantiId: string,
@@ -411,8 +428,11 @@ export function PersonalConnectionsPanel({
         </View>
       ) : null}
 
-      {/* Tamamen Boş Çember Durumu: Tek Sakin Karşılama Kartı */}
-      {veriler.accepted.length === 0 && gruplar.length === 0 ? (
+      {/* Tamamen Boş Çember Durumu: Yalnızca hiç kabul/grup ve bekleyen davet yokken */}
+      {veriler.accepted.length === 0 &&
+      gruplar.length === 0 &&
+      veriler.incomingPending.length === 0 &&
+      veriler.outgoingPending.length === 0 ? (
         <View style={styles.bosModKart}>
           <View style={styles.bosModIkonDaire}>
             <Ionicons name="people-outline" size={26} color={tema.vurgu} />
