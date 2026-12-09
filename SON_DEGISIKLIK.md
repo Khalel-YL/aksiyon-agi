@@ -1,18 +1,20 @@
-# Son Değişiklik (Paket 21A-Fix)
+# Son Değişiklik Kaydı
 
 ## Tarih ve Özet
-- **"Bumerang" Jargonu Temizliği:** Tüm arayüz metinleri, butonlar ve etiketlerden `"Bumerang"` kelimesi kaldırıldı; yerine **`Sonraki Kontrol Tarihi`** / **`Yenileme / Kontrol Tarihi`** / **`Takip Günü Gelenler`** ifadeleri getirildi.
-- **Katı Alan İzolasyonu (5 + 5):** `kartDetaySemalari.ts` ve `DetayEkleBolumu.tsx` içindeki "fallback açma" butonları tamamen kaldırıldı. `Plaka / Cihaz / Daire` yalnızca 5 izinli alt başlıkta (`bakim_dongusu`, `sayac_olcum`, `envanter_zimmet`, `kaynak_rezervasyon`, `evrak_bakim`), `Sonraki Kontrol Tarihi` ise yalnızca 5 izinli alt başlıkta (`bakim_dongusu`, `sozlesme`, `teslim_kontrol`, `evrak_bakim`, `randevu_ziyaret`) görünür.
-- **Kırık Toggle & Tam State Sıfırlama Onarımı:** `BumerangTakipSecici.tsx` ve `DetayEkleBolumu.tsx` içindeki kaybolan/boş açılan toggle'lar kaldırılarak doğrudan temiz input ve tek-satır çip seçiciye geçirildi; `YeniKartModali.tsx` içinde kategori/alt başlık değişiminde tüm detay state'leri (`akisDetayAcik`, `varlikEtiketi`, `sonrakiTakip`, `ozelAlanDegerleri`, `altMaddeler`) anında sıfırlanır.
-- **Bağlama Uygun Şablon Kaydı & 4 Yeni QA Kapısı:** Şablon saklama yalnızca Kurumsal modda ve Bireysel'de tekrar eden 3 tipte (`alisveris_liste`, `evrak_bakim`, `duzenli_odeme`) alt başlığa özel dinamik placeholder ile gösterilir; `tam-denetim.mjs` içine 4 kalıcı QA kapısı eklendi.
+- **Tarih:** 2026-12-09 (Paket 21B)
+- **Gerçek UI Etkileşim Test Altyapısı (`npm run test:ui`):** `mobil/package.json` `devDependencies` altına `jest`, `jest-expo`, `@testing-library/react-native` ve `@types/jest` eklenerek (native `dependencies` ve `app.json` değiştirilmeden) gerçek render + `fireEvent.press` test ortamı kuruldu ve `npm run dogrula` hattına bağlandı.
+- **32 Alt Başlık ve Çekirdek Akış UI Testleri:** `mobil/testler/ui/` altında `yeniKart32AltTip.test.tsx`, `kartDetayMekanikleri.test.tsx` ve `kurumsalVeKopruler.test.tsx` yazıldı; 32 alt başlık matrisi, katı 5+5 izolasyon, state sıfırlama, zorunlu görsel kanıt, kapanan kart kilidi, duyuru modu, kasa izolasyonu ve HTTPS davet linkleri test edildi.
+- **UI Testinin Yakaladığı Gerçek Hata Onarımı:** `PanelKopruleriModali.tsx` içinde `seciliHedefId` ilk render'da zaten bağlı olan panelde takılı kalıyor ve `digerPaneller` filtrelendikten sonra güncellenmiyordu; `useEffect` senkronizasyonu eklenerek düzeltildi.
+- **Kalıcı QA Kuralı:** `AGENTS.md` ve `mobil/AGENTS.md` dosyalarına tüm UI değişikliklerinde gerçek render + `fireEvent.press` testi zorunluluğu eklendi.
 
 ## Doğrulama
 - `npx tsc --noEmit`: **0 hata**
-- `npm run test:tam`: **39 GEÇTİ | 0 UYARI | 0 KALDI** (`<75 KB`)
+- `npm run test:tam`: **39 GEÇTİ | 0 UYARI | 0 KALDI**
+- `npm run test:ui`: **3/3 test paketi, 15/15 test GEÇTİ**
 - `npm run test:aksiyon`: **11 GEÇTİ | 0 KALDI**
 
 ## Değişen Dosyalar
-- `mobil/src/config/kartDetaySemalari.ts`, `mobil/src/config/kartAltTipSemalari.ts`
-- `mobil/src/components/yeniKart/DetayEkleBolumu.tsx`, `mobil/src/components/yeniKart/BumerangTakipSecici.tsx`
-- `mobil/src/components/kartDetay/KartBumerangVeErteleBolumu.tsx`, `mobil/src/components/YeniKartModali.tsx`
-- `mobil/testler/tam-denetim.mjs`, `ortak/PROJE_DURUMU.md`
+- `AGENTS.md`, `mobil/AGENTS.md`, `ortak/PROJE_DURUMU.md`, `SON_DEGISIKLIK.md`
+- `mobil/package.json`, `mobil/package-lock.json`, `mobil/tsconfig.json`, `mobil/jest.config.js`
+- `mobil/src/components/PanelKopruleriModali.tsx`
+- `mobil/testler/ui/setup.ts`, `mobil/testler/ui/testYardimcilari.ts`, `mobil/testler/ui/yeniKart32AltTip.test.tsx`, `mobil/testler/ui/kartDetayMekanikleri.test.tsx`, `mobil/testler/ui/kurumsalVeKopruler.test.tsx`

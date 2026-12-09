@@ -134,6 +134,13 @@ export function PanelKopruleriModali({
     void kopruleriYukle(panel.id);
   }, [panel, kopruleriYukle]);
 
+  useEffect(() => {
+    if (!panel) return;
+    if (!seciliHedefId || !digerPaneller.some((p) => p.id === seciliHedefId)) {
+      setSeciliHedefId(digerPaneller[0]?.id ?? '');
+    }
+  }, [panel, digerPaneller, seciliHedefId]);
+
   const karsiPanelAdiBul = (kopru: PanelKoprusu): string => {
     if (!panel) return 'Bağlı Panel';
     const karsiId =

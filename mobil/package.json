@@ -28,7 +28,11 @@
     "react-native-svg": "15.16.0"
   },
   "devDependencies": {
+    "@testing-library/react-native": "^14.1.1",
+    "@types/jest": "^30.0.0",
     "@types/react": "~19.3.0",
+    "jest": "^30.5.2",
+    "jest-expo": "^58.0.16",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -39,7 +43,8 @@
     "test:senaryo": "node testler/senaryo-testi.mjs",
     "test:tam": "node testler/tam-denetim.mjs",
     "test:aksiyon": "node testler/aksiyon-testi.mjs",
-    "dogrula": "npx tsc --noEmit && npm run test:tam && npm run test:aksiyon",
+    "test:ui": "jest --runInBand",
+    "dogrula": "npx tsc --noEmit && npm run test:tam && npm run test:ui && npm run test:aksiyon",
     "yayinla": "eas update --channel preview --environment preview --message \"Canli guncelleme\" --non-interactive"
   },
   "private": true

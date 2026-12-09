@@ -46,5 +46,5 @@ Tamamlanan ve doğrulanan (`mobil/` içinde `npx tsc --noEmit` **0 hata** ile ge
   2) State sızıntısı kontrolü (mod değişimi, panel değişimi, modal aç/kapa ve `cikisYap()`),
   3) Açık ve koyu tema kontrast kontrolü,
   4) SQL ↔ TypeScript şema/RPC/rol (`yedek_sahip` dahil) birebir eşleşme kontrolü.
-  Veritabanı veya servis dokunuşu içeren her görev bitiminde `mobil/` içinde `npm run dogrula` (`tsc --noEmit` + `test:tam` + `test:aksiyon`) çalıştırılır; 0 hata ve tüm canlı adımlar yeşil geçmeden kullanıcıya teslim edilmez.
+  Her yeni ekran, modal, buton veya kullanıcı akışı için `mobil/testler/ui/` altında gerçek render + `fireEvent.press` etkileşim testi yazılması ZORUNLUDUR. Yalnızca statik tarama (`test:tam`) veya DB RPC testi (`test:aksiyon`) ile UI değişikliği onaylanamaz. Her değişiklikten sonra `mobil/` içinde `npm run dogrula` (`npx tsc --noEmit` + `test:tam` + `test:ui` + `test:aksiyon`) 0 hata, 0 uyarı ile geçmeden commit veya OTA yapılamaz.
   `npm run dogrula` 0 hata + tüm canlı E2E testleri yeşil geçtikten ve `main` dalına push tamamlandıktan sonra ajan, kullanıcıya manuel komut bırakmadan kendisi `mobil/` içinde `eas update --channel preview --message "<Paket Özeti>" --non-interactive` komutunu çalıştırıp OTA güncellemesini canlıya alır ve yayın URL/ID bilgisini raporda paylaşır.
