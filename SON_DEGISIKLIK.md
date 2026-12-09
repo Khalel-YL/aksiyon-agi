@@ -1,23 +1,21 @@
 # Son Değişiklik Kaydı (`SON_DEGISIKLIK.md`)
 
 ## Tarih ve Özet
-- **Tarih:** 9 Aralık 2026 — **Paket 22: Yayın Öncesi Tam Güvenlik & Google Play Uyumluluk Analizi + `aksiyon-agi-web` Public Web Vitrini Yayını**
-- **Supabase Güvenlik Sertleştirmesi:** Canlı veritabanındaki tüm 43 tablo (RLS aktif), Storage politikaları (`kart-ekleri` gizli) ve 3 Edge Function denetlendi; `telefon_son10_normalize` fonksiyonuna `SET search_path = public` eklendi, `anon` rolüne açık kalan 15 `SECURITY DEFINER` fonksiyondan `PUBLIC/anon` yetkisi kaldırıldı ve çift onaylı `hesabimi_sil` RPC'si (`supabase/37_paket22_guvenlik_sertlestirme.sql`) canlıya uygulandı.
-- **Public Web Vitrini (`aksiyon-agi-web`):** `docs/` altında 4 statik Türkçe HTML sayfası (`index.html`, `kart/index.html`, `gizlilik/index.html`, `hesap-silme/index.html`) hazırlanarak sıfır geçmişli tek commit ile `Khalel-YL/aksiyon-agi-web` (`main`) reposuna pushlandı; `helpers.ts` URL sabitleri güncellendi.
-- **Google Play Uygulama İçi Uyumluluk:** `mobil/app.json` içine `android.blockedPermissions` (`RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`) eklendi (`runtimeVersion` korundu); `HesapModali.tsx` içine **Gizlilik Politikası** bağlantısı ve `"SİL"` çift onaylı **Hesabımı Sil** akışı eklendi.
+- **Tarih:** 9 Aralık 2026 — **Paket 22B: Misafir Web Kartında Etkileşimli Madde Tikleme, Bilgi Satırları, Bireysel/Kurumsal Dil ve Mobil Onay Kutusunun Üste Taşınması**
+- **`misafir-kart-api` Güncellemesi (v3):** `GET` yanıtına `alan_tipi`, `durum`, `son_tarih`, `oncelik`, güvenli `not` ve madde `id` eklendi; `POST` içine `aksiyon: 'madde_degistir'` (kapanmamış kartlarda `kart_alt_maddeleri` güncellemesi + Realtime tetiklemesi) eklendi ve deploy edildi.
+- **Misafir Web Kartı (`docs/kart/index.html`):** Dokunulabilir kontrol maddeleri + `X/Y tamamlandı` sayacı, `Tarih`/`Öncelik`/`Not` alanları ve `alan_tipi === 'bireysel'` / `'kurumsal'` dil ayrımı eklenerek `Khalel-YL/aksiyon-agi-web` (`main`) reposuna sıfır geçmişli tek commit ile pushlandı.
+- **Mobil `KartDetayModali.tsx`:** Misafir Web Kartı Durum Kutusu özet bilgi kutusunun hemen altına (Yapılacak Adımlar'ın üstüne) taşındı, Bireysel (`Alıcı Onayladı ✓` / `Alıcı Notu`) ve Kurumsal (`Müşteri Onayladı ✓` / `Müşteri Notu`) dil uyumu sağlandı.
+- **Testler:** `aksiyon-testi.mjs` 12. adımına web üzerinden `madde_degistir` + DB doğrulaması, `kartDetayMekanikleri.test.tsx` içine Kurumsal & Bireysel Misafir Onay Kutusu UI testleri eklendi.
 
 ## Doğrulama
 - `mobil/` içinde `npm run dogrula` (`npx tsc --noEmit` + `test:tam` + `test:ui` + `test:aksiyon`) çalıştırıldı.
 - `eas update --channel preview` ile OTA güncellemesi yayınlandı.
 
 ## Değişen Dosyalar
-- `supabase/37_paket22_guvenlik_sertlestirme.sql`
-- `docs/index.html`, `docs/gizlilik/index.html`, `docs/hesap-silme/index.html`
-- `mobil/app.json`
-- `mobil/src/utils/helpers.ts`
-- `mobil/src/services/veriServisi.ts`
-- `mobil/src/components/HesapModali.tsx`
-- `mobil/testler/tam-denetim.mjs`
-- `mobil/testler/ui/hesapModaliUyumluluk.test.tsx`
+- `supabase/functions/misafir-kart-api/index.ts`
+- `docs/kart/index.html`
+- `mobil/src/components/KartDetayModali.tsx`
+- `mobil/testler/aksiyon-testi.mjs`
+- `mobil/testler/ui/kartDetayMekanikleri.test.tsx`
 - `ortak/PROJE_DURUMU.md`
 - `SON_DEGISIKLIK.md`

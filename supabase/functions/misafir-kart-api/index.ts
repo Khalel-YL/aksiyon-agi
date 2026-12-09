@@ -21,6 +21,12 @@ function tokenGecerliMi(token: string): boolean {
   return /^[a-fA-F0-9A-Za-z_-]{16,128}$/.test(token);
 }
 
+function uuidGecerliMi(id: string): boolean {
+  return /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(id);
+}
+
+const KAPALI_DURUMLAR = new Set(['tamamlandi', 'gecersiz_kilindi', 'iptal', 'arsivlendi']);
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -46,7 +52,7 @@ Deno.serve(async (req: Request) => {
     const { data: kart, error } = await admin
       .from('kartlar')
       .select(
-        'id, panel_id, gonderen_kullanici_id, baslik, aciklama, arketip, ozel_alanlar, tutar, para_birimi, varlik_etiketi, sonraki_takip_tarihi, misafir_alici_adi, misafir_durum, misafir_gorulme_sayisi, misafir_ilk_gorulme_tarihi, misafir_onay_tarihi, misafir_onay_notu, olusturulma_tarihi'
+        'id, panel_id, gonderen_kullanici_id, baslik, aciklama, durum, arketip, ozel_alanlar, tutar, para_birimi, varlik_etiketi, hedef_tarih, vade_tarihi, sonraki_takip_tarihi, misafir_alici_adi, misafir_durum, misafir_gorulme_sayisi, misafir_ilk_gorulme_tarihi, misafir_onay_tarihi, misafir_onay_notu, olusturulma_tarihi'
       )
       .eq('misafir_erisim_kodu', token)
       .maybeSingle();
@@ -85,7 +91,7 @@ Deno.serve(async (req: Request) => {
         .maybeSingle(),
       admin
         .from('kart_alt_maddeleri')
-        .select('sira_no, madde_metni, baslik, tamamlandi_mi, tamamlandi')
+        .select('id, sira_no, madde_metni, baslik, tamamlandi_mi, tamamlandi')
         .eq('kart_id', kart.id)
         .order('sira_no', { ascending: true }),
       admin
@@ -108,15 +114,38 @@ Deno.serve(async (req: Request) => {
 
     const ozel = (kart.ozel_alanlar ?? {}) as Record<string, unknown>;
     const altTur = typeof ozel.alt_tur === 'string' ? ozel.alt_tur : null;
+    const alanTipi = panelSonuc.data?.tip === 'kisisel' ? 'bireysel' : 'kurumsal';
+    const sonTarih =
+      kart.hedef_tarih ??
+      kart.vade_tarihi ??
+      (typeof ozel.hedef_tarih === 'string' && ozel.hedef_tarih ? ozel.hedef_tarih : null) ??
+      (typeof ozel.tarih === 'string' && ozel.tarih ? ozel.tarih : null);
+    const oncelik = typeof ozel.oncelik === 'string' && ozel.oncelik ? ozel.oncelik : null;
+    const guvenliNot =
+      (typeof ozel.kisa_not === 'string' && ozel.kisa_not.trim()) ||
+      (typeof ozel.plan_notu === 'string' && ozel.plan_notu.trim()) ||
+      (typeof ozel.adres_not === 'string' && ozel.adres_not.trim()) ||
+      null;
+
+    const maddeler = (maddelerSonuc.data ?? []).map((m) => ({
+      id: m.id,
+      metin: m.madde_metni ?? m.baslik ?? '',
+      tamamlandi: Boolean(m.tamamlandi_mi ?? m.tamamlandi),
+    }));
 
     return jsonYanit(200, {
       baslik: kart.baslik,
       aciklama: kart.aciklama,
+      durum: kart.durum,
+      alan_tipi: alanTipi,
       arketip: kart.arketip,
       alt_tur: altTur,
       tutar: kart.tutar,
       para_birimi: kart.para_birimi ?? 'TRY',
       varlik_etiketi: kart.varlik_etiketi,
+      son_tarih: sonTarih,
+      oncelik,
+      not: guvenliNot,
       sonraki_takip_tarihi: kart.sonraki_takip_tarihi,
       gonderen_adi: gonderenSonuc.data?.ad_soyad ?? 'Aksiyon Ağı Kullanıcısı',
       panel_adi:
@@ -130,16 +159,19 @@ Deno.serve(async (req: Request) => {
       misafir_onay_tarihi: kart.misafir_onay_tarihi,
       misafir_onay_notu: kart.misafir_onay_notu,
       olusturulma_tarihi: kart.olusturulma_tarihi,
-      maddeler: (maddelerSonuc.data ?? []).map((m) => ({
-        metin: m.madde_metni ?? m.baslik ?? '',
-        tamamlandi: Boolean(m.tamamlandi_mi ?? m.tamamlandi),
-      })),
+      maddeler,
       gorseller,
     });
   }
 
   if (req.method === 'POST') {
-    let govde: { token?: string; aksiyon?: string; not?: string } = {};
+    let govde: {
+      token?: string;
+      aksiyon?: string;
+      not?: string;
+      madde_id?: string;
+      tamamlandi?: boolean;
+    } = {};
     try {
       govde = await req.json();
     } catch {
@@ -153,6 +185,78 @@ Deno.serve(async (req: Request) => {
     if (!token || !tokenGecerliMi(token)) {
       return jsonYanit(404, { hata: 'Geçersiz veya bulunmayan kart bağlantısı.' });
     }
+
+    if (aksiyon === 'madde_degistir') {
+      const maddeId = (govde.madde_id ?? '').trim();
+      if (!maddeId || !uuidGecerliMi(maddeId) || typeof govde.tamamlandi !== 'boolean') {
+        return jsonYanit(400, { hata: 'Geçersiz madde parametresi.' });
+      }
+
+      const { data: kart, error: kartErr } = await admin
+        .from('kartlar')
+        .select('id, durum')
+        .eq('misafir_erisim_kodu', token)
+        .maybeSingle();
+
+      if (kartErr || !kart) {
+        return jsonYanit(404, { hata: 'Kart bulunamadı.' });
+      }
+
+      if (KAPALI_DURUMLAR.has(String(kart.durum ?? ''))) {
+        return jsonYanit(409, { hata: 'Kapanmış kartta madde durumu değiştirilemez.' });
+      }
+
+      const { data: hedefMadde, error: maddeErr } = await admin
+        .from('kart_alt_maddeleri')
+        .select('id, kart_id, madde_metni, baslik')
+        .eq('id', maddeId)
+        .eq('kart_id', kart.id)
+        .maybeSingle();
+
+      if (maddeErr || !hedefMadde) {
+        return jsonYanit(404, { hata: 'Madde bu karta ait değil veya bulunamadı.' });
+      }
+
+      const simdi = new Date().toISOString();
+      const yeniTamamlandi = Boolean(govde.tamamlandi);
+
+      const { error: guncelleErr } = await admin
+        .from('kart_alt_maddeleri')
+        .update({
+          tamamlandi_mi: yeniTamamlandi,
+          tamamlandi: yeniTamamlandi,
+          guncellenme_tarihi: simdi,
+        })
+        .eq('id', maddeId)
+        .eq('kart_id', kart.id);
+
+      if (guncelleErr) {
+        return jsonYanit(500, { hata: `Madde güncellenemedi: ${guncelleErr.message}` });
+      }
+
+      const { data: guncelMaddeler } = await admin
+        .from('kart_alt_maddeleri')
+        .select('id, sira_no, madde_metni, baslik, tamamlandi_mi, tamamlandi')
+        .eq('kart_id', kart.id)
+        .order('sira_no', { ascending: true });
+
+      const maddeler = (guncelMaddeler ?? []).map((m) => ({
+        id: m.id,
+        metin: m.madde_metni ?? m.baslik ?? '',
+        tamamlandi: Boolean(m.tamamlandi_mi ?? m.tamamlandi),
+      }));
+      const tamamlananSayisi = maddeler.filter((m) => m.tamamlandi).length;
+
+      return jsonYanit(200, {
+        ok: true,
+        madde_id: maddeId,
+        tamamlandi: yeniTamamlandi,
+        tamamlanan_sayisi: tamamlananSayisi,
+        toplam_sayisi: maddeler.length,
+        maddeler,
+      });
+    }
+
     if (aksiyon !== 'onayla') {
       return jsonYanit(400, { hata: 'Desteklenmeyen işlem.' });
     }
@@ -202,7 +306,6 @@ Deno.serve(async (req: Request) => {
       karsi_onay_durumu: 'gerekmiyor',
     });
 
-    // Kart sahibine push bildirimi gönder ve bildirim günlüğüne kaydet
     try {
       const { data: tokenlar } = await admin
         .from('kullanici_push_tokenlari')

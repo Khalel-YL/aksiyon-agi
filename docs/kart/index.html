@@ -17,6 +17,8 @@
       --success-soft: #ecfdf5;
       --warn: #b45309;
       --warn-soft: #fffbeb;
+      --danger: #b91c1c;
+      --danger-soft: #fef2f2;
     }
     * { box-sizing: border-box; }
     body {
@@ -30,12 +32,13 @@
     .wrap { max-width: 540px; margin: 0 auto; }
     .brand {
       display: flex; align-items: center; justify-content: space-between;
-      margin-bottom: 14px; padding: 0 4px;
+      margin-bottom: 14px; padding: 0 4px; gap: 8px;
     }
     .brand-title { font-size: 13px; font-weight: 800; color: var(--accent); letter-spacing: 0.3px; }
     .badge {
       display: inline-flex; align-items: center; gap: 6px;
       padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      white-space: nowrap;
     }
     .badge.pending { background: var(--warn-soft); color: var(--warn); border: 1px solid rgba(180, 83, 9, 0.2); }
     .badge.approved { background: var(--success-soft); color: var(--success); border: 1px solid rgba(4, 120, 87, 0.25); }
@@ -57,16 +60,47 @@
       border: 1px solid var(--border); font-size: 13px; font-weight: 600;
     }
     .meta-pill span { color: var(--muted); font-weight: 500; margin-right: 4px; }
-    .desc { font-size: 15px; line-height: 1.55; color: #334155; margin: 10px 0 0; white-space: pre-wrap; }
-    .section-title { font-size: 13px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; margin: 0 0 10px; }
-    ul.items { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
-    ul.items li {
-      display: flex; align-items: center; gap: 10px; padding: 10px 12px;
-      border-radius: 12px; background: #f8fafc; font-size: 14px; font-weight: 600;
+    .note-box {
+      margin-top: 10px; padding: 10px 12px; border-radius: 12px;
+      background: #f8fafc; border: 1px solid var(--border);
+      font-size: 13.5px; color: #334155;
     }
-    .dot { width: 18px; height: 18px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; flex-shrink: 0; }
-    .dot.done { background: var(--success); color: #fff; }
-    .dot.open { border: 2px solid #94a3b8; }
+    .note-box strong { color: var(--muted); font-size: 12px; display: block; margin-bottom: 2px; }
+    .desc { font-size: 15px; line-height: 1.55; color: #334155; margin: 10px 0 0; white-space: pre-wrap; }
+    .section-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 10px;
+    }
+    .section-title { font-size: 13px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; margin: 0; }
+    .counter-pill {
+      font-size: 12px; font-weight: 700; color: var(--accent);
+      background: var(--accent-soft); padding: 3px 9px; border-radius: 999px;
+    }
+    ul.items { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+    .item-btn {
+      width: 100%; text-align: left; border: 1px solid var(--border);
+      display: flex; align-items: center; gap: 10px; padding: 11px 12px;
+      border-radius: 12px; background: #f8fafc; font-family: inherit;
+      font-size: 14px; font-weight: 600; color: var(--text); cursor: pointer;
+      transition: background .18s ease, border-color .18s ease, transform .12s ease;
+    }
+    .item-btn:active:not(:disabled) { transform: scale(0.985); }
+    .item-btn.done { background: var(--success-soft); border-color: rgba(4, 120, 87, 0.22); }
+    .item-btn:disabled { cursor: default; opacity: 0.85; }
+    .item-text.done { text-decoration: line-through; color: var(--muted); }
+    .dot {
+      width: 20px; height: 20px; border-radius: 999px;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 800; flex-shrink: 0;
+      transition: all .18s ease;
+    }
+    .dot.done { background: var(--success); color: #fff; transform: scale(1.05); }
+    .dot.open { border: 2px solid #94a3b8; background: #fff; }
+    .item-alert {
+      margin-top: 8px; padding: 8px 12px; border-radius: 10px;
+      background: var(--danger-soft); color: var(--danger);
+      font-size: 12.5px; font-weight: 600; display: none;
+    }
     .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
     .gallery img {
       width: 100%; height: 110px; object-fit: cover; border-radius: 12px;
@@ -105,7 +139,7 @@
 <body>
   <div class="wrap">
     <div class="brand">
-      <div class="brand-title">AKSİYON AĞI · DİJİTAL İŞ FİŞİ</div>
+      <div id="brandTitle" class="brand-title">AKSİYON AĞI · DİJİTAL İŞ FİŞİ</div>
       <div id="durumRozet" class="badge pending" style="display:none"></div>
     </div>
     <div id="icerik" class="card state">Kart bilgileri yükleniyor...</div>
@@ -126,20 +160,35 @@
       teklif_hakedis: 'Teklif / Hakediş',
       evrak_bakim: 'Evrak / Bakım Takibi',
       ortak_masraf: 'Ortak Masraf',
+      alisveris_liste: 'Alışveriş / Liste',
       surec_gorev: 'İş / Görev',
       zaman_kaynak: 'Plan / Randevu',
       varlik_dongu: 'Bakım / Takip',
       transfer_deger: 'Tahsilat / Ödeme'
     };
+    const ONCELIK_ETIKETLERI = {
+      dusuk: 'Düşük',
+      normal: 'Normal',
+      yuksek: 'Yüksek',
+      acil: 'Acil'
+    };
+    const KAPALI_DURUMLAR = new Set(['tamamlandi', 'gecersiz_kilindi', 'iptal', 'arsivlendi']);
 
     const params = new URLSearchParams(window.location.search);
     const token = (params.get('t') || params.get('token') || '').trim();
     const icerikEl = document.getElementById('icerik');
     const rozetEl = document.getElementById('durumRozet');
+    const brandEl = document.getElementById('brandTitle');
+    let mevcutKart = null;
 
     function tarihBicimle(iso) {
       if (!iso) return '';
       try {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+          return new Date(iso + 'T00:00:00').toLocaleDateString('tr-TR', {
+            day: '2-digit', month: 'short', year: 'numeric'
+          });
+        }
         return new Date(iso).toLocaleString('tr-TR', {
           day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
         });
@@ -155,14 +204,49 @@
       return String(s || '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
     }
 
+    function maddeListesiHtml(maddeler, kapaliMi, bireyselMi) {
+      const baslik = bireyselMi ? 'Yapılacak Adımlar' : 'İş / Kontrol Maddeleri';
+      const tamamlanan = maddeler.filter((m) => m.tamamlandi).length;
+      let html = `
+        <div class="card" id="maddelerKart">
+          <div class="section-head">
+            <div class="section-title">${esc(baslik)}</div>
+            <div id="maddeSayac" class="counter-pill">${tamamlanan}/${maddeler.length} tamamlandı</div>
+          </div>
+          <ul class="items">
+      `;
+      for (const m of maddeler) {
+        const disabledAttr = kapaliMi ? 'disabled' : '';
+        const clickAttr = kapaliMi ? '' : `onclick="maddeTikle('${esc(m.id)}')"`;
+        html += `
+          <li>
+            <button type="button" class="item-btn ${m.tamamlandi ? 'done' : ''}" data-madde-id="${esc(m.id)}" ${disabledAttr} ${clickAttr}>
+              <span class="dot ${m.tamamlandi ? 'done' : 'open'}">${m.tamamlandi ? '✓' : ''}</span>
+              <span class="item-text ${m.tamamlandi ? 'done' : ''}">${esc(m.metin)}</span>
+            </button>
+          </li>
+        `;
+      }
+      html += `</ul><div id="maddeHata" class="item-alert"></div></div>`;
+      return html;
+    }
+
     function renderKart(k) {
+      mevcutKart = k;
+      const bireyselMi = k.alan_tipi === 'bireysel';
       const onayli = k.misafir_durum === 'onaylandi';
+      const kapaliMi = KAPALI_DURUMLAR.has(String(k.durum || ''));
+
+      brandEl.textContent = bireyselMi ? 'AKSİYON AĞI · DİJİTAL KART' : 'AKSİYON AĞI · DİJİTAL İŞ FİŞİ';
+      document.title = bireyselMi ? 'Aksiyon Ağı — Dijital Kart' : 'Aksiyon Ağı — Dijital İş Fişi';
+
       rozetEl.style.display = 'inline-flex';
       rozetEl.className = 'badge ' + (onayli ? 'approved' : 'pending');
-      rozetEl.textContent = onayli ? 'Müşteri Onayladı ✓' : 'Onay Bekliyor';
+      rozetEl.textContent = onayli ? (bireyselMi ? 'Alıcı Onayladı ✓' : 'Müşteri Onayladı ✓') : 'Onay Bekliyor';
 
       const gonderen = k.panel_adi ? `${k.panel_adi} · ${k.gonderen_adi}` : k.gonderen_adi;
       const kat = KATEGORI_ETIKETLERI[k.alt_tur] || KATEGORI_ETIKETLERI[k.arketip] || 'İş Kartı';
+      const oncelikMetin = k.oncelik ? (ONCELIK_ETIKETLERI[String(k.oncelik).toLowerCase()] || k.oncelik) : '';
 
       let html = `
         <div class="card">
@@ -172,33 +256,35 @@
           <div class="meta-grid">
             ${k.misafir_adi ? `<div class="meta-pill"><span>Alıcı:</span>${esc(k.misafir_adi)}</div>` : ''}
             ${k.tutar !== null && k.tutar !== undefined ? `<div class="meta-pill"><span>Tutar:</span>${esc(tutarBicimle(k.tutar, k.para_birimi))}</div>` : ''}
+            ${k.son_tarih ? `<div class="meta-pill"><span>Tarih:</span>${esc(tarihBicimle(k.son_tarih))}</div>` : ''}
+            ${oncelikMetin ? `<div class="meta-pill"><span>Öncelik:</span>${esc(oncelikMetin)}</div>` : ''}
             ${k.varlik_etiketi ? `<div class="meta-pill"><span>Varlık / Plaka:</span>${esc(k.varlik_etiketi)}</div>` : ''}
             ${k.sonraki_takip_tarihi ? `<div class="meta-pill"><span>Sonraki Kontrol:</span>${esc(tarihBicimle(k.sonraki_takip_tarihi))}</div>` : ''}
           </div>
+          ${k.not ? `<div class="note-box"><strong>Not</strong>${esc(k.not)}</div>` : ''}
           ${k.aciklama ? `<p class="desc">${esc(k.aciklama)}</p>` : ''}
         </div>
       `;
 
       if (Array.isArray(k.maddeler) && k.maddeler.length > 0) {
-        html += `<div class="card"><div class="section-title">İş / Kontrol Maddeleri</div><ul class="items">`;
-        for (const m of k.maddeler) {
-          html += `<li><span class="dot ${m.tamamlandi ? 'done' : 'open'}">${m.tamamlandi ? '✓' : ''}</span><span>${esc(m.metin)}</span></li>`;
-        }
-        html += `</ul></div>`;
+        html += maddeListesiHtml(k.maddeler, kapaliMi, bireyselMi);
       }
 
       if (Array.isArray(k.gorseller) && k.gorseller.length > 0) {
-        html += `<div class="card"><div class="section-title">Fotoğraf / Kanıtlar</div><div class="gallery">`;
+        html += `<div class="card"><div class="section-title" style="margin-bottom:10px;">Fotoğraf / Kanıtlar</div><div class="gallery">`;
         for (const url of k.gorseller) {
           html += `<img src="${esc(url)}" alt="Ek görsel" onclick="openLb('${esc(url)}')" />`;
         }
         html += `</div></div>`;
       }
 
+      const onayBaslik = bireyselMi ? 'Alıcı Onayı' : 'Müşteri Onayı';
+      const onaylandiMetni = bireyselMi ? 'Alıcı Onayladı ✓' : 'Müşteri Onayladı ✓';
+
       if (onayli) {
         html += `
           <div class="approved-box">
-            <strong>Müşteri Onayladı ✓</strong>
+            <strong>${onaylandiMetni}</strong>
             <div>Onay Zamanı: ${esc(tarihBicimle(k.misafir_onay_tarihi))}</div>
             ${k.misafir_onay_notu ? `<div style="margin-top:6px;">Not: "${esc(k.misafir_onay_notu)}"</div>` : ''}
           </div>
@@ -206,7 +292,7 @@
       } else {
         html += `
           <div class="card">
-            <div class="section-title">Müşteri Onayı</div>
+            <div class="section-title" style="margin-bottom:10px;">${onayBaslik}</div>
             <textarea id="onayNot" placeholder="İsteğe bağlı kısa notunuz (ör. Teslim alındı, teşekkürler)"></textarea>
             <button id="onayBtn" class="btn" onclick="onayla()">İşlemi Gördüm ve Onaylıyorum</button>
           </div>
@@ -216,6 +302,66 @@
       icerikEl.className = '';
       icerikEl.innerHTML = html;
     }
+
+    function maddeGorunumuGuncelle() {
+      if (!mevcutKart || !Array.isArray(mevcutKart.maddeler)) return;
+      const sayacEl = document.getElementById('maddeSayac');
+      const tamamlanan = mevcutKart.maddeler.filter((m) => m.tamamlandi).length;
+      if (sayacEl) sayacEl.textContent = `${tamamlanan}/${mevcutKart.maddeler.length} tamamlandı`;
+      for (const m of mevcutKart.maddeler) {
+        const btn = document.querySelector(`[data-madde-id="${m.id}"]`);
+        if (!btn) continue;
+        btn.classList.toggle('done', m.tamamlandi);
+        const dot = btn.querySelector('.dot');
+        const txt = btn.querySelector('.item-text');
+        if (dot) {
+          dot.classList.toggle('done', m.tamamlandi);
+          dot.classList.toggle('open', !m.tamamlandi);
+          dot.textContent = m.tamamlandi ? '✓' : '';
+        }
+        if (txt) txt.classList.toggle('done', m.tamamlandi);
+      }
+    }
+
+    window.maddeTikle = async (maddeId) => {
+      if (!mevcutKart || !Array.isArray(mevcutKart.maddeler)) return;
+      if (KAPALI_DURUMLAR.has(String(mevcutKart.durum || ''))) return;
+      const hedef = mevcutKart.maddeler.find((m) => m.id === maddeId);
+      if (!hedef) return;
+
+      const hataEl = document.getElementById('maddeHata');
+      if (hataEl) { hataEl.style.display = 'none'; hataEl.textContent = ''; }
+
+      const eski = Boolean(hedef.tamamlandi);
+      hedef.tamamlandi = !eski;
+      maddeGorunumuGuncelle();
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            token,
+            aksiyon: 'madde_degistir',
+            madde_id: maddeId,
+            tamamlandi: !eski,
+          }),
+        });
+        const veri = await res.json();
+        if (!res.ok) throw new Error(veri.hata || 'Madde güncellenemedi.');
+        if (Array.isArray(veri.maddeler)) {
+          mevcutKart.maddeler = veri.maddeler;
+          maddeGorunumuGuncelle();
+        }
+      } catch (e) {
+        hedef.tamamlandi = eski;
+        maddeGorunumuGuncelle();
+        if (hataEl) {
+          hataEl.textContent = e.message || 'Bağlantı hatası: değişiklik kaydedilemedi.';
+          hataEl.style.display = 'block';
+        }
+      }
+    };
 
     window.openLb = (url) => {
       document.getElementById('lb-img').src = url;
@@ -252,11 +398,11 @@
       try {
         const res = await fetch(`${API_URL}?token=${encodeURIComponent(token)}`);
         const veri = await res.json();
-        if (!res.ok) throw new Error(veri.hata || 'Kart bulunamadı.');
+        if (!res.ok) throw new Error(veri.hata || 'Kart yüklenemedi.');
         renderKart(veri);
       } catch (e) {
         icerikEl.className = 'card state';
-        icerikEl.textContent = e.message || 'Kart bilgileri yüklenemedi.';
+        icerikEl.textContent = e.message || 'Kart bilgileri alınamadı.';
       }
     }
 

@@ -211,8 +211,44 @@ describe('KartDetayModali — Zorunlu Görsel, Duyuru, Kapanan Kart Kilidi ve Er
     );
 
     await waitFor(() => expect(veriServisi.kartEkleriniGetir).toHaveBeenCalled());
+    expect(view.getByTestId('misafir-onay-kutusu')).toBeTruthy();
     expect(view.getByText('Müşteri Onayladı ✓')).toBeTruthy();
-    expect(view.getByText(/Sorunsuz teslim alındı/)).toBeTruthy();
+    expect(view.getByText(/Müşteri Notu:.*Sorunsuz teslim alındı/)).toBeTruthy();
     expect(view.getByText("Web Kartını WhatsApp'ta Paylaş")).toBeTruthy();
+  });
+
+  test('Bireysel misafir web kartında Alıcı Onayladı rozeti ve Alıcı Notu görünür', async () => {
+    const { tema, styles } = temaVeStilGetir('bireysel');
+    const bireyselPanelId = TEST_PANELLER.find((p) => p.tip === 'kisisel')?.id ?? 'panel-kisisel-1';
+    const bireyselMisafirKart = testKartiOlustur({
+      panel_id: bireyselPanelId,
+      misafir_alici_adi: 'Ali Kaya',
+      misafir_erisim_kodu: '1234567890abcdef1234567890abcdef',
+      misafir_durum: 'onaylandi',
+      misafir_onay_tarihi: '2026-12-09T12:30:00Z',
+      misafir_onay_notu: 'Akşam alacağım',
+    });
+
+    const view = await render(
+      <KartDetayModali
+        kart={bireyselMisafirKart}
+        kullanici={TEST_KULLANICI}
+        paneller={TEST_PANELLER}
+        kopruPanelleri={[]}
+        kullaniciAdlari={{ 'kul-1': 'Halil Yıldırım' }}
+        panelEtiketleri={{}}
+        hareketler={[]}
+        islemdekiKartId={null}
+        tema={tema}
+        styles={styles}
+        onKapat={jest.fn()}
+        onDuzeltmeKaydiAc={jest.fn()}
+      />
+    );
+
+    await waitFor(() => expect(veriServisi.kartEkleriniGetir).toHaveBeenCalled());
+    expect(view.getByTestId('misafir-onay-kutusu')).toBeTruthy();
+    expect(view.getByText('Alıcı Onayladı ✓')).toBeTruthy();
+    expect(view.getByText(/Alıcı Notu:.*Akşam alacağım/)).toBeTruthy();
   });
 });

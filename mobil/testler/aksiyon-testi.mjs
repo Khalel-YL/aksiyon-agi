@@ -1204,6 +1204,12 @@ await adim(
         throw new Error(`Telefon normalize edilmedi: ${kartSatir.misafir_alici_telefon}`);
       }
 
+      const { error: maddeEkleErr } = await istemciA.rpc('kart_alt_maddeleri_ekle', {
+        p_kart_id: kartId,
+        p_maddeler: ['Web kontrol maddesi 1'],
+      });
+      if (maddeEkleErr) hataFirlat('kart_alt_maddeleri_ekle (misafir)', maddeEkleErr);
+
       const apiBase = `${SUPABASE_URL.replace(/\/+$/, '')}/functions/v1/misafir-kart-api`;
       const getYanit = await fetch(
         `${apiBase}?token=${encodeURIComponent(kartSatir.misafir_erisim_kodu)}`
@@ -1213,8 +1219,44 @@ await adim(
         throw new Error(`misafir-kart-api GET HTTP ${getYanit.status}: ${hataGovde}`);
       }
       const getJson = await getYanit.json();
-      if (getJson.misafir_durum !== 'goruldu' || getJson.misafir_gorulme_sayisi !== 1) {
+      if (
+        getJson.misafir_durum !== 'goruldu' ||
+        getJson.misafir_gorulme_sayisi !== 1 ||
+        !Array.isArray(getJson.maddeler) ||
+        getJson.maddeler.length === 0 ||
+        !getJson.maddeler[0]?.id
+      ) {
         throw new Error(`GET yaniti beklenenden farkli: ${JSON.stringify(getJson)}`);
+      }
+
+      const hedefMaddeId = getJson.maddeler[0].id;
+      const maddePostYanit = await fetch(apiBase, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token: kartSatir.misafir_erisim_kodu,
+          aksiyon: 'madde_degistir',
+          madde_id: hedefMaddeId,
+          tamamlandi: true,
+        }),
+      });
+      if (maddePostYanit.status !== 200) {
+        const hataGovde = await maddePostYanit.text();
+        throw new Error(`misafir-kart-api madde_degistir HTTP ${maddePostYanit.status}: ${hataGovde}`);
+      }
+      const maddePostJson = await maddePostYanit.json();
+      if (!maddePostJson.ok || maddePostJson.tamamlandi !== true) {
+        throw new Error(`madde_degistir yaniti yanlis: ${JSON.stringify(maddePostJson)}`);
+      }
+
+      const { data: guncelMadde, error: maddeOkuErr } = await istemciA
+        .from('kart_alt_maddeleri')
+        .select('tamamlandi, tamamlandi_mi')
+        .eq('id', hedefMaddeId)
+        .single();
+      if (maddeOkuErr) hataFirlat('kart_alt_maddeleri (dogrulama)', maddeOkuErr);
+      if (!guncelMadde?.tamamlandi || !guncelMadde?.tamamlandi_mi) {
+        throw new Error(`DB madde tiklenmedi: ${JSON.stringify(guncelMadde)}`);
       }
 
       const postYanit = await fetch(apiBase, {

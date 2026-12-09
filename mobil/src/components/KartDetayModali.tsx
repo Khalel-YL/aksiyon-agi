@@ -42,6 +42,7 @@ import { KALIP_GORSELLERI, Tema } from '../theme';
 import { KartDetayAksiyonCubugu } from './kartDetay/KartDetayAksiyonCubugu';
 import { KartBumerangVeErteleBolumu } from './kartDetay/KartBumerangVeErteleBolumu';
 import { KartDetayKatilimcilar } from './kartDetay/KartDetayKatilimcilar';
+import { KartDetayMisafirKutusu } from './kartDetay/KartDetayMisafirKutusu';
 import { KartDetayOdemeKutusu } from './kartDetay/KartDetayOdemeKutusu';
 import { KartDetayZamanCizelgesi } from './kartDetay/KartDetayZamanCizelgesi';
 import {
@@ -73,14 +74,12 @@ import {
   kullaniciDostuHataMesaji,
   kisiAdiBul,
   kisiAdiVeEtiketiBul,
-  misafirKartMesajiUret,
   panelAdiBul,
   panelYoneticiMi,
   tarihKisaBicimle,
   tarihSaatBicimle,
   tutarBicimle,
   vadeDurumuHesapla,
-  whatsappIleDavetPaylas,
 } from '../utils/helpers';
 import {
   HazirlananGorsel,
@@ -479,7 +478,7 @@ export function KartDetayModali({
         clearTimeout(kopyaZamanlayiciRef.current);
       }
     };
-  }, [kart?.id, kart?.versiyon, kullanici?.id]);
+  }, [kart?.id, kart?.versiyon, kart?.misafir_durum, kullanici?.id]);
 
   const kartHareketleri = useMemo(() => {
     if (!kart) return [];
@@ -1423,6 +1422,13 @@ export function KartDetayModali({
           );
         })()}
 
+        <KartDetayMisafirKutusu
+          kart={kart}
+          paneller={paneller}
+          kullanici={kullanici}
+          tema={tema}
+        />
+
         {kart.hedef_miktar !== null &&
         kart.hedef_miktar !== undefined &&
         kart.hedef_miktar > 0 ? (
@@ -2010,113 +2016,6 @@ export function KartDetayModali({
             tema={tema}
             styles={styles}
           />
-        ) : null}
-
-        {kart.misafir_erisim_kodu ? (
-          <View
-            style={{
-              backgroundColor: tema.ikincilYuzey,
-              borderWidth: 1,
-              borderColor:
-                kart.misafir_durum === 'onaylandi'
-                  ? 'rgba(16, 185, 129, 0.35)'
-                  : tema.sinir,
-              borderRadius: 14,
-              padding: 12,
-              marginBottom: 12,
-              gap: 8,
-            }}
-          >
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 8,
-              }}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Ionicons
-                  name={
-                    kart.misafir_durum === 'onaylandi'
-                      ? 'checkmark-circle'
-                      : kart.misafir_durum === 'goruldu'
-                      ? 'eye-outline'
-                      : 'globe-outline'
-                  }
-                  size={16}
-                  color={
-                    kart.misafir_durum === 'onaylandi'
-                      ? '#059669'
-                      : kart.misafir_durum === 'goruldu'
-                      ? '#2563EB'
-                      : tema.vurgu
-                  }
-                />
-                <Text
-                  style={{
-                    fontSize: 13,
-                    fontWeight: '700',
-                    color:
-                      kart.misafir_durum === 'onaylandi'
-                        ? '#059669'
-                        : kart.misafir_durum === 'goruldu'
-                        ? '#2563EB'
-                        : tema.metin,
-                  }}
-                >
-                  {kart.misafir_durum === 'onaylandi'
-                    ? 'Müşteri Onayladı ✓'
-                    : kart.misafir_durum === 'goruldu'
-                    ? 'Müşteri Görüntüledi'
-                    : 'Web Kartı Gönderildi'}
-                </Text>
-              </View>
-              {kart.misafir_alici_adi ? (
-                <Text style={{ fontSize: 12, color: tema.ikincilMetin }}>
-                  {kart.misafir_alici_adi}
-                </Text>
-              ) : null}
-            </View>
-            {kart.misafir_onay_tarihi ? (
-              <Text style={{ fontSize: 12, color: tema.ikincilMetin }}>
-                Onay: {tarihSaatBicimle(kart.misafir_onay_tarihi)}
-              </Text>
-            ) : null}
-            {kart.misafir_onay_notu ? (
-              <Text style={{ fontSize: 12.5, color: tema.metin }}>
-                Müşteri Notu: “{kart.misafir_onay_notu}”
-              </Text>
-            ) : null}
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() =>
-                void whatsappIleDavetPaylas(
-                  misafirKartMesajiUret({
-                    baslik: kart.baslik,
-                    erisimKodu: kart.misafir_erisim_kodu!,
-                    aliciAdi: kart.misafir_alici_adi,
-                    gonderenAdi: kullanici?.ad_soyad,
-                  })
-                )
-              }
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 8,
-                paddingVertical: 10,
-                paddingHorizontal: 12,
-                borderRadius: 12,
-                backgroundColor: '#25D366',
-              }}
-            >
-              <Ionicons name="logo-whatsapp" size={16} color="#FFFFFF" />
-              <Text style={{ fontSize: 13, fontWeight: '700', color: '#FFFFFF' }}>
-                Web Kartını WhatsApp'ta Paylaş
-              </Text>
-            </TouchableOpacity>
-          </View>
         ) : null}
 
         <KartBumerangVeErteleBolumu
