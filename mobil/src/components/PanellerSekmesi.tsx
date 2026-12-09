@@ -40,6 +40,8 @@ interface PanellerSekmesiProps {
   onPanelKoduPaylas: (panel: PanelGorunumu) => void;
   onPanelKopruleriAc?: (panel: PanelGorunumu) => void;
   onPanelAyarlariAc?: (panel: PanelGorunumu) => void;
+  onPanelYerelRehberAc?: (panel: PanelGorunumu) => void;
+  onPanelTopluPaylasimAc?: (panel: PanelGorunumu) => void;
   bekleyenKopruSayilari?: Record<string, number>;
   gelenPanelDavetleri?: GelenPanelDaveti[];
   yanitlananDavetId?: string | null;
@@ -66,6 +68,8 @@ export function PanellerSekmesi({
   onPanelKoduPaylas,
   onPanelKopruleriAc,
   onPanelAyarlariAc,
+  onPanelYerelRehberAc,
+  onPanelTopluPaylasimAc,
   bekleyenKopruSayilari,
   gelenPanelDavetleri = [],
   yanitlananDavetId = null,
@@ -180,6 +184,10 @@ export function PanellerSekmesi({
     const uyeYonetYetkiliMi = panelYetkisiVarMi(yonetilenPanel, 'uye_yonet');
     const panelAyarYetkiliMi = panelYetkisiVarMi(yonetilenPanel, 'panel_ayar');
     const kasaYazYetkiliMi = panelYetkisiVarMi(yonetilenPanel, 'kasa_yaz');
+    const topluDagitimYetkiliMi = panelYetkisiVarMi(
+      yonetilenPanel,
+      'toplu_dagitim'
+    );
     const sahipMi = rolNormalizeEt(yonetilenPanel.rol) === 'sahip';
     const ibanKayitliMi = Boolean(yonetilenPanel.varsayilan_iban?.trim());
     const sessizAcikMi = Boolean(yonetilenPanel.sessiz_saat_aktif);
@@ -266,6 +274,28 @@ export function PanellerSekmesi({
       });
     }
 
+    if (topluDagitimYetkiliMi && onPanelYerelRehberAc) {
+      alt4.push({
+        anahtar: 'yerel_rehber',
+        etiket: 'Cihaz İçi Kişi Rehberi',
+        altEtiket: 'Sakin / müşteri listesi (yalnızca bu cihazda)',
+        ikon: 'book-outline',
+        ikonRenk: tema.basari,
+        onPress: () => onPanelYerelRehberAc(yonetilenPanel),
+      });
+    }
+
+    if (topluDagitimYetkiliMi && onPanelTopluPaylasimAc) {
+      alt4.push({
+        anahtar: 'toplu_paylasim',
+        etiket: 'Toplu Paylaşım Kuyruğu',
+        altEtiket: 'Geçmiş toplu web kartları & WhatsApp gönderimi',
+        ikon: 'logo-whatsapp',
+        ikonRenk: '#15803D',
+        onPress: () => onPanelTopluPaylasimAc(yonetilenPanel),
+      });
+    }
+
     if (onPanelKaldirVeyaArsivle && sahipMi) {
       alt4.push({
         anahtar: 'kaldir_arsivle',
@@ -294,6 +324,8 @@ export function PanellerSekmesi({
     onPanelKoduPaylas,
     onPanelKopruleriAc,
     onPanelAyarlariAc,
+    onPanelYerelRehberAc,
+    onPanelTopluPaylasimAc,
     onPanelKaldirVeyaArsivle,
   ]);
 

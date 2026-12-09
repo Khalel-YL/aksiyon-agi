@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -8,6 +8,11 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import {
+  YerelMisafirEslesme,
+  yerelEslesmeDegisimDinle,
+  yerelMisafirEslesmeHaritasiGetir,
+} from '../services/yerelRehberServisi';
 import { UygulamaStilleri } from '../styles';
 import { Tema } from '../theme';
 import {
@@ -158,6 +163,26 @@ export function KartlarSekmesi({
   onBumerangTamamla,
 }: KartlarSekmesiProps) {
   const [icAkisSegmenti, setIcAkisSegmenti] = useState<AkisSegmenti>('aktif');
+  const [yerelEslesmeHaritasi, setYerelEslesmeHaritasi] = useState<
+    Record<string, YerelMisafirEslesme>
+  >({});
+
+  useEffect(() => {
+    let iptal = false;
+    const yukle = () => {
+      yerelMisafirEslesmeHaritasiGetir()
+        .then((harita) => {
+          if (!iptal) setYerelEslesmeHaritasi(harita);
+        })
+        .catch(() => {});
+    };
+    yukle();
+    const abonelikTemizle = yerelEslesmeDegisimDinle(yukle);
+    return () => {
+      iptal = true;
+      abonelikTemizle();
+    };
+  }, [kartlar]);
   const akisSegmenti = disAkisSegmenti ?? icAkisSegmenti;
   const setAkisSegmenti = disSetAkisSegmenti ?? setIcAkisSegmenti;
   const [sessizBekletilenleriGoster, setSessizBekletilenleriGoster] =
@@ -1248,23 +1273,36 @@ export function KartlarSekmesi({
           (kart.durum === 'teyit_bekliyor' ||
             benimKatilim?.durum === 'teyit_bekliyor');
         const ihtilafliMi = kart.durum === 'ihtilafli';
+        const misafirKartiMi = Boolean(kart.misafir_erisim_kodu && !kart.hedef_kullanici_id);
+        const yerelEslesme = misafirKartiMi
+          ? yerelEslesmeHaritasi[kart.id]
+          : undefined;
         const gonderdigimMi =
           kart.gonderen_kullanici_id === kullanici.id &&
-          kart.hedef_kullanici_id !== kullanici.id;
+          (misafirKartiMi || kart.hedef_kullanici_id !== kullanici.id);
         const kendimeMi =
+          !misafirKartiMi &&
           kart.gonderen_kullanici_id === kullanici.id &&
           (!kart.hedef_kullanici_id || kart.hedef_kullanici_id === kullanici.id);
 
         const karsiTarafId = gonderdigimMi
           ? kart.hedef_kullanici_id
           : kart.gonderen_kullanici_id;
-        const karsiTarafMetni = kisiAdiVeEtiketiBul(
-          kart.panel_id,
-          karsiTarafId,
-          kullaniciAdlari,
-          panelEtiketleri,
-          kullanici
-        );
+        const misafirKarsiMetin = yerelEslesme
+          ? yerelEslesme.yerelEtiket &&
+            yerelEslesme.yerelEtiket !== yerelEslesme.yerelAd
+            ? `${yerelEslesme.yerelAd} (${yerelEslesme.yerelEtiket})`
+            : yerelEslesme.yerelAd
+          : kart.misafir_alici_adi || 'Web Kartı';
+        const karsiTarafMetni = misafirKartiMi && gonderdigimMi
+          ? misafirKarsiMetin
+          : kisiAdiVeEtiketiBul(
+              kart.panel_id,
+              karsiTarafId,
+              kullaniciAdlari,
+              panelEtiketleri,
+              kullanici
+            );
 
         const durumArkaPlan = tamamlandi
           ? tema.basariYumusak

@@ -1,6 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
+import {
+  YerelMisafirEslesme,
+  numaraliWhatsappMesajiGonder,
+  telefonGosterimBicimi,
+  yerelEslesmeDegisimDinle,
+  yerelMisafirEslesmesiBul,
+  yerelMisafirWhatsappIsaretle,
+} from '../../services/yerelRehberServisi';
 import { Tema } from '../../theme';
 import { KartKaydi, KullaniciKaydi, PanelGorunumu } from '../../types';
 import {
@@ -22,6 +30,30 @@ export function KartDetayMisafirKutusu({
   kullanici,
   tema,
 }: KartDetayMisafirKutusuProps) {
+  const [yerelEslesme, setYerelEslesme] =
+    useState<YerelMisafirEslesme | null>(null);
+
+  useEffect(() => {
+    if (!kart.misafir_erisim_kodu) {
+      setYerelEslesme(null);
+      return;
+    }
+    let iptal = false;
+    const yukle = () => {
+      yerelMisafirEslesmesiBul(kart.id)
+        .then((eslesme) => {
+          if (!iptal) setYerelEslesme(eslesme);
+        })
+        .catch(() => {});
+    };
+    yukle();
+    const abonelikTemizle = yerelEslesmeDegisimDinle(yukle);
+    return () => {
+      iptal = true;
+      abonelikTemizle();
+    };
+  }, [kart.id, kart.misafir_erisim_kodu]);
+
   if (!kart.misafir_erisim_kodu) return null;
 
   const misafirBireyselMi =
@@ -33,6 +65,13 @@ export function KartDetayMisafirKutusu({
     ? 'Alıcı Görüntüledi'
     : 'Müşteri Görüntüledi';
   const notEtiketi = misafirBireyselMi ? 'Alıcı Notu:' : 'Müşteri Notu:';
+  const gorunenAliciAdi = yerelEslesme?.yerelAd || kart.misafir_alici_adi;
+  const anonimEtiket =
+    yerelEslesme &&
+    kart.misafir_alici_adi &&
+    kart.misafir_alici_adi !== yerelEslesme.yerelAd
+      ? kart.misafir_alici_adi
+      : yerelEslesme?.yerelEtiket;
 
   return (
     <View
@@ -95,12 +134,41 @@ export function KartDetayMisafirKutusu({
               : 'Web Kartı Gönderildi'}
           </Text>
         </View>
-        {kart.misafir_alici_adi ? (
-          <Text style={{ fontSize: 12, color: tema.ikincilMetin }}>
-            {kart.misafir_alici_adi}
+        {gorunenAliciAdi ? (
+          <Text
+            style={{ fontSize: 12, fontWeight: '700', color: tema.metin }}
+            numberOfLines={1}
+          >
+            {gorunenAliciAdi}
           </Text>
         ) : null}
       </View>
+
+      {yerelEslesme ? (
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            paddingHorizontal: 9,
+            paddingVertical: 6,
+            borderRadius: 9,
+            backgroundColor: tema.kart,
+            borderWidth: 1,
+            borderColor: tema.sinir,
+          }}
+        >
+          <Ionicons name="lock-closed" size={12} color={tema.basari} />
+          <Text
+            style={{ flex: 1, fontSize: 11.5, color: tema.ikincilMetin }}
+            numberOfLines={1}
+          >
+            {telefonGosterimBicimi(yerelEslesme.yerelTelefon, true)}
+            {anonimEtiket ? ` · Sunucu etiketi: ${anonimEtiket}` : ''}
+            {yerelEslesme.whatsappGonderildi ? ' · Gönderildi ✓' : ''}
+          </Text>
+        </View>
+      ) : null}
 
       {kart.misafir_onay_tarihi ? (
         <Text style={{ fontSize: 12, color: tema.ikincilMetin }}>
@@ -116,16 +184,22 @@ export function KartDetayMisafirKutusu({
 
       <TouchableOpacity
         activeOpacity={0.85}
-        onPress={() =>
-          void whatsappIleDavetPaylas(
-            misafirKartMesajiUret({
-              baslik: kart.baslik,
-              erisimKodu: kart.misafir_erisim_kodu!,
-              aliciAdi: kart.misafir_alici_adi,
-              gonderenAdi: kullanici?.ad_soyad,
-            })
-          )
-        }
+        onPress={() => {
+          const mesaj = misafirKartMesajiUret({
+            baslik: kart.baslik,
+            erisimKodu: kart.misafir_erisim_kodu!,
+            aliciAdi: gorunenAliciAdi,
+            gonderenAdi: kullanici?.ad_soyad,
+          });
+          if (yerelEslesme?.yerelTelefon) {
+            void numaraliWhatsappMesajiGonder(
+              yerelEslesme.yerelTelefon,
+              mesaj
+            ).then(() => yerelMisafirWhatsappIsaretle(kart.id, true));
+          } else {
+            void whatsappIleDavetPaylas(mesaj);
+          }
+        }}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
@@ -134,12 +208,14 @@ export function KartDetayMisafirKutusu({
           paddingVertical: 10,
           paddingHorizontal: 12,
           borderRadius: 12,
-          backgroundColor: '#25D366',
+          backgroundColor: '#15803D',
         }}
       >
         <Ionicons name="logo-whatsapp" size={16} color="#FFFFFF" />
         <Text style={{ fontSize: 13, fontWeight: '700', color: '#FFFFFF' }}>
-          Web Kartını WhatsApp'ta Paylaş
+          {yerelEslesme?.yerelTelefon
+            ? "Doğrudan WhatsApp'ta Gönder"
+            : "Web Kartını WhatsApp'ta Paylaş"}
         </Text>
       </TouchableOpacity>
     </View>

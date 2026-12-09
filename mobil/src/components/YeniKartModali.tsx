@@ -17,6 +17,15 @@ import {
   View,
 } from 'react-native';
 import {
+  YerelKisi,
+  numaraliWhatsappMesajiGonder,
+  telefonNormalizeEtTr,
+  topluMisafirDagitimOlusturVeKaydet,
+  yerelKisiEkleVeyaGuncelle,
+  yerelMisafirEslesmeleriKaydet,
+} from '../services/yerelRehberServisi';
+import { MisafirAltMod } from './yerelRehber/YeniKartMisafirSecici';
+import {
   izoleKartBildirimiTetikle,
   olayBildirimiTetikle,
 } from '../services/bildirimServisi';
@@ -152,6 +161,12 @@ interface YeniKartModaliProps {
     baslik: string;
     uyariNotu?: string;
   }) => Promise<void>;
+  onTopluMisafirOlusturuldu?: (bilgi: {
+    panelId: string;
+    topluDagitimId: string;
+    baslik: string;
+    adet: number;
+  }) => Promise<void>;
   onIzoleKartOlusturuldu?: (baslik: string) => Promise<void>;
 }
 
@@ -174,6 +189,7 @@ export function YeniKartModali({
   onKapat,
   onBireyselDavetAc,
   onEvrenselKartOlusturuldu,
+  onTopluMisafirOlusturuldu,
   onIzoleKartOlusturuldu,
 }: YeniKartModaliProps) {
   const bireyselMi = gorunumModu === 'bireysel';
@@ -229,9 +245,17 @@ export function YeniKartModali({
   const [evrenselKaydediliyor, setEvrenselKaydediliyor] = useState(false);
   const evrenselKilitRef = useRef(false);
   const [misafirModu, setMisafirModu] = useState(false);
+  const [misafirAltMod, setMisafirAltMod] = useState<MisafirAltMod>('tek_kisi');
   const [misafirAliciAdi, setMisafirAliciAdi] = useState('');
+  const [misafirEtiket, setMisafirEtiket] = useState('');
   const [misafirAliciTelefon, setMisafirAliciTelefon] = useState('');
+  const [misafirKvkkGizliMod, setMisafirKvkkGizliMod] = useState(true);
+  const [misafirRehbereKaydet, setMisafirRehbereKaydet] = useState(false);
   const [misafirWhatsappGonder, setMisafirWhatsappGonder] = useState(true);
+  const [seciliYerelKisiler, setSeciliYerelKisiler] = useState<YerelKisi[]>([]);
+  const [misafirPaylasimTipi, setMisafirPaylasimTipi] = useState<
+    'kisi_basi' | 'esit'
+  >('kisi_basi');
   const [formHatasi, setFormHatasi] = useState('');
   const [varlikEtiketi, setVarlikEtiketi] = useState('');
   const [bumerangGun, setBumerangGun] = useState<number | null>(null);
@@ -426,9 +450,15 @@ export function YeniKartModali({
     setBumerangNotu('');
     setSeciliSablonId(null);
     setMisafirModu(false);
+    setMisafirAltMod('tek_kisi');
     setMisafirAliciAdi('');
+    setMisafirEtiket('');
     setMisafirAliciTelefon('');
+    setMisafirKvkkGizliMod(true);
+    setMisafirRehbereKaydet(false);
     setMisafirWhatsappGonder(true);
+    setSeciliYerelKisiler([]);
+    setMisafirPaylasimTipi('kisi_basi');
   };
 
   useEffect(() => {
@@ -669,8 +699,11 @@ export function YeniKartModali({
     setSeciliSablonId(null);
     setGorselZorunlu(false);
     setMisafirModu(false);
+    setMisafirAltMod('tek_kisi');
     setMisafirAliciAdi('');
+    setMisafirEtiket('');
     setMisafirAliciTelefon('');
+    setSeciliYerelKisiler([]);
     if (!baslikElleDuzenlendi) {
       setYeniBaslik('');
     }
@@ -691,8 +724,11 @@ export function YeniKartModali({
     setSeciliSablonId(null);
     setGorselZorunlu(Boolean(yeniSema?.varsayilanGorselZorunlu && !kendimeMi));
     setMisafirModu(false);
+    setMisafirAltMod('tek_kisi');
     setMisafirAliciAdi('');
+    setMisafirEtiket('');
     setMisafirAliciTelefon('');
+    setSeciliYerelKisiler([]);
     if (!baslikElleDuzenlendi) {
       setYeniBaslik('');
     }
@@ -773,13 +809,28 @@ export function YeniKartModali({
         : altMaddeler;
 
     if (misafirModu) {
-      if (!misafirAliciAdi.trim()) {
-        setFormHatasi('Uygulamasız kişi için ad / müşteri adı giriniz.');
-        return;
-      }
-      if (misafirAliciTelefon.replace(/\D/g, '').length < 10) {
-        setFormHatasi('Lütfen en az 10 haneli geçerli bir telefon numarası giriniz.');
-        return;
+      if (misafirAltMod === 'rehber_coklu') {
+        if (!topluDagitimYetkiliMi) {
+          setFormHatasi('Toplu web kartı dağıtımı yetkiniz bulunmuyor.');
+          return;
+        }
+        if (seciliYerelKisiler.length === 0) {
+          setFormHatasi('Lütfen cihaz rehberinden en az bir kişi seçiniz.');
+          return;
+        }
+        if (seciliYerelKisiler.length > 250) {
+          setFormHatasi('Tek seferde en fazla 250 kişiye toplu web kartı oluşturulabilir.');
+          return;
+        }
+      } else {
+        if (!misafirAliciAdi.trim()) {
+          setFormHatasi('Uygulamasız kişi için ad / müşteri adı giriniz.');
+          return;
+        }
+        if (misafirAliciTelefon.replace(/\D/g, '').length < 10) {
+          setFormHatasi('Lütfen en az 10 haneli geçerli bir telefon numarası giriniz.');
+          return;
+        }
       }
     }
 
@@ -998,6 +1049,70 @@ export function YeniKartModali({
     evrenselKilitRef.current = true;
     setEvrenselKaydediliyor(true);
     try {
+      if (misafirModu && misafirAltMod === 'rehber_coklu') {
+        const kisiBasiTutar =
+          tahsilatMi && sayisalTutar !== null && sayisalTutar > 0
+            ? misafirPaylasimTipi === 'kisi_basi'
+              ? Number(sayisalTutar.toFixed(2))
+              : Number((sayisalTutar / seciliYerelKisiler.length).toFixed(2))
+            : null;
+        const { topluDagitimId: dagitimIdKopya, eslesmeler: yeniEslesmeler } =
+          await topluMisafirDagitimOlusturVeKaydet({
+            panelId: seciliYeniPanelId,
+            baslik: yeniBaslik.trim(),
+            arketip: standartArketip,
+            maliKritik: tahsilatMi,
+            tutar: kisiBasiTutar,
+            paraBirimi: 'TRY',
+            aciklama: yeniOzet.trim() || null,
+            ozelAlanlar: temizOzelAlanlar,
+            vadeTarihi: tahsilatMi ? vadeTarihi.trim() || null : null,
+            seciliKisiler: seciliYerelKisiler,
+            altMaddeler: etkinAltMaddeler,
+          });
+        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        const baslikKopya = yeniBaslik.trim();
+        const panelIdKopya = seciliYeniPanelId;
+        if (yeniEslesmeler.length === 1 && misafirWhatsappGonder) {
+          const tek = yeniEslesmeler[0];
+          void numaraliWhatsappMesajiGonder(
+            tek.yerelTelefon,
+            misafirKartMesajiUret({
+              baslik: baslikKopya,
+              erisimKodu: tek.misafirErisimKodu,
+              aliciAdi: tek.yerelAd,
+              gonderenAdi: kullanici.ad_soyad,
+            })
+          );
+        }
+        formuSifirla();
+        if (yeniEslesmeler.length >= 2 && onTopluMisafirOlusturuldu && dagitimIdKopya) {
+          await onTopluMisafirOlusturuldu({
+            panelId: panelIdKopya,
+            topluDagitimId: dagitimIdKopya,
+            baslik: baslikKopya,
+            adet: yeniEslesmeler.length,
+          });
+        } else if (onEvrenselKartOlusturuldu) {
+          await onEvrenselKartOlusturuldu({
+            kuyrugaAlindi: false,
+            baslik: baslikKopya,
+          });
+        }
+        return;
+      }
+
+      if (misafirModu && misafirAltMod === 'tek_kisi' && misafirRehbereKaydet) {
+        await yerelKisiEkleVeyaGuncelle(seciliYeniPanelId, [
+          {
+            adSoyad: misafirAliciAdi.trim(),
+            telefon: misafirAliciTelefon.trim(),
+            etiket: misafirEtiket.trim() || undefined,
+          },
+        ]).catch((err) => {
+          console.warn('[YeniKartModali] Yerel rehbere kaydedilemedi:', err);
+        });
+      }
       const maliTopluDagitimMi =
         topluMod &&
         topluDagitimYetkiliMi &&
@@ -1119,8 +1234,15 @@ export function YeniKartModali({
         sonrakiTakipTarihi: bumerangTarihIso,
         sonrakiTakipNotu: bumerangTarihIso ? bumerangNotu.trim() || null : null,
         varlikEtiketi: varlikEtiketi.trim() || null,
-        misafirAliciAdi: misafirModu ? misafirAliciAdi.trim() : null,
-        misafirAliciTelefon: misafirModu ? misafirAliciTelefon.trim() : null,
+        misafirAliciAdi: misafirModu
+          ? misafirKvkkGizliMod
+            ? misafirEtiket.trim() || misafirAliciAdi.trim()
+            : misafirAliciAdi.trim()
+          : null,
+        misafirAliciTelefon:
+          misafirModu && !misafirKvkkGizliMod
+            ? misafirAliciTelefon.trim()
+            : null,
       });
 
       if (!sonuc.kuyrugaAlindi && sonuc.kartId && baslangicBumerangKart) {
@@ -1195,15 +1317,47 @@ export function YeniKartModali({
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       const baslikKopya = yeniBaslik.trim();
       const ozetKopya = yeniOzet.trim();
-      if (misafirModu && sonuc.misafirErisimKodu && misafirWhatsappGonder) {
-        void whatsappIleDavetPaylas(
-          misafirKartMesajiUret({
+      if (misafirModu && sonuc.kartId && sonuc.misafirErisimKodu) {
+        const normTel =
+          telefonNormalizeEtTr(misafirAliciTelefon) ??
+          misafirAliciTelefon.trim();
+        await yerelMisafirEslesmeleriKaydet([
+          {
+            kartId: sonuc.kartId,
+            panelId: seciliYeniPanelId,
             baslik: baslikKopya,
-            erisimKodu: sonuc.misafirErisimKodu,
-            aliciAdi: misafirAliciAdi,
-            gonderenAdi: kullanici.ad_soyad,
-          })
-        );
+            tutar:
+              sayisalTutar !== null &&
+              Number.isFinite(sayisalTutar) &&
+              sayisalTutar > 0
+                ? sayisalTutar
+                : null,
+            yerelAd: misafirAliciAdi.trim(),
+            yerelTelefon: normTel,
+            yerelEtiket: misafirEtiket.trim() || undefined,
+            misafirErisimKodu: sonuc.misafirErisimKodu,
+            whatsappGonderildi: Boolean(misafirWhatsappGonder),
+            gonderimZamani: misafirWhatsappGonder
+              ? new Date().toISOString()
+              : undefined,
+            olusturulmaTarihi: new Date().toISOString(),
+          },
+        ]).catch((err) => {
+          console.warn('[YeniKartModali] Yerel eşleşme yazılamadı:', err);
+        });
+      }
+      if (misafirModu && sonuc.misafirErisimKodu && misafirWhatsappGonder) {
+        const mesaj = misafirKartMesajiUret({
+          baslik: baslikKopya,
+          erisimKodu: sonuc.misafirErisimKodu,
+          aliciAdi: misafirAliciAdi,
+          gonderenAdi: kullanici.ad_soyad,
+        });
+        if (misafirAliciTelefon.trim()) {
+          void numaraliWhatsappMesajiGonder(misafirAliciTelefon, mesaj);
+        } else {
+          void whatsappIleDavetPaylas(mesaj);
+        }
       }
       if (!sonuc.kuyrugaAlindi && !kendimeMi && !misafirModu) {
         const bildirimHedefleri =
@@ -1378,7 +1532,9 @@ export function YeniKartModali({
   const gonderButonMetni = islemSuruyorMu
     ? 'Gönderiliyor...'
     : misafirModu
-    ? misafirWhatsappGonder
+    ? misafirAltMod === 'rehber_coklu'
+      ? `${seciliYerelKisiler.length} Kişiye Web Kartı Oluştur`
+      : misafirWhatsappGonder
       ? "Oluştur ve WhatsApp'ta Gönder"
       : 'Web Kartını Oluştur'
     : duyuruAktifMi
@@ -1605,12 +1761,26 @@ export function YeniKartModali({
           onKisiDavetEt={onBireyselDavetAc}
           misafirModu={misafirModu}
           setMisafirModu={setMisafirModu}
+          misafirAltMod={misafirAltMod}
+          setMisafirAltMod={setMisafirAltMod}
           misafirAliciAdi={misafirAliciAdi}
           setMisafirAliciAdi={setMisafirAliciAdi}
+          misafirEtiket={misafirEtiket}
+          setMisafirEtiket={setMisafirEtiket}
           misafirAliciTelefon={misafirAliciTelefon}
           setMisafirAliciTelefon={setMisafirAliciTelefon}
+          misafirKvkkGizliMod={misafirKvkkGizliMod}
+          setMisafirKvkkGizliMod={setMisafirKvkkGizliMod}
+          misafirRehbereKaydet={misafirRehbereKaydet}
+          setMisafirRehbereKaydet={setMisafirRehbereKaydet}
           misafirWhatsappGonder={misafirWhatsappGonder}
           setMisafirWhatsappGonder={setMisafirWhatsappGonder}
+          seciliYerelKisiler={seciliYerelKisiler}
+          setSeciliYerelKisiler={setSeciliYerelKisiler}
+          misafirPaylasimTipi={misafirPaylasimTipi}
+          setMisafirPaylasimTipi={setMisafirPaylasimTipi}
+          tahsilatMi={tahsilatMi}
+          tutarMetni={yeniTutar}
           tema={tema}
           styles={styles}
         />

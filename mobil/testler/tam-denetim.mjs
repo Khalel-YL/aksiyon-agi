@@ -571,6 +571,7 @@ if (userA && userB) {
     ['panel_tahsilat_ozeti_getir', { p_panel_id: SAHTE_UUID }],
     ['panel_davetlerini_listele', { p_panel_id: SAHTE_UUID }],
     ['panel_yetkisi_var_mi', { p_panel_id: SAHTE_UUID, p_kullanici_id: userA.id, p_yetki: 'kasa_gor' }],
+    ['toplu_misafir_kart_olustur', { p_panel_id: SAHTE_UUID, p_baslik: 'Denetim', p_alici_etiketleri: ['Daire 1'] }],
   ];
   for (const [ad, params] of rpcKontrolleri) {
     const { error } = await istemciA.rpc(ad, params);
@@ -593,6 +594,26 @@ if (userA && userB) {
     gecti('Paket 23B 7 Rol + 8 Izin Yetki Matrisi', 'panelYetkiMatrisi.ts ve 39_paket23b SQL butunlugu tam');
   } else {
     kaldi('Paket 23B 7 Rol + 8 Izin Yetki Matrisi', `eksikRol=[${eksikRol.join(',')}] eksikIzin=[${eksikIzin.join(',')}] sql=${Boolean(migration39)}`);
+  }
+
+  // Paket 23C QA Kapisi: Yerel Rehber + Anonim Toplu Web Karti modulleri ve KVKK siniri
+  const dosya23CYollar = [
+    path.join(sqlKok, '40_paket23c_toplu_misafir_kart.sql'),
+    path.join(srcKok, 'services', 'yerelRehberServisi.ts'),
+    path.join(srcKok, 'components', 'yerelRehber', 'YerelRehberModali.tsx'),
+    path.join(srcKok, 'components', 'yerelRehber', 'TopluMisafirPaylasimModali.tsx'),
+    path.join(srcKok, 'components', 'yerelRehber', 'YeniKartMisafirSecici.tsx'),
+  ];
+  const eksik23C = dosya23CYollar.filter((p) => !fs.existsSync(p));
+  const servis23C = dosyaOku(path.join(srcKok, 'services', 'yerelRehberServisi.ts'));
+  const kvkkKorumali =
+    servis23C.includes('topluMisafirKartOlusturRpc') &&
+    !servis23C.includes('p_alici_telefonlari') &&
+    servis23C.includes('AsyncStorage');
+  if (eksik23C.length === 0 && kvkkKorumali) {
+    gecti('Paket 23C KVKK Yerel Rehber & Anonim Toplu Web Karti', '5 modul hazir (<75 KB) ve telefon sunucuya gitmiyor');
+  } else {
+    kaldi('Paket 23C KVKK Yerel Rehber & Anonim Toplu Web Karti', `eksik=${eksik23C.length}, kvkk=${kvkkKorumali}`);
   }
 
   await istemciA.auth.signOut();

@@ -1413,6 +1413,91 @@ await adim('13. Paket 23B: Canli yetki motoru, ozel_yetkiler override ve Denetci
   }
 });
 
+// 14) Paket 23C: Anonim toplu misafir web karti RPC (sifir telefon, benzersiz token, misafir-kart-api 200) -> temizle
+await adim(
+  '14. Paket 23C: toplu_misafir_kart_olustur (3 anonim etiket, sifir telefon, API 200) -> temizle',
+  async () => {
+    const olusanKartIdleri = [];
+    try {
+      const { data: dagitimSatirlari, error: dagitimErr } = await istemciA.rpc(
+        'toplu_misafir_kart_olustur',
+        {
+          p_panel_id: testPaneli.panel_id,
+          p_baslik: `[E2E-TEST] Paket 23C Toplu Aidat ${Date.now()}`,
+          p_arketip: 'transfer_deger',
+          p_mali_kritik: true,
+          p_tutar: 750,
+          p_para_birimi: 'TRY',
+          p_aciklama: 'E2E anonim toplu web karti testi',
+          p_ozel_alanlar: { alt_tur: 'aidat_toplu_dagitim', alt_tur_etiket: 'Aidat / Toplu Dağıtım' },
+          p_alici_etiketleri: ['Daire E2E-1', 'Daire E2E-2', 'Daire E2E-3'],
+          p_alt_maddeler: ['Dekont yukleyiniz'],
+          p_istemci_islem_id: crypto.randomUUID(),
+        }
+      );
+      if (dagitimErr) hataFirlat('toplu_misafir_kart_olustur', dagitimErr);
+      if (!Array.isArray(dagitimSatirlari) || dagitimSatirlari.length !== 3) {
+        throw new Error(`3 satir bekleniyordu, gelen: ${JSON.stringify(dagitimSatirlari)}`);
+      }
+
+      const kodSet = new Set();
+      const dagitimIdSet = new Set();
+      for (const s of dagitimSatirlari) {
+        if (s.kart_id) olusanKartIdleri.push(s.kart_id);
+        if (s.misafir_erisim_kodu) kodSet.add(s.misafir_erisim_kodu);
+        if (s.toplu_dagitim_id) dagitimIdSet.add(s.toplu_dagitim_id);
+      }
+      if (kodSet.size !== 3 || dagitimIdSet.size !== 1) {
+        throw new Error(`Benzersiz kod veya ortak dagitim ID hatali: kod=${kodSet.size}, dagitim=${dagitimIdSet.size}`);
+      }
+
+      const { data: dbKartlar, error: dbErr } = await istemciA
+        .from('kartlar')
+        .select('id, hedef_kullanici_id, misafir_alici_adi, misafir_alici_telefon, misafir_erisim_kodu, misafir_durum')
+        .in('id', olusanKartIdleri);
+      if (dbErr) hataFirlat('kartlar (toplu misafir dogrulama)', dbErr);
+      if (!Array.isArray(dbKartlar) || dbKartlar.length !== 3) {
+        throw new Error('DB uzerinde 3 kart bulunamadi.');
+      }
+      for (const k of dbKartlar) {
+        if (k.misafir_alici_telefon !== null || k.hedef_kullanici_id !== null) {
+          throw new Error(`KVKK ihlali: telefon veya hedef dolu (${JSON.stringify(k)})`);
+        }
+        if (k.misafir_durum !== 'gonderildi') {
+          throw new Error(`Beklenen misafir_durum=gonderildi, gelen=${k.misafir_durum}`);
+        }
+      }
+
+      const ilkKod = dagitimSatirlari[0].misafir_erisim_kodu;
+      const apiBase = `${SUPABASE_URL.replace(/\/+$/, '')}/functions/v1/misafir-kart-api`;
+      const getYanit = await fetch(`${apiBase}?token=${encodeURIComponent(ilkKod)}`);
+      if (getYanit.status !== 200) {
+        const govde = await getYanit.text();
+        throw new Error(`misafir-kart-api GET HTTP ${getYanit.status}: ${govde}`);
+      }
+      const getJson = await getYanit.json();
+      if (getJson.misafir_adi !== 'Daire E2E-1' || Number(getJson.tutar) !== 750) {
+        throw new Error(`Web API yaniti beklenenden farkli: ${JSON.stringify(getJson)}`);
+      }
+
+      return `3/3 anonim kart, tel=NULL, API=200 OK`;
+    } finally {
+      for (const kid of olusanKartIdleri) {
+        await testKaydiTemizle('kartlar', kid);
+      }
+      if (olusanKartIdleri.length > 0) {
+        const { data: kalanlar } = await istemciA
+          .from('kartlar')
+          .select('id')
+          .in('id', olusanKartIdleri);
+        if (kalanlar && kalanlar.length > 0) {
+          throw new Error(`Paket 23C test kartlari temizlenemedi (${kalanlar.map((x) => x.id).join(',')})`);
+        }
+      }
+    }
+  }
+);
+
 await istemciA.auth.signOut();
 await istemciB.auth.signOut();
 

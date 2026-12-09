@@ -4,9 +4,7 @@ import React from 'react';
 import {
   ActivityIndicator,
   ScrollView,
-  Switch,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -23,6 +21,11 @@ import {
   PersonalGroupRow,
 } from '../../types';
 import { AkisKuraliTanimi } from '../../utils/akisKurallariMotoru';
+import {
+  MisafirAltMod,
+  YeniKartMisafirSecici,
+} from '../yerelRehber/YeniKartMisafirSecici';
+import { YerelKisi } from '../../services/yerelRehberServisi';
 import {
   CEMBER_KATMAN_ETIKETLERI,
   birimEtiketiTemizle,
@@ -74,12 +77,26 @@ interface YeniKartHedefSeciciProps {
   onKisiDavetEt?: () => void;
   misafirModu?: boolean;
   setMisafirModu?: (v: boolean) => void;
+  misafirAltMod?: MisafirAltMod;
+  setMisafirAltMod?: (m: MisafirAltMod) => void;
   misafirAliciAdi?: string;
   setMisafirAliciAdi?: (v: string) => void;
+  misafirEtiket?: string;
+  setMisafirEtiket?: (v: string) => void;
   misafirAliciTelefon?: string;
   setMisafirAliciTelefon?: (v: string) => void;
+  misafirKvkkGizliMod?: boolean;
+  setMisafirKvkkGizliMod?: (v: boolean) => void;
+  misafirRehbereKaydet?: boolean;
+  setMisafirRehbereKaydet?: (v: boolean) => void;
   misafirWhatsappGonder?: boolean;
   setMisafirWhatsappGonder?: (v: boolean) => void;
+  seciliYerelKisiler?: YerelKisi[];
+  setSeciliYerelKisiler?: React.Dispatch<React.SetStateAction<YerelKisi[]>>;
+  misafirPaylasimTipi?: 'kisi_basi' | 'esit';
+  setMisafirPaylasimTipi?: (t: 'kisi_basi' | 'esit') => void;
+  tahsilatMi?: boolean;
+  tutarMetni?: string;
   tema: Tema;
   styles: UygulamaStilleri;
 }
@@ -128,12 +145,26 @@ export function YeniKartHedefSecici({
   onKisiDavetEt,
   misafirModu = false,
   setMisafirModu,
+  misafirAltMod = 'tek_kisi',
+  setMisafirAltMod,
   misafirAliciAdi = '',
   setMisafirAliciAdi,
+  misafirEtiket = '',
+  setMisafirEtiket,
   misafirAliciTelefon = '',
   setMisafirAliciTelefon,
+  misafirKvkkGizliMod = true,
+  setMisafirKvkkGizliMod,
+  misafirRehbereKaydet = false,
+  setMisafirRehbereKaydet,
   misafirWhatsappGonder = true,
   setMisafirWhatsappGonder,
+  seciliYerelKisiler = [],
+  setSeciliYerelKisiler,
+  misafirPaylasimTipi = 'kisi_basi',
+  setMisafirPaylasimTipi,
+  tahsilatMi = false,
+  tutarMetni = '',
   tema,
   styles,
 }: YeniKartHedefSeciciProps) {
@@ -688,69 +719,32 @@ export function YeniKartHedefSecici({
       ) : null}
 
       {misafirModu ? (
-        <View
-          style={{
-            backgroundColor: tema.ikincilYuzey,
-            borderWidth: 1,
-            borderColor: tema.sinir,
-            borderRadius: 14,
-            padding: 12,
-            marginBottom: 12,
-            gap: 10,
-          }}
-        >
-          <View>
-            <Text style={[styles.alanEtiketi, { marginBottom: 4 }]}>
-              Kişi / Müşteri Adı
-            </Text>
-            <TextInput
-              style={styles.girdi}
-              placeholder="Örn: Ahmet Yılmaz"
-              placeholderTextColor={tema.solukMetin}
-              value={misafirAliciAdi}
-              onChangeText={(v) => setMisafirAliciAdi?.(v)}
-            />
-          </View>
-          <View>
-            <Text style={[styles.alanEtiketi, { marginBottom: 4 }]}>
-              Telefon Numarası (05XX...)
-            </Text>
-            <TextInput
-              style={styles.girdi}
-              placeholder="Örn: 0555 123 45 67"
-              placeholderTextColor={tema.solukMetin}
-              keyboardType="phone-pad"
-              value={misafirAliciTelefon}
-              onChangeText={(v) => setMisafirAliciTelefon?.(v)}
-            />
-          </View>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 10,
-              paddingTop: 2,
-            }}
-          >
-            <Text
-              style={{
-                flex: 1,
-                fontSize: 12.5,
-                fontWeight: '600',
-                color: tema.metin,
-              }}
-            >
-              Kaydedince WhatsApp ile web kartını gönder
-            </Text>
-            <Switch
-              value={misafirWhatsappGonder}
-              onValueChange={(v) => setMisafirWhatsappGonder?.(v)}
-              trackColor={{ false: tema.sinir, true: tema.vurgu }}
-              thumbColor="#FFFFFF"
-            />
-          </View>
-        </View>
+        <YeniKartMisafirSecici
+          panelId={seciliYeniPanelId}
+          topluYetkiliMi={topluDagitimYetkiliMi}
+          misafirAltMod={misafirAltMod}
+          setMisafirAltMod={(m) => setMisafirAltMod?.(m)}
+          misafirAliciAdi={misafirAliciAdi}
+          setMisafirAliciAdi={(v) => setMisafirAliciAdi?.(v)}
+          misafirEtiket={misafirEtiket}
+          setMisafirEtiket={(v) => setMisafirEtiket?.(v)}
+          misafirAliciTelefon={misafirAliciTelefon}
+          setMisafirAliciTelefon={(v) => setMisafirAliciTelefon?.(v)}
+          misafirKvkkGizliMod={misafirKvkkGizliMod}
+          setMisafirKvkkGizliMod={(v) => setMisafirKvkkGizliMod?.(v)}
+          misafirRehbereKaydet={misafirRehbereKaydet}
+          setMisafirRehbereKaydet={(v) => setMisafirRehbereKaydet?.(v)}
+          misafirWhatsappGonder={misafirWhatsappGonder}
+          setMisafirWhatsappGonder={(v) => setMisafirWhatsappGonder?.(v)}
+          seciliYerelKisiler={seciliYerelKisiler}
+          setSeciliYerelKisiler={(v) => setSeciliYerelKisiler?.(v)}
+          paylasimTipi={misafirPaylasimTipi}
+          setPaylasimTipi={(t) => setMisafirPaylasimTipi?.(t)}
+          tahsilatMi={tahsilatMi}
+          tutarMetni={tutarMetni}
+          tema={tema}
+          styles={styles}
+        />
       ) : null}
 
       {/* Çoklu Kişi Kapanış Modu (Birden fazla alıcı seçildiğinde ve Duyuru modunda değilse) */}

@@ -6,6 +6,7 @@ import { UygulamaStilleri } from '../styles';
 import { Tema } from '../theme';
 import {
   EnrichedConnection,
+  KartKaydi,
   KullaniciKaydi,
   PanelGorunumu,
   PanelYasamDongusuSonuc,
@@ -17,10 +18,13 @@ import { PanelKopruleriModali } from './PanelKopruleriModali';
 import { PanelSessizSaatModali } from './PanelSessizSaatModali';
 import { PanelUyeleriModali } from './PanelUyeleriModali';
 import { PanelYasamModali } from './PanelYasamModali';
+import { TopluMisafirPaylasimModali } from './yerelRehber/TopluMisafirPaylasimModali';
+import { YerelRehberModali } from './yerelRehber/YerelRehberModali';
 
 interface PanelIslemleriModallariProps {
   kullanici: KullaniciKaydi | null;
   paneller: PanelGorunumu[];
+  kartlar: KartKaydi[];
   panelEtiketleri: Record<string, string>;
   acceptedConnections: EnrichedConnection[];
   davetModaliPaneli: PanelGorunumu | null;
@@ -37,6 +41,15 @@ interface PanelIslemleriModallariProps {
   setSessizModaliPaneli: (p: PanelGorunumu | null) => void;
   panelYasamModalPaneli: PanelGorunumu | null;
   setPanelYasamModalPaneli: (p: PanelGorunumu | null) => void;
+  yerelRehberModaliPaneli: PanelGorunumu | null;
+  setYerelRehberModaliPaneli: (p: PanelGorunumu | null) => void;
+  topluPaylasimBaglami: {
+    panelId?: string | null;
+    topluDagitimId?: string | null;
+  } | null;
+  setTopluPaylasimBaglami: (
+    b: { panelId?: string | null; topluDagitimId?: string | null } | null
+  ) => void;
   panelYasamKontrolSonucu: PanelYasamDongusuSonuc | null;
   setPanelYasamKontrolSonucu: (s: PanelYasamDongusuSonuc | null) => void;
   panelYasamYukleniyor: boolean;
@@ -52,6 +65,7 @@ interface PanelIslemleriModallariProps {
 export function PanelIslemleriModallari({
   kullanici,
   paneller,
+  kartlar,
   panelEtiketleri,
   acceptedConnections,
   davetModaliPaneli,
@@ -68,6 +82,10 @@ export function PanelIslemleriModallari({
   setSessizModaliPaneli,
   panelYasamModalPaneli,
   setPanelYasamModalPaneli,
+  yerelRehberModaliPaneli,
+  setYerelRehberModaliPaneli,
+  topluPaylasimBaglami,
+  setTopluPaylasimBaglami,
   panelYasamKontrolSonucu,
   setPanelYasamKontrolSonucu,
   panelYasamYukleniyor,
@@ -178,6 +196,28 @@ export function PanelIslemleriModallari({
           setPanelYasamKontrolSonucu(null);
         }}
         onOnayla={onPanelYasamOnayla}
+      />
+
+      <YerelRehberModali
+        panel={yerelRehberModaliPaneli}
+        tema={tema}
+        styles={styles}
+        blurTargetRef={blurTargetRef}
+        onBilgiNotu={onBilgiNotu}
+        onKapat={() => setYerelRehberModaliPaneli(null)}
+      />
+
+      <TopluMisafirPaylasimModali
+        acikMi={Boolean(topluPaylasimBaglami)}
+        panelId={topluPaylasimBaglami?.panelId ?? null}
+        topluDagitimId={topluPaylasimBaglami?.topluDagitimId ?? null}
+        kartlar={kartlar}
+        kullanici={kullanici}
+        tema={tema}
+        styles={styles}
+        blurTargetRef={blurTargetRef}
+        onBilgiNotu={onBilgiNotu}
+        onKapat={() => setTopluPaylasimBaglami(null)}
       />
     </>
   );

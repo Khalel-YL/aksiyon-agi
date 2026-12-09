@@ -70,6 +70,10 @@ import {
   kuyruguTemizle,
 } from './src/services/offlineKuyrukServisi';
 import {
+  yerelRehberKullaniciKapsamiAyarla,
+  yerelRehberOnbelleginiSifirla,
+} from './src/services/yerelRehberServisi';
+import {
   bekleyenKopruSayilariniGetir,
   gelenPanelDavetlerimiGetirRpc,
   kartDuzeltmeAc,
@@ -217,6 +221,12 @@ function UygulamaKok() {
   const [akisAramaMetni, setAkisAramaMetni] = useState('');
   const [panelYasamModalPaneli, setPanelYasamModalPaneli] =
     useState<PanelGorunumu | null>(null);
+  const [yerelRehberModaliPaneli, setYerelRehberModaliPaneli] =
+    useState<PanelGorunumu | null>(null);
+  const [topluPaylasimBaglami, setTopluPaylasimBaglami] = useState<{
+    panelId?: string | null;
+    topluDagitimId?: string | null;
+  } | null>(null);
   const [panelYasamKontrolSonucu, setPanelYasamKontrolSonucu] =
     useState<PanelYasamDongusuSonuc | null>(null);
   const [panelYasamYukleniyor, setPanelYasamYukleniyor] = useState(false);
@@ -381,6 +391,7 @@ function UygulamaKok() {
         ad,
         devEmail
       );
+      yerelRehberKullaniciKapsamiAyarla(aktifKullanici.id);
       setKullanici(aktifKullanici);
       const eslesme = await misafirGecmisKartlarimiEslestirRpc().catch(() => ({
         eslesen_adet: 0,
@@ -1160,6 +1171,10 @@ function UygulamaKok() {
     setAkisSegmenti('aktif');
     setPanelYasamModalPaneli(null);
     setPanelYasamKontrolSonucu(null);
+    setYerelRehberModaliPaneli(null);
+    setTopluPaylasimBaglami(null);
+    yerelRehberKullaniciKapsamiAyarla(null);
+    yerelRehberOnbelleginiSifirla();
     setBildirimDurumu({
       aktifMi: false,
       etiket: 'Kontrol Edilmedi',
@@ -1707,6 +1722,10 @@ function UygulamaKok() {
                   }}
                   onPanelIbanAc={(panel) => setIbanModaliPaneli(panel)}
                   onPanelDavetAc={(panel) => setDavetModaliPaneli(panel)}
+                  onPanelYerelRehberAc={(panel) => setYerelRehberModaliPaneli(panel)}
+                  onPanelTopluPaylasimAc={(panel) =>
+                    setTopluPaylasimBaglami({ panelId: panel.id })
+                  }
                   onPanelKoduPaylas={panelKoduPaylas}
                   onPanelKaldirVeyaArsivle={(panel) => {
                     void panelKaldirVeyaArsivleBaslat(panel);
@@ -1922,6 +1941,22 @@ function UygulamaKok() {
             setDurumNotu(`"${baslik}" yayınlandı.`);
           }
         }}
+        onTopluMisafirOlusturuldu={async ({
+          panelId,
+          topluDagitimId,
+          baslik,
+          adet,
+        }) => {
+          setYeniKartAcikMi(false);
+          setAktifSekme('gelenler');
+          setTopluPaylasimBaglami({ panelId, topluDagitimId });
+          if (kullanici) {
+            await verileriYukle(kullanici);
+          }
+          setDurumNotu(
+            `"${baslik}" için ${adet} kişiye anonim web kartı üretildi.`
+          );
+        }}
         onIzoleKartOlusturuldu={async (baslik) => {
           setYeniKartAcikMi(false);
           setAktifSekme('gelenler');
@@ -1999,6 +2034,7 @@ function UygulamaKok() {
       <PanelIslemleriModallari
         kullanici={kullanici}
         paneller={paneller}
+        kartlar={kartlar}
         panelEtiketleri={panelEtiketleri}
         acceptedConnections={bireyselBaglantilar.accepted}
         davetModaliPaneli={davetModaliPaneli}
@@ -2015,6 +2051,10 @@ function UygulamaKok() {
         setSessizModaliPaneli={setSessizModaliPaneli}
         panelYasamModalPaneli={panelYasamModalPaneli}
         setPanelYasamModalPaneli={setPanelYasamModalPaneli}
+        yerelRehberModaliPaneli={yerelRehberModaliPaneli}
+        setYerelRehberModaliPaneli={setYerelRehberModaliPaneli}
+        topluPaylasimBaglami={topluPaylasimBaglami}
+        setTopluPaylasimBaglami={setTopluPaylasimBaglami}
         panelYasamKontrolSonucu={panelYasamKontrolSonucu}
         setPanelYasamKontrolSonucu={setPanelYasamKontrolSonucu}
         panelYasamYukleniyor={panelYasamYukleniyor}

@@ -1,22 +1,34 @@
-# Son Değişiklik Özeti
+# Son Değişiklik Kaydı — Paket 23C
 
 ## Tarih ve Özet
-- **Tarih:** 9 Aralık 2026 — **Paket 23B: 7 Kademeli Hibrit Kurumsal Panel Yetki Skalası**
-- `mobil/src/config/panelYetkiMatrisi.ts` ve `mobil/src/types.ts` ile 7 hazır rol (`sahip`, `yedek_sahip`, `yonetici`, `muhasebeci`, `saha_gorevlisi`, `katilimci`, `mali_musavir_denetci`) ve 8 kişiye özel izin anahtarı tanımlandı (`sahip` tüm izinler kilitli, `mali_musavir_denetci` salt-okunur `kasa_gor` kilitli).
-- `supabase/39_paket23b_panel_yetki_skalasi.sql` canlı Supabase projesine uygulandı: `panel_uyelikleri.ozel_yetkiler`, `public.panel_yetkisi_var_mi` motoru ve finans/yönetim/davet/köprü/kart aksiyon RPC'leri sunucu taraflı yetki denetimiyle güncellendi.
-- `mobil/src/components/panelUyeleri/` (`RolYetkiRozeti.tsx`, `YetkiIcerikModali.tsx`, `UyeYetkiDuzenleyici.tsx`, `UnvanRozeti.tsx`) oluşturularak tıklanabilir görev rozetleri, yetki içerik BottomSheet'i, 8 izinlik `Switch` özelleştirme çekmecesi ve kurumsal kartlarda renkli görsel unvan hapları eklendi.
-- `PanellerSekmesi`, `PanelUyeleriModali`, `PanelDavetModali`, `PanelKopruleriModali`, `KurumsalOzetSekmesi`, `YeniKartModali`, `KartDetayModali`, `KartlarSekmesi` ve `veriServisi.ts` merkezi `panelYetkisiVarMi` motoruna bağlandı.
+- **Tarih:** 2026-12-09
+- **Anonim Toplu Web Kartı RPC'si:** Canlı veritabanına `toplu_misafir_kart_olustur` (`40_paket23c_toplu_misafir_kart.sql`) eklendi; sunucuya telefon numarası göndermeden `1..250` anonim etiket için ortak `toplu_dagitim_id`, benzersiz `misafir_erisim_kodu` ve isteğe bağlı alt maddeler üretir.
+- **KVKK Local-First Yerel Rehber Servisi:** `yerelRehberServisi.ts` ile cihaz içi `AsyncStorage` kişi rehberi, yerel misafir eşleşmeleri, Excel/CSV/düz liste ayrıştırıcısı (`topluListeAyristir`), numaralı WhatsApp açıcı (`numaraliWhatsappMesajiGonder`) ve CSV dışa aktarım (`dagitimCsvMetniUret`) eklendi.
+- **Modüler Arayüz & Akış Entegrasyonu:** `YerelRehberModali.tsx`, `TopluMisafirPaylasimModali.tsx` ve `YeniKartMisafirSecici.tsx` oluşturularak `PanellerSekmesi`, `YeniKartModali`, `KartDetayMisafirKutusu`, `KartlarSekmesi` ve `App.tsx` ile bağlandı; yeni native paket kurulmadı (`package.json` ve `app.json` korunmuştur).
+- **Cihaz İçi Güvenlik & İzolasyon:** `cikisYap()` ve hesap değişiminde kullanıcı kapsamı/bellek önbelleği sıfırlanır; sunucuda anonim etiket görünürken yöneticinin kendi cihazında yerel ad + maskeli telefon + doğrudan WhatsApp gönderimi çalışır.
 
 ## Doğrulama
-- `npx tsc --noEmit`: 0 hata
-- `npm run test:tam`: 45 geçti, 0 uyarı, 0 kaldı (`App.tsx` ve `mobil/src/` içindeki 76 dosyanın tamamı `< 75 KB`)
-- `npm run test:ui`: 6/6 test paketi, 26/26 UI testi geçti (`panelYetkiSkalasi.test.tsx` dahil)
-- `npm run test:aksiyon`: 13/13 canlı E2E testi geçti (Adım 13 canlı `ozel_yetkiler` + Denetçi kilidi + temiz geri alma dahil)
+- `npx tsc --noEmit`: 0 hata.
+- `npm run test:tam` (`tam-denetim.mjs`): 47 GECTI | 0 UYARI | 0 KALDI (tüm 80 dosya `< 75 KB`).
+- `npm run test:ui` (`jest --runInBand`): 7/7 test paketi, 30/30 test geçti (`yerelRehberVeTopluMisafir.test.tsx` KVKK sıfır telefon payload kanıtı dahil).
+- `npm run test:aksiyon` (`aksiyon-testi.mjs`): 14/14 canlı E2E geçti (Adım 14: 3 anonim kart, `misafir_alici_telefon = NULL`, `misafir-kart-api` HTTP 200, sıfır artık temizlik).
+- Supabase MCP `get_advisors` (security): 0 yeni bulgu, 0 duplicate overload.
 
 ## Değişen Dosyalar
-- `supabase/39_paket23b_panel_yetki_skalasi.sql`
-- `mobil/src/types.ts`, `mobil/src/config/panelYetkiMatrisi.ts`, `mobil/src/services/veriServisi.ts`, `mobil/src/hooks/useCanliRealtime.ts`, `mobil/App.tsx`
-- `mobil/src/components/panelUyeleri/{RolYetkiRozeti,YetkiIcerikModali,UyeYetkiDuzenleyici,UnvanRozeti}.tsx`
-- `mobil/src/components/{PanelUyeleriModali,PanellerSekmesi,PanelDavetModali,PanelKopruleriModali,PanelIslemleriModallari,KurumsalOzetSekmesi,YeniKartModali,KartDetayModali,KartlarSekmesi}.tsx`
-- `mobil/src/components/kartDetay/{KartDetayKatilimcilar,KartDetayZamanCizelgesi}.tsx`, `mobil/src/components/yeniKart/YeniKartHedefSecici.tsx`
-- `mobil/testler/ui/panelYetkiSkalasi.test.tsx`, `mobil/testler/tam-denetim.mjs`, `mobil/testler/aksiyon-testi.mjs`, `ortak/PROJE_DURUMU.md`, `SON_DEGISIKLIK.md`
+- `supabase/40_paket23c_toplu_misafir_kart.sql`
+- `mobil/src/services/yerelRehberServisi.ts`
+- `mobil/src/components/yerelRehber/YerelRehberModali.tsx`
+- `mobil/src/components/yerelRehber/TopluMisafirPaylasimModali.tsx`
+- `mobil/src/components/yerelRehber/YeniKartMisafirSecici.tsx`
+- `mobil/src/components/yeniKart/YeniKartHedefSecici.tsx`
+- `mobil/src/components/YeniKartModali.tsx`
+- `mobil/src/components/kartDetay/KartDetayMisafirKutusu.tsx`
+- `mobil/src/components/KartlarSekmesi.tsx`
+- `mobil/src/components/PanellerSekmesi.tsx`
+- `mobil/src/components/PanelIslemleriModallari.tsx`
+- `mobil/App.tsx`
+- `mobil/testler/ui/yerelRehberVeTopluMisafir.test.tsx`
+- `mobil/testler/aksiyon-testi.mjs`
+- `mobil/testler/tam-denetim.mjs`
+- `ortak/PROJE_DURUMU.md`
+- `SON_DEGISIKLIK.md`
