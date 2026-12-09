@@ -172,7 +172,7 @@ export function KartlarSekmesi({
     for (const k of kartlar) {
       if (kapananKartMi(k.durum)) continue;
       if (k.acil_mi) acil = true;
-      if (k.durum === 'teyit_bekliyor') teyit = true;
+      if (k.durum === 'teyit_bekliyor' || k.durum === 'ihtilafli') teyit = true;
     }
     if (gorunumModu === 'bireysel') {
       for (const izole of izoleKartlar) {
@@ -201,7 +201,11 @@ export function KartlarSekmesi({
     if (hizliSuzgec === 'acil') {
       liste = liste.filter((k) => Boolean(k.acil_mi) && !kapananKartMi(k.durum));
     } else if (hizliSuzgec === 'teyit') {
-      liste = liste.filter((k) => k.durum === 'teyit_bekliyor');
+      liste = liste.filter(
+        (k) =>
+          !kapananKartMi(k.durum) &&
+          (k.durum === 'teyit_bekliyor' || k.durum === 'ihtilafli')
+      );
     } else if (hizliSuzgec === 'bana_ozel') {
       liste = liste.filter(
         (k) =>

@@ -1714,8 +1714,11 @@ function UygulamaKok() {
             {aktifSekme === 'ozet' &&
               (gorunumModu === 'kurumsal' ? (
                 <KurumsalOzetSekmesi
+                  kullanici={kullanici}
                   paneller={modPanelleri}
                   kartlar={modKartlari}
+                  hareketler={modHareketleri}
+                  kullaniciAdlari={kullaniciAdlari}
                   tema={tema}
                   styles={styles}
                   blurTargetRef={blurTargetRef}
@@ -1723,6 +1726,18 @@ function UygulamaKok() {
                   onBilgiNotu={(mesaj) => setDurumNotu(mesaj)}
                   onKartDetayAc={(kart) => setDetayKartId(kart.id)}
                   onGecmisAc={() => setAktifSekme('gecmis')}
+                  onAktifKartlarAc={(filtre) => {
+                    setAkisHizliSuzgec(
+                      filtre && filtre !== 'tumu' ? filtre : 'yok'
+                    );
+                    setAkisSegmenti('aktif');
+                    setAktifSekme('gelenler');
+                  }}
+                  onTamamlananKartlarAc={() => {
+                    setAkisHizliSuzgec('yok');
+                    setAkisSegmenti('tamamlanan');
+                    setAktifSekme('gelenler');
+                  }}
                   onVeriYenile={async () => {
                     if (kullanici) {
                       await verileriYukle(kullanici);

@@ -46,3 +46,4 @@ Tamamlanan ve doğrulanan (`mobil/` içinde `npx tsc --noEmit` **0 hata** ile ge
   2) State sızıntısı kontrolü (mod değişimi, panel değişimi, modal aç/kapa ve `cikisYap()`),
   3) Açık ve koyu tema kontrast kontrolü,
   4) SQL ↔ TypeScript şema/RPC/rol (`yedek_sahip` dahil) birebir eşleşme kontrolü.
+  Veritabanı veya servis dokunuşu içeren her görev bitiminde `mobil/` içinde `npm run dogrula` (`tsc --noEmit` + `test:tam` + `test:aksiyon`) çalıştırılır; 0 hata ve tüm canlı adımlar yeşil geçmeden kullanıcıya teslim edilmez.

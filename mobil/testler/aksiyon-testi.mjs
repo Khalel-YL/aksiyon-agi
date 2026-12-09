@@ -451,6 +451,82 @@ await adim('5. Panel uyesi unvan/rozet guncelle -> eski haline dondur', async ()
   }
 });
 
+// 6) Vadeli alacak olustur -> bekleyende dogrula -> tahsil et (kasaya isle) -> temizle
+await adim('6. Vadeli alacak olustur -> bekleyende dogrula -> tahsil et (kasaya isle) -> temizle', async () => {
+  let vadeliId = null;
+  const vadeTarihi = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
+
+  try {
+    const { data: ekleSonuc, error: ekleErr } = await istemciA.rpc('finans_hareketi_ekle', {
+      p_panel_id: testPaneli.panel_id,
+      p_yon: 'gelir',
+      p_tutar: 750,
+      p_kategori: 'Satış / Tahsilat',
+      p_odeme_kanali: 'havale_eft',
+      p_kart_id: null,
+      p_aciklama: '[E2E-TEST] Vadeli Alacak',
+      p_para_birimi: 'TRY',
+      p_istemci_islem_id: crypto.randomUUID(),
+      p_muhatap: 'E2E Vadeli Cari',
+      p_belge_yolu: null,
+      p_durum: 'bekliyor',
+      p_vade_tarihi: vadeTarihi,
+    });
+    if (ekleErr) hataFirlat('finans_hareketi_ekle (vadeli)', ekleErr);
+    vadeliId = ekleSonuc?.id ?? null;
+    if (!vadeliId) throw new Error('Vadeli hareket ID donmedi.');
+
+    const { data: ozet1, error: ozet1Err } = await istemciA.rpc('kurumsal_finans_ozeti_getir', {
+      p_panel_id: testPaneli.panel_id,
+      p_donem_gun: 30,
+    });
+    if (ozet1Err) hataFirlat('kurumsal_finans_ozeti_getir (bekleyen)', ozet1Err);
+    const ozet1Obj = Array.isArray(ozet1) ? ozet1[0] : ozet1;
+    const bekleyenler1 = Array.isArray(ozet1Obj?.bekleyen_hareketler) ? ozet1Obj.bekleyen_hareketler : [];
+    if (!bekleyenler1.some((h) => h.id === vadeliId)) {
+      throw new Error(`Vadeli alacak bekleyen_hareketler icinde gorunmedi (${vadeliId})`);
+    }
+
+    const { error: tahsilErr } = await istemciA.rpc('finans_hareketi_tahsil_et', {
+      p_hareket_id: vadeliId,
+      p_odeme_kanali: 'havale_eft',
+    });
+    if (tahsilErr) hataFirlat('finans_hareketi_tahsil_et', tahsilErr);
+
+    const { data: ozet2, error: ozet2Err } = await istemciA.rpc('kurumsal_finans_ozeti_getir', {
+      p_panel_id: testPaneli.panel_id,
+      p_donem_gun: 30,
+    });
+    if (ozet2Err) hataFirlat('kurumsal_finans_ozeti_getir (tahsil sonrasi)', ozet2Err);
+    const ozet2Obj = Array.isArray(ozet2) ? ozet2[0] : ozet2;
+    const bekleyenler2 = Array.isArray(ozet2Obj?.bekleyen_hareketler) ? ozet2Obj.bekleyen_hareketler : [];
+    const sonHareketler2 = Array.isArray(ozet2Obj?.son_hareketler) ? ozet2Obj.son_hareketler : [];
+
+    if (bekleyenler2.some((h) => h.id === vadeliId)) {
+      throw new Error(`Tahsil edilen kayit hala bekleyen_hareketler icinde (${vadeliId})`);
+    }
+    const kasadakiKayit = sonHareketler2.find((h) => h.id === vadeliId);
+    if (!kasadakiKayit || kasadakiKayit.durum !== 'gerceklesti') {
+      throw new Error(`Tahsil edilen kayit son_hareketler icinde durum='gerceklesti' olarak gorunmedi.`);
+    }
+
+    return `vadeli=${vadeliId.slice(0, 8)}, vade=${vadeTarihi}, tahsil=gerceklesti`;
+  } finally {
+    if (vadeliId) {
+      await testKaydiTemizle('finans_hareketleri', vadeliId);
+      const { data: kalanSatir } = await istemciA
+        .from('finans_hareketleri')
+        .select('id')
+        .eq('id', vadeliId);
+      if (kalanSatir && kalanSatir.length > 0) {
+        throw new Error(`Vadeli test kaydi temizlik sonrasi hala duruyor (${vadeliId})`);
+      }
+    }
+  }
+});
+
 await istemciA.auth.signOut();
 await istemciB.auth.signOut();
 

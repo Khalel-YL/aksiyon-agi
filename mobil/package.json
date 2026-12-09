@@ -38,7 +38,9 @@
     "web": "expo start --web",
     "test:senaryo": "node testler/senaryo-testi.mjs",
     "test:tam": "node testler/tam-denetim.mjs",
-    "test:aksiyon": "node testler/aksiyon-testi.mjs"
+    "test:aksiyon": "node testler/aksiyon-testi.mjs",
+    "dogrula": "npx tsc --noEmit && npm run test:tam && npm run test:aksiyon",
+    "yayinla": "npm run dogrula && eas update --channel preview --message \"Canli guncelleme\""
   },
   "private": true
 }
