@@ -37,13 +37,8 @@ import {
   ONBOARDING_TAMAM_ANAHTARI,
   OnboardingModali,
 } from './src/components/OnboardingModali';
-import { PanelAyarlariModali } from './src/components/PanelAyarlariModali';
-import { PanelDavetModali } from './src/components/PanelDavetModali';
-import { PanelIbanModali } from './src/components/PanelIbanModali';
-import { PanelSessizSaatModali } from './src/components/PanelSessizSaatModali';
 import { PanellerSekmesi } from './src/components/PanellerSekmesi';
-import { PanelKopruleriModali } from './src/components/PanelKopruleriModali';
-import { PanelUyeleriModali } from './src/components/PanelUyeleriModali';
+import { PanelIslemleriModallari } from './src/components/PanelIslemleriModallari';
 import { PersonalConnectionsPanel } from './src/components/PersonalConnectionsPanel';
 import { PersonalInviteModal } from './src/components/PersonalInviteModal';
 import { PrivacyControlModal } from './src/components/PrivacyControlModal';
@@ -2223,96 +2218,35 @@ function UygulamaKok() {
         onSureliDavetKatil={sureliDavetIlePaneleKatil}
       />
 
-      <PanelDavetModali
-        panel={davetModaliPaneli}
-        acceptedConnections={bireyselBaglantilar.accepted}
-        tema={tema}
-        styles={styles}
-        blurTargetRef={blurTargetRef}
-        onKapat={() => setDavetModaliPaneli(null)}
-        onBilgiNotu={(mesaj) => setDurumNotu(mesaj)}
-      />
-
-      <PanelUyeleriModali
-        panel={uyelerModaliPaneli}
+      <PanelIslemleriModallari
+        kullanici={kullanici}
+        paneller={paneller}
         panelEtiketleri={panelEtiketleri}
         acceptedConnections={bireyselBaglantilar.accepted}
+        davetModaliPaneli={davetModaliPaneli}
+        setDavetModaliPaneli={setDavetModaliPaneli}
+        uyelerModaliPaneli={uyelerModaliPaneli}
+        setUyelerModaliPaneli={setUyelerModaliPaneli}
+        ayarlarModaliPaneli={ayarlarModaliPaneli}
+        setAyarlarModaliPaneli={setAyarlarModaliPaneli}
+        kopruModaliPaneli={kopruModaliPaneli}
+        setKopruModaliPaneli={setKopruModaliPaneli}
+        ibanModaliPaneli={ibanModaliPaneli}
+        setIbanModaliPaneli={setIbanModaliPaneli}
+        sessizModaliPaneli={sessizModaliPaneli}
+        setSessizModaliPaneli={setSessizModaliPaneli}
+        panelYasamModalPaneli={panelYasamModalPaneli}
+        setPanelYasamModalPaneli={setPanelYasamModalPaneli}
+        panelYasamKontrolSonucu={panelYasamKontrolSonucu}
+        setPanelYasamKontrolSonucu={setPanelYasamKontrolSonucu}
+        panelYasamYukleniyor={panelYasamYukleniyor}
+        onPanelYasamOnayla={() => void panelYasamOnayla()}
+        onVerileriYukle={verileriYukle}
+        onBilgiNotu={setDurumNotu}
+        onBekleyenKopruSayilariGuncelle={setBekleyenKopruSayilari}
         tema={tema}
         styles={styles}
         blurTargetRef={blurTargetRef}
-        onKapat={() => setUyelerModaliPaneli(null)}
-        onBilgiNotu={(mesaj) => setDurumNotu(mesaj)}
-        onDegisti={async () => {
-          if (kullanici) {
-            await verileriYukle(kullanici);
-          }
-        }}
-      />
-
-      <PanelAyarlariModali
-        panel={ayarlarModaliPaneli}
-        tema={tema}
-        styles={styles}
-        blurTargetRef={blurTargetRef}
-        onKapat={() => setAyarlarModaliPaneli(null)}
-        onSessizSaatAc={(panel) => {
-          setAyarlarModaliPaneli(null);
-          setSessizModaliPaneli(panel);
-        }}
-        onKaydedildi={async (bilgiMesaji) => {
-          if (bilgiMesaji) setDurumNotu(bilgiMesaji);
-          if (kullanici) {
-            await verileriYukle(kullanici);
-          }
-        }}
-      />
-
-      <PanelKopruleriModali
-        panel={kopruModaliPaneli}
-        tumPaneller={paneller}
-        tema={tema}
-        styles={styles}
-        blurTargetRef={blurTargetRef}
-        onKapat={() => setKopruModaliPaneli(null)}
-        onBilgiNotu={(mesaj) => {
-          setDurumNotu(mesaj);
-          const yoneticiIdleri = paneller
-            .filter((p) => p.tip !== 'kisisel' && panelYoneticiMi(p.rol))
-            .map((p) => p.id);
-          if (yoneticiIdleri.length > 0) {
-            void bekleyenKopruSayilariniGetir(yoneticiIdleri).then(
-              setBekleyenKopruSayilari
-            );
-          }
-        }}
-      />
-
-      <PanelIbanModali
-        panel={ibanModaliPaneli}
-        tema={tema}
-        styles={styles}
-        blurTargetRef={blurTargetRef}
-        onKapat={() => setIbanModaliPaneli(null)}
-        onGuncellendi={async (mesaj) => {
-          setDurumNotu(mesaj);
-          if (kullanici) {
-            await verileriYukle(kullanici);
-          }
-        }}
-      />
-
-      <PanelSessizSaatModali
-        panel={sessizModaliPaneli}
-        tema={tema}
-        styles={styles}
-        blurTargetRef={blurTargetRef}
-        onKapat={() => setSessizModaliPaneli(null)}
-        onGuncellendi={async (mesaj) => {
-          setDurumNotu(mesaj);
-          if (kullanici) {
-            await verileriYukle(kullanici);
-          }
-        }}
       />
 
       <HesapModali
@@ -2349,85 +2283,6 @@ function UygulamaKok() {
         onBilgiNotu={(mesaj) => setDurumNotu(mesaj)}
         onKapat={() => setHesapModaliAcik(false)}
       />
-
-      {/* Panel Silme / Arşivleme Onay Modalı */}
-      <BottomSheetKapsayici
-        acikMi={Boolean(panelYasamModalPaneli)}
-        onKapat={() => {
-          setPanelYasamModalPaneli(null);
-          setPanelYasamKontrolSonucu(null);
-        }}
-        tema={tema}
-        styles={styles}
-        blurTargetRef={blurTargetRef}
-      >
-        <View style={styles.modalUst}>
-          <Text style={styles.modalBaslik} numberOfLines={1}>
-            {panelYasamModalPaneli?.ad ?? 'Panel İşlemi'}
-          </Text>
-          <TouchableOpacity
-            style={styles.modalKapatButon}
-            onPress={() => {
-              setPanelYasamModalPaneli(null);
-              setPanelYasamKontrolSonucu(null);
-            }}
-          >
-            <Ionicons name="close" size={18} color={tema.ikincilMetin} />
-          </TouchableOpacity>
-        </View>
-
-        {panelYasamYukleniyor && !panelYasamKontrolSonucu ? (
-          <View style={{ padding: 24, alignItems: 'center' }}>
-            <ActivityIndicator color={tema.vurgu} />
-          </View>
-        ) : panelYasamKontrolSonucu ? (
-          <View style={{ gap: 14 }}>
-            <Text style={[styles.kartOzet, { lineHeight: 20 }]}>
-              {panelYasamKontrolSonucu.kalici_silinebilir_mi
-                ? 'Bu panelde hiç kayıt ve başka üye bulunmuyor. Kalıcı olarak silinecek.'
-                : `Bu panelde ${panelYasamKontrolSonucu.toplam_kayit} kayıt (${panelYasamKontrolSonucu.acik_kayit} açık) bulunduğu için hukuki/mali iz bütünlüğü adına silinmez, Arşiv'e kaldırılır. Dilediğiniz zaman Ayarlar > Arşivlenen Paneller'den geri açabilirsiniz.`}
-            </Text>
-
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <TouchableOpacity
-                style={[
-                  styles.ikincilButon,
-                  { flex: 1, alignItems: 'center', paddingVertical: 12 },
-                ]}
-                onPress={() => {
-                  setPanelYasamModalPaneli(null);
-                  setPanelYasamKontrolSonucu(null);
-                }}
-              >
-                <Text style={styles.ikincilButonYazi}>İptal</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.monokromHapButon,
-                  {
-                    flex: 1,
-                    paddingVertical: 12,
-                    backgroundColor: panelYasamKontrolSonucu.kalici_silinebilir_mi
-                      ? tema.hata
-                      : tema.uyari,
-                  },
-                  panelYasamYukleniyor && { opacity: 0.6 },
-                ]}
-                disabled={panelYasamYukleniyor}
-                onPress={() => void panelYasamOnayla()}
-              >
-                <Text style={[styles.monokromHapButonYazi, { color: '#FFFFFF' }]}>
-                  {panelYasamYukleniyor
-                    ? 'İşleniyor...'
-                    : panelYasamKontrolSonucu.kalici_silinebilir_mi
-                    ? 'Kalıcı Sil'
-                    : 'Arşive Kaldır'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        ) : null}
-      </BottomSheetKapsayici>
 
       <OnboardingModali
         acikMi={onboardingAcik}

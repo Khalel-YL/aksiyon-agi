@@ -657,6 +657,163 @@ await adim('7. Bireysel cember baglantisi (A <-> B) olustur -> hem A hem B taraf
   }
 });
 
+// 8) Zorunlu görselli + çoklu kişili kart -> görselsiz engel -> revize -> yeni görsel -> 1 kişi onayla -> temizle
+await adim(
+  '8. Zorunlu gorselli + coklu kisili kart olustur -> gorselsiz engel -> revize -> yeni gorsel -> 1 kisi onayla -> temizle',
+  async () => {
+    let kartId = null;
+    try {
+      const { data: kulB, error: kulBErr } = await istemciB
+        .from('kullanicilar')
+        .select('id, ad_soyad')
+        .eq('auth_user_id', userB.id)
+        .eq('aktif_mi', true)
+        .limit(1)
+        .single();
+      if (kulBErr || !kulB?.id) {
+        hataFirlat('B kullanici profili alinamadi', kulBErr || 'Bos sonuc');
+      }
+
+      const { data: olusturSonuc, error: olusturErr } = await istemciA.rpc(
+        'evrensel_kart_olustur',
+        {
+          p_panel_id: testPaneli.panel_id,
+          p_baslik: `[E2E-TEST] Coklu Zorunlu Gorsel ${Date.now()}`,
+          p_arketip: 'surec_gorev',
+          p_kapanis: 'tekil',
+          p_mali_kritik: false,
+          p_aciklama: 'E2E paket 17 test',
+          p_hedef_kullanici_id: kulB.id,
+          p_gorsel_zorunlu: true,
+          p_kapanis_modu: 'herkes_ayri',
+          p_katilimcilar: [
+            { kullanici_id: kulB.id, katilim_tipi: 'onayci', sira_no: 1 },
+            { kullanici_id: profilA.id, katilim_tipi: 'onayci', sira_no: 2 },
+          ],
+          p_istemci_islem_id: crypto.randomUUID(),
+        }
+      );
+      if (olusturErr) hataFirlat('evrensel_kart_olustur (paket17)', olusturErr);
+      kartId =
+        typeof olusturSonuc === 'string'
+          ? olusturSonuc
+          : olusturSonuc?.id ?? olusturSonuc?.kart_id;
+      if (!kartId) throw new Error('kartId donmedi.');
+
+      // 1) B görselsiz teslim_et denesin -> engellenmeli
+      const { error: gorselsizErr } = await istemciB.rpc('kart_aksiyon_isle', {
+        p_kart_id: kartId,
+        p_aksiyon: 'teslim_et',
+      });
+      if (!gorselsizErr) {
+        throw new Error('Gorselsiz teslim_et engellenmedi.');
+      }
+
+      // 2) B görsel kaydı eklesin ve teslim_et yapsın
+      const { error: ek1Err } = await istemciB.rpc('kart_eki_kaydet', {
+        p_kart_id: kartId,
+        p_ek_tipi: 'foto',
+        p_dosya_yolu: `e2e/${kartId}/tur0.jpg`,
+        p_dosya_boyutu: 1024,
+        p_mime_tipi: 'image/jpeg',
+        p_kvkk_onayli: true,
+        p_sansur_uygulandi: false,
+        p_saklama_gun: 30,
+      });
+      if (ek1Err) hataFirlat('kart_eki_kaydet (tur 0)', ek1Err);
+
+      const { error: teslim1Err } = await istemciB.rpc('kart_aksiyon_isle', {
+        p_kart_id: kartId,
+        p_aksiyon: 'teslim_et',
+      });
+      if (teslim1Err) hataFirlat('teslim_et (tur 0)', teslim1Err);
+
+      // Katılımcı ID'sini oku
+      const { data: katList, error: katErr } = await istemciA
+        .from('kart_katilimcilari')
+        .select('id, kullanici_id, durum')
+        .eq('kart_id', kartId);
+      if (katErr) hataFirlat('kart_katilimcilari okuma', katErr);
+      const katB = (katList || []).find((k) => k.kullanici_id === kulB.id);
+      if (!katB?.id) throw new Error('B katilimci satiri bulunamadi.');
+
+      // 3) A revize istesin
+      const { error: revErr } = await istemciA.rpc('kart_aksiyon_isle', {
+        p_kart_id: kartId,
+        p_aksiyon: 'revize_iste',
+        p_hedef_katilimci_id: katB.id,
+        p_not: '[E2E-TEST] Yeni fotograf gerekli',
+      });
+      if (revErr) hataFirlat('revize_iste', revErr);
+
+      // 4) B yeni görsel eklemeden tekrar teslim_et denesin -> engellenmeli
+      const { error: eskiGorselErr } = await istemciB.rpc('kart_aksiyon_isle', {
+        p_kart_id: kartId,
+        p_aksiyon: 'teslim_et',
+      });
+      if (!eskiGorselErr) {
+        throw new Error('Revize sonrasi yeni gorselsiz teslim_et engellenmedi.');
+      }
+
+      // 5) B yeni görsel ekleyip tekrar teslim_et yapsın
+      const { error: ek2Err } = await istemciB.rpc('kart_eki_kaydet', {
+        p_kart_id: kartId,
+        p_ek_tipi: 'foto',
+        p_dosya_yolu: `e2e/${kartId}/tur1.jpg`,
+        p_dosya_boyutu: 2048,
+        p_mime_tipi: 'image/jpeg',
+        p_kvkk_onayli: true,
+        p_sansur_uygulandi: false,
+        p_saklama_gun: 30,
+      });
+      if (ek2Err) hataFirlat('kart_eki_kaydet (tur 1)', ek2Err);
+
+      const { error: teslim2Err } = await istemciB.rpc('kart_aksiyon_isle', {
+        p_kart_id: kartId,
+        p_aksiyon: 'teslim_et',
+      });
+      if (teslim2Err) hataFirlat('teslim_et (tur 1)', teslim2Err);
+
+      // 6) A yalnızca B'yi onaylasın -> B tamamlandi, A ve kart açık kalmalı
+      const { error: onaylaBErr } = await istemciA.rpc('kart_aksiyon_isle', {
+        p_kart_id: kartId,
+        p_aksiyon: 'kisi_onayla',
+        p_hedef_katilimci_id: katB.id,
+      });
+      if (onaylaBErr) hataFirlat('kisi_onayla (B)', onaylaBErr);
+
+      const [{ data: sonKart }, { data: sonKatlar }] = await Promise.all([
+        istemciA.from('kartlar').select('id, durum').eq('id', kartId).single(),
+        istemciA
+          .from('kart_katilimcilari')
+          .select('id, kullanici_id, durum')
+          .eq('kart_id', kartId),
+      ]);
+      const sonKatB = (sonKatlar || []).find((k) => k.kullanici_id === kulB.id);
+      const sonKatA = (sonKatlar || []).find((k) => k.kullanici_id === profilA.id);
+      if (sonKatB?.durum !== 'tamamlandi') {
+        throw new Error(`B katilimci tamamlandi olmadi (${sonKatB?.durum})`);
+      }
+      if (sonKatA?.durum === 'tamamlandi' || sonKart?.durum === 'tamamlandi') {
+        throw new Error('Diger katilimci veya ana kart erken kapandi.');
+      }
+
+      return `kart=${kartId.slice(0, 8)} (gorsel engel + revize + 1/2 kisi onayi OK)`;
+    } finally {
+      if (kartId) {
+        await testKaydiTemizle('kartlar', kartId);
+        const { data: kalanSatir } = await istemciA
+          .from('kartlar')
+          .select('id')
+          .eq('id', kartId);
+        if (kalanSatir && kalanSatir.length > 0) {
+          throw new Error(`Paket 17 test karti temizlenemedi (${kartId})`);
+        }
+      }
+    }
+  }
+);
+
 await istemciA.auth.signOut();
 await istemciB.auth.signOut();
 

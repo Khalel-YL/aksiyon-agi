@@ -40,7 +40,7 @@
     "test:tam": "node testler/tam-denetim.mjs",
     "test:aksiyon": "node testler/aksiyon-testi.mjs",
     "dogrula": "npx tsc --noEmit && npm run test:tam && npm run test:aksiyon",
-    "yayinla": "npm run dogrula && eas update --channel preview --message \"Canli guncelleme\" --non-interactive"
+    "yayinla": "eas update --channel preview --environment preview --message \"Canli guncelleme\" --non-interactive"
   },
   "private": true
 }

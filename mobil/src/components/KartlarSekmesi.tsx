@@ -316,7 +316,16 @@ export function KartlarSekmesi({
     const tamamListe: KartKaydi[] = [];
 
     for (const kart of panelVeYonFiltreliKartlar) {
-      if (kapananKartMi(kart.durum)) {
+      const katilimcilar = kart.katilimcilar ?? [];
+      const benimKatilim = katilimcilar.find(
+        (k) => k.kullanici_id === kullanici.id
+      );
+      const benimIcinKapandi =
+        kapananKartMi(kart.durum) ||
+        (kart.kapanis_modu !== 'tek_kisi_yeterli' &&
+          katilimcilar.length > 1 &&
+          benimKatilim?.durum === 'tamamlandi');
+      if (benimIcinKapandi) {
         tamamListe.push(kart);
       } else {
         aktifListe.push(kart);
@@ -335,6 +344,7 @@ export function KartlarSekmesi({
   }, [
     panelVeYonFiltreliKartlar,
     akisSegmenti,
+    kullanici.id,
     aktifIzoleKartlar.length,
     tamamlananIzoleKartlar.length,
   ]);
@@ -1069,8 +1079,27 @@ export function KartlarSekmesi({
           return izoleKartSatiriOlustur(oge.izole);
         }
         const kart = oge.kart;
-        const tamamlandi = kapananKartMi(kart.durum);
-        const teyitBekliyor = kart.durum === 'teyit_bekliyor';
+        const katilimciListesi = kart.katilimcilar ?? [];
+        const benimKatilim = katilimciListesi.find(
+          (k) => k.kullanici_id === kullanici.id
+        );
+        const cokluKatilimciMi =
+          katilimciListesi.length > 1 &&
+          kart.kapanis_modu !== 'tek_kisi_yeterli';
+        const onaylananKatilimciSayisi = cokluKatilimciMi
+          ? katilimciListesi.filter((k) => k.durum === 'tamamlandi').length
+          : 0;
+        const benimPayimTamamlandi =
+          cokluKatilimciMi && benimKatilim?.durum === 'tamamlandi';
+        const revizeBekliyorMu =
+          benimKatilim?.durum === 'revize_bekliyor' ||
+          (!benimKatilim &&
+            katilimciListesi.some((k) => k.durum === 'revize_bekliyor'));
+        const tamamlandi = kapananKartMi(kart.durum) || benimPayimTamamlandi;
+        const teyitBekliyor =
+          !tamamlandi &&
+          (kart.durum === 'teyit_bekliyor' ||
+            benimKatilim?.durum === 'teyit_bekliyor');
         const ihtilafliMi = kart.durum === 'ihtilafli';
         const gonderdigimMi =
           kart.gonderen_kullanici_id === kullanici.id &&
@@ -1173,7 +1202,75 @@ export function KartlarSekmesi({
                 </Text>
               </View>
 
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                {kart.gorsel_zorunlu && !tamamlandi ? (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 3,
+                      paddingHorizontal: 6,
+                      paddingVertical: 3,
+                      borderRadius: 999,
+                      backgroundColor: tema.ikincilYuzey,
+                      borderWidth: 1,
+                      borderColor: tema.sinir,
+                    }}
+                  >
+                    <Ionicons name="camera-outline" size={10.5} color={tema.ikincilMetin} />
+                    <Text
+                      style={{
+                        fontSize: 9.5,
+                        fontWeight: '700',
+                        color: tema.ikincilMetin,
+                      }}
+                    >
+                      Görsel
+                    </Text>
+                  </View>
+                ) : null}
+                {cokluKatilimciMi ? (
+                  <View
+                    style={{
+                      paddingHorizontal: 7,
+                      paddingVertical: 3,
+                      borderRadius: 999,
+                      backgroundColor: tema.ikincilYuzey,
+                      borderWidth: 1,
+                      borderColor: tema.sinir,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        fontWeight: '700',
+                        color: tema.metin,
+                      }}
+                    >
+                      {onaylananKatilimciSayisi}/{katilimciListesi.length} Tamamlandı
+                    </Text>
+                  </View>
+                ) : null}
+                {revizeBekliyorMu && !tamamlandi ? (
+                  <View
+                    style={{
+                      paddingHorizontal: 7,
+                      paddingVertical: 3,
+                      borderRadius: 999,
+                      backgroundColor: tema.uyariYumusak,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        fontWeight: '800',
+                        color: tema.uyari,
+                      }}
+                    >
+                      Revize Bekliyor
+                    </Text>
+                  </View>
+                ) : null}
                 {kart.acil_mi && !tamamlandi ? (
                   <View
                     style={{
@@ -1202,7 +1299,9 @@ export function KartlarSekmesi({
                   style={[styles.durumRozet, { backgroundColor: durumArkaPlan }]}
                 >
                   <Text style={[styles.durumRozetYazi, { color: durumYaziRenk }]}>
-                    {gorunumModu === 'bireysel' && kart.durum === 'teyit_bekliyor'
+                    {benimPayimTamamlandi && !kapananKartMi(kart.durum)
+                      ? 'Payın Onaylandı'
+                      : gorunumModu === 'bireysel' && kart.durum === 'teyit_bekliyor'
                       ? 'Yanıt Bekliyor'
                       : KART_DURUM_ETIKETLERI[kart.durum] ?? kart.durum}
                   </Text>

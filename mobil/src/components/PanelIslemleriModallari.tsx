@@ -1,0 +1,183 @@
+import React, { ComponentRef, RefObject } from 'react';
+import { View } from 'react-native';
+import { bekleyenKopruSayilariniGetir } from '../services/veriServisi';
+import { UygulamaStilleri } from '../styles';
+import { Tema } from '../theme';
+import {
+  EnrichedConnection,
+  KullaniciKaydi,
+  PanelGorunumu,
+  PanelYasamDongusuSonuc,
+} from '../types';
+import { panelYoneticiMi } from '../utils/helpers';
+import { PanelAyarlariModali } from './PanelAyarlariModali';
+import { PanelDavetModali } from './PanelDavetModali';
+import { PanelIbanModali } from './PanelIbanModali';
+import { PanelKopruleriModali } from './PanelKopruleriModali';
+import { PanelSessizSaatModali } from './PanelSessizSaatModali';
+import { PanelUyeleriModali } from './PanelUyeleriModali';
+import { PanelYasamModali } from './PanelYasamModali';
+
+interface PanelIslemleriModallariProps {
+  kullanici: KullaniciKaydi | null;
+  paneller: PanelGorunumu[];
+  panelEtiketleri: Record<string, string>;
+  acceptedConnections: EnrichedConnection[];
+  davetModaliPaneli: PanelGorunumu | null;
+  setDavetModaliPaneli: (p: PanelGorunumu | null) => void;
+  uyelerModaliPaneli: PanelGorunumu | null;
+  setUyelerModaliPaneli: (p: PanelGorunumu | null) => void;
+  ayarlarModaliPaneli: PanelGorunumu | null;
+  setAyarlarModaliPaneli: (p: PanelGorunumu | null) => void;
+  kopruModaliPaneli: PanelGorunumu | null;
+  setKopruModaliPaneli: (p: PanelGorunumu | null) => void;
+  ibanModaliPaneli: PanelGorunumu | null;
+  setIbanModaliPaneli: (p: PanelGorunumu | null) => void;
+  sessizModaliPaneli: PanelGorunumu | null;
+  setSessizModaliPaneli: (p: PanelGorunumu | null) => void;
+  panelYasamModalPaneli: PanelGorunumu | null;
+  setPanelYasamModalPaneli: (p: PanelGorunumu | null) => void;
+  panelYasamKontrolSonucu: PanelYasamDongusuSonuc | null;
+  setPanelYasamKontrolSonucu: (s: PanelYasamDongusuSonuc | null) => void;
+  panelYasamYukleniyor: boolean;
+  onPanelYasamOnayla: () => void;
+  onVerileriYukle: (k: KullaniciKaydi) => Promise<void>;
+  onBilgiNotu: (mesaj: string) => void;
+  onBekleyenKopruSayilariGuncelle: (sayilar: Record<string, number>) => void;
+  tema: Tema;
+  styles: UygulamaStilleri;
+  blurTargetRef: RefObject<ComponentRef<typeof View> | null>;
+}
+
+export function PanelIslemleriModallari({
+  kullanici,
+  paneller,
+  panelEtiketleri,
+  acceptedConnections,
+  davetModaliPaneli,
+  setDavetModaliPaneli,
+  uyelerModaliPaneli,
+  setUyelerModaliPaneli,
+  ayarlarModaliPaneli,
+  setAyarlarModaliPaneli,
+  kopruModaliPaneli,
+  setKopruModaliPaneli,
+  ibanModaliPaneli,
+  setIbanModaliPaneli,
+  sessizModaliPaneli,
+  setSessizModaliPaneli,
+  panelYasamModalPaneli,
+  setPanelYasamModalPaneli,
+  panelYasamKontrolSonucu,
+  setPanelYasamKontrolSonucu,
+  panelYasamYukleniyor,
+  onPanelYasamOnayla,
+  onVerileriYukle,
+  onBilgiNotu,
+  onBekleyenKopruSayilariGuncelle,
+  tema,
+  styles,
+  blurTargetRef,
+}: PanelIslemleriModallariProps) {
+  return (
+    <>
+      <PanelDavetModali
+        panel={davetModaliPaneli}
+        acceptedConnections={acceptedConnections}
+        tema={tema}
+        styles={styles}
+        blurTargetRef={blurTargetRef}
+        onKapat={() => setDavetModaliPaneli(null)}
+        onBilgiNotu={onBilgiNotu}
+      />
+
+      <PanelUyeleriModali
+        panel={uyelerModaliPaneli}
+        panelEtiketleri={panelEtiketleri}
+        acceptedConnections={acceptedConnections}
+        tema={tema}
+        styles={styles}
+        blurTargetRef={blurTargetRef}
+        onKapat={() => setUyelerModaliPaneli(null)}
+        onBilgiNotu={onBilgiNotu}
+        onDegisti={async () => {
+          if (kullanici) await onVerileriYukle(kullanici);
+        }}
+      />
+
+      <PanelAyarlariModali
+        panel={ayarlarModaliPaneli}
+        tema={tema}
+        styles={styles}
+        blurTargetRef={blurTargetRef}
+        onKapat={() => setAyarlarModaliPaneli(null)}
+        onSessizSaatAc={(panel) => {
+          setAyarlarModaliPaneli(null);
+          setSessizModaliPaneli(panel);
+        }}
+        onKaydedildi={async (bilgiMesaji) => {
+          if (bilgiMesaji) onBilgiNotu(bilgiMesaji);
+          if (kullanici) await onVerileriYukle(kullanici);
+        }}
+      />
+
+      <PanelKopruleriModali
+        panel={kopruModaliPaneli}
+        tumPaneller={paneller}
+        tema={tema}
+        styles={styles}
+        blurTargetRef={blurTargetRef}
+        onKapat={() => setKopruModaliPaneli(null)}
+        onBilgiNotu={(mesaj) => {
+          onBilgiNotu(mesaj);
+          const yoneticiIdleri = paneller
+            .filter((p) => p.tip !== 'kisisel' && panelYoneticiMi(p.rol))
+            .map((p) => p.id);
+          if (yoneticiIdleri.length > 0) {
+            void bekleyenKopruSayilariniGetir(yoneticiIdleri).then(
+              onBekleyenKopruSayilariGuncelle
+            );
+          }
+        }}
+      />
+
+      <PanelIbanModali
+        panel={ibanModaliPaneli}
+        tema={tema}
+        styles={styles}
+        blurTargetRef={blurTargetRef}
+        onKapat={() => setIbanModaliPaneli(null)}
+        onGuncellendi={async (mesaj) => {
+          onBilgiNotu(mesaj);
+          if (kullanici) await onVerileriYukle(kullanici);
+        }}
+      />
+
+      <PanelSessizSaatModali
+        panel={sessizModaliPaneli}
+        tema={tema}
+        styles={styles}
+        blurTargetRef={blurTargetRef}
+        onKapat={() => setSessizModaliPaneli(null)}
+        onGuncellendi={async (mesaj) => {
+          onBilgiNotu(mesaj);
+          if (kullanici) await onVerileriYukle(kullanici);
+        }}
+      />
+
+      <PanelYasamModali
+        panel={panelYasamModalPaneli}
+        kontrolSonucu={panelYasamKontrolSonucu}
+        yukleniyor={panelYasamYukleniyor}
+        tema={tema}
+        styles={styles}
+        blurTargetRef={blurTargetRef}
+        onKapat={() => {
+          setPanelYasamModalPaneli(null);
+          setPanelYasamKontrolSonucu(null);
+        }}
+        onOnayla={onPanelYasamOnayla}
+      />
+    </>
+  );
+}

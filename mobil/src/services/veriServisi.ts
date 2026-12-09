@@ -16,6 +16,7 @@ import {
   HazirKartEki,
   IliskiHalkasi,
   KapanisKurali,
+  KapanisModu,
   KartAltMaddesi,
   KartAksiyonTipi,
   KartEkiKaydi,
@@ -433,7 +434,7 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
     supabase
       .from('kartlar')
       .select(
-        'id, panel_id, gonderen_kullanici_id, hedef_kullanici_id, kalip, durum, baslik, aciklama, tutar, para_birimi, iban, alici_adi, banka_adi, vade_tarihi, odeme_aciklamasi, toplu_dagitim_id, acil_mi, olusturulma_tarihi, sablon_id, ust_kart_id, bagimli_kart_id, dis_baglanti_id, arketip, kapanis, mali_kritik, ortak_vitrin, hedef_miktar, tamamlanan_miktar, birim, onay_esik_yuzde, pasif_onay_bitis, ozel_alanlar, versiyon, finans_yonu, odenen_tutar, gecersiz_kilinma_gerekcesi, kapanis_tarihi'
+        'id, panel_id, gonderen_kullanici_id, hedef_kullanici_id, kalip, durum, baslik, aciklama, tutar, para_birimi, iban, alici_adi, banka_adi, vade_tarihi, odeme_aciklamasi, toplu_dagitim_id, acil_mi, olusturulma_tarihi, sablon_id, ust_kart_id, bagimli_kart_id, dis_baglanti_id, arketip, kapanis, mali_kritik, ortak_vitrin, hedef_miktar, tamamlanan_miktar, birim, onay_esik_yuzde, pasif_onay_bitis, ozel_alanlar, versiyon, finans_yonu, odenen_tutar, gecersiz_kilinma_gerekcesi, kapanis_tarihi, gorsel_zorunlu, kapanis_modu, revize_turu, son_revize_notu'
       )
       .order('olusturulma_tarihi', { ascending: false }),
     supabase
@@ -456,6 +457,30 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
       });
     } else {
       kartListesi = (kartSonuc.value.data ?? []) as KartKaydi[];
+      if (kartListesi.length > 0) {
+        const kartIdleri = kartListesi.map((k) => k.id);
+        const { data: katData, error: katHata } = await supabase
+          .from('kart_katilimcilari')
+          .select(
+            'id, kart_id, kullanici_id, dis_baglanti_id, katilim_tipi, sira_no, karar, karar_tarihi, durum, revize_notu, revize_turu, son_teslim_tarihi'
+          )
+          .in('kart_id', kartIdleri)
+          .order('sira_no', { ascending: true, nullsFirst: false });
+        if (katHata) {
+          console.warn('[veriServisi] Toplu katılımcı özeti okunamadı:', katHata.message);
+        } else if (Array.isArray(katData)) {
+          const katHaritasi = new Map<string, KartKatilimcisi[]>();
+          for (const row of katData as KartKatilimcisi[]) {
+            const mevcut = katHaritasi.get(row.kart_id) ?? [];
+            mevcut.push(row);
+            katHaritasi.set(row.kart_id, mevcut);
+          }
+          kartListesi = kartListesi.map((k) => ({
+            ...k,
+            katilimcilar: katHaritasi.get(k.id) ?? [],
+          }));
+        }
+      }
     }
   } else {
     kartHatasi = 'Kartlar yüklenemedi.';
@@ -933,7 +958,7 @@ export async function kartKatilimcilariniGetir(
   const { data, error } = await supabase
     .from('kart_katilimcilari')
     .select(
-      'id, kart_id, kullanici_id, dis_baglanti_id, katilim_tipi, sira_no, karar, karar_tarihi'
+      'id, kart_id, kullanici_id, dis_baglanti_id, katilim_tipi, sira_no, karar, karar_tarihi, durum, revize_notu, revize_turu, son_teslim_tarihi'
     )
     .eq('kart_id', kartId)
     .order('sira_no', { ascending: true, nullsFirst: false });
@@ -1051,6 +1076,8 @@ export interface EvrenselKartOlusturGirdisi {
   }>;
   periyotGun?: number | null;
   sonrakiTetikZamani?: string | null;
+  gorselZorunlu?: boolean;
+  kapanisModu?: KapanisModu;
 }
 
 export async function evrenselKartOlusturRpc(
@@ -1082,6 +1109,8 @@ export async function evrenselKartOlusturRpc(
     p_katilimcilar: girdi.katilimcilar ?? null,
     p_periyot_gun: girdi.periyotGun ?? null,
     p_sonraki_tetik_zamani: girdi.sonrakiTetikZamani ?? null,
+    p_gorsel_zorunlu: Boolean(girdi.gorselZorunlu),
+    p_kapanis_modu: girdi.kapanisModu ?? 'herkes_ayri',
   });
 
   const satir = Array.isArray(sonuc.veri) ? sonuc.veri[0] : sonuc.veri;

@@ -9,7 +9,6 @@ import React, {
 } from 'react';
 import {
   ActivityIndicator,
-  Image,
   ScrollView,
   Text,
   TextInput,
@@ -42,6 +41,7 @@ import {
   GorunumModu,
   HazirKartEki,
   KapanisKurali,
+  KapanisModu,
   KullaniciKaydi,
   PersonalGroupRow,
   PanelGorunumu,
@@ -57,13 +57,9 @@ import {
   agBaglantisiHatasiMi,
   altMaddeKonfigurasyonuGetir,
   altTurDinamikFormAlanlari,
-  birimEtiketiTemizle,
-  CEMBER_KATMAN_ETIKETLERI,
-  cemberKatmaniBul,
   ibanBicimle,
   ibanTemizle,
   kullaniciDostuHataMesaji,
-  panelKisiEtiketiBul,
   panelYoneticiMi,
   trIbanGecerliMi,
 } from '../utils/helpers';
@@ -75,6 +71,8 @@ import { AkilliTurSecici } from './AkilliTurSecici';
 import { BottomSheetKapsayici } from './BottomSheetKapsayici';
 import { KvkkGorselModali } from './KvkkGorselModali';
 import { PremiumTarihSaatSecici, SaatModu } from './PremiumTarihSaatSecici';
+import { YeniKartEkVeAltMaddeler } from './yeniKart/YeniKartEkVeAltMaddeler';
+import { YeniKartHedefSecici } from './yeniKart/YeniKartHedefSecici';
 
 const SAAT_ARALIGI_ALT_TURLER = new Set([
   'vardiya_nobet',
@@ -200,6 +198,8 @@ export function YeniKartModali({
     MOD_ALT_TUR_MATRISI[gorunumModu].surec_gorev[0].kod
   );
   const [seciliKapanis, setSeciliKapanis] = useState<KapanisKurali>('tekil');
+  const [kapanisModu, setKapanisModu] = useState<KapanisModu>('herkes_ayri');
+  const [gorselZorunlu, setGorselZorunlu] = useState(false);
   const [akisKuraliElleSecildiMi, setAkisKuraliElleSecildiMi] = useState(false);
   const [kurumsalCokluMod, setKurumsalCokluMod] = useState(false);
   const [oncelik, setOncelik] = useState<OncelikSeviyesi>('Normal');
@@ -352,6 +352,8 @@ export function YeniKartModali({
     setStandartArketip('surec_gorev');
     setSeciliAltTur(ilkAlt.kod);
     setSeciliKapanis('tekil');
+    setKapanisModu('herkes_ayri');
+    setGorselZorunlu(false);
     setAkisKuraliElleSecildiMi(false);
     setKurumsalCokluMod(false);
     setOncelik('Normal');
@@ -766,6 +768,8 @@ export function YeniKartModali({
           (AKIS_KURALI_SOZLUGU as Record<string, { etiket: string }>)[
             seciliKapanis
           ]?.etiket ?? 'Tek Adımda',
+        gorsel_zorunlu: gorselZorunlu,
+        kapanis_modu: kapanisModu,
       };
       if (yeniOzet.trim()) content.not = yeniOzet.trim();
       if (temizTarih) content.tarih = temizTarih;
@@ -906,7 +910,13 @@ export function YeniKartModali({
     }
 
     try {
-      if (topluMod && yoneticiMi) {
+      const maliTopluDagitimMi =
+        topluMod &&
+        yoneticiMi &&
+        tahsilatMi &&
+        seciliKapanis === 'toplu_dagitim';
+
+      if (maliTopluDagitimMi) {
         if (seciliTopluUyeler.length === 0) {
           setFormHatasi('Toplu dağıtım için en az bir üye seçiniz.');
           return;
@@ -949,17 +959,38 @@ export function YeniKartModali({
       }
 
       const cogunlukModu = !bireyselMi && seciliKapanis === 'cogunluk_onayi';
+      const cokluKisiModu =
+        !bireyselMi &&
+        (kurumsalCokluMod || seciliKapanis === 'toplu_dagitim') &&
+        !maliTopluDagitimMi;
+
       if (cogunlukModu && seciliTopluUyeler.length < 2) {
         setFormHatasi('Çoğunluk oyu için en az 2 katılımcı seçiniz.');
         return;
       }
+      if (cokluKisiModu && seciliTopluUyeler.length === 0) {
+        setFormHatasi('Çoklu gönderim için en az bir üye seçiniz.');
+        return;
+      }
+
+      const katilimciListesi =
+        cogunlukModu || cokluKisiModu
+          ? seciliTopluUyeler.map((uid, idx) => ({
+              kullanici_id: uid,
+              katilim_tipi: 'onayci',
+              sira_no: idx + 1,
+            }))
+          : undefined;
 
       const seciliHedefId =
-        bireyselMi && bireyselHedefTipi === 'kendime'
+        katilimciListesi && katilimciListesi.length > 0
+          ? null
+          : bireyselMi && bireyselHedefTipi === 'kendime'
           ? kullanici.id
           : seciliDisBaglantiId
           ? null
           : hedefKullaniciId || kullanici.id;
+
       const sonuc = await evrenselKartOlusturRpc({
         panelId: seciliYeniPanelId,
         baslik: yeniBaslik.trim(),
@@ -973,13 +1004,12 @@ export function YeniKartModali({
         hedefKullaniciId: seciliHedefId,
         disBaglantiId: seciliDisBaglantiId || null,
         acilMi,
-        katilimcilar: cogunlukModu
-          ? seciliTopluUyeler.map((uid, idx) => ({
-              kullanici_id: uid,
-              katilim_tipi: 'onayci',
-              sira_no: idx + 1,
-            }))
-          : undefined,
+        gorselZorunlu,
+        kapanisModu:
+          katilimciListesi && katilimciListesi.length > 1
+            ? kapanisModu
+            : 'herkes_ayri',
+        katilimcilar: katilimciListesi,
       });
 
       const uyariNotlari: string[] = [];
@@ -1278,505 +1308,114 @@ export function YeniKartModali({
               ))
           : null}
 
-        {/* 3) Kime? (2+ panel varsa kompakt panel seçici + yatay üye çipleri) */}
-        {modPanelleri.length > 1 ? (
-          <View style={{ marginBottom: 8 }}>
-            <Text style={styles.alanEtiketi}>
-              {bireyselMi ? 'Alan' : 'Panel'}
-            </Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              overScrollMode="never"
-              contentContainerStyle={{ gap: 8, paddingBottom: 2 }}
-            >
-              {modPanelleri.map((panel) => {
-                const aktifMi = seciliYeniPanelId === panel.id;
-                return (
-                  <TouchableOpacity
-                    key={panel.id}
-                    style={[styles.filtreHap, aktifMi && styles.aktifFiltreHap]}
-                    onPress={() => {
-                      setFormHatasi('');
-                      setYeniPanelId(panel.id);
-                    }}
-                  >
-                    <Text
-                      style={[
-                        styles.filtreYazi,
-                        aktifMi && styles.aktifFiltreYazi,
-                      ]}
-                    >
-                      {panel.ad}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
-        ) : null}
+        <YeniKartHedefSecici
+          kullanici={kullanici}
+          gorunumModu={gorunumModu}
+          modPanelleri={modPanelleri}
+          seciliYeniPanelId={seciliYeniPanelId}
+          setYeniPanelId={setYeniPanelId}
+          panelUyeleri={panelUyeleri}
+          panelEtiketleri={panelEtiketleri}
+          uyeAcikIsSayilari={uyeAcikIsSayilari}
+          uyelerYukleniyor={uyelerYukleniyor}
+          uyeCevrimdisiNotu={uyeCevrimdisiNotu}
+          yildizKatilimciMi={yildizKatilimciMi}
+          kurumsalCokluMod={kurumsalCokluMod}
+          setKurumsalCokluMod={setKurumsalCokluMod}
+          topluMod={topluMod}
+          seciliTopluUyeler={seciliTopluUyeler}
+          tumunuSecVeyaTemizle={tumunuSecVeyaTemizle}
+          topluUyeSecimDegistir={topluUyeSecimDegistir}
+          hedefKullaniciId={hedefKullaniciId}
+          setHedefKullaniciId={setHedefKullaniciId}
+          seciliKapanis={seciliKapanis}
+          setSeciliKapanis={setSeciliKapanis}
+          setAkisKuraliElleSecildiMi={setAkisKuraliElleSecildiMi}
+          akisGoster={akisMotoruSonucu.goster}
+          akisSecenekleri={akisMotoruSonucu.secenekler}
+          seciliAkisAciklama={seciliAkisKuralObj.aciklama}
+          kapanisModu={kapanisModu}
+          setKapanisModu={setKapanisModu}
+          bireyselHedefTipi={bireyselHedefTipi}
+          setBireyselHedefTipi={setBireyselHedefTipi}
+          izoleHedefModu={izoleHedefModu}
+          setIzoleHedefModu={setIzoleHedefModu}
+          siraliBaglantilar={siraliBaglantilar}
+          personalGroups={personalGroups}
+          seciliGrupId={seciliGrupId}
+          setSeciliGrupId={setSeciliGrupId}
+          seciliCemberUyeleri={seciliCemberUyeleri}
+          setSeciliCemberUyeleri={setSeciliCemberUyeleri}
+          onHataTemizle={() => {
+            if (formHatasi) setFormHatasi('');
+          }}
+          tema={tema}
+          styles={styles}
+        />
 
-        <View
+        {/* Kapanışta Görsel Zorunlu Anahtarı */}
+        <TouchableOpacity
+          activeOpacity={0.84}
+          onPress={() => {
+            Haptics.selectionAsync().catch(() => {});
+            setGorselZorunlu((v) => !v);
+          }}
           style={{
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
-            marginBottom: 6,
-            gap: 8,
+            paddingHorizontal: 13,
+            paddingVertical: 11,
+            borderRadius: 13,
+            borderWidth: 1,
+            borderColor: gorselZorunlu ? tema.vurgu : tema.sinir,
+            backgroundColor: gorselZorunlu ? tema.vurguYumusak : tema.ikincilYuzey,
+            marginBottom: 10,
+            gap: 10,
           }}
         >
-          <Text style={[styles.alanEtiketi, { marginBottom: 0 }]}>
-            {topluMod ? 'Kime? (Çoklu)' : 'Kime?'}
-          </Text>
-          {!bireyselMi && panelUyeleri.length > 1 ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <TouchableOpacity
-                onPress={() => {
-                  const yeniCoklu = !kurumsalCokluMod;
-                  setKurumsalCokluMod(yeniCoklu);
-                  setAkisKuraliElleSecildiMi(false);
-                  if (!yeniCoklu && seciliKapanis === 'toplu_dagitim') {
-                    setSeciliKapanis('ikili_mutabakat');
-                  }
-                }}
-              >
-                <Text
-                  style={{
-                    fontSize: 12.5,
-                    fontWeight: '700',
-                    color: tema.vurgu,
-                  }}
-                >
-                  {kurumsalCokluMod ? 'Tek Kişiye Dön' : 'Çoklu Seç'}
-                </Text>
-              </TouchableOpacity>
-              {topluMod ? (
-                <TouchableOpacity onPress={tumunuSecVeyaTemizle}>
-                  <Text
-                    style={{
-                      fontSize: 12.5,
-                      fontWeight: '700',
-                      color: tema.ikincilMetin,
-                    }}
-                  >
-                    {seciliTopluUyeler.length === panelUyeleri.length
-                      ? 'Temizle'
-                      : 'Tümünü Seç'}
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
-          ) : null}
-        </View>
-
-        {yildizKatilimciMi ? (
-          <View style={styles.yildizBilgiSeridi}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, flex: 1 }}>
             <Ionicons
-              name="shield-checkmark-outline"
-              size={16}
-              color={tema.uyari}
+              name={gorselZorunlu ? 'camera' : 'camera-outline'}
+              size={18}
+              color={gorselZorunlu ? tema.vurgu : tema.ikincilMetin}
             />
-            <Text style={styles.yildizBilgiYazi}>
-              Sadece yöneticilere kart gönderebilirsin
-            </Text>
-          </View>
-        ) : null}
-
-        {uyelerYukleniyor ? (
-          <View style={styles.uyeYuklemeSatir}>
-            <ActivityIndicator size="small" color={tema.vurgu} />
-            <Text style={styles.panelEtiket}>Üyeler yükleniyor...</Text>
-          </View>
-        ) : bireyselMi ? (
-          <View style={{ gap: 8, marginBottom: 10 }}>
-            <View style={[styles.filtreSatir, { marginBottom: 0 }]}>
-              <TouchableOpacity
-                style={[
-                  styles.filtreHap,
-                  bireyselHedefTipi === 'kendime' && styles.aktifFiltreHap,
-                ]}
-                onPress={() => {
-                  setBireyselHedefTipi('kendime');
-                  setIzoleHedefModu('yok');
-                  setSeciliGrupId(null);
-                  setSeciliCemberUyeleri([]);
-                  setHedefKullaniciId(kullanici?.id ?? '');
-                  setFormHatasi('');
+            <View style={{ flex: 1 }}>
+              <Text
+                style={{
+                  fontSize: 13,
+                  fontWeight: '700',
+                  color: tema.metin,
                 }}
               >
-                <Text
-                  style={[
-                    styles.filtreYazi,
-                    bireyselHedefTipi === 'kendime' && styles.aktifFiltreYazi,
-                  ]}
-                >
-                  Kendime
-                </Text>
-              </TouchableOpacity>
-
-              {siraliBaglantilar.length > 0 ? (
-                <TouchableOpacity
-                  style={[
-                    styles.filtreHap,
-                    bireyselHedefTipi === 'kisi' && styles.aktifFiltreHap,
-                  ]}
-                  onPress={() => {
-                    setBireyselHedefTipi('kisi');
-                    setSeciliGrupId(null);
-                    const ilk = siraliBaglantilar[0];
-                    if (ilk.connection?.relation_type === 'spouse') {
-                      setIzoleHedefModu('spouse_only');
-                      setSeciliCemberUyeleri([]);
-                    } else {
-                      setIzoleHedefModu('custom_group');
-                      setSeciliCemberUyeleri([ilk.otherAuthUserId]);
-                    }
-                    setFormHatasi('');
-                  }}
-                >
-                  <Ionicons
-                    name="person-outline"
-                    size={14}
-                    color={
-                      bireyselHedefTipi === 'kisi'
-                        ? tema.monokromButonYazi
-                        : tema.ikincilMetin
-                    }
-                  />
-                  <Text
-                    style={[
-                      styles.filtreYazi,
-                      bireyselHedefTipi === 'kisi' && styles.aktifFiltreYazi,
-                    ]}
-                  >
-                    Kişi
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
-
-              {personalGroups.length > 0 || siraliBaglantilar.length > 1 ? (
-                <TouchableOpacity
-                  style={[
-                    styles.filtreHap,
-                    bireyselHedefTipi === 'grup' && styles.aktifFiltreHap,
-                  ]}
-                  onPress={() => {
-                    setBireyselHedefTipi('grup');
-                    setIzoleHedefModu('custom_group');
-                    if (personalGroups.length > 0) {
-                      setSeciliGrupId(personalGroups[0].id);
-                      setSeciliCemberUyeleri(personalGroups[0].member_auth_ids);
-                    } else {
-                      setSeciliGrupId(null);
-                    }
-                    setFormHatasi('');
-                  }}
-                >
-                  <Ionicons
-                    name="people-outline"
-                    size={14}
-                    color={
-                      bireyselHedefTipi === 'grup'
-                        ? tema.monokromButonYazi
-                        : tema.ikincilMetin
-                    }
-                  />
-                  <Text
-                    style={[
-                      styles.filtreYazi,
-                      bireyselHedefTipi === 'grup' && styles.aktifFiltreYazi,
-                    ]}
-                  >
-                    Grup
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
+                Kapanışta görsel zorunlu
+              </Text>
+              <Text style={{ fontSize: 11.5, color: tema.solukMetin }}>
+                Kanıt fotoğrafı yüklenmeden onaya gönderilemez
+              </Text>
             </View>
-
-            {bireyselHedefTipi === 'kisi' && siraliBaglantilar.length > 0 ? (
-              <View style={{ gap: 6 }}>
-                {(['cekirdek_aile', 'genis_aile', 'arkadaslar'] as const).map(
-                  (katmanKod) => {
-                    const katmanKisileri = siraliBaglantilar.filter(
-                      (b) =>
-                        cemberKatmaniBul(b.connection?.relation_type) ===
-                        katmanKod
-                    );
-                    if (katmanKisileri.length === 0) return null;
-                    return (
-                      <View key={katmanKod} style={{ gap: 4 }}>
-                        <Text
-                          style={{
-                            fontSize: 11,
-                            fontWeight: '700',
-                            color: tema.solukMetin,
-                            letterSpacing: 0.2,
-                          }}
-                        >
-                          {CEMBER_KATMAN_ETIKETLERI[katmanKod]}
-                        </Text>
-                        <ScrollView
-                          horizontal
-                          showsHorizontalScrollIndicator={false}
-                          overScrollMode="never"
-                          contentContainerStyle={{ gap: 8 }}
-                        >
-                          {katmanKisileri.map((baglanti) => {
-                            const esMi =
-                              baglanti.connection?.relation_type === 'spouse';
-                            const seciliMi = esMi
-                              ? izoleHedefModu === 'spouse_only'
-                              : izoleHedefModu === 'custom_group' &&
-                                seciliCemberUyeleri.includes(
-                                  baglanti.otherAuthUserId
-                                );
-                            return (
-                              <TouchableOpacity
-                                key={baglanti.connection.id}
-                                style={[
-                                  styles.filtreHap,
-                                  seciliMi && styles.aktifFiltreHap,
-                                ]}
-                                onPress={() => {
-                                  if (esMi) {
-                                    setIzoleHedefModu('spouse_only');
-                                    setSeciliCemberUyeleri([]);
-                                  } else {
-                                    setIzoleHedefModu('custom_group');
-                                    setSeciliCemberUyeleri([
-                                      baglanti.otherAuthUserId,
-                                    ]);
-                                  }
-                                  setFormHatasi('');
-                                }}
-                              >
-                                {esMi ? (
-                                  <Ionicons
-                                    name="lock-closed"
-                                    size={12}
-                                    color={
-                                      seciliMi
-                                        ? tema.monokromButonYazi
-                                        : tema.vurgu
-                                    }
-                                  />
-                                ) : null}
-                                <Text
-                                  style={[
-                                    styles.filtreYazi,
-                                    seciliMi && styles.aktifFiltreYazi,
-                                  ]}
-                                >
-                                  {baglanti.otherFullName?.trim() || 'Bağlantı'}
-                                  {esMi ? ' (Eş)' : ''}
-                                </Text>
-                              </TouchableOpacity>
-                            );
-                          })}
-                        </ScrollView>
-                      </View>
-                    );
-                  }
-                )}
-              </View>
-            ) : null}
-
-            {bireyselHedefTipi === 'grup' ? (
-              <View style={{ gap: 8 }}>
-                {personalGroups.length > 0 ? (
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    overScrollMode="never"
-                    contentContainerStyle={{ gap: 8 }}
-                  >
-                    {personalGroups.map((grup) => {
-                      const seciliMi = seciliGrupId === grup.id;
-                      return (
-                        <TouchableOpacity
-                          key={grup.id}
-                          style={[
-                            styles.filtreHap,
-                            seciliMi && styles.aktifFiltreHap,
-                          ]}
-                          onPress={() => {
-                            setSeciliGrupId(grup.id);
-                            setSeciliCemberUyeleri(grup.member_auth_ids);
-                            setFormHatasi('');
-                          }}
-                        >
-                          <Text
-                            style={[
-                              styles.filtreYazi,
-                              seciliMi && styles.aktifFiltreYazi,
-                            ]}
-                          >
-                            {grup.name} ({grup.member_auth_ids.length})
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
-                ) : null}
-                <View style={styles.filtreSatir}>
-                  {siraliBaglantilar.map((baglanti) => {
-                    const secili = seciliCemberUyeleri.includes(
-                      baglanti.otherAuthUserId
-                    );
-                    return (
-                      <TouchableOpacity
-                        key={baglanti.connection.id}
-                        style={[
-                          styles.filtreHap,
-                          secili && styles.aktifFiltreHap,
-                        ]}
-                        onPress={() => {
-                          setSeciliGrupId(null);
-                          setSeciliCemberUyeleri((onceki) =>
-                            onceki.includes(baglanti.otherAuthUserId)
-                              ? onceki.filter(
-                                  (id) => id !== baglanti.otherAuthUserId
-                                )
-                              : [...onceki, baglanti.otherAuthUserId]
-                          );
-                        }}
-                      >
-                        <Ionicons
-                          name={secili ? 'checkbox' : 'square-outline'}
-                          size={14}
-                          color={
-                            secili ? tema.monokromButonYazi : tema.ikincilMetin
-                          }
-                        />
-                        <Text
-                          style={[
-                            styles.filtreYazi,
-                            secili && styles.aktifFiltreYazi,
-                          ]}
-                        >
-                          {baglanti.otherFullName?.trim() || 'Bağlantı'}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-            ) : null}
           </View>
-        ) : (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            overScrollMode="never"
-            contentContainerStyle={{ gap: 8, paddingBottom: 10 }}
+          <View
+            style={{
+              width: 44,
+              height: 24,
+              borderRadius: 999,
+              padding: 2,
+              backgroundColor: gorselZorunlu ? tema.vurgu : tema.sinir,
+              justifyContent: 'center',
+              alignItems: gorselZorunlu ? 'flex-end' : 'flex-start',
+            }}
           >
-            {panelUyeleri.map((uye) => {
-              const cokluSecim = topluMod || seciliKapanis === 'cogunluk_onayi';
-              const seciliMi = cokluSecim
-                ? seciliTopluUyeler.includes(uye.kullanici_id)
-                : (hedefKullaniciId || kullanici?.id) === uye.kullanici_id;
-              const uyeEtiketi =
-                birimEtiketiTemizle(uye.sapka_etiketi) ||
-                panelKisiEtiketiBul(
-                  seciliYeniPanelId,
-                  uye.kullanici_id,
-                  panelEtiketleri
-                );
-              const acikIsSayisi =
-                uyeAcikIsSayilari[`${seciliYeniPanelId}:${uye.kullanici_id}`] ?? 0;
-              return (
-                <TouchableOpacity
-                  key={uye.kullanici_id}
-                  style={[styles.filtreHap, seciliMi && styles.aktifFiltreHap]}
-                  onPress={() =>
-                    cokluSecim
-                      ? topluUyeSecimDegistir(uye.kullanici_id)
-                      : setHedefKullaniciId(uye.kullanici_id)
-                  }
-                >
-                  {cokluSecim ? (
-                    <Ionicons
-                      name={seciliMi ? 'checkbox' : 'square-outline'}
-                      size={14}
-                      color={
-                        seciliMi ? tema.monokromButonYazi : tema.ikincilMetin
-                      }
-                    />
-                  ) : null}
-                  <Text
-                    style={[
-                      styles.filtreYazi,
-                      seciliMi && styles.aktifFiltreYazi,
-                    ]}
-                  >
-                    {uye.ad_soyad || 'Üye'}
-                    {uyeEtiketi ? ` • ${uyeEtiketi}` : ''}
-                    {uye.ben_mi ? ' (Ben)' : ''}
-                    {acikIsSayisi > 0 ? ` · ${acikIsSayisi} açık` : ''}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        )}
-
-        {uyeCevrimdisiNotu ? (
-          <Text
-            style={[
-              styles.panelEtiket,
-              { marginTop: -4, marginBottom: 8, color: tema.solukMetin },
-            ]}
-          >
-            {uyeCevrimdisiNotu}
-          </Text>
-        ) : null}
-
-        {/* Akıllı Akış Kuralı (Bireysel Kişi/Grup ve Kurumsal modda; Kendime'de gizli) */}
-        {akisMotoruSonucu.goster && akisMotoruSonucu.secenekler.length > 0 ? (
-          <View style={{ marginBottom: 10, gap: 6 }}>
-            <Text style={[styles.alanEtiketi, { marginBottom: 0 }]}>
-              Akış Kuralı
-            </Text>
-            <View style={[styles.filtreSatir, { marginBottom: 0 }]}>
-              {akisMotoruSonucu.secenekler.map((k) => {
-                const aktifMi = seciliKapanis === k.kod;
-                return (
-                  <TouchableOpacity
-                    key={k.kod}
-                    style={[
-                      styles.filtreHap,
-                      aktifMi && styles.aktifFiltreHap,
-                    ]}
-                    onPress={() => {
-                      Haptics.selectionAsync().catch(() => {});
-                      setSeciliKapanis(k.kod);
-                      setAkisKuraliElleSecildiMi(true);
-                    }}
-                  >
-                    <Text
-                      style={[
-                        styles.filtreYazi,
-                        aktifMi && styles.aktifFiltreYazi,
-                      ]}
-                    >
-                      {k.etiket}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-            <Text
+            <View
               style={{
-                fontSize: 12,
-                color: tema.solukMetin,
-                lineHeight: 16,
+                width: 20,
+                height: 20,
+                borderRadius: 10,
+                backgroundColor: '#FFFFFF',
               }}
-              numberOfLines={1}
-            >
-              {seciliAkisKuralObj.aciklama}
-            </Text>
+            />
           </View>
-        ) : null}
+        </TouchableOpacity>
 
         {/* Tek Açılır Çekmece: Detay Ekle / Detayları Gizle (Varsayılan KAPALI) */}
         <TouchableOpacity
@@ -2239,245 +1878,24 @@ export function YeniKartModali({
               </View>
             ) : null}
 
-            {/* Alt Maddeler / Liste (İsteğe Bağlı) */}
-            {!altMaddeKonfig.olusturmadaOneCikar ? (
-              <View style={{ gap: 8 }}>
-                <Text style={[styles.alanEtiketi, { marginBottom: 0 }]}>
-                  {altMaddeKonfig.baslik} (İsteğe Bağlı)
-                </Text>
-                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                  <TextInput
-                    style={[styles.girdi, { flex: 1, marginBottom: 0, paddingVertical: 8 }]}
-                    value={altMaddeGirdisi}
-                    onChangeText={setAltMaddeGirdisi}
-                    placeholder={altMaddeKonfig.placeholder}
-                    placeholderTextColor={tema.placeholder}
-                    maxLength={140}
-                  returnKeyType="done"
-                  onSubmitEditing={() => {
-                    const temiz = altMaddeGirdisi.trim();
-                    if (!temiz) return;
-                    setAltMaddeler((onceki) => [...onceki, temiz]);
-                    setAltMaddeGirdisi('');
-                  }}
-                />
-                <TouchableOpacity
-                  onPress={() => {
-                    const temiz = altMaddeGirdisi.trim();
-                    if (!temiz) return;
-                    setAltMaddeler((onceki) => [...onceki, temiz]);
-                    setAltMaddeGirdisi('');
-                    Haptics.selectionAsync().catch(() => {});
-                  }}
-                  disabled={!altMaddeGirdisi.trim()}
-                  style={[
-                    styles.monokromHapButon,
-                    { paddingHorizontal: 12, paddingVertical: 9 },
-                    !altMaddeGirdisi.trim() && { opacity: 0.45 },
-                  ]}
-                >
-                  <Text style={styles.monokromHapButonYazi}>+ Ekle</Text>
-                </TouchableOpacity>
-              </View>
-              {altMaddeler.length > 0 ? (
-                <View style={{ gap: 6 }}>
-                  {altMaddeler.map((madde, idx) => (
-                    <View
-                      key={`${madde}-${idx}`}
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        paddingHorizontal: 10,
-                        paddingVertical: 7,
-                        borderRadius: 10,
-                        backgroundColor: tema.kart,
-                        borderWidth: 1,
-                        borderColor: tema.sinir,
-                        gap: 8,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          flex: 1,
-                          fontSize: 12.5,
-                          color: tema.metin,
-                        }}
-                        numberOfLines={2}
-                      >
-                        {idx + 1}. {madde}
-                      </Text>
-                      <TouchableOpacity
-                        onPress={() =>
-                          setAltMaddeler((onceki) =>
-                            onceki.filter((_, i) => i !== idx)
-                          )
-                        }
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      >
-                        <Ionicons
-                          name="close-circle"
-                          size={18}
-                          color={tema.solukMetin}
-                        />
-                      </TouchableOpacity>
-                    </View>
-                  ))}
-                </View>
-              ) : null}
-              </View>
-            ) : null}
-
-            {/* Fotoğraf / Dekont Ekle (KVKK) */}
-            {!topluMod ? (
-              <View style={{ gap: 8 }}>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                  }}
-                >
-                  <Text style={[styles.alanEtiketi, { marginBottom: 0 }]}>
-                    {tahsilatMi ? 'Görsel / Dekont Ekle' : 'Görsel Ekle'}
-                  </Text>
-                  {hazirEkler.length > 0 ? (
-                    <Text
-                      style={{
-                        fontSize: 11.5,
-                        fontWeight: '600',
-                        color: tema.basari,
-                      }}
-                    >
-                      {hazirEkler.length} ek hazır
-                    </Text>
-                  ) : null}
-                </View>
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <TouchableOpacity
-                    onPress={() => kvkkGorselSec('kamera')}
-                    disabled={gorselSeciliyor}
-                    style={{
-                      flex: 1,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 6,
-                      paddingVertical: 9,
-                      borderRadius: 999,
-                      borderWidth: 1,
-                      borderColor: tema.sinir,
-                      backgroundColor: tema.kart,
-                    }}
-                  >
-                    <Ionicons
-                      name="camera-outline"
-                      size={16}
-                      color={tema.metin}
-                    />
-                    <Text
-                      style={{
-                        fontSize: 12.5,
-                        fontWeight: '600',
-                        color: tema.metin,
-                      }}
-                    >
-                      Kamera
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => kvkkGorselSec('galeri')}
-                    disabled={gorselSeciliyor}
-                    style={{
-                      flex: 1,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 6,
-                      paddingVertical: 9,
-                      borderRadius: 999,
-                      borderWidth: 1,
-                      borderColor: tema.sinir,
-                      backgroundColor: tema.kart,
-                    }}
-                  >
-                    <Ionicons
-                      name="images-outline"
-                      size={16}
-                      color={tema.metin}
-                    />
-                    <Text
-                      style={{
-                        fontSize: 12.5,
-                        fontWeight: '600',
-                        color: tema.metin,
-                      }}
-                    >
-                      Galeri
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-
-                {gorselSeciliyor ? (
-                  <View
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
-                  >
-                    <ActivityIndicator size="small" color={tema.metin} />
-                    <Text style={{ fontSize: 12, color: tema.ikincilMetin }}>
-                      Görsel hazırlanıyor ve EXIF temizleniyor...
-                    </Text>
-                  </View>
-                ) : null}
-
-                {hazirEkler.length > 0 ? (
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={{ gap: 8 }}
-                  >
-                    {hazirEkler.map((ek, idx) => (
-                      <View
-                        key={`hazir-ek-${idx}`}
-                        style={{
-                          width: 84,
-                          borderRadius: 10,
-                          overflow: 'hidden',
-                          borderWidth: 1,
-                          borderColor: tema.sinir,
-                          backgroundColor: tema.kart,
-                        }}
-                      >
-                        <Image
-                          source={{
-                            uri: `data:image/jpeg;base64,${ek.onizlemeBase64}`,
-                          }}
-                          style={{ width: 84, height: 64 }}
-                          resizeMode="cover"
-                        />
-                        <TouchableOpacity
-                          onPress={() =>
-                            setHazirEkler((o) => o.filter((_, i) => i !== idx))
-                          }
-                          style={{
-                            position: 'absolute',
-                            top: 4,
-                            right: 4,
-                            backgroundColor: 'rgba(0,0,0,0.65)',
-                            borderRadius: 999,
-                          }}
-                        >
-                          <Ionicons
-                            name="close-circle"
-                            size={18}
-                            color="#FFFFFF"
-                          />
-                        </TouchableOpacity>
-                      </View>
-                    ))}
-                  </ScrollView>
-                ) : null}
-              </View>
-            ) : null}
+            {/* Alt Maddeler / Kontrol Listesi & Görsel Ekleme */}
+            <YeniKartEkVeAltMaddeler
+              altMaddelerGoster={!altMaddeKonfig.olusturmadaOneCikar}
+              altMaddeBaslik={altMaddeKonfig.baslik}
+              altMaddePlaceholder={altMaddeKonfig.placeholder}
+              altMaddeGirdisi={altMaddeGirdisi}
+              setAltMaddeGirdisi={setAltMaddeGirdisi}
+              altMaddeler={altMaddeler}
+              setAltMaddeler={setAltMaddeler}
+              topluMod={topluMod}
+              tahsilatMi={tahsilatMi}
+              hazirEkler={hazirEkler}
+              setHazirEkler={setHazirEkler}
+              gorselSeciliyor={gorselSeciliyor}
+              onGorselSec={kvkkGorselSec}
+              tema={tema}
+              styles={styles}
+            />
           </View>
         ) : null}
       </ScrollView>

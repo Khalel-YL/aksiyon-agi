@@ -87,7 +87,18 @@ export type KartAksiyonTipi =
   | 'reddet'
   | 'kapat'
   | 'geri_cek'
-  | 'yeniden_ac';
+  | 'yeniden_ac'
+  | 'teslim_et'
+  | 'kisi_onayla'
+  | 'revize_iste';
+
+export type KatilimciDurumu =
+  | 'acik'
+  | 'teyit_bekliyor'
+  | 'revize_bekliyor'
+  | 'tamamlandi';
+
+export type KapanisModu = 'herkes_ayri' | 'tek_kisi_yeterli';
 
 export type AlanSemasiTipi =
   | 'metin'
@@ -127,6 +138,10 @@ export interface KartKatilimcisi {
   sira_no: number | null;
   karar: KatilimKarari;
   karar_tarihi: string | null;
+  durum?: KatilimciDurumu | null;
+  revize_notu?: string | null;
+  revize_turu?: number | null;
+  son_teslim_tarihi?: string | null;
 }
 
 export interface DisBaglanti {
@@ -327,6 +342,11 @@ export interface KartKaydi {
   odenen_tutar?: number | null;
   gecersiz_kilinma_gerekcesi?: string | null;
   kapanis_tarihi?: string | null;
+  gorsel_zorunlu?: boolean | null;
+  kapanis_modu?: KapanisModu | null;
+  revize_turu?: number | null;
+  son_revize_notu?: string | null;
+  katilimcilar?: KartKatilimcisi[];
 }
 
 export interface TopluTahsilatOzeti {
@@ -689,6 +709,9 @@ export const KART_DURUM_ETIKETLERI: Record<KartDurumu, string> = {
 export const AKSIYON_ETIKETLERI: Record<string, string> = {
   kart_olusturuldu: 'Kart Oluşturuldu',
   teyit_istendi: 'Teyit İstendi',
+  teslim_edildi: 'Teslim Edildi',
+  kisi_onaylandi: 'Kişi Onaylandı',
+  revize_istendi: 'Revize İstendi',
   tamamlandi: 'Tamamlandı',
   duzeltme_kaydi: 'Düzeltme Kaydı',
 };
@@ -758,6 +781,7 @@ export interface KartEkiKaydi {
   exif_temizlendi: boolean;
   saklama_bitis_tarihi: string | null;
   olusturma_tarihi: string;
+  revize_turu?: number | null;
   imzaliUrl?: string | null;
 }
 
