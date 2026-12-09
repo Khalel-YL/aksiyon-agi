@@ -31,7 +31,7 @@ const EKRANLAR = [
     altMetin:
       'Aile çemberin ve şirket operasyonun birbirini asla görmez. Ortadaki Merkez Orb’a tek dokunuşla iki dünya arasında geçersin.',
     ikon: 'contrast-outline' as const,
-    vurgular: ['Bireysel · Kehribar', 'Kurumsal · Safir'],
+    vurgular: ['Bireysel · Pudra', 'Kurumsal · Safir'],
   },
   {
     baslik: 'Tek Ağda\nNet Ritim',
@@ -90,7 +90,7 @@ export function KarsilamaAkisi({
               width: 8,
               height: 8,
               borderRadius: 4,
-              backgroundColor: '#F59E0B',
+              backgroundColor: '#F472B6',
             }}
           />
           <View
@@ -133,12 +133,12 @@ export function KarsilamaAkisi({
         colors={
           adim === 0
             ? tema.koyuMu
-              ? ['rgba(245, 158, 11, 0.16)', 'rgba(21, 30, 48, 0.9)']
-              : ['rgba(245, 158, 11, 0.12)', '#FFFFFF']
+              ? ['rgba(244, 114, 182, 0.16)', 'rgba(31, 22, 32, 0.9)']
+              : ['rgba(236, 72, 153, 0.10)', '#FFFFFF']
             : adim === 1
             ? tema.koyuMu
-              ? ['rgba(245, 158, 11, 0.14)', 'rgba(29, 78, 216, 0.18)']
-              : ['rgba(245, 158, 11, 0.10)', 'rgba(56, 189, 248, 0.12)']
+              ? ['rgba(244, 114, 182, 0.14)', 'rgba(29, 78, 216, 0.18)']
+              : ['rgba(236, 72, 153, 0.08)', 'rgba(56, 189, 248, 0.12)']
             : tema.koyuMu
             ? ['rgba(29, 78, 216, 0.18)', 'rgba(21, 30, 48, 0.92)']
             : ['rgba(29, 78, 216, 0.10)', '#FFFFFF']
@@ -235,7 +235,7 @@ export function KarsilamaAkisi({
                     height: 6,
                     borderRadius: 3,
                     backgroundColor:
-                      idx === 0 ? '#F59E0B' : idx === 1 ? '#38BDF8' : '#10B981',
+                      idx === 0 ? '#F472B6' : idx === 1 ? '#38BDF8' : '#10B981',
                   }}
                 />
               )}

@@ -221,7 +221,7 @@ export function YeniPanelModali({
     >
       <View style={styles.modalUst}>
         <Text style={styles.modalBaslik}>
-          {bireyselMi ? 'Yeni Kişisel Alan' : 'Yeni Kurumsal Panel'}
+          {bireyselMi ? 'Yeni Bireysel Alan' : 'Yeni Kurumsal Panel'}
         </Text>
         <TouchableOpacity style={styles.modalKapatButon} onPress={onKapat}>
           <Ionicons name="close" size={18} color={tema.ikincilMetin} />
@@ -542,7 +542,7 @@ export function YeniPanelModali({
             {yukleniyor
               ? 'Oluşturuluyor...'
               : bireyselMi
-              ? 'Kişisel Alanı Oluştur'
+              ? 'Bireysel Alanı Oluştur'
               : 'Paneli Oluştur ve Kod Üret'}
           </Text>
         </TouchableOpacity>

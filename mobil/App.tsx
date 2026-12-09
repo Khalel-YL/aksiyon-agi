@@ -186,6 +186,8 @@ function UygulamaKok() {
   >([]);
   const [onboardingAcik, setOnboardingAcik] = useState(false);
   const [kisiselDavetModalAcik, setKisiselDavetModalAcik] = useState(false);
+  const [seciliKurumsalOzetPaneli, setSeciliKurumsalOzetPaneli] =
+    useState<PanelGorunumu | null>(null);
   const [kisiselDavetSekme, setKisiselDavetSekme] = useState<'olustur' | 'kullan'>('olustur');
   const [bekleyenKisiselDavetKodu, setBekleyenKisiselDavetKodu] = useState<string | null>(null);
   const [kisiselQrTarayiciAcik, setKisiselQrTarayiciAcik] = useState(false);
@@ -1533,7 +1535,7 @@ function UygulamaKok() {
       : 'Panellerim'
     : aktifSekme === 'ozet'
     ? gorunumModu === 'bireysel'
-      ? 'Kişisel Özet'
+      ? 'Bireysel Özet'
       : 'Kurumsal Özet'
     : 'Geçmiş';
 
@@ -1559,7 +1561,9 @@ function UygulamaKok() {
     : aktifSekme === 'ozet'
     ? gorunumModu === 'bireysel'
       ? `${modEtiketi} • ${bireyselBaglantilar.accepted.length} bağlantı`
-      : `${modEtiketi} • ${modPanelleri.length} aktif panel`
+      : seciliKurumsalOzetPaneli
+      ? `${seciliKurumsalOzetPaneli.ad} • Aktif`
+      : `${modPanelleri.length} aktif panel`
     : `${modEtiketi} • ${modHareketleri.length} hareket`;
 
   const kartModaliPanelleri = modPanelleri;
@@ -1966,6 +1970,7 @@ function UygulamaKok() {
                     setAkisSegmenti('tamamlanan');
                     setAktifSekme('gelenler');
                   }}
+                  onSeciliPanelDegisti={setSeciliKurumsalOzetPaneli}
                   onVeriYenile={async () => {
                     if (kullanici) {
                       await verileriYukle(kullanici);
@@ -2098,6 +2103,11 @@ function UygulamaKok() {
         personalGroups={personalGroups}
         uyeAcikIsSayilari={uyeAcikIsSayilari}
         onKapat={() => setYeniKartAcikMi(false)}
+        onBireyselDavetAc={() => {
+          setYeniKartAcikMi(false);
+          setKisiselDavetSekme('olustur');
+          setKisiselDavetModalAcik(true);
+        }}
         onEvrenselKartOlusturuldu={async ({
           kuyrugaAlindi,
           baslik,
@@ -2147,6 +2157,7 @@ function UygulamaKok() {
         visible={kisiselDavetModalAcik}
         initialTab={kisiselDavetSekme}
         initialCode={bekleyenKisiselDavetKodu}
+        davetEdenAd={kullanici?.ad_soyad}
         tema={tema}
         styles={styles}
         blurTargetRef={blurTargetRef}

@@ -39,6 +39,8 @@ import {
   davetKoduAyristir,
   kisiselDavetLinkiUret,
   kullaniciDostuHataMesaji,
+  tarihSaatBicimle,
+  whatsappIleDavetPaylas,
 } from '../utils/helpers';
 import { BottomSheetKapsayici } from './BottomSheetKapsayici';
 
@@ -46,6 +48,7 @@ interface PersonalInviteModalProps {
   visible: boolean;
   initialTab: 'olustur' | 'kullan';
   initialCode?: string | null;
+  davetEdenAd?: string;
   tema: Tema;
   styles: UygulamaStilleri;
   blurTargetRef?: RefObject<ComponentRef<typeof View> | null>;
@@ -94,6 +97,7 @@ export function PersonalInviteModal({
   visible,
   initialTab,
   initialCode,
+  davetEdenAd,
   tema,
   styles,
   blurTargetRef,
@@ -263,13 +267,18 @@ export function PersonalInviteModal({
     kopyaZamanlayiciRef.current = setTimeout(() => setKopyalandi(false), 2000);
   };
 
-  const linkiPaylas = async (davet: PersonalInviteRow) => {
+  const davetMesajiOlustur = (davet: PersonalInviteRow) => {
     const link = kisiselDavetLinkiUret(davet.invite_code);
     const kalan = davetKalanSureBicimle(davet.expires_at).etiket;
     const iliski = RELATION_LABELS[davet.relation_type] ?? 'Bağlantı';
+    const gonderen = davetEdenAd?.trim() || 'Aksiyon Ağı kullanıcısı';
+    return `${gonderen} seni Aksiyon Ağı Bireysel Çemberine (${iliski}) davet ediyor!\n\nTek tıkla katıl:\n${link}\n\nYedek Davet Kodu: ${davet.invite_code} (${kalan})`;
+  };
+
+  const linkiPaylas = async (davet: PersonalInviteRow) => {
     try {
       await Share.share({
-        message: `Aksiyon Ağı bireysel çemberime (${iliski}) katıl!\nDavet Kodu: ${davet.invite_code} (${kalan})\nBağlantı: ${link}`,
+        message: davetMesajiOlustur(davet),
       });
     } catch (e: any) {
       console.warn('Kişisel davet paylaşım hatası:', e);
@@ -312,7 +321,7 @@ export function PersonalInviteModal({
     >
       <View style={styles.modalUst}>
         <View style={{ flex: 1, paddingRight: 8 }}>
-          <Text style={styles.modalBaslik}>Kişisel Davet</Text>
+          <Text style={styles.modalBaslik}>Bireysel Davet</Text>
           <Text style={[styles.panelEtiket, { marginTop: 2 }]}>
             Tek kullanımlık QR kod ve güvenli bağlantı kodu
           </Text>
@@ -539,60 +548,95 @@ export function PersonalInviteModal({
 
                 <View
                   style={{
-                    flexDirection: 'row',
+                    width: '100%',
                     gap: 8,
                     marginTop: 14,
-                    flexWrap: 'wrap',
-                    justifyContent: 'center',
                   }}
                 >
                   <TouchableOpacity
-                    style={styles.uyelerButon}
-                    onPress={() => koduKopyala(seciliDavet.invite_code)}
+                    activeOpacity={0.86}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 8,
+                      paddingVertical: 12,
+                      paddingHorizontal: 14,
+                      borderRadius: 999,
+                      backgroundColor: '#25D366',
+                    }}
+                    onPress={() =>
+                      void whatsappIleDavetPaylas(davetMesajiOlustur(seciliDavet))
+                    }
                   >
-                    <Ionicons
-                      name={kopyalandi ? 'checkmark' : 'copy-outline'}
-                      size={14}
-                      color={kopyalandi ? tema.basari : tema.metin}
-                    />
+                    <Ionicons name="logo-whatsapp" size={18} color="#FFFFFF" />
                     <Text
-                      style={[
-                        styles.uyelerButonYazi,
-                        kopyalandi && { color: tema.basari },
-                      ]}
+                      style={{
+                        fontSize: 13.5,
+                        fontWeight: '800',
+                        color: '#FFFFFF',
+                      }}
                     >
-                      {kopyalandi ? 'Kopyalandı' : 'Kodu Kopyala'}
+                      WhatsApp ile Davet Et
                     </Text>
                   </TouchableOpacity>
 
-                  <TouchableOpacity
-                    style={styles.uyelerButon}
-                    onPress={() => linkiPaylas(seciliDavet)}
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      gap: 8,
+                      flexWrap: 'wrap',
+                      justifyContent: 'center',
+                    }}
                   >
-                    <Ionicons
-                      name="share-social-outline"
-                      size={14}
-                      color={tema.metin}
-                    />
-                    <Text style={styles.uyelerButonYazi}>Linki Paylaş</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={styles.uyelerButon}
-                    onPress={() => davetIptalEt(seciliDavet)}
-                    disabled={olusturuluyor}
-                  >
-                    <Ionicons
-                      name="close-circle-outline"
-                      size={14}
-                      color={tema.hata}
-                    />
-                    <Text
-                      style={[styles.uyelerButonYazi, { color: tema.hata }]}
+                    <TouchableOpacity
+                      style={styles.uyelerButon}
+                      onPress={() => koduKopyala(seciliDavet.invite_code)}
                     >
-                      İptal Et
-                    </Text>
-                  </TouchableOpacity>
+                      <Ionicons
+                        name={kopyalandi ? 'checkmark' : 'copy-outline'}
+                        size={14}
+                        color={kopyalandi ? tema.basari : tema.metin}
+                      />
+                      <Text
+                        style={[
+                          styles.uyelerButonYazi,
+                          kopyalandi && { color: tema.basari },
+                        ]}
+                      >
+                        {kopyalandi ? 'Kopyalandı' : 'Kodu Kopyala'}
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={styles.uyelerButon}
+                      onPress={() => linkiPaylas(seciliDavet)}
+                    >
+                      <Ionicons
+                        name="share-social-outline"
+                        size={14}
+                        color={tema.metin}
+                      />
+                      <Text style={styles.uyelerButonYazi}>Linki Paylaş</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={styles.uyelerButon}
+                      onPress={() => davetIptalEt(seciliDavet)}
+                      disabled={olusturuluyor}
+                    >
+                      <Ionicons
+                        name="close-circle-outline"
+                        size={14}
+                        color={tema.hata}
+                      />
+                      <Text
+                        style={[styles.uyelerButonYazi, { color: tema.hata }]}
+                      >
+                        İptal Et
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
 
                 <Text
@@ -687,6 +731,8 @@ export function PersonalInviteModal({
                         >
                           {durum.tip === 'kullanildi'
                             ? 'Tek kullanım tamamlandı'
+                            : durum.tip === 'doldu'
+                            ? tarihSaatBicimle(d.expires_at)
                             : davetKalanSureBicimle(d.expires_at).etiket}
                           {d.note ? ` • ${d.note}` : ''}
                         </Text>

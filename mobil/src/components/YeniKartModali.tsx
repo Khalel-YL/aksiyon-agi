@@ -164,6 +164,7 @@ interface YeniKartModaliProps {
   personalGroups?: PersonalGroupRow[];
   uyeAcikIsSayilari?: Record<string, number>;
   onKapat: () => void;
+  onBireyselDavetAc?: () => void;
   onEvrenselKartOlusturuldu?: (bilgi: {
     kuyrugaAlindi: boolean;
     baslik: string;
@@ -188,6 +189,7 @@ export function YeniKartModali({
   personalGroups = [],
   uyeAcikIsSayilari = {},
   onKapat,
+  onBireyselDavetAc,
   onEvrenselKartOlusturuldu,
   onIzoleKartOlusturuldu,
 }: YeniKartModaliProps) {
@@ -281,7 +283,7 @@ export function YeniKartModali({
           'varlik_dongu',
           'transfer_deger',
         ] as ArketipTipi[])
-  ).filter((a) => finansAktifMi || a !== 'transfer_deger');
+  ).filter((a) => bireyselMi || finansAktifMi || a !== 'transfer_deger');
 
   const gorunenStandartArketipler: ArketipTipi[] =
     aktifPanelArketipleri.length > 0 ? aktifPanelArketipleri : ['surec_gorev'];
@@ -303,7 +305,8 @@ export function YeniKartModali({
 
   const topluMod =
     !bireyselMi && (kurumsalCokluMod || seciliKapanis === 'toplu_dagitim');
-  const tahsilatMi = finansAktifMi && standartArketip === 'transfer_deger';
+  const tahsilatMi =
+    (bireyselMi || finansAktifMi) && standartArketip === 'transfer_deger';
   const acilMi = oncelik === 'Acil';
 
   const aliciTipi: AliciTipi = bireyselMi
@@ -1006,14 +1009,14 @@ export function YeniKartModali({
         hedefKullaniciId: seciliHedefId,
         disBaglantiId: seciliDisBaglantiId || null,
         acilMi,
-        gorselZorunlu: duyuruModu ? false : gorselZorunlu,
+        gorselZorunlu: duyuruAktifMi || kendimeMi ? false : gorselZorunlu,
         kapanisModu:
-          duyuruModu
+          duyuruAktifMi
             ? 'herkes_ayri'
             : katilimciListesi && katilimciListesi.length > 1
             ? kapanisModu
             : 'herkes_ayri',
-        duyuruModu,
+        duyuruModu: duyuruAktifMi,
         katilimcilar: katilimciListesi,
       });
 
@@ -1150,13 +1153,25 @@ export function YeniKartModali({
   const detayOzetMetni = detayOzetParcalari.join(' · ');
 
   useEffect(() => {
-    if (kendimeMi && seciliKapanis !== 'tekil') {
-      setSeciliKapanis('tekil');
+    if (kendimeMi) {
+      if (seciliKapanis !== 'tekil') setSeciliKapanis('tekil');
+      setGorselZorunlu(false);
+      setDuyuruModu(false);
     }
   }, [kendimeMi, seciliKapanis]);
 
+  useEffect(() => {
+    if (standartArketip === 'transfer_deger' && duyuruModu) {
+      setDuyuruModu(false);
+    }
+  }, [standartArketip, duyuruModu]);
+
+  const duyuruAktifMi = !kendimeMi && standartArketip !== 'transfer_deger' && duyuruModu;
+
   const gonderButonMetni = islemSuruyorMu
     ? 'Gönderiliyor...'
+    : duyuruAktifMi
+    ? 'Duyuruyu Gönder'
     : izoleModAktifMi
     ? 'Özel Gönder'
     : topluMod && yoneticiMi
@@ -1203,7 +1218,7 @@ export function YeniKartModali({
         ]}
       >
         <Text style={styles.modalBaslik}>
-          {bireyselMi ? 'Yeni Kişisel Kart' : 'Yeni İşlem Kartı'}
+          {bireyselMi ? 'Yeni Bireysel Kart' : 'Yeni İşlem Kartı'}
         </Text>
         <TouchableOpacity style={styles.modalKapatButon} onPress={onKapat}>
           <Ionicons name="close" size={18} color={tema.ikincilMetin} />
@@ -1215,66 +1230,6 @@ export function YeniKartModali({
         contentContainerStyle={{ paddingTop: 12, paddingBottom: 24 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* 0) Onaylı İş | Duyuru (Gördüm Yeterli) Mod Seçici */}
-        <View
-          style={{
-            flexDirection: 'row',
-            backgroundColor: tema.ikincilYuzey,
-            borderRadius: 12,
-            padding: 3,
-            borderWidth: 1,
-            borderColor: tema.sinir,
-            marginBottom: 12,
-            gap: 4,
-          }}
-        >
-          {(
-            [
-              [false, 'Onaylı İş'],
-              [true, 'Duyuru (Gördüm Yeterli)'],
-            ] as const
-          ).map(([modDegeri, etiket]) => {
-            const aktifMi = duyuruModu === modDegeri;
-            return (
-              <TouchableOpacity
-                key={etiket}
-                activeOpacity={0.82}
-                onPress={() => {
-                  Haptics.selectionAsync().catch(() => {});
-                  setDuyuruModu(modDegeri);
-                  if (modDegeri) {
-                    setGorselZorunlu(false);
-                    setKapanisModu('herkes_ayri');
-                  }
-                }}
-                style={{
-                  flex: 1,
-                  paddingVertical: 8,
-                  paddingHorizontal: 8,
-                  borderRadius: 9,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: aktifMi
-                    ? tema.monokromButonZemin
-                    : 'transparent',
-                }}
-              >
-                <Text
-                  style={{
-                    fontSize: 12,
-                    fontWeight: '700',
-                    color: aktifMi
-                      ? tema.monokromButonYazi
-                      : tema.ikincilMetin,
-                  }}
-                >
-                  {etiket}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
         {/* 1) Model A Akıllı Tür Seçici */}
         <Text style={styles.alanEtiketi}>Ne için?</Text>
         <AkilliTurSecici
@@ -1396,12 +1351,12 @@ export function YeniKartModali({
           seciliKapanis={seciliKapanis}
           setSeciliKapanis={setSeciliKapanis}
           setAkisKuraliElleSecildiMi={setAkisKuraliElleSecildiMi}
-          akisGoster={akisMotoruSonucu.goster && !duyuruModu}
+          akisGoster={akisMotoruSonucu.goster && !duyuruAktifMi}
           akisSecenekleri={akisMotoruSonucu.secenekler}
           seciliAkisAciklama={seciliAkisKuralObj.aciklama}
           kapanisModu={kapanisModu}
           setKapanisModu={setKapanisModu}
-          duyuruModu={duyuruModu}
+          duyuruModu={duyuruAktifMi}
           bireyselHedefTipi={bireyselHedefTipi}
           setBireyselHedefTipi={setBireyselHedefTipi}
           izoleHedefModu={izoleHedefModu}
@@ -1415,12 +1370,78 @@ export function YeniKartModali({
           onHataTemizle={() => {
             if (formHatasi) setFormHatasi('');
           }}
+          onKisiDavetEt={onBireyselDavetAc}
           tema={tema}
           styles={styles}
         />
 
-        {/* Kapanışta Görsel Zorunlu Anahtarı (Duyuru modunda gizli) */}
-        {!duyuruModu ? (
+        {/* Sadece bilgilendirme (Gördüm yeterli) — Başkasına giderken ve ödeme dışı türlerde */}
+        {!kendimeMi && standartArketip !== 'transfer_deger' ? (
+          <TouchableOpacity
+            activeOpacity={0.84}
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => {});
+              const yeni = !duyuruModu;
+              setDuyuruModu(yeni);
+              if (yeni) {
+                setGorselZorunlu(false);
+                setKapanisModu('herkes_ayri');
+              }
+            }}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingHorizontal: 13,
+              paddingVertical: 11,
+              borderRadius: 13,
+              borderWidth: 1,
+              borderColor: duyuruAktifMi ? tema.vurgu : tema.sinir,
+              backgroundColor: duyuruAktifMi ? tema.vurguYumusak : tema.ikincilYuzey,
+              marginBottom: 10,
+              gap: 10,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, flex: 1 }}>
+              <Ionicons
+                name={duyuruAktifMi ? 'megaphone' : 'megaphone-outline'}
+                size={18}
+                color={duyuruAktifMi ? tema.vurgu : tema.ikincilMetin}
+              />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: tema.metin }}>
+                  Sadece bilgilendirme (Gördüm yeterli)
+                </Text>
+                <Text style={{ fontSize: 11.5, color: tema.solukMetin }}>
+                  Onay beklemez; karşı taraf “Gördüm” deyince kapanır
+                </Text>
+              </View>
+            </View>
+            <View
+              style={{
+                width: 44,
+                height: 24,
+                borderRadius: 999,
+                padding: 2,
+                backgroundColor: duyuruAktifMi ? tema.vurgu : tema.sinir,
+                justifyContent: 'center',
+                alignItems: duyuruAktifMi ? 'flex-end' : 'flex-start',
+              }}
+            >
+              <View
+                style={{
+                  width: 20,
+                  height: 20,
+                  borderRadius: 10,
+                  backgroundColor: '#FFFFFF',
+                }}
+              />
+            </View>
+          </TouchableOpacity>
+        ) : null}
+
+        {/* Kapanışta Görsel Zorunlu Anahtarı (Kendime ve Duyuru modunda gizli) */}
+        {!kendimeMi && !duyuruAktifMi ? (
           <TouchableOpacity
             activeOpacity={0.84}
             onPress={() => {

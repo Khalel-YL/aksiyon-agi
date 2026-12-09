@@ -84,6 +84,7 @@ export function PanelIslemleriModallari({
       <PanelDavetModali
         panel={davetModaliPaneli}
         acceptedConnections={acceptedConnections}
+        davetEdenAd={kullanici?.ad_soyad}
         tema={tema}
         styles={styles}
         blurTargetRef={blurTargetRef}

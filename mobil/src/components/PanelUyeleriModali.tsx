@@ -69,7 +69,7 @@ function panelTurEtiketiBul(panel: PanelGorunumu): string {
   if (panel.bag_tipi === 'yildiz_panel') return 'Yıldız Panel';
   if (panel.tip === 'departman') return 'Departman';
   if (panel.tip === 'bagimsiz_birim') return 'Birim Paneli';
-  if (panel.tip === 'kisisel') return 'Kişisel Alan';
+  if (panel.tip === 'kisisel') return 'Bireysel Alan';
   return 'Kurumsal Ekip';
 }
 

@@ -145,7 +145,7 @@ baslik('3. IS MANTIGI, TEMA, CEMBERIM & MODEL A DENETIMI');
 
 // 3a. Obsidyen & 4 Mikro-Renk Temasi
 const themeKod = dosyaOku(path.join(srcKok, 'theme.ts'));
-if (themeKod.includes('arketipRenkleri') && /#0A0F1A|#0D1017|#090A0F/i.test(themeKod)) {
+if (themeKod.includes('arketipRenkleri') && /#0A0F1A|#110B10|#090A0F/i.test(themeKod)) {
   gecti('Obsidyen & 4 Mikro-Renk Tema Sistemi', 'theme.ts icinde tanimli');
 } else {
   kaldi('Obsidyen & 4 Mikro-Renk Tema Sistemi', 'theme.ts icinde #090A0F veya arketipRenkleri henuz yok');
@@ -218,8 +218,8 @@ if (ykIcerik.includes('zole Gönder')) kaldi('Buton dili kontrolu', 'YeniKartMod
 else gecti('Buton dili kontrolu', '"zole Gönder" temizlendi');
 
 const temaIcerik = dosyaOku(path.join(srcKok, 'theme.ts'));
-if (temaIcerik.includes('ortamIsik1') && temaIcerik.includes('F5F7FB') && temaIcerik.includes('D97706') && temaIcerik.includes('1D4ED8')) {
-  gecti('Moda duyarli Acik/Koyu yasayan tema paleti', 'Bireysel (Kehribar) & Kurumsal (Safir) aktif');
+if (temaIcerik.includes('ortamIsik1') && temaIcerik.includes('FDF7FA') && temaIcerik.includes('BE185D') && temaIcerik.includes('1D4ED8')) {
+  gecti('Moda duyarli Acik/Koyu yasayan tema paleti', 'Bireysel (Pudra Pembe) & Kurumsal (Safir) aktif');
 } else {
   kaldi('Moda duyarli Acik/Koyu yasayan tema paleti', 'theme.ts icinde ortamIsik1 veya yeni acik tema zeminleri eksik');
 }

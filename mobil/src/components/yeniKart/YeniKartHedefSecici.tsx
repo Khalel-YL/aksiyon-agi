@@ -68,6 +68,7 @@ interface YeniKartHedefSeciciProps {
   seciliCemberUyeleri: string[];
   setSeciliCemberUyeleri: React.Dispatch<React.SetStateAction<string[]>>;
   onHataTemizle: () => void;
+  onKisiDavetEt?: () => void;
   tema: Tema;
   styles: UygulamaStilleri;
 }
@@ -112,6 +113,7 @@ export function YeniKartHedefSecici({
   seciliCemberUyeleri,
   setSeciliCemberUyeleri,
   onHataTemizle,
+  onKisiDavetEt,
   tema,
   styles,
 }: YeniKartHedefSeciciProps) {
@@ -257,6 +259,24 @@ export function YeniKartHedefSecici({
                 Kendime
               </Text>
             </TouchableOpacity>
+
+            {onKisiDavetEt ? (
+              <TouchableOpacity
+                style={[
+                  styles.filtreHap,
+                  {
+                    borderColor: tema.vurgu,
+                    backgroundColor: tema.vurguYumusak,
+                  },
+                ]}
+                onPress={onKisiDavetEt}
+              >
+                <Ionicons name="person-add-outline" size={14} color={tema.vurgu} />
+                <Text style={[styles.filtreYazi, { color: tema.vurgu }]}>
+                  + Kişi Davet Et
+                </Text>
+              </TouchableOpacity>
+            ) : null}
 
             {siraliBaglantilar.length > 0 ? (
               <TouchableOpacity

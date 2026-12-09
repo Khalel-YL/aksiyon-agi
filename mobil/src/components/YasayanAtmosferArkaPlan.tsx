@@ -23,14 +23,14 @@ function paletOlustur(tema: Tema): AtmosferPaleti {
           mod: 'bireysel',
           koyuMu: true,
           ustKatman: [
-            'rgba(245, 158, 11, 0.12)',
-            'rgba(251, 191, 36, 0.04)',
-            'rgba(13, 16, 23, 0)',
+            'rgba(244, 114, 182, 0.12)',
+            'rgba(251, 207, 232, 0.04)',
+            'rgba(17, 11, 16, 0)',
           ],
           caprazKatman: [
-            'rgba(217, 119, 6, 0.07)',
-            'rgba(245, 158, 11, 0.03)',
-            'rgba(13, 16, 23, 0)',
+            'rgba(219, 39, 119, 0.07)',
+            'rgba(244, 114, 182, 0.03)',
+            'rgba(17, 11, 16, 0)',
           ],
         }
       : {
@@ -54,14 +54,14 @@ function paletOlustur(tema: Tema): AtmosferPaleti {
         mod: 'bireysel',
         koyuMu: false,
         ustKatman: [
-          'rgba(245, 158, 11, 0.10)',
-          'rgba(253, 230, 138, 0.06)',
-          'rgba(245, 247, 251, 0)',
+          'rgba(236, 72, 153, 0.08)',
+          'rgba(251, 207, 232, 0.06)',
+          'rgba(253, 247, 250, 0)',
         ],
         caprazKatman: [
-          'rgba(217, 119, 6, 0.06)',
-          'rgba(245, 158, 11, 0.03)',
-          'rgba(245, 247, 251, 0)',
+          'rgba(190, 24, 93, 0.05)',
+          'rgba(236, 72, 153, 0.03)',
+          'rgba(253, 247, 250, 0)',
         ],
       }
     : {

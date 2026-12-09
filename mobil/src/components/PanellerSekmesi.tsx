@@ -308,12 +308,12 @@ export function PanellerSekmesi({
           <Text style={styles.bosModBaslik}>
             {gorunumModu === 'kurumsal'
               ? 'Kurumsal Panelin Henüz Yok'
-              : 'Kişisel Alanın Henüz Yok'}
+              : 'Bireysel Alanın Henüz Yok'}
           </Text>
           <Text style={styles.bosModAciklama}>
             {gorunumModu === 'kurumsal'
               ? 'Kurumsal operasyon ve ekip takibi için ilk panelini kurabilir veya davet koduyla katılabilirsin.'
-              : 'Kişisel işlerini ve günlük takiplerini yönetmek için ilk kişisel alanını hemen açabilirsin.'}
+              : 'Bireysel işlerini ve günlük takiplerini yönetmek için ilk bireysel alanını hemen açabilirsin.'}
           </Text>
           <View style={styles.bosModButonSatir}>
             <TouchableOpacity style={styles.anaButon} onPress={onYeniPanelAc}>
@@ -325,7 +325,7 @@ export function PanellerSekmesi({
               <Text style={styles.anaButonYazi}>
                 {gorunumModu === 'kurumsal'
                   ? 'Kurumsal Panel Kur'
-                  : 'Kişisel Alan Kur'}
+                  : 'Bireysel Alan Kur'}
               </Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.ikincilButon} onPress={onKodIleKatilAc}>

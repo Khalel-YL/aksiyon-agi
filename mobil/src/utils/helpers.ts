@@ -246,6 +246,21 @@ export const kisiselDavetLinkiUret = (davetKodu: string): string => {
   return Linking.createURL(`kisi-davet/${temiz}`);
 };
 
+export async function whatsappIleDavetPaylas(mesaj: string): Promise<void> {
+  const encoded = encodeURIComponent(mesaj);
+  const wpUrl = `whatsapp://send?text=${encoded}`;
+  try {
+    const destekli = await Linking.canOpenURL(wpUrl).catch(() => false);
+    if (destekli) {
+      await Linking.openURL(wpUrl);
+      return;
+    }
+    await Linking.openURL(`https://wa.me/?text=${encoded}`);
+  } catch (err) {
+    console.warn('[helpers] WhatsApp açılamadı:', err);
+  }
+}
+
 export const davetKoduAyristir = (hamGirdi?: string | null): string => {
   if (!hamGirdi) return '';
   const temiz = hamGirdi.trim();

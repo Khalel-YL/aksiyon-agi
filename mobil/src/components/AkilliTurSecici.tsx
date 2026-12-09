@@ -72,9 +72,10 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
     setSecimYapildiMi(false);
   }, [acilisSayaci]);
 
-  const gosterilecekAnaTurler = finansAktifMi
-    ? TUM_ARKETIP_KODLARI
-    : TUM_ARKETIP_KODLARI.filter((a) => a !== 'transfer_deger');
+  const gosterilecekAnaTurler =
+    bireyselMi || finansAktifMi
+      ? TUM_ARKETIP_KODLARI
+      : TUM_ARKETIP_KODLARI.filter((a) => a !== 'transfer_deger');
 
   const altTurListesi = MOD_ALT_TUR_MATRISI[gorunumModu][seciliArketip] ?? [];
   const seciliAltObj =
@@ -339,7 +340,7 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
     >
       {gosterilecekAnaTurler.map((arkKod) => {
         const mikroRenk = tema.arketipRenkleri[arkKod];
-        const aktifMi = secimYapildiMi && seciliArketip === arkKod;
+        const aktifMi = seciliArketip === arkKod;
         const paneldeAcikMi = gorunenArketipler.includes(arkKod);
         return (
           <TouchableOpacity
@@ -348,16 +349,17 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
             onPress={() => anaTurSecildi(arkKod)}
             style={{
               width: '48.5%',
-              height: 56,
+              height: 58,
               borderRadius: 15,
-              borderWidth: aktifMi ? 1.5 : 1,
-              borderColor: aktifMi ? mikroRenk.ana : tema.sinir,
-              backgroundColor: aktifMi ? mikroRenk.zemin : tema.kart,
+              borderWidth: aktifMi ? 1.8 : 1,
+              borderColor: aktifMi ? tema.vurgu : tema.sinir,
+              backgroundColor: aktifMi ? tema.vurguYumusak : tema.kart,
               paddingHorizontal: 10,
               flexDirection: 'row',
               alignItems: 'center',
               gap: 9,
               opacity: paneldeAcikMi ? 1 : 0.6,
+              position: 'relative',
             }}
           >
             <View
@@ -381,12 +383,23 @@ export const AkilliTurSecici: React.FC<AkilliTurSeciciProps> = ({
               style={{
                 flex: 1,
                 fontSize: 13,
-                fontWeight: '700',
-                color: tema.metin,
+                fontWeight: aktifMi ? '800' : '700',
+                color: aktifMi ? tema.vurgu : tema.metin,
               }}
             >
               {anaTurEtiketleri[arkKod]}
             </Text>
+            {aktifMi ? (
+              <View
+                style={{
+                  position: 'absolute',
+                  top: 6,
+                  right: 6,
+                }}
+              >
+                <Ionicons name="checkmark-circle" size={14} color={tema.vurgu} />
+              </View>
+            ) : null}
           </TouchableOpacity>
         );
       })}

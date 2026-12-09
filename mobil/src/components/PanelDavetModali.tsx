@@ -31,12 +31,15 @@ import {
   davetKalanSureBicimle,
   davetLinkiUret,
   kullaniciDostuHataMesaji,
+  tarihSaatBicimle,
+  whatsappIleDavetPaylas,
 } from '../utils/helpers';
 import { BottomSheetKapsayici } from './BottomSheetKapsayici';
 
 interface PanelDavetModaliProps {
   panel: PanelGorunumu | null;
   acceptedConnections?: PersonalConnectionWithPrivacy[];
+  davetEdenAd?: string;
   tema: Tema;
   styles: UygulamaStilleri;
   blurTargetRef?: React.RefObject<any>;
@@ -82,6 +85,7 @@ function davetDurumBilgisi(davet: PanelDaveti): {
 export function PanelDavetModali({
   panel,
   acceptedConnections = [],
+  davetEdenAd,
   tema,
   styles,
   blurTargetRef,
@@ -424,58 +428,103 @@ export function PanelDavetModali({
 
             <View
               style={{
-                flexDirection: 'row',
+                width: '100%',
                 gap: 8,
                 marginTop: 14,
-                flexWrap: 'wrap',
-                justifyContent: 'center',
               }}
             >
               <TouchableOpacity
-                style={styles.uyelerButon}
-                onPress={() => koduKopyala(seciliDavet.davet_kodu)}
+                activeOpacity={0.86}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  paddingVertical: 12,
+                  paddingHorizontal: 14,
+                  borderRadius: 999,
+                  backgroundColor: '#25D366',
+                }}
+                onPress={() => {
+                  const link = davetLinkiUret(seciliDavet.davet_kodu);
+                  const kalan = davetKalanSureBicimle(
+                    seciliDavet.bitis_tarihi
+                  ).etiket;
+                  const gonderen = davetEdenAd?.trim() || 'Ekip yöneticisi';
+                  const msg = `${gonderen} seni Aksiyon Ağı "${
+                    panel?.ad ?? 'Kurumsal'
+                  }" ekibine davet ediyor!\n\nTek tıkla katıl:\n${link}\n\nYedek Davet Kodu: ${
+                    seciliDavet.davet_kodu
+                  } (${kalan})`;
+                  void whatsappIleDavetPaylas(msg);
+                }}
               >
-                <Ionicons
-                  name={kopyalandi ? 'checkmark' : 'copy-outline'}
-                  size={14}
-                  color={kopyalandi ? tema.basari : tema.metin}
-                />
+                <Ionicons name="logo-whatsapp" size={18} color="#FFFFFF" />
                 <Text
-                  style={[
-                    styles.uyelerButonYazi,
-                    kopyalandi && { color: tema.basari },
-                  ]}
+                  style={{
+                    fontSize: 13.5,
+                    fontWeight: '800',
+                    color: '#FFFFFF',
+                  }}
                 >
-                  {kopyalandi ? 'Kopyalandı ✓' : 'Kodu Kopyala'}
+                  WhatsApp ile Davet Et
                 </Text>
               </TouchableOpacity>
 
-              <TouchableOpacity
-                style={styles.uyelerButon}
-                onPress={() => linkiPaylas(seciliDavet)}
+              <View
+                style={{
+                  flexDirection: 'row',
+                  gap: 8,
+                  flexWrap: 'wrap',
+                  justifyContent: 'center',
+                }}
               >
-                <Ionicons
-                  name="share-social-outline"
-                  size={14}
-                  color={tema.metin}
-                />
-                <Text style={styles.uyelerButonYazi}>Linki Paylaş</Text>
-              </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.uyelerButon}
+                  onPress={() => koduKopyala(seciliDavet.davet_kodu)}
+                >
+                  <Ionicons
+                    name={kopyalandi ? 'checkmark' : 'copy-outline'}
+                    size={14}
+                    color={kopyalandi ? tema.basari : tema.metin}
+                  />
+                  <Text
+                    style={[
+                      styles.uyelerButonYazi,
+                      kopyalandi && { color: tema.basari },
+                    ]}
+                  >
+                    {kopyalandi ? 'Kopyalandı ✓' : 'Kodu Kopyala'}
+                  </Text>
+                </TouchableOpacity>
 
-              <TouchableOpacity
-                style={styles.uyelerButon}
-                onPress={() => davetIptalEt(seciliDavet)}
-                disabled={islemYapiliyor}
-              >
-                <Ionicons
-                  name="close-circle-outline"
-                  size={14}
-                  color={tema.hata}
-                />
-                <Text style={[styles.uyelerButonYazi, { color: tema.hata }]}>
-                  İptal Et
-                </Text>
-              </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.uyelerButon}
+                  onPress={() => linkiPaylas(seciliDavet)}
+                >
+                  <Ionicons
+                    name="share-social-outline"
+                    size={14}
+                    color={tema.metin}
+                  />
+                  <Text style={styles.uyelerButonYazi}>Linki Paylaş</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.uyelerButon}
+                  onPress={() => davetIptalEt(seciliDavet)}
+                  disabled={islemYapiliyor}
+                >
+                  <Ionicons
+                    name="close-circle-outline"
+                    size={14}
+                    color={tema.hata}
+                  />
+                  <Text style={[styles.uyelerButonYazi, { color: tema.hata }]}>
+                    İptal Et
+                  </Text>
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
         ) : null}
@@ -550,7 +599,10 @@ export function PanelDavetModali({
                         marginTop: 2,
                       }}
                     >
-                      {davetKalanSureBicimle(d.bitis_tarihi).etiket} •{' '}
+                      {durum.tip === 'doldu'
+                        ? tarihSaatBicimle(d.bitis_tarihi)
+                        : davetKalanSureBicimle(d.bitis_tarihi).etiket}{' '}
+                      •{' '}
                       {d.maks_kullanim !== null
                         ? `${d.kullanim_sayisi}/${d.maks_kullanim} kullanım`
                         : `${d.kullanim_sayisi} kullanım`}

@@ -701,12 +701,12 @@ export function KartlarSekmesi({
         <Text style={styles.bosModBaslik}>
           {kurumsalMi
             ? 'Kurumsal Panelin Henüz Yok'
-            : 'Kişisel Alanın Henüz Yok'}
+            : 'Bireysel Alanın Henüz Yok'}
         </Text>
         <Text style={styles.bosModAciklama}>
           {kurumsalMi
             ? 'Üyelerin birbirini görmediği izole yönetim panelini tek dokunuşla kurabilirsin.'
-            : 'Kişisel işlerini ve günlük takiplerini düzenlemek için ilk kişisel alanını hemen açabilirsin.'}
+            : 'Bireysel işlerini ve günlük takiplerini düzenlemek için ilk bireysel alanını hemen açabilirsin.'}
         </Text>
         <View style={styles.bosModButonSatir}>
           <TouchableOpacity style={styles.anaButon} onPress={onYeniPanelAc}>
@@ -716,7 +716,7 @@ export function KartlarSekmesi({
               color={tema.monokromButonYazi}
             />
             <Text style={styles.anaButonYazi}>
-              {kurumsalMi ? 'Kurumsal Panel Kur' : 'Kişisel Alan Kur'}
+              {kurumsalMi ? 'Kurumsal Panel Kur' : 'Bireysel Alan Kur'}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.ikincilButon} onPress={onModSifirla}>

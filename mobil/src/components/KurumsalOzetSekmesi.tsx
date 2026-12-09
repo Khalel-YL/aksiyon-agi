@@ -70,6 +70,7 @@ interface KurumsalOzetSekmesiProps {
   onKartDetayAc?: (kart: KartKaydi) => void;
   onAktifKartlarAc?: (filtre?: 'tumu' | 'teyit' | 'acil') => void;
   onTamamlananKartlarAc?: () => void;
+  onSeciliPanelDegisti?: (panel: PanelGorunumu | null) => void;
 }
 
 function kapananKartMi(durum: string): boolean {
@@ -128,6 +129,7 @@ export function KurumsalOzetSekmesi({
   onKartDetayAc,
   onAktifKartlarAc,
   onTamamlananKartlarAc,
+  onSeciliPanelDegisti,
 }: KurumsalOzetSekmesiProps) {
   const kurumsalPaneller = useMemo(
     () => paneller.filter((p) => p.tip !== 'kisisel'),
@@ -501,6 +503,10 @@ export function KurumsalOzetSekmesi({
   const seciliPanelObj = seciliPanelId
     ? kurumsalPaneller.find((p) => p.id === seciliPanelId) ?? null
     : null;
+
+  useEffect(() => {
+    onSeciliPanelDegisti?.(seciliPanelObj);
+  }, [seciliPanelObj, onSeciliPanelDegisti]);
   const seciliIsletmeEtiketi = seciliPanelObj
     ? seciliPanelObj.ad
     : `Tüm İşletmeler (${kurumsalPaneller.length})`;
@@ -617,7 +623,7 @@ export function KurumsalOzetSekmesi({
                 }
               />
             </View>
-            <Text style={styles.panelEtiket}>Onay / İhtilaf</Text>
+            <Text style={styles.panelEtiket}>Onay / Revize</Text>
             <Text
               style={{
                 fontSize: 24,
@@ -880,21 +886,37 @@ export function KurumsalOzetSekmesi({
           >
             <Ionicons name="wallet-outline" size={17} color={tema.vurgu} />
           </View>
-          <Text
-            style={{
-              flex: 1,
-              fontSize: 13,
-              fontWeight: '700',
-              color: tema.metin,
-            }}
-            numberOfLines={1}
-          >
-            {ozet
-              ? `Kasa Özeti · Net: ${tlBicimle(ozet.net_nakit)} · Bekleyen: ${tlBicimle(
-                  ozet.bekleyen_tahsilat
-                )}`
-              : 'Kasa Özeti · Veriler yükleniyor...'}
-          </Text>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={{ fontSize: 13.5, fontWeight: '800', color: tema.metin }}>
+              Kasa Özeti
+            </Text>
+            {ozet ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+                <Text
+                  style={{
+                    fontSize: 12.5,
+                    fontWeight: '700',
+                    fontVariant: ['tabular-nums'],
+                    color: ozet.net_nakit < 0 ? tema.hata : tema.ikincilMetin,
+                  }}
+                >
+                  Net: {tlBicimle(ozet.net_nakit)}
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 12.5,
+                    fontWeight: '700',
+                    fontVariant: ['tabular-nums'],
+                    color: tema.ikincilMetin,
+                  }}
+                >
+                  Bekleyen: {tlBicimle(ozet.bekleyen_tahsilat)}
+                </Text>
+              </View>
+            ) : (
+              <Text style={styles.panelEtiket}>Veriler yükleniyor...</Text>
+            )}
+          </View>
           <Ionicons name="chevron-forward" size={16} color={tema.solukMetin} />
         </TepkiliKart>
       ) : null}
@@ -1346,7 +1368,11 @@ export function KurumsalOzetSekmesi({
                       style={{
                         fontSize: 12,
                         fontWeight: '800',
-                        color: '#FFFFFF',
+                        fontVariant: ['tabular-nums'],
+                        color:
+                          (kanalKirilimDegerleri[kanal.kod] ?? 0) < 0
+                            ? '#FDA4AF'
+                            : '#FFFFFF',
                       }}
                     >
                       {tlBicimle(kanalKirilimDegerleri[kanal.kod] ?? 0)}
