@@ -616,9 +616,15 @@ export function YeniKartModali({
     }
     setStandartArketip(arkKod);
     setSeciliAltTur(null);
+    setAkisDetayAcik(false);
     setOzelAlanDegerleri({});
     setAltMaddeler([]);
     setTeklifKalemleri([]);
+    setVarlikEtiketi('');
+    setBumerangGun(null);
+    setBumerangOzelTarih('');
+    setBumerangNotu('');
+    setSeciliSablonId(null);
     setGorselZorunlu(false);
     if (!baslikElleDuzenlendi) {
       setYeniBaslik('');
@@ -628,10 +634,16 @@ export function YeniKartModali({
 
   const altBolumSec = (kod: string) => {
     setSeciliAltTur(kod);
+    setAkisDetayAcik(false);
     const yeniSema = altTipSemasiBul(gorunumModu, standartArketip, kod);
     setOzelAlanDegerleri({});
     setAltMaddeler([]);
     setTeklifKalemleri([]);
+    setVarlikEtiketi('');
+    setBumerangGun(null);
+    setBumerangOzelTarih('');
+    setBumerangNotu('');
+    setSeciliSablonId(null);
     setGorselZorunlu(Boolean(yeniSema?.varsayilanGorselZorunlu && !kendimeMi));
     if (!baslikElleDuzenlendi) {
       setYeniBaslik('');
@@ -1666,6 +1678,9 @@ export function YeniKartModali({
 
         {akisDetayAcik ? (
           <DetayEkleBolumu
+            gorunumModu={gorunumModu}
+            altTipKodu={seciliAltSema?.kod ?? seciliAltTur ?? ''}
+            altTipEtiketi={seciliAltSema?.etiket ?? ''}
             detaySemasi={aktifDetaySemasi}
             ozelAlanDegerleri={ozelAlanDegerleri}
             onAlanDegistir={(k, v) =>

@@ -325,6 +325,90 @@ try {
   kaldi('32 Alt Baslik DetaySemasi (Sifir Tekrar)', err.message);
 }
 
+// Paket 21A-Fix QA Kapisi 1: Yasak Jargon Kapisi ("Bumerang" UI metinlerinde gecmemeli)
+const bumerangKalintilari = [];
+for (const dosyaYolu of [
+  ...dosyalariTopla(path.join(mobilKok, 'src', 'components'), ['.ts', '.tsx']),
+  ...dosyalariTopla(path.join(mobilKok, 'src', 'config'), ['.ts', '.tsx']),
+]) {
+  const satirlar = fs.readFileSync(dosyaYolu, 'utf8').split('\n');
+  satirlar.forEach((satir, idx) => {
+    const tr = satir.trim();
+    if (tr.startsWith('//') || tr.startsWith('/*') || tr.startsWith('*') || tr.startsWith('{/*') || tr.startsWith('import ') || tr.includes('key={') || tr.includes('console.')) return;
+    const temizSatir = satir.replace(/\$\{[^}]+\}/g, '');
+    if (/['"`][^'"`]*bumerang[^'"`]*['"`]/i.test(temizSatir) || />[^<]*bumerang[^<]*</i.test(temizSatir)) {
+      bumerangKalintilari.push(`${path.relative(mobilKok, dosyaYolu)}:${idx + 1}`);
+    }
+  });
+}
+if (bumerangKalintilari.length === 0) {
+  gecti('Yasak Jargon Kapisi (Bumerang yok)', 'components/ ve config/ UI metinlerinde "Bumerang" jargonu sifir');
+} else {
+  kaldi('Yasak Jargon Kapisi (Bumerang yok)', `UI metinlerinde bulundu: ${bumerangKalintilari.join(', ')}`);
+}
+
+// Paket 21A-Fix QA Kapisi 2: Kati Alan Izolasyonu Kapisi (5+5 izinli alt baslik ve sifir fallback)
+try {
+  const detayDosya = fs.readFileSync(path.join(mobilKok, 'src', 'config', 'kartDetaySemalari.ts'), 'utf8');
+  const detayBolumu = fs.readFileSync(path.join(mobilKok, 'src', 'components', 'yeniKart', 'DetayEkleBolumu.tsx'), 'utf8');
+  const izinliVarlik = ['bakim_dongusu', 'sayac_olcum', 'envanter_zimmet', 'kaynak_rezervasyon', 'evrak_bakim'].sort();
+  const izinliKontrol = ['bakim_dongusu', 'sozlesme', 'teslim_kontrol', 'evrak_bakim', 'randevu_ziyaret'].sort();
+  const bulunanVarlik = [];
+  const bulunanKontrol = [];
+  const detayKodlari = [...detayDosya.matchAll(/^\s{2}([a-z_]+):\s*\{/gm)].map((m) => m[1]);
+  for (const kod of detayKodlari) {
+    const m = detayDosya.match(new RegExp(`\\n\\s{2}${kod}:\\s*\\{[\\s\\S]*?\\n\\s{2}\\}`, 'm'));
+    if (!m) continue;
+    if (/varlikEtiketiGoster:\s*true/.test(m[0])) bulunanVarlik.push(kod);
+    if (/sonrakiKontrolGoster:\s*true/.test(m[0])) bulunanKontrol.push(kod);
+  }
+  bulunanVarlik.sort();
+  bulunanKontrol.sort();
+  const fallbackVar =
+    detayBolumu.includes('bumerangManuelAcik') ||
+    detayBolumu.includes('varlikManuelAcik') ||
+    detayBolumu.includes('+ Sonraki Takip') ||
+    detayBolumu.includes('+ Varlık / Plaka');
+  if (
+    JSON.stringify(bulunanVarlik) === JSON.stringify(izinliVarlik) &&
+    JSON.stringify(bulunanKontrol) === JSON.stringify(izinliKontrol) &&
+    !fallbackVar
+  ) {
+    gecti('Kati Alan Izolasyonu Kapisi (5+5)', 'Varlik Etiketi (5) ve Sonraki Kontrol (5) yalnizca izinli alt basliklarda, fallback butonu yok');
+  } else {
+    kaldi('Kati Alan Izolasyonu Kapisi (5+5)', `Varlik=[${bulunanVarlik.join(',')}] Kontrol=[${bulunanKontrol.join(',')}] Fallback=${fallbackVar}`);
+  }
+
+  // Paket 21A-Fix QA Kapisi 3: State Sifirlama Kapisi
+  const arketipBlok = ykIcerik.match(/const arketipSec[\s\S]*?const altBolumSec/)?.[0] ?? '';
+  const altBolumBlok = ykIcerik.match(/const altBolumSec[\s\S]*?const topluUyeSecimDegistir/)?.[0] ?? '';
+  const sifirOk =
+    [arketipBlok, altBolumBlok].every(
+      (b) =>
+        b.includes('setAkisDetayAcik(false)') &&
+        b.includes("setVarlikEtiketi('')") &&
+        b.includes('setBumerangGun(null)') &&
+        b.includes('setOzelAlanDegerleri({})')
+    );
+  if (sifirOk) {
+    gecti('State Sifirlama Kapisi', 'Ana baslik ve alt baslik degisiminde detay/varlik/takip/ozelAlan state sifirlaniyor');
+  } else {
+    kaldi('State Sifirlama Kapisi', 'arketipSec veya altBolumSec icinde state sifirlama eksik');
+  }
+
+  // Paket 21A-Fix QA Kapisi 4: Sabit Placeholder Yasak Kapisi
+  if (
+    detayBolumu.includes('placeholder={sablonPlaceholder}') &&
+    !detayBolumu.includes('placeholder="Şablon adı (örn: Periyodik Araç Bakımı)"')
+  ) {
+    gecti('Sabit Placeholder Yasak Kapisi', 'Sablon adi placeholder alt basliga gore dinamik uretiliyor');
+  } else {
+    kaldi('Sabit Placeholder Yasak Kapisi', 'Sablon input placeholder dinamik degil veya sabit metin kalmis');
+  }
+} catch (err) {
+  kaldi('Paket 21A-Fix QA Kapilari', err.message);
+}
+
 baslik('4. CANLI 2 KULLANICILI SUPABASE, RLS & LOG SISTEMI TESTI');
 const anaEnv = envOku(path.join(mobilKok, '.env'));
 const testEnv = envOku(path.join(mobilKok, '.env.test'));

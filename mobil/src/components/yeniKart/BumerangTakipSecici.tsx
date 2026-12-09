@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { UygulamaStilleri } from '../../styles';
 import { Tema } from '../../theme';
@@ -17,10 +17,10 @@ interface BumerangTakipSeciciProps {
 }
 
 const HIZLI_SURELER = [
-  { gun: 30, etiket: '1 Ay Sonra' },
-  { gun: 90, etiket: '3 Ay Sonra' },
-  { gun: 180, etiket: '6 Ay Sonra' },
-  { gun: 365, etiket: '1 Yıl Sonra' },
+  { gun: 30, etiket: '1 Ay' },
+  { gun: 90, etiket: '3 Ay' },
+  { gun: 180, etiket: '6 Ay' },
+  { gun: 365, etiket: '1 Yıl' },
 ] as const;
 
 export function gunSonrasiTarihIso(gun: number): string {
@@ -36,9 +36,18 @@ export function BumerangTakipSecici({
   onNotDegis,
   tema,
   styles,
-  baslik = 'Sonraki Takip (Bumerang)',
+  baslik = 'Sonraki Kontrol Tarihi',
 }: BumerangTakipSeciciProps) {
   const [ozelMod, setOzelMod] = useState(Boolean(ozelTarih && !takipGun));
+
+  useEffect(() => {
+    if (!takipGun && !ozelTarih) {
+      setOzelMod(false);
+    } else if (ozelTarih && !takipGun) {
+      setOzelMod(true);
+    }
+  }, [takipGun, ozelTarih]);
+
   const aktifMi = Boolean(takipGun || ozelTarih);
 
   return (
@@ -62,10 +71,11 @@ export function BumerangTakipSecici({
             onPress={() => {
               setOzelMod(false);
               onSec(null, '');
+              onNotDegis('');
               Haptics.selectionAsync().catch(() => {});
             }}
           >
-            <Text style={{ fontSize: 11.5, fontWeight: '600', color: tema.solukMetin }}>Temizle</Text>
+            <Text style={{ fontSize: 11.5, fontWeight: '700', color: tema.vurgu }}>Temizle</Text>
           </TouchableOpacity>
         ) : null}
       </View>
@@ -112,7 +122,7 @@ export function BumerangTakipSecici({
           ]}
         >
           <Text style={[styles.filtreYazi, { fontSize: 11.5 }, ozelMod && styles.aktifFiltreYazi]}>
-            Özel Tarih
+            Özel
           </Text>
         </TouchableOpacity>
       </View>
@@ -133,7 +143,7 @@ export function BumerangTakipSecici({
           style={[styles.girdi, { marginBottom: 0, paddingVertical: 8, backgroundColor: tema.kart }]}
           value={takipNotu}
           onChangeText={onNotDegis}
-          placeholder="Takip notu (örn: Periyodik yağ ve filtre kontrolü)"
+          placeholder="Kontrol notu (örn: Yenileme veya bakım kontrolü)"
           placeholderTextColor={tema.placeholder}
           maxLength={120}
         />

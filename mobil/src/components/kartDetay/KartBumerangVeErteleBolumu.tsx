@@ -221,7 +221,7 @@ export function KartBumerangVeErteleBolumu({
             >
               <Ionicons name="repeat-outline" size={15} color={tema.vurgu} />
               <Text style={{ fontSize: 12.5, fontWeight: '700', color: tema.metin }}>
-                Sonraki Takip Kur (Bumerang)
+                Sonraki Kontrol Tarihi Kur
               </Text>
             </TouchableOpacity>
           ) : (

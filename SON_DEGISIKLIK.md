@@ -1,23 +1,18 @@
-# Son Değişiklik (Paket 21A)
+# Son Değişiklik (Paket 21A-Fix)
 
 ## Tarih ve Özet
-- **32 Alt Başlığa Özel Sıfır-Tekrarlı Detay Ekle:** `kartDetaySemalari.ts` ve `DetayEkleBolumu.tsx` ile 32 alt başlığın tamamına ana form alanlarıyla çakışmayan özel detay alanları, not/öncelik kuralları ve çift liste engelleyen `adimlarGoster` mantığı eklendi.
-- **Bumerang Takip & Varlık/Plaka Karnesi:** `supabase/35_paket21a_bumerang_sablon_bildirim.sql` ile `sonraki_takip_tarihi/notu/durumu`, `varlik_etiketi` ve `erteleme_hatirlatma_tarihi` eklendi; `KartlarSekmesi` içine **Takip Günü Gelenler** bandı ve tıklanabilir `🏷️ Varlık Karnesi` kronolojik görünümü bağlandı.
-- **Tek Tıkla Şablonlar:** `kart_sablonlarimi_getir`, `kart_sablonu_kaydet`, `kart_sablonu_sil` RPC'leri + `SablonlarimSeridi.tsx` ile tek dokunuşta kategori, başlık, adımlar ve takip günü dolan bireysel/kurumsal şablonlar eklendi.
-- **Akıllı Bildirim Motoru & Kart İçi Erteleme:** `supabase/functions/akilli-bildirim-motoru/index.ts` (`--no-verify-jwt`) canlıya alındı; öncelik bazlı tempo (`Acil` 2s/4s, `Yüksek` 6s, `Normal` 1g), sessiz saatte sabah brifingi gruplaması, 24s/48s eskalasyon ve `KartDetayModali` içi `Bana Hatırlat / Ertele` çipleri eklendi.
-- **Kalıcı QA Kapısı & 11. E2E Testi:** `tam-denetim.mjs` 32/32 `detaySemasi` sıfır-tekrar kapısı ve `aksiyon-testi.mjs` 11. adım eklendi.
+- **"Bumerang" Jargonu Temizliği:** Tüm arayüz metinleri, butonlar ve etiketlerden `"Bumerang"` kelimesi kaldırıldı; yerine **`Sonraki Kontrol Tarihi`** / **`Yenileme / Kontrol Tarihi`** / **`Takip Günü Gelenler`** ifadeleri getirildi.
+- **Katı Alan İzolasyonu (5 + 5):** `kartDetaySemalari.ts` ve `DetayEkleBolumu.tsx` içindeki "fallback açma" butonları tamamen kaldırıldı. `Plaka / Cihaz / Daire` yalnızca 5 izinli alt başlıkta (`bakim_dongusu`, `sayac_olcum`, `envanter_zimmet`, `kaynak_rezervasyon`, `evrak_bakim`), `Sonraki Kontrol Tarihi` ise yalnızca 5 izinli alt başlıkta (`bakim_dongusu`, `sozlesme`, `teslim_kontrol`, `evrak_bakim`, `randevu_ziyaret`) görünür.
+- **Kırık Toggle & Tam State Sıfırlama Onarımı:** `BumerangTakipSecici.tsx` ve `DetayEkleBolumu.tsx` içindeki kaybolan/boş açılan toggle'lar kaldırılarak doğrudan temiz input ve tek-satır çip seçiciye geçirildi; `YeniKartModali.tsx` içinde kategori/alt başlık değişiminde tüm detay state'leri (`akisDetayAcik`, `varlikEtiketi`, `sonrakiTakip`, `ozelAlanDegerleri`, `altMaddeler`) anında sıfırlanır.
+- **Bağlama Uygun Şablon Kaydı & 4 Yeni QA Kapısı:** Şablon saklama yalnızca Kurumsal modda ve Bireysel'de tekrar eden 3 tipte (`alisveris_liste`, `evrak_bakim`, `duzenli_odeme`) alt başlığa özel dinamik placeholder ile gösterilir; `tam-denetim.mjs` içine 4 kalıcı QA kapısı eklendi.
 
 ## Doğrulama
 - `npx tsc --noEmit`: **0 hata**
-- `npm run test:tam`: **35 GEÇTİ | 0 UYARI | 0 KALDI** (`<75 KB`)
+- `npm run test:tam`: **39 GEÇTİ | 0 UYARI | 0 KALDI** (`<75 KB`)
 - `npm run test:aksiyon`: **11 GEÇTİ | 0 KALDI**
 
 ## Değişen Dosyalar
-- `supabase/35_paket21a_bumerang_sablon_bildirim.sql`
-- `supabase/functions/akilli-bildirim-motoru/index.ts`
 - `mobil/src/config/kartDetaySemalari.ts`, `mobil/src/config/kartAltTipSemalari.ts`
-- `mobil/src/components/yeniKart/BumerangTakipSecici.tsx`, `SablonlarimSeridi.tsx`, `DetayEkleBolumu.tsx`
-- `mobil/src/components/kartDetay/KartBumerangVeErteleBolumu.tsx`
-- `mobil/src/components/YeniKartModali.tsx`, `KartDetayModali.tsx`, `KartlarSekmesi.tsx`, `GirisEkrani.tsx`, `mobil/App.tsx`
-- `mobil/src/types.ts`, `mobil/src/services/veriServisi.ts`
-- `mobil/testler/tam-denetim.mjs`, `mobil/testler/aksiyon-testi.mjs`, `ortak/PROJE_DURUMU.md`
+- `mobil/src/components/yeniKart/DetayEkleBolumu.tsx`, `mobil/src/components/yeniKart/BumerangTakipSecici.tsx`
+- `mobil/src/components/kartDetay/KartBumerangVeErteleBolumu.tsx`, `mobil/src/components/YeniKartModali.tsx`
+- `mobil/testler/tam-denetim.mjs`, `ortak/PROJE_DURUMU.md`

@@ -1,18 +1,40 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { DetaySemasi } from '../../config/kartAltTipSemalari';
 import { UygulamaStilleri } from '../../styles';
 import { Tema } from '../../theme';
-import { DisBaglanti, HazirKartEki } from '../../types';
-
-type OncelikSeviyesi = 'Normal' | 'Yüksek' | 'Acil';
+import { DisBaglanti, GorunumModu, HazirKartEki } from '../../types';
 import { ibanBicimle, ibanTemizle } from '../../utils/helpers';
 import { BumerangTakipSecici } from './BumerangTakipSecici';
 import { YeniKartEkVeAltMaddeler } from './YeniKartEkVeAltMaddeler';
 
+type OncelikSeviyesi = 'Normal' | 'Yüksek' | 'Acil';
+
+const BIREYSEL_SABLON_TIPLERI = new Set([
+  'alisveris_liste',
+  'evrak_bakim',
+  'duzenli_odeme',
+]);
+
+const SABLON_ORNEK_ADLARI: Record<string, string> = {
+  alisveris_liste: 'Örn: Haftalık market',
+  evrak_bakim: 'Örn: Yıllık araç muayenesi',
+  duzenli_odeme: 'Örn: Aylık kira ödemesi',
+  alacak_tahsilat: 'Örn: Standart fatura tahsilatı',
+  odeme_gider: 'Örn: Aylık tedarik ödemesi',
+  vardiya_nobet: 'Örn: Hafta sonu nöbeti',
+  bakim_dongusu: 'Örn: Periyodik araç bakımı',
+  teslim_kontrol: 'Örn: Depo mal kabul kontrolü',
+  sozlesme: 'Örn: Yıllık hizmet sözleşmesi',
+  gorev_atama: 'Örn: Haftalık saha kontrolü',
+};
+
 interface DetayEkleBolumuProps {
+  gorunumModu: GorunumModu;
+  altTipKodu: string;
+  altTipEtiketi: string;
   detaySemasi: DetaySemasi;
   ozelAlanDegerleri: Record<string, any>;
   onAlanDegistir: (anahtar: string, deger: any) => void;
@@ -53,6 +75,9 @@ interface DetayEkleBolumuProps {
 }
 
 export function DetayEkleBolumu({
+  gorunumModu,
+  altTipKodu,
+  altTipEtiketi,
   detaySemasi,
   ozelAlanDegerleri,
   onAlanDegistir,
@@ -92,19 +117,22 @@ export function DetayEkleBolumu({
   styles,
 }: DetayEkleBolumuProps) {
   const [ibanAlaniAcik, setIbanAlaniAcik] = useState(false);
-  const [bumerangManuelAcik, setBumerangManuelAcik] = useState(false);
-  const [varlikManuelAcik, setVarlikManuelAcik] = useState(false);
   const [sablonFormAcik, setSablonFormAcik] = useState(false);
   const [sablonAdi, setSablonAdi] = useState('');
 
-  const bumerangGoster =
-    detaySemasi.bumerangGoster ||
-    bumerangManuelAcik ||
-    Boolean(bumerangGun || bumerangOzelTarih);
-  const varlikGoster =
-    detaySemasi.varlikEtiketiGoster ||
-    varlikManuelAcik ||
-    Boolean(varlikEtiketi.trim());
+  useEffect(() => {
+    setSablonFormAcik(false);
+    setSablonAdi('');
+    setIbanAlaniAcik(false);
+  }, [altTipKodu, gorunumModu]);
+
+  const sablonKaydetGoster =
+    gorunumModu === 'kurumsal' || BIREYSEL_SABLON_TIPLERI.has(altTipKodu);
+  const sablonPlaceholder =
+    SABLON_ORNEK_ADLARI[altTipKodu] ??
+    (altTipEtiketi
+      ? `Örn: Standart ${altTipEtiketi.toLocaleLowerCase('tr-TR')}`
+      : 'Örn: Hızlı şablon adı');
 
   return (
     <View
@@ -173,10 +201,19 @@ export function DetayEkleBolumu({
         );
       })}
 
-      {/* Varlık / Plaka / Cihaz Etiketi */}
-      {varlikGoster ? (
+      {/* Varlık / Plaka / Cihaz Etiketi — YALNIZCA izinli 5 alt başlıkta */}
+      {detaySemasi.varlikEtiketiGoster ? (
         <View>
-          <Text style={styles.alanEtiketi}>Varlık / Plaka / Cihaz Etiketi (İsteğe Bağlı)</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+            <Text style={[styles.alanEtiketi, { marginBottom: 0 }]}>
+              Plaka / Cihaz / Daire (İsteğe Bağlı)
+            </Text>
+            {varlikEtiketi.trim() ? (
+              <TouchableOpacity onPress={() => setVarlikEtiketi('')}>
+                <Text style={{ fontSize: 11.5, fontWeight: '700', color: tema.vurgu }}>Temizle</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
           <TextInput
             style={[styles.girdi, { marginBottom: 0, backgroundColor: tema.kart }]}
             value={varlikEtiketi}
@@ -368,8 +405,8 @@ export function DetayEkleBolumu({
         styles={styles}
       />
 
-      {/* Bumerang Takip */}
-      {bumerangGoster ? (
+      {/* Sonraki Kontrol Tarihi — YALNIZCA izinli 5 alt başlıkta */}
+      {detaySemasi.sonrakiKontrolGoster ? (
         <BumerangTakipSecici
           takipGun={bumerangGun}
           ozelTarih={bumerangOzelTarih}
@@ -378,83 +415,67 @@ export function DetayEkleBolumu({
           onNotDegis={onBumerangNotDegis}
           tema={tema}
           styles={styles}
+          baslik={altTipKodu === 'sozlesme' ? 'Yenileme / Kontrol Tarihi' : 'Sonraki Kontrol Tarihi'}
         />
       ) : null}
 
-      {/* Opsiyonel Kısayol Çipleri (Bumerang / Varlık / Şablon Kaydet) */}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {!bumerangGoster ? (
+      {/* Bağlama Uygun Sade Şablon Kaydı */}
+      {sablonKaydetGoster ? (
+        <View style={{ gap: 8 }}>
           <TouchableOpacity
-            onPress={() => setBumerangManuelAcik(true)}
-            style={[styles.filtreHap, { paddingVertical: 6, paddingHorizontal: 10 }]}
-          >
-            <Text style={[styles.filtreYazi, { fontSize: 11.5 }]}>
-              + Sonraki Takip (Bumerang)
-            </Text>
-          </TouchableOpacity>
-        ) : null}
-        {!varlikGoster ? (
-          <TouchableOpacity
-            onPress={() => setVarlikManuelAcik(true)}
-            style={[styles.filtreHap, { paddingVertical: 6, paddingHorizontal: 10 }]}
-          >
-            <Text style={[styles.filtreYazi, { fontSize: 11.5 }]}>
-              + Varlık / Plaka Etiketi
-            </Text>
-          </TouchableOpacity>
-        ) : null}
-        <TouchableOpacity
-          onPress={() => setSablonFormAcik((o) => !o)}
-          style={[
-            styles.filtreHap,
-            { paddingVertical: 6, paddingHorizontal: 10 },
-            sablonFormAcik && styles.aktifFiltreHap,
-          ]}
-        >
-          <Text
-            style={[
-              styles.filtreYazi,
-              { fontSize: 11.5 },
-              sablonFormAcik && styles.aktifFiltreYazi,
-            ]}
-          >
-            Şablon Olarak Kaydet
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {sablonFormAcik ? (
-        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-          <TextInput
-            style={[
-              styles.girdi,
-              { flex: 1, marginBottom: 0, paddingVertical: 8, backgroundColor: tema.kart },
-            ]}
-            value={sablonAdi}
-            onChangeText={setSablonAdi}
-            placeholder="Şablon adı (örn: Periyodik Araç Bakımı)"
-            placeholderTextColor={tema.placeholder}
-            maxLength={50}
-          />
-          <TouchableOpacity
-            disabled={!sablonAdi.trim() || sablonKaydediliyor}
-            onPress={async () => {
-              const temiz = sablonAdi.trim();
-              if (!temiz) return;
-              await onSablonKaydet(temiz);
-              setSablonAdi('');
-              setSablonFormAcik(false);
+            onPress={() => setSablonFormAcik((o) => !o)}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              alignSelf: 'flex-start',
+              paddingVertical: 2,
             }}
-            style={[
-              styles.monokromHapButon,
-              { paddingHorizontal: 12, paddingVertical: 9 },
-              (!sablonAdi.trim() || sablonKaydediliyor) && { opacity: 0.45 },
-            ]}
           >
-            <Text style={styles.monokromHapButonYazi}>
-              {sablonKaydediliyor ? '...' : 'Kaydet'}
+            <Ionicons
+              name={sablonFormAcik ? 'bookmark' : 'bookmark-outline'}
+              size={14}
+              color={tema.vurgu}
+            />
+            <Text style={{ fontSize: 12, fontWeight: '700', color: tema.vurgu }}>
+              Bu formu şablon olarak sakla
             </Text>
           </TouchableOpacity>
+
+          {sablonFormAcik ? (
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+              <TextInput
+                style={[
+                  styles.girdi,
+                  { flex: 1, marginBottom: 0, paddingVertical: 8, backgroundColor: tema.kart },
+                ]}
+                value={sablonAdi}
+                onChangeText={setSablonAdi}
+                placeholder={sablonPlaceholder}
+                placeholderTextColor={tema.placeholder}
+                maxLength={50}
+              />
+              <TouchableOpacity
+                disabled={!sablonAdi.trim() || sablonKaydediliyor}
+                onPress={async () => {
+                  const temiz = sablonAdi.trim();
+                  if (!temiz) return;
+                  await onSablonKaydet(temiz);
+                  setSablonAdi('');
+                  setSablonFormAcik(false);
+                }}
+                style={[
+                  styles.monokromHapButon,
+                  { paddingHorizontal: 12, paddingVertical: 9 },
+                  (!sablonAdi.trim() || sablonKaydediliyor) && { opacity: 0.45 },
+                ]}
+              >
+                <Text style={styles.monokromHapButonYazi}>
+                  {sablonKaydediliyor ? '...' : 'Sakla'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
         </View>
       ) : null}
     </View>

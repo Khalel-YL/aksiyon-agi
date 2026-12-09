@@ -56,7 +56,7 @@ export function detaySemasiGetir(sema?: KartAltTipSemasi | null): DetaySemasi {
     adimlarPlaceholder: 'Örn: Adım ekle',
     notPlaceholder: 'Varsa kısa not veya açıklama yazın...',
     oncelikGoster: sema?.oncelikGoster ?? true,
-    bumerangGoster: false,
+    sonrakiKontrolGoster: false,
     varlikEtiketiGoster: false,
   };
 }
