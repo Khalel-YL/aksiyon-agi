@@ -19,6 +19,7 @@ import {
 import {
   finansBelgesiImzaliUrlGetir,
   finansHareketiTahsilEt,
+  hiyerarsikAltPanellerimiGetir,
   kurumsalFinansOzetiGetir,
 } from '../services/veriServisi';
 import { UygulamaStilleri } from '../styles';
@@ -45,6 +46,7 @@ import {
 import {
   kullaniciDostuHataMesaji,
   panelAdiBul,
+  panelYoneticiMi,
   tarihKisaBicimle,
   vadeDurumuHesapla,
 } from '../utils/helpers';
@@ -156,8 +158,13 @@ export function KurumsalOzetSekmesi({
   );
 
   const [seciliKisiUid, setSeciliKisiUid] = useState<string | null>(null);
-  const [seciliPanelId, setSeciliPanelId] = useState<string | null>(null);
-  const [konsolideSecildi, setKonsolideSecildi] = useState(false);
+  const [seciliPanelId, setSeciliPanelId] = useState<string | null>(
+    kurumsalPaneller[0]?.id ?? null
+  );
+  const [altBirimlerDahil, setAltBirimlerDahil] = useState(false);
+  const [hiyerarsikAltPaneller, setHiyerarsikAltPaneller] = useState<
+    Array<{ id: string; ad: string; finans_katmani_aktif: boolean }>
+  >([]);
   const [isletmeSeciciAcik, setIsletmeSeciciAcik] = useState(false);
   const [donemGun, setDonemGun] = useState<30 | 60 | 90>(30);
   const [ongoruSekmesi, setOngoruSekmesi] = useState<30 | 60 | 90>(30);
@@ -188,13 +195,35 @@ export function KurumsalOzetSekmesi({
   const [tersHedefHareket, setTersHedefHareket] =
     useState<FinansHareketi | null>(null);
 
-  const modPanelKartlari = useMemo(
+  const hiyerarsikAltIdleri = useMemo(
+    () => new Set(hiyerarsikAltPaneller.map((a) => a.id)),
+    [hiyerarsikAltPaneller]
+  );
+
+  const seciliPanelObj = useMemo(
     () =>
       seciliPanelId
-        ? kartlar.filter((k) => k.panel_id === seciliPanelId)
-        : kartlar,
-    [kartlar, seciliPanelId]
+        ? kurumsalPaneller.find((p) => p.id === seciliPanelId) ?? null
+        : kurumsalPaneller[0] ?? null,
+    [seciliPanelId, kurumsalPaneller]
   );
+
+  const birlesikKasaMod = Boolean(
+    altBirimlerDahil &&
+      hiyerarsikAltPaneller.length > 0 &&
+      seciliPanelObj &&
+      panelYoneticiMi(seciliPanelObj.rol)
+  );
+
+  const modPanelKartlari = useMemo(() => {
+    if (!seciliPanelId) return [];
+    if (birlesikKasaMod) {
+      return kartlar.filter(
+        (k) => k.panel_id === seciliPanelId || hiyerarsikAltIdleri.has(k.panel_id)
+      );
+    }
+    return kartlar.filter((k) => k.panel_id === seciliPanelId);
+  }, [kartlar, seciliPanelId, birlesikKasaMod, hiyerarsikAltIdleri]);
 
   const operasyonOzeti = useMemo(() => {
     let acik = 0;
@@ -294,18 +323,33 @@ export function KurumsalOzetSekmesi({
   }, [finansPanelleri.length, ustSekme, ustSekmeSec]);
 
   useEffect(() => {
-    if (ustSekme !== 'kasa' || finansPanelleri.length === 0) return;
-    const seciliFinansPaneliMi = Boolean(
-      seciliPanelId && finansPanelleri.some((p) => p.id === seciliPanelId)
-    );
-    if (finansPanelleri.length > 1) {
-      if ((seciliPanelId === null && !konsolideSecildi) || (seciliPanelId !== null && !seciliFinansPaneliMi)) {
-        setSeciliPanelId(finansPanelleri[0].id);
-      }
-    } else if (seciliPanelId !== null && !seciliFinansPaneliMi) {
-      setSeciliPanelId(finansPanelleri[0].id);
+    if (kurumsalPaneller.length === 0) {
+      if (seciliPanelId !== null) setSeciliPanelId(null);
+      return;
     }
-  }, [ustSekme, finansPanelleri, seciliPanelId, konsolideSecildi]);
+    if (!seciliPanelId || !kurumsalPaneller.some((p) => p.id === seciliPanelId)) {
+      setSeciliPanelId(kurumsalPaneller[0].id);
+    }
+  }, [kurumsalPaneller, seciliPanelId]);
+
+  useEffect(() => {
+    let iptal = false;
+    setAltBirimlerDahil(false);
+    if (!seciliPanelObj || !panelYoneticiMi(seciliPanelObj.rol)) {
+      setHiyerarsikAltPaneller([]);
+      return;
+    }
+    hiyerarsikAltPanellerimiGetir(seciliPanelObj.id)
+      .then((altlar) => {
+        if (!iptal) setHiyerarsikAltPaneller(altlar);
+      })
+      .catch(() => {
+        if (!iptal) setHiyerarsikAltPaneller([]);
+      });
+    return () => {
+      iptal = true;
+    };
+  }, [seciliPanelObj?.id, seciliPanelObj?.rol]);
 
   const finansSorguPanelId = useMemo(() => {
     if (seciliPanelId && finansPanelleri.some((p) => p.id === seciliPanelId)) {
@@ -319,10 +363,7 @@ export function KurumsalOzetSekmesi({
       const p = finansPanelleri.find((x) => x.id === finansSorguPanelId);
       return p?.rol === 'mali_musavir_denetci';
     }
-    return (
-      finansPanelleri.length > 0 &&
-      finansPanelleri.every((p) => p.rol === 'mali_musavir_denetci')
-    );
+    return false;
   }, [finansSorguPanelId, finansPanelleri]);
 
   const yazmaYetkiliPaneller = useMemo(
@@ -335,7 +376,7 @@ export function KurumsalOzetSekmesi({
   );
 
   const ozetYukle = useCallback(async () => {
-    if (finansPanelleri.length === 0) {
+    if (finansPanelleri.length === 0 || !finansSorguPanelId) {
       setOzet(null);
       setHata(null);
       return;
@@ -343,7 +384,11 @@ export function KurumsalOzetSekmesi({
     setYukleniyor(true);
     setHata(null);
     try {
-      const veri = await kurumsalFinansOzetiGetir(finansSorguPanelId, donemGun);
+      const veri = await kurumsalFinansOzetiGetir(
+        finansSorguPanelId,
+        donemGun,
+        birlesikKasaMod
+      );
       setOzet(veri);
     } catch (e: unknown) {
       console.warn('[KurumsalOzetSekmesi] Özet yüklenemedi:', e);
@@ -353,16 +398,7 @@ export function KurumsalOzetSekmesi({
     } finally {
       setYukleniyor(false);
     }
-  }, [finansPanelleri.length, finansSorguPanelId, donemGun]);
-
-  useEffect(() => {
-    if (
-      seciliPanelId &&
-      !kurumsalPaneller.some((p) => p.id === seciliPanelId)
-    ) {
-      setSeciliPanelId(null);
-    }
-  }, [kurumsalPaneller, seciliPanelId]);
+  }, [finansPanelleri.length, finansSorguPanelId, donemGun, birlesikKasaMod]);
 
   useEffect(() => {
     void ozetYukle();
@@ -497,19 +533,16 @@ export function KurumsalOzetSekmesi({
     !(ozet && ozet.aktif_finans_panel_sayisi === 0);
 
   const cokluIsletmeVar = kurumsalPaneller.length > 1;
-  const konsolideMod =
-    seciliPanelId === null &&
-    (ustSekme === 'kasa' ? finansPanelleri.length > 1 : cokluIsletmeVar);
-  const seciliPanelObj = seciliPanelId
-    ? kurumsalPaneller.find((p) => p.id === seciliPanelId) ?? null
-    : null;
+  const hiyerarsikKapsamSecilebilir = Boolean(
+    seciliPanelObj &&
+      panelYoneticiMi(seciliPanelObj.rol) &&
+      hiyerarsikAltPaneller.length > 0
+  );
 
   useEffect(() => {
     onSeciliPanelDegisti?.(seciliPanelObj);
   }, [seciliPanelObj, onSeciliPanelDegisti]);
-  const seciliIsletmeEtiketi = seciliPanelObj
-    ? seciliPanelObj.ad
-    : `Tüm İşletmeler (${kurumsalPaneller.length})`;
+  const seciliIsletmeEtiketi = seciliPanelObj?.ad ?? 'Kurumsal Panel';
 
   const isletmeSeciciKapsulu = (
     <IsletmeSeciciKapsulu
@@ -520,6 +553,59 @@ export function KurumsalOzetSekmesi({
       styles={styles}
     />
   );
+
+  const hiyerarsikKapsamSecici = hiyerarsikKapsamSecilebilir ? (
+    <View
+      style={{
+        flexDirection: 'row',
+        backgroundColor: tema.ikincilYuzey,
+        borderRadius: 12,
+        padding: 3,
+        borderWidth: 1,
+        borderColor: tema.sinir,
+        gap: 4,
+      }}
+    >
+      {(
+        [
+          [false, 'Sadece Bu Panel'],
+          [true, `Bağlı Birimler Dahil (${hiyerarsikAltPaneller.length})`],
+        ] as const
+      ).map(([dahilMi, etiket]) => {
+        const aktif = altBirimlerDahil === dahilMi;
+        return (
+          <TouchableOpacity
+            key={etiket}
+            activeOpacity={0.82}
+            onPress={() => {
+              void Haptics.selectionAsync();
+              setAltBirimlerDahil(dahilMi);
+            }}
+            style={{
+              flex: 1,
+              paddingVertical: 7,
+              paddingHorizontal: 8,
+              borderRadius: 9,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: aktif ? tema.kart : 'transparent',
+            }}
+          >
+            <Text
+              numberOfLines={1}
+              style={{
+                fontSize: 12,
+                fontWeight: aktif ? '700' : '600',
+                color: aktif ? tema.vurgu : tema.ikincilMetin,
+              }}
+            >
+              {etiket}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  ) : null;
 
   const kisiKartlariSheet = (
     <KisiKartlariSheet
@@ -539,14 +625,7 @@ export function KurumsalOzetSekmesi({
       onKapat={() => setIsletmeSeciciAcik(false)}
       kurumsalPaneller={kurumsalPaneller}
       seciliPanelId={seciliPanelId}
-      ustSekme={ustSekme}
-      onKonsolideSec={() => {
-        setKonsolideSecildi(true);
-        setSeciliPanelId(null);
-        setIsletmeSeciciAcik(false);
-      }}
       onPanelSec={(p) => {
-        setKonsolideSecildi(false);
         setSeciliPanelId(p.id);
         setIsletmeSeciciAcik(false);
         if (ustSekme === 'kasa' && !p.finans_katmani_aktif) {
@@ -787,7 +866,7 @@ export function KurumsalOzetSekmesi({
                   </Text>
                   <Text style={styles.panelEtiket}>
                     {grup.kartlar.length} açık kart
-                    {konsolideMod && grup.panelAdlari.length > 0
+                    {birlesikKasaMod && grup.panelAdlari.length > 0
                       ? ` · ${
                           grup.panelAdlari.length === 1
                             ? grup.panelAdlari[0]
@@ -847,7 +926,7 @@ export function KurumsalOzetSekmesi({
         paneller={paneller}
         kullanici={kullanici}
         kullaniciAdlari={kullaniciAdlari}
-        konsolideMod={konsolideMod}
+        konsolideMod={birlesikKasaMod}
         onGecmisAc={onGecmisAc}
         onKartDetayAc={onKartDetayAc}
         tema={tema}
@@ -928,6 +1007,7 @@ export function KurumsalOzetSekmesi({
     return (
       <View style={{ gap: 14, paddingBottom: 24 }}>
         {isletmeSeciciKapsulu}
+        {hiyerarsikKapsamSecici}
         {operasyonIcerigi}
         {kisiKartlariSheet}
         {isletmeSeciciSheet}
@@ -971,6 +1051,7 @@ export function KurumsalOzetSekmesi({
 
       {/* Çoklu İşletmede Tek Satırlık Sade İşletme Seçici */}
       {isletmeSeciciKapsulu}
+      {hiyerarsikKapsamSecici}
 
       {/* Üst 2'li Sekme Geçişi: Operasyon | Kasa */}
       <View
@@ -1133,8 +1214,8 @@ export function KurumsalOzetSekmesi({
                     }}
                     numberOfLines={1}
                   >
-                    {finansSorguPanelId === null && finansPanelleri.length > 1
-                      ? `Konsolide Kasa (${ozet.aktif_finans_panel_sayisi} İşletme)`
+                    {birlesikKasaMod && ozet.aktif_finans_panel_sayisi > 1
+                      ? `Birleşik Kasa (${ozet.aktif_finans_panel_sayisi} Birim)`
                       : 'Net Kasa'}
                   </Text>
                   {finansSorguPanelId ? (
@@ -1665,17 +1746,15 @@ export function KurumsalOzetSekmesi({
                 ) : null}
               </View>
 
-              {/* Çoklu Panelde Tıklanabilir İşletme Bazlı Net Dağılım */}
-              {finansPanelleri.length > 1 &&
-              finansSorguPanelId === null &&
-              ozet.panel_kirilimi.length > 1 ? (
+              {/* Hiyerarşik Birleşik Modda Tıklanabilir Birim Bazlı Net Dağılım */}
+              {birlesikKasaMod && ozet.panel_kirilimi.length > 1 ? (
                 <View style={[styles.kart, { gap: 8 }]}>
-                  <Text style={styles.kartBaslik}>İşletme Bazlı Net Dağılım</Text>
+                  <Text style={styles.kartBaslik}>Birim Bazlı Net Dağılım</Text>
                   {ozet.panel_kirilimi.map((pk) => (
                     <TepkiliKart
                       key={pk.panel_id}
                       onPress={() => {
-                        setKonsolideSecildi(false);
+                        setAltBirimlerDahil(false);
                         setSeciliPanelId(pk.panel_id);
                       }}
                       style={{

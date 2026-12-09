@@ -236,14 +236,17 @@ export const tarihKisaBicimle = (tarih?: string | null): string => {
   return d.toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' });
 };
 
+export const DAVET_WEB_TABAN_URL =
+  'https://fjzymjltrkmzrrhplnci.supabase.co/functions/v1/davet-yonlendir';
+
 export const davetLinkiUret = (davetKodu: string): string => {
   const temiz = davetKodu.trim().toUpperCase();
-  return Linking.createURL(`davet/${temiz}`);
+  return `${DAVET_WEB_TABAN_URL}?tip=panel&kod=${encodeURIComponent(temiz)}`;
 };
 
 export const kisiselDavetLinkiUret = (davetKodu: string): string => {
   const temiz = davetKodu.trim().toUpperCase();
-  return Linking.createURL(`kisi-davet/${temiz}`);
+  return `${DAVET_WEB_TABAN_URL}?tip=kisi&kod=${encodeURIComponent(temiz)}`;
 };
 
 export async function whatsappIleDavetPaylas(mesaj: string): Promise<void> {
@@ -266,7 +269,7 @@ export const davetKoduAyristir = (hamGirdi?: string | null): string => {
   const temiz = hamGirdi.trim();
   if (!temiz) return '';
 
-  const yolEslesme = temiz.match(/\/(?:kisi-)?davet\/([^/?#\s]+)/i);
+  const yolEslesme = temiz.match(/\/(?:kisi-|panel-)?davet\/([^/?#\s]+)/i);
   if (yolEslesme?.[1]) {
     try {
       return decodeURIComponent(yolEslesme[1]).trim().toUpperCase();
@@ -275,6 +278,15 @@ export const davetKoduAyristir = (hamGirdi?: string | null): string => {
         console.warn('[helpers] Davet kodu URI çözümlenemedi:', err);
       }
       return yolEslesme[1].trim().toUpperCase();
+    }
+  }
+
+  const sorguEslesme = temiz.match(/[?&](?:kod|code)=([^&#\s]+)/i);
+  if (sorguEslesme?.[1]) {
+    try {
+      return decodeURIComponent(sorguEslesme[1]).trim().toUpperCase();
+    } catch {
+      return sorguEslesme[1].trim().toUpperCase();
     }
   }
 
@@ -308,6 +320,22 @@ export const sureliDavetKoduMu = (kod?: string | null): boolean =>
 
 export const kisiselDavetKoduMu = (kod?: string | null): boolean =>
   /^KIS-[A-Z0-9]{6,12}$/.test((kod ?? '').trim().toUpperCase());
+
+export const davetUrlSiniflandir = (
+  url?: string | null
+): { tip: 'kisi' | 'panel'; kod: string } | null => {
+  if (!url) return null;
+  const altUrl = url.toLowerCase();
+  const kod = davetKoduAyristir(url);
+  if (!kod) return null;
+  if (altUrl.includes('kisi-davet') || altUrl.includes('tip=kisi') || kisiselDavetKoduMu(kod)) {
+    return { tip: 'kisi', kod };
+  }
+  if (altUrl.includes('panel-davet') || altUrl.includes('davet') || altUrl.includes('tip=panel')) {
+    return { tip: 'panel', kod };
+  }
+  return null;
+};
 
 export const davetKalanSureBicimle = (
   bitisTarihi?: string | null

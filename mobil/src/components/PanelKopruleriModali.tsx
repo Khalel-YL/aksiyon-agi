@@ -43,17 +43,17 @@ const KOPRU_TIPI_SECENEKLERI: {
   {
     deger: 'hiyerarsik',
     etiket: 'Hiyerarşik',
-    aciklama: 'Üst-alt panel raporlama ve yönlendirme bağı',
+    aciklama: 'Üst panel, bağlı alt birimin özet ve kasasını birleşik izleyebilir.',
   },
   {
     deger: 'operasyonel',
     etiket: 'Operasyonel',
-    aciklama: 'Ekipler arası iş ve görev devri akışı',
+    aciklama: 'İki birim birbirine iş kartı ve teslimat akışı gönderebilir; kasalar ayrı kalır.',
   },
   {
     deger: 'paylasimli',
     etiket: 'Paylaşımlı',
-    aciklama: 'Karşılıklı ortak takip ve bilgi köprüsü',
+    aciklama: 'Seçili ekipler ortak operasyon kartlarında birlikte çalışır; kasalar ayrı kalır.',
   },
 ];
 
@@ -79,10 +79,22 @@ export function PanelKopruleriModali({
   const yoneticiMi = Boolean(panel && panelYoneticiMi(panel.rol));
   const guvenliPaneller = useMemo(() => tumPaneller ?? [], [tumPaneller]);
 
-  const digerPaneller = useMemo(
-    () => (panel ? guvenliPaneller.filter((p) => p.id !== panel.id) : []),
-    [panel, guvenliPaneller]
-  );
+  const digerPaneller = useMemo(() => {
+    if (!panel) return [];
+    const mesgulPanelIdleri = new Set<string>();
+    for (const k of kopruler) {
+      if (k.durum === 'aktif' || k.durum === 'beklemede') {
+        if (k.kaynakPanelId !== panel.id) mesgulPanelIdleri.add(k.kaynakPanelId);
+        if (k.hedefPanelId !== panel.id) mesgulPanelIdleri.add(k.hedefPanelId);
+      }
+    }
+    return guvenliPaneller.filter(
+      (p) =>
+        p.id !== panel.id &&
+        p.tip !== 'kisisel' &&
+        !mesgulPanelIdleri.has(p.id)
+    );
+  }, [panel, guvenliPaneller, kopruler]);
 
   const panelAdHaritasi = useMemo(() => {
     const map: Record<string, string> = {};
@@ -197,14 +209,8 @@ export function PanelKopruleriModali({
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       const hedefPanel = digerPaneller.find((p) => p.id === seciliHedefId);
       const hedefAd = hedefPanel?.ad ?? 'Hedef Panel';
-      const dogrudanAktif =
-        sonuc?.durum === 'aktif' ||
-        (hedefPanel && panelYoneticiMi(hedefPanel.rol));
-
       onBilgiNotu(
-        dogrudanAktif
-          ? `"${hedefAd}" ile köprü doğrudan aktif edildi.`
-          : `"${hedefAd}" paneline köprü talebi gönderildi.`
+        `"${hedefAd}" paneline köprü talebi gönderildi. Karşı panel onayı bekleniyor.`
       );
       setAciklama('');
       await kopruleriYukle(panel.id);
@@ -496,7 +502,7 @@ export function PanelKopruleriModali({
 
               {digerPaneller.length === 0 ? (
                 <Text style={styles.panelEtiket}>
-                  Köprü kurabileceğin başka bir panel üyeliğin henüz yok.
+                  Yeni köprü kurabileceğin uygun başka bir kurumsal panel bulunmuyor.
                 </Text>
               ) : (
                 <>
@@ -556,6 +562,16 @@ export function PanelKopruleriModali({
                       );
                     })}
                   </View>
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      lineHeight: 17,
+                      color: tema.ikincilMetin,
+                    }}
+                  >
+                    {KOPRU_TIPI_SECENEKLERI.find((t) => t.deger === seciliTip)
+                      ?.aciklama ?? ''}
+                  </Text>
 
                   <TextInput
                     style={[styles.girdi, { marginBottom: 2 }]}

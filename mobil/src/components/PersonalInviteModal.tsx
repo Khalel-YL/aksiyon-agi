@@ -232,7 +232,7 @@ export function PersonalInviteModal({
     } catch (e: unknown) {
       console.warn('Kişisel davet oluşturma hatası:', e);
       setOlusturmaHatasi(
-        kullaniciDostuHataMesaji(e, 'Kişisel davet oluşturulamadı.')
+        kullaniciDostuHataMesaji(e, 'Bireysel davet oluşturulamadı.')
       );
     } finally {
       setOlusturuluyor(false);
@@ -666,7 +666,7 @@ export function PersonalInviteModal({
                 </View>
               ) : davetler.length === 0 ? (
                 <Text style={styles.panelEtiket}>
-                  Henüz kişisel davet kodu oluşturulmadı.
+                  Henüz bireysel davet kodu oluşturulmadı.
                 </Text>
               ) : (
                 davetler.map((d) => {

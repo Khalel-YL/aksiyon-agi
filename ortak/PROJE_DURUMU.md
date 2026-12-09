@@ -164,3 +164,7 @@
 ## 5. Aşama Durumu (6/6 Tamamlandı ve Mühürlü)
 - **Aşama 1–6 + Ağ Omurgası & Köprü Protokolü:** Tamamlandı ve mühürlendi.
   - Çekirdek modül, tek adımlı KVKK, kilit/revizyon/tahsilat ayrımı, 4 evrensel arketip, dinamik şablonlar, dış tünel, kurumsal finans & nakit akışı öngörüsü, panel yaşam döngüsü/arşivleme, üye özel unvan/renk paleti, paneller arası köprü protokolü ve global hata sınırı (`HataSiniri`) canlı yapıya entegre edildi.
+  - **Paket 20B (Hiyerarşik Kasa İzolasyonu + Gerçek Köprü Onayı + HTTPS WhatsApp Davet + 3D Orb):**
+    - `supabase/34_paket20b_hiyerarsi_kopru.sql` canlıya uygulandı: `panel_koprusu_talep_et` her zaman `beklemede` açılır ve `kisisel` panelleri reddeder; `hiyerarsik_alt_panellerimi_getir` + `kurumsal_finans_ozeti_getir` / `kurumsal_finans_detay_getir` bağımsız işletmeleri asla birleştirmez, yalnızca yönetici rolünde `Bağlı Birimler Dahil` seçildiğinde onaylı `hiyerarsik` alt birimleri birleştirir (`Birleşik Kasa (X Birim)`).
+    - `davet-yonlendir` Edge Function (`--no-verify-jwt`) canlıya alındı (`https://fjzymjltrkmzrrhplnci.supabase.co/functions/v1/davet-yonlendir`), WhatsApp/Paylaşım linkleri tıklanabilir `https://` URL üzerinden HTTP 302 ile `aksiyonagi://` deep linkine yönlendirilir.
+    - `MerkezOrb` noktacıklar ve yaka kartı kaldırılarak pürüzsüz ambient hale + 3D hacimli yarım silüetlere yenilendi; `HesapModali` Çıkış Yap kontrastı ve tüm UI `"Bireysel"` dil birliği kalıcı QA kapılarıyla güvenceye alındı (`34/34` tam denetim + `10/10` canlı E2E).

@@ -60,7 +60,7 @@ async function baslangicPanelleriniHazirla(
     tip: PanelTipi;
   }[] = [
     {
-      ad: 'Kişisel Alanım',
+      ad: 'Bireysel Alanım',
       kod: `EV-${ek}`,
       sapka: 'ev_aile',
       bag: 'ortak_havuz',
@@ -1186,18 +1186,34 @@ export async function topluKartDagitRpc(girdi: TopluKartDagitGirdisi) {
 /*  Aşama 4: Kurumsal Finans Özeti, Nakit Akışı Öngörüsü ve Hareket Defteri   */
 /* -------------------------------------------------------------------------- */
 
+export async function hiyerarsikAltPanellerimiGetir(
+  ustPanelId: string
+): Promise<Array<{ id: string; ad: string; finans_katmani_aktif: boolean }>> {
+  const { data, error } = await supabase.rpc('hiyerarsik_alt_panellerimi_getir', {
+    p_ust_panel_id: ustPanelId,
+  });
+  if (error) {
+    console.warn('[veriServisi] hiyerarsik_alt_panellerimi_getir hatası:', error.message);
+    return [];
+  }
+  return Array.isArray(data) ? data : [];
+}
+
 export async function kurumsalFinansOzetiGetir(
   panelId: string | null = null,
-  donemGun = 30
+  donemGun = 30,
+  altBirimlerDahil = false
 ): Promise<KurumsalFinansOzeti> {
   const [{ data, error }, detaySonuc] = await Promise.all([
     supabase.rpc('kurumsal_finans_ozeti_getir', {
       p_panel_id: panelId,
       p_donem_gun: donemGun,
+      p_alt_birimler_dahil: altBirimlerDahil,
     }),
     supabase.rpc('kurumsal_finans_detay_getir', {
       p_panel_id: panelId,
       p_donem_gun: donemGun,
+      p_alt_birimler_dahil: altBirimlerDahil,
     }),
   ]);
   if (error) {

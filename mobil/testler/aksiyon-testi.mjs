@@ -913,6 +913,166 @@ await adim(
   }
 );
 
+// 10) Kopru talebi gonder -> direkt aktif OLMADIGINI ('beklemede') dogrula -> onayla -> aktif oldugunu dogrula -> davet-yonlendir HTTPS 302 yonlendirmesini dogrula -> temizle
+await adim(
+  '10. Kopru onay akisi (beklemede -> aktif) ve davet-yonlendir HTTPS 302 yonlendirmesi',
+  async () => {
+    // 1) davet-yonlendir Edge Function HTTP 302 kontrolu
+    const efUrl = `${SUPABASE_URL}/functions/v1/davet-yonlendir?tip=kisi&kod=KIS-E2E99`;
+    const efYanit = await fetch(efUrl, { redirect: 'manual' });
+    const efKonum = efYanit.headers.get('location') || '';
+    if (efYanit.status !== 302 || efKonum !== 'aksiyonagi://kisi-davet/KIS-E2E99') {
+      throw new Error(`davet-yonlendir beklenen 302 donmedi (status=${efYanit.status}, location=${efKonum})`);
+    }
+
+    // 2) Uygun iki kurumsal panel bul (aralarinda aktif/bekleyen kopru olmayan)
+    const [{ data: aPaneller, error: aPErr }, { data: bPaneller, error: bPErr }] = await Promise.all([
+      istemciA.rpc('aktif_baglamlarimi_getir'),
+      istemciB.rpc('aktif_baglamlarimi_getir'),
+    ]);
+    if (aPErr) hataFirlat('aktif_baglamlarimi_getir (A)', aPErr);
+    if (bPErr) hataFirlat('aktif_baglamlarimi_getir (B)', bPErr);
+
+    const aKurumsal = (Array.isArray(aPaneller) ? aPaneller : [])
+      .filter((p) => p.panel_tipi !== 'kisisel' && (p.rol === 'sahip' || p.rol === 'yedek_sahip'))
+      .map((p) => ({ id: p.panel_id, ad: p.panel_adi }));
+    const bKurumsal = (Array.isArray(bPaneller) ? bPaneller : [])
+      .filter((p) => p.panel_tipi !== 'kisisel' && (p.rol === 'sahip' || p.rol === 'yedek_sahip'))
+      .map((p) => ({ id: p.panel_id, ad: p.panel_adi }));
+    if (aKurumsal.length === 0) {
+      throw new Error('A kullanicisinin yonetici oldugu kurumsal panel bulunamadi.');
+    }
+
+    const tumAdayHedefler = [
+      ...aKurumsal.map((p) => ({ ...p, onayIstemci: istemciA })),
+      ...bKurumsal.map((p) => ({ ...p, onayIstemci: istemciB })),
+    ];
+    const { data: tumMevcutKopruler } = await istemciA
+      .from('panel_kopruleri')
+      .select('kaynak_panel_id, hedef_panel_id, durum')
+      .in('durum', ['aktif', 'beklemede']);
+
+    const mesgulCiftler = new Set();
+    for (const k of tumMevcutKopruler || []) {
+      mesgulCiftler.add(`${k.kaynak_panel_id}:${k.hedef_panel_id}`);
+      mesgulCiftler.add(`${k.hedef_panel_id}:${k.kaynak_panel_id}`);
+    }
+
+    let kaynakPanel = null;
+    let hedefPanel = null;
+    let onayIstemci = istemciA;
+    let geciciGeriAcilanId = null;
+
+    for (const k of aKurumsal) {
+      const uygun = tumAdayHedefler.find(
+        (h) => h.id !== k.id && !mesgulCiftler.has(`${k.id}:${h.id}`)
+      );
+      if (uygun) {
+        kaynakPanel = k;
+        hedefPanel = uygun;
+        onayIstemci = uygun.onayIstemci;
+        break;
+      }
+    }
+
+    if (!kaynakPanel || !hedefPanel) {
+      const { data: arsivler, error: arsivErr } = await istemciA.rpc('arsiv_panellerimi_getir');
+      if (arsivErr) hataFirlat('arsiv_panellerimi_getir', arsivErr);
+      const adayArsiv = (Array.isArray(arsivler) ? arsivler : []).find(
+        (p) =>
+          p.tip !== 'kisisel' &&
+          p.id !== aKurumsal[0].id &&
+          !mesgulCiftler.has(`${aKurumsal[0].id}:${p.id}`)
+      );
+      if (adayArsiv) {
+        const { error: acErr } = await istemciA.rpc('panel_yasam_dongusu_islem', {
+          p_panel_id: adayArsiv.id,
+          p_islem: 'geri_ac',
+          p_gerekce: '[E2E-TEST] Kopru testi icin gecici acilis',
+        });
+        if (acErr) hataFirlat('panel_yasam_dongusu_islem (geri_ac)', acErr);
+        geciciGeriAcilanId = adayArsiv.id;
+        kaynakPanel = aKurumsal[0];
+        hedefPanel = { id: adayArsiv.id, ad: adayArsiv.ad };
+        onayIstemci = istemciA;
+      }
+    }
+
+    if (!kaynakPanel || !hedefPanel) {
+      throw new Error('Kopru testi icin bos kurumsal hedef panel cifti bulunamadi.');
+    }
+
+    let kopruId = null;
+    try {
+      const { data: talepSonuc, error: talepErr } = await istemciA.rpc('panel_koprusu_talep_et', {
+        p_kaynak_panel_id: kaynakPanel.id,
+        p_hedef_panel_id: hedefPanel.id,
+        p_kopru_tipi: 'hiyerarsik',
+        p_aciklama: '[E2E-TEST] Paket 20B Kopru Onay Testi',
+      });
+      if (talepErr) hataFirlat('panel_koprusu_talep_et', talepErr);
+
+      kopruId = talepSonuc?.kopru_id ?? null;
+      if (!kopruId) throw new Error('kopru_id donmedi.');
+      if (talepSonuc?.durum !== 'beklemede') {
+        throw new Error(`Kopru talebi beklemede acilmaliydi, gelen durum: ${talepSonuc?.durum}`);
+      }
+
+      const { data: araSatir, error: araErr } = await istemciA
+        .from('panel_kopruleri')
+        .select('id, durum')
+        .eq('id', kopruId)
+        .single();
+      if (araErr) hataFirlat('Kopru ara okuma', araErr);
+      if (araSatir?.durum !== 'beklemede') {
+        throw new Error(`DB durumu beklemede degil: ${araSatir?.durum}`);
+      }
+
+      const { error: onayErr } = await onayIstemci.rpc('panel_koprusu_yanitla', {
+        p_kopru_id: kopruId,
+        p_karar: 'aktif',
+      });
+      if (onayErr) hataFirlat('panel_koprusu_yanitla (aktif)', onayErr);
+
+      const { data: sonSatir, error: sonErr } = await istemciA
+        .from('panel_kopruleri')
+        .select('id, durum')
+        .eq('id', kopruId)
+        .single();
+      if (sonErr) hataFirlat('Kopru son okuma', sonErr);
+      if (sonSatir?.durum !== 'aktif') {
+        throw new Error(`Onay sonrasi durum aktif olmadi: ${sonSatir?.durum}`);
+      }
+
+      const { data: altPaneller, error: altErr } = await istemciA.rpc(
+        'hiyerarsik_alt_panellerimi_getir',
+        { p_ust_panel_id: kaynakPanel.id }
+      );
+      if (altErr) hataFirlat('hiyerarsik_alt_panellerimi_getir', altErr);
+      const altListesi = Array.isArray(altPaneller) ? altPaneller : [];
+      if (!altListesi.some((a) => a.id === hedefPanel.id)) {
+        throw new Error('Onaylanan hiyerarsik alt panel listede gorunmedi.');
+      }
+
+      return `kopru=${kopruId.slice(0, 8)} (beklemede -> aktif -> hiyerarsi OK) + EF 302 OK`;
+    } finally {
+      if (kopruId) {
+        await istemciA.rpc('panel_koprusu_yanitla', {
+          p_kopru_id: kopruId,
+          p_karar: 'sonlandirildi',
+        });
+      }
+      if (geciciGeriAcilanId) {
+        await istemciA.rpc('panel_yasam_dongusu_islem', {
+          p_panel_id: geciciGeriAcilanId,
+          p_islem: 'arsivle',
+          p_gerekce: '[E2E-TEST] Kopru testi temizligi',
+        });
+      }
+    }
+  }
+);
+
 await istemciA.auth.signOut();
 await istemciB.auth.signOut();
 

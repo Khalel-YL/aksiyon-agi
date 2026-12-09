@@ -439,7 +439,7 @@ export function PersonalConnectionsPanel({
           </View>
           <Text style={styles.bosModBaslik}>Çemberin Henüz Boş</Text>
           <Text style={styles.bosModAciklama}>
-            Eşin, ailen ve yakın arkadaşlarınla kişisel kart ve gizlilik paylaşımı
+            Eşin, ailen ve yakın arkadaşlarınla bireysel kart ve gizlilik paylaşımı
             için davet oluşturabilir veya davet koduyla bağlanabilirsin.
           </Text>
         </View>

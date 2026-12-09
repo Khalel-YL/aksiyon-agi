@@ -86,8 +86,6 @@ interface IsletmeSeciciSheetProps {
   onKapat: () => void;
   kurumsalPaneller: PanelGorunumu[];
   seciliPanelId: string | null;
-  ustSekme: 'operasyon' | 'kasa';
-  onKonsolideSec: () => void;
   onPanelSec: (panel: PanelGorunumu) => void;
   tema: Tema;
   styles: UygulamaStilleri;
@@ -99,7 +97,6 @@ export function IsletmeSeciciSheet({
   onKapat,
   kurumsalPaneller,
   seciliPanelId,
-  onKonsolideSec,
   onPanelSec,
   tema,
   styles,
@@ -124,37 +121,6 @@ export function IsletmeSeciciSheet({
         style={{ maxHeight: 420 }}
         contentContainerStyle={{ gap: 8, paddingBottom: 16 }}
       >
-        <TepkiliKart
-          onPress={() => {
-            void Haptics.selectionAsync();
-            onKonsolideSec();
-          }}
-          style={[
-            styles.kart,
-            {
-              marginBottom: 0,
-              padding: 13,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 10,
-              borderColor: seciliPanelId === null ? tema.vurgu : tema.sinir,
-            },
-          ]}
-        >
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ fontSize: 14, fontWeight: '700', color: tema.metin }}>
-              Tüm İşletmeler (Konsolide)
-            </Text>
-            <Text style={styles.panelEtiket}>
-              {kurumsalPaneller.length} işletme · Birleşik görünüm
-            </Text>
-          </View>
-          {seciliPanelId === null ? (
-            <Ionicons name="checkmark-circle" size={20} color={tema.vurgu} />
-          ) : null}
-        </TepkiliKart>
-
         {kurumsalPaneller.map((p) => {
           const aktifMi = seciliPanelId === p.id;
           return (

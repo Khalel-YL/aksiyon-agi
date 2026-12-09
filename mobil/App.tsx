@@ -109,9 +109,8 @@ import {
 import {
   agBaglantisiHatasiMi,
   basHarfleriBul,
-  davetKoduAyristir,
+  davetUrlSiniflandir,
   gercekAdSoyadDogrula,
-  kisiselDavetKoduMu,
   kullaniciDostuHataMesaji,
   panelYoneticiMi,
   telefonToDevEmail,
@@ -1391,11 +1390,10 @@ function UygulamaKok() {
 
   useEffect(() => {
     const urlIsle = (url: string | null) => {
-      if (!url) return;
-      const kod = davetKoduAyristir(url);
-      if (url.toLowerCase().includes('kisi-davet') || kisiselDavetKoduMu(kod)) {
-        if (!kod) return;
-        setBekleyenKisiselDavetKodu(kod);
+      const hedef = davetUrlSiniflandir(url);
+      if (!hedef) return;
+      if (hedef.tip === 'kisi') {
+        setBekleyenKisiselDavetKodu(hedef.kod);
         if (kullanici) {
           setGorunumModu('bireysel');
           setKisiselDavetSekme('kullan');
@@ -1403,13 +1401,8 @@ function UygulamaKok() {
         }
         return;
       }
-
-      if (!url.toLowerCase().includes('davet')) return;
-      if (!kod) return;
-      setBekleyenDavetKodu(kod);
-      if (kullanici) {
-        setKatilModalAcik(true);
-      }
+      setBekleyenDavetKodu(hedef.kod);
+      if (kullanici) setKatilModalAcik(true);
     };
 
     Linking.getInitialURL().then(urlIsle).catch(() => {});

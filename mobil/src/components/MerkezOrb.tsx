@@ -27,27 +27,6 @@ interface MerkezOrbProps {
   onUzunBasma?: () => void;
 }
 
-const STARDUST_NOKTALARI = [
-  // Sol taraf — Pudra Pembe tonları
-  { cx: 9, cy: 26, r: 1.5, renk: '#F472B6', op: 0.9, sol: true },
-  { cx: 5, cy: 40, r: 1.1, renk: '#FBCFE8', op: 0.75, sol: true },
-  { cx: 12, cy: 14, r: 1.2, renk: '#EC4899', op: 0.85, sol: true },
-  { cx: 23, cy: 6, r: 1.6, renk: '#F472B6', op: 0.92, sol: true },
-  { cx: 36, cy: 3.5, r: 1.0, renk: '#FBCFE8', op: 0.7, sol: true },
-  { cx: 8, cy: 56, r: 1.4, renk: '#F472B6', op: 0.82, sol: true },
-  { cx: 18, cy: 68, r: 1.2, renk: '#EC4899', op: 0.78, sol: true },
-  { cx: 33, cy: 73, r: 1.5, renk: '#FBCFE8', op: 0.88, sol: true },
-  // Sağ taraf — Safir / Buz Mavisi tonları
-  { cx: 67, cy: 73, r: 1.5, renk: '#38BDF8', op: 0.9, sol: false },
-  { cx: 54, cy: 74, r: 1.0, renk: '#BAE6FD', op: 0.7, sol: false },
-  { cx: 70, cy: 62, r: 1.2, renk: '#60A5FA', op: 0.82, sol: false },
-  { cx: 74, cy: 46, r: 1.5, renk: '#38BDF8', op: 0.9, sol: false },
-  { cx: 71, cy: 28, r: 1.1, renk: '#BAE6FD', op: 0.78, sol: false },
-  { cx: 64, cy: 14, r: 1.6, renk: '#38BDF8', op: 0.92, sol: false },
-  { cx: 53, cy: 5.5, r: 1.2, renk: '#60A5FA', op: 0.84, sol: false },
-  { cx: 43, cy: 4.5, r: 0.95, renk: '#BAE6FD', op: 0.68, sol: false },
-] as const;
-
 export function MerkezOrb({
   gorunumModu,
   tema,
@@ -71,9 +50,9 @@ export function MerkezOrb({
 
   const olcekAnim = useRef(new Animated.Value(1)).current;
   const basmaOlcek = useRef(new Animated.Value(1)).current;
-  const haleOlcek = useRef(new Animated.Value(0.98)).current;
-  const haleOpaklik = useRef(new Animated.Value(0.68)).current;
-  const karsiNabizOpaklik = useRef(new Animated.Value(0.45)).current;
+  const haleOlcek = useRef(new Animated.Value(0.97)).current;
+  const haleOpaklik = useRef(new Animated.Value(0.72)).current;
+  const karsiNabizOpaklik = useRef(new Animated.Value(0.42)).current;
   const ilkRenderMi = useRef(true);
 
   useEffect(() => {
@@ -81,13 +60,13 @@ export function MerkezOrb({
       Animated.parallel([
         Animated.sequence([
           Animated.timing(haleOlcek, {
-            toValue: 1.05,
+            toValue: 1.045,
             duration: 2400,
             easing: Easing.inOut(Easing.sin),
             useNativeDriver: true,
           }),
           Animated.timing(haleOlcek, {
-            toValue: 0.98,
+            toValue: 0.97,
             duration: 2400,
             easing: Easing.inOut(Easing.sin),
             useNativeDriver: true,
@@ -101,7 +80,7 @@ export function MerkezOrb({
             useNativeDriver: true,
           }),
           Animated.timing(haleOpaklik, {
-            toValue: 0.62,
+            toValue: 0.65,
             duration: 2400,
             easing: Easing.inOut(Easing.sin),
             useNativeDriver: true,
@@ -115,19 +94,19 @@ export function MerkezOrb({
 
   useEffect(() => {
     if (!karsiSinyalVarMi) {
-      karsiNabizOpaklik.setValue(0.45);
+      karsiNabizOpaklik.setValue(0.42);
       return;
     }
     const nabiz = Animated.loop(
       Animated.sequence([
         Animated.timing(karsiNabizOpaklik, {
-          toValue: 0.98,
+          toValue: 0.96,
           duration: 1050,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
         Animated.timing(karsiNabizOpaklik, {
-          toValue: 0.38,
+          toValue: 0.35,
           duration: 1050,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
@@ -194,7 +173,7 @@ export function MerkezOrb({
         overflow: 'visible',
       }}
     >
-      {/* Çift Tonlu İnce Işık Halkası + Noktasal (Stardust) Aydınlatma */}
+      {/* Yumuşak, pürüzsüz, nefes alan çift tonlu ambient hale (noktacık yok) */}
       <Animated.View
         pointerEvents="none"
         style={{
@@ -207,39 +186,70 @@ export function MerkezOrb({
       >
         <Svg width={78} height={78} viewBox="0 0 78 78">
           <Defs>
-            <LinearGradient id="stardustHalka" x1="0%" y1="50%" x2="100%" y2="50%">
-              <Stop offset="0%" stopColor="#F472B6" stopOpacity={koyuMu ? 0.78 : 0.65} />
+            <RadialGradient id="solAmbientHale" cx="34%" cy="50%" r="55%">
+              <Stop
+                offset="52%"
+                stopColor="#F472B6"
+                stopOpacity={aktifBireyselMi ? (koyuMu ? 0.34 : 0.24) : 0.1}
+              />
+              <Stop offset="100%" stopColor="#F472B6" stopOpacity="0" />
+            </RadialGradient>
+            <RadialGradient id="sagAmbientHale" cx="66%" cy="50%" r="55%">
+              <Stop
+                offset="52%"
+                stopColor="#38BDF8"
+                stopOpacity={!aktifBireyselMi ? (koyuMu ? 0.34 : 0.24) : 0.1}
+              />
+              <Stop offset="100%" stopColor="#38BDF8" stopOpacity="0" />
+            </RadialGradient>
+            <LinearGradient id="ciftTonYay" x1="0%" y1="50%" x2="100%" y2="50%">
+              <Stop offset="0%" stopColor="#F472B6" stopOpacity={koyuMu ? 0.85 : 0.7} />
               <Stop offset="48%" stopColor="#FBCFE8" stopOpacity={koyuMu ? 0.45 : 0.35} />
               <Stop offset="52%" stopColor="#BAE6FD" stopOpacity={koyuMu ? 0.45 : 0.35} />
-              <Stop offset="100%" stopColor="#38BDF8" stopOpacity={koyuMu ? 0.78 : 0.65} />
+              <Stop offset="100%" stopColor="#38BDF8" stopOpacity={koyuMu ? 0.85 : 0.7} />
             </LinearGradient>
           </Defs>
+
+          <Circle cx="36" cy="39" r="36" fill="url(#solAmbientHale)" />
+          <Circle cx="42" cy="39" r="36" fill="url(#sagAmbientHale)" />
 
           <Circle
             cx="39"
             cy="39"
-            r="32.5"
+            r="32.2"
             fill="none"
-            stroke="url(#stardustHalka)"
-            strokeWidth={1.3}
+            stroke="url(#ciftTonYay)"
+            strokeWidth={1.6}
           />
-
-          {STARDUST_NOKTALARI.map((n, i) => (
-            <Circle
-              key={i}
-              cx={n.cx}
-              cy={n.cy}
-              r={n.r}
-              fill={n.renk}
-              opacity={
-                (n.sol ? aktifBireyselMi : !aktifBireyselMi)
-                  ? n.op
-                  : n.op * 0.62
-              }
-            />
-          ))}
         </Svg>
       </Animated.View>
+
+      {/* Karşı dünyada bekleyen varsa pasif yarının dış yayında nabız */}
+      {karsiSinyalVarMi ? (
+        <Animated.View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            width: 78,
+            height: 78,
+            opacity: karsiNabizOpaklik,
+          }}
+        >
+          <Svg width={78} height={78} viewBox="0 0 78 78">
+            <Path
+              d={
+                aktifBireyselMi
+                  ? 'M 39 5.5 A 33.5 33.5 0 0 1 39 72.5'
+                  : 'M 39 5.5 A 33.5 33.5 0 0 0 39 72.5'
+              }
+              fill="none"
+              stroke={aktifBireyselMi ? '#38BDF8' : '#F472B6'}
+              strokeWidth={2.4}
+              strokeLinecap="round"
+            />
+          </Svg>
+        </Animated.View>
+      ) : null}
 
       <Animated.View
         style={{
@@ -260,63 +270,74 @@ export function MerkezOrb({
             height: 58,
             borderRadius: 29,
             overflow: 'hidden',
-            backgroundColor: koyuMu ? '#111728' : '#FFFFFF',
+            backgroundColor: koyuMu ? '#0D1220' : '#FFFFFF',
             borderWidth: 1.2,
             borderColor: koyuMu
               ? 'rgba(255, 255, 255, 0.16)'
               : 'rgba(15, 23, 42, 0.08)',
             shadowColor: aktifBireyselMi ? '#BE185D' : '#1D4ED8',
             shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: koyuMu ? 0.35 : 0.16,
+            shadowOpacity: koyuMu ? 0.34 : 0.14,
             shadowRadius: 8,
             elevation: 6,
           }}
         >
           <Svg width={58} height={58} viewBox="0 0 100 100">
             <Defs>
-              {/* Küre Zemini: Açıkta inci beyazı kristal, koyuda derin safir-gece */}
-              <RadialGradient id="orbZemin" cx="46%" cy="28%" r="72%">
+              {/* Küre Zemini: Açıkta inci-kristal cam, koyuda derin safir-gece */}
+              <RadialGradient id="orbZemin" cx="46%" cy="28%" r="74%">
                 <Stop offset="0%" stopColor={koyuMu ? '#1C2438' : '#FFFFFF'} />
                 <Stop offset="58%" stopColor={koyuMu ? '#131A2B' : '#F5F0F6'} />
                 <Stop offset="100%" stopColor={koyuMu ? '#0D1220' : '#EDF3FA'} />
               </RadialGradient>
 
-              {/* Sol Yarı (Bireysel — Pudra Gül 3D Gradyan) */}
-              <LinearGradient id="solPudra" x1="15%" y1="10%" x2="88%" y2="95%">
-                <Stop offset="0%" stopColor={koyuMu ? '#FBCFE8' : '#EC6FA0'} />
-                <Stop offset="52%" stopColor={koyuMu ? '#F472B6' : '#CE3976'} />
-                <Stop offset="100%" stopColor={koyuMu ? '#E2558E' : '#A8245B'} />
+              {/* Alt derinlik gölgesi */}
+              <LinearGradient id="altDerinlik" x1="50%" y1="68%" x2="50%" y2="100%">
+                <Stop offset="0%" stopColor="#000000" stopOpacity="0" />
+                <Stop
+                  offset="100%"
+                  stopColor={koyuMu ? '#040711' : '#94A3B8'}
+                  stopOpacity={koyuMu ? 0.42 : 0.16}
+                />
               </LinearGradient>
 
-              {/* Sağ Yarı (Kurumsal — Ceket Gövdesi Safir/Buz Gradyan) */}
-              <LinearGradient id="sagCeket" x1="12%" y1="10%" x2="88%" y2="95%">
-                <Stop offset="0%" stopColor={koyuMu ? '#60A5FA' : '#2563EB'} />
-                <Stop offset="100%" stopColor={koyuMu ? '#1D4ED8' : '#1E3A8A'} />
-              </LinearGradient>
+              {/* Sol Yarı 3D Pudra-Gül Hacim Gradyanı */}
+              <RadialGradient id="solPudra3D" cx="35%" cy="28%" r="72%">
+                <Stop offset="0%" stopColor={koyuMu ? '#FCE7F3' : '#F48FB6'} />
+                <Stop offset="48%" stopColor={koyuMu ? '#F472B6' : '#CE3976'} />
+                <Stop offset="100%" stopColor={koyuMu ? '#BE185D' : '#88134A'} />
+              </RadialGradient>
+
+              {/* Sağ Yarı 3D Safir Ceket Hacim Gradyanı */}
+              <RadialGradient id="sagCeket3D" cx="62%" cy="28%" r="74%">
+                <Stop offset="0%" stopColor={koyuMu ? '#93C5FD' : '#3B82F6'} />
+                <Stop offset="52%" stopColor={koyuMu ? '#2563EB' : '#1D4ED8'} />
+                <Stop offset="100%" stopColor={koyuMu ? '#1E3A8A' : '#0F2557'} />
+              </RadialGradient>
 
               {/* Üst cam yansıması */}
               <LinearGradient id="camParlama" x1="50%" y1="0%" x2="50%" y2="100%">
                 <Stop
                   offset="0%"
                   stopColor="#FFFFFF"
-                  stopOpacity={koyuMu ? 0.32 : 0.75}
+                  stopOpacity={koyuMu ? 0.34 : 0.78}
                 />
                 <Stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
               </LinearGradient>
 
               {/* Ortadan dikey çizgi olmadan temiz negatif boşluk */}
               <ClipPath id="solYariKlip">
-                <Rect x="0" y="0" width="48.3" height="100" />
+                <Rect x="0" y="0" width="48.2" height="100" />
               </ClipPath>
               <ClipPath id="sagYariKlip">
-                <Rect x="51.7" y="0" width="48.3" height="100" />
+                <Rect x="51.8" y="0" width="48.2" height="100" />
               </ClipPath>
             </Defs>
 
             {/* Küre arka planı */}
             <Rect x="0" y="0" width="100" height="100" fill="url(#orbZemin)" />
 
-            {/* SOL YARI: Bireysel — Sade İnsan Silüeti */}
+            {/* SOL YARI: Bireysel — 3D Pudra-Gül İnsan Silüeti */}
             <G
               clipPath="url(#solYariKlip)"
               opacity={aktifBireyselMi ? 1 : 0.52}
@@ -327,21 +348,39 @@ export function MerkezOrb({
                 rx="30"
                 ry="36"
                 fill="#F472B6"
-                opacity={aktifBireyselMi ? (koyuMu ? 0.16 : 0.12) : 0.04}
+                opacity={aktifBireyselMi ? (koyuMu ? 0.16 : 0.11) : 0.04}
               />
               {/* Baş sol yarısı */}
               <Path
-                d="M48.3 20.5 C38.4 20.5 31.8 27.4 31.8 35.8 C31.8 44.2 38.4 50.8 48.3 50.8 Z"
-                fill="url(#solPudra)"
+                d="M48.2 20.5 C38.4 20.5 31.8 27.4 31.8 35.8 C31.8 44.2 38.4 50.8 48.2 50.8 Z"
+                fill="url(#solPudra3D)"
+              />
+              {/* Baş üst rim light */}
+              <Path
+                d="M48.2 21.3 C40.8 21.3 35.2 25.4 33.4 31.4"
+                fill="none"
+                stroke="#FCE7F3"
+                strokeOpacity={koyuMu ? 0.6 : 0.45}
+                strokeWidth={1.3}
+                strokeLinecap="round"
               />
               {/* Yumuşak günlük omuz */}
               <Path
-                d="M48.3 56.2 C34.5 56.2 21.8 65.2 18.8 79.8 C18.1 83.2 20.6 86 24.1 86 L48.3 86 Z"
-                fill="url(#solPudra)"
+                d="M48.2 56.2 C34.5 56.2 21.8 65.2 18.8 79.8 C18.1 83.2 20.6 86 24.1 86 L48.2 86 Z"
+                fill="url(#solPudra3D)"
+              />
+              {/* Omuz rim light */}
+              <Path
+                d="M48.2 57.0 C37.2 57.0 27.6 62.6 22.8 71.2"
+                fill="none"
+                stroke="#FCE7F3"
+                strokeOpacity={koyuMu ? 0.5 : 0.35}
+                strokeWidth={1.2}
+                strokeLinecap="round"
               />
             </G>
 
-            {/* SAĞ YARI: Kurumsal — Ceket Yakası, Yarım Kravat ve Yaka Kartı */}
+            {/* SAĞ YARI: Kurumsal — 3D Ceket + Yaka (Lapel) + Yarım Kravat (Yaka Kartı YOK) */}
             <G
               clipPath="url(#sagYariKlip)"
               opacity={!aktifBireyselMi ? 1 : 0.52}
@@ -352,53 +391,56 @@ export function MerkezOrb({
                 rx="30"
                 ry="36"
                 fill="#38BDF8"
-                opacity={!aktifBireyselMi ? (koyuMu ? 0.16 : 0.10) : 0.04}
+                opacity={!aktifBireyselMi ? (koyuMu ? 0.16 : 0.1) : 0.04}
               />
               {/* Baş sağ yarısı */}
               <Path
-                d="M51.7 20.5 C61.6 20.5 68.2 27.4 68.2 35.8 C68.2 44.2 61.6 50.8 51.7 50.8 Z"
-                fill="url(#sagCeket)"
+                d="M51.8 20.5 C61.6 20.5 68.2 27.4 68.2 35.8 C68.2 44.2 61.6 50.8 51.8 50.8 Z"
+                fill="url(#sagCeket3D)"
+              />
+              {/* Baş üst rim light */}
+              <Path
+                d="M51.8 21.3 C59.2 21.3 64.8 25.4 66.6 31.4"
+                fill="none"
+                stroke={koyuMu ? '#E0F2FE' : '#93C5FD'}
+                strokeOpacity={koyuMu ? 0.65 : 0.55}
+                strokeWidth={1.3}
+                strokeLinecap="round"
               />
               {/* Keskin ceket gövdesi */}
               <Path
-                d="M51.7 56.2 L62.8 58.0 C72.6 60.4 79.4 68.6 81.2 80.0 C81.7 83.2 79.2 86 75.8 86 L51.7 86 Z"
-                fill="url(#sagCeket)"
+                d="M51.8 56.2 L62.8 58.0 C72.6 60.4 79.4 68.6 81.2 80.0 C81.7 83.2 79.2 86 75.8 86 L51.8 86 Z"
+                fill="url(#sagCeket3D)"
               />
-              {/* Yarım kravat (merkez boşluğun hemen sağında, yüksek kontrast koyu lacivert) */}
+              {/* Omuz rim light */}
               <Path
-                d="M51.7 56.2 L55.4 56.2 L54.6 61.2 L56.8 74.5 L51.7 81.0 Z"
-                fill={koyuMu ? '#0B1B3F' : '#0F2557'}
+                d="M58.5 57.6 C68.0 59.6 74.8 64.8 78.4 72.2"
+                fill="none"
+                stroke={koyuMu ? '#BAE6FD' : '#93C5FD'}
+                strokeOpacity={koyuMu ? 0.55 : 0.42}
+                strokeWidth={1.2}
+                strokeLinecap="round"
               />
-              {/* Ceket yakası (lapel) — koyu lacivert zemin + buz mavi kenar vurgusu */}
+              {/* Yarım kravat — yüksek kontrast derin lacivert */}
               <Path
-                d="M55.4 56.2 L64.0 58.4 L59.4 71.5 L55.2 65.8 Z"
-                fill={koyuMu ? '#0B1B3F' : '#0F2557'}
-                stroke={koyuMu ? '#BAE6FD' : '#60A5FA'}
-                strokeWidth={1.1}
+                d="M51.8 56.2 L55.8 56.2 L54.8 61.5 L57.2 74.8 L51.8 81.6 Z"
+                fill={koyuMu ? '#091534' : '#0B1D48'}
+                stroke={koyuMu ? '#7DD3FC' : '#3B82F6'}
+                strokeWidth={0.75}
                 strokeLinejoin="round"
               />
-              {/* Sağ göğüste minik yaka kartı (badge) */}
-              <Rect
-                x="63.5"
-                y="67.5"
-                width="9.5"
-                height="6.2"
-                rx="1.6"
-                fill={koyuMu ? '#E0F2FE' : '#1E40AF'}
-                stroke={koyuMu ? '#38BDF8' : '#93C5FD'}
-                strokeWidth={0.9}
-              />
-              <Rect
-                x="65.3"
-                y="69.6"
-                width="5.8"
-                height="1.5"
-                rx="0.7"
-                fill={koyuMu ? '#1D4ED8' : '#DBEAFE'}
+              {/* Ceket yakası (lapel) — derin lacivert dolgu + parlak safir kenar vurgusu */}
+              <Path
+                d="M55.8 56.2 L64.8 58.6 L59.6 72.2 L55.2 66.0 Z"
+                fill={koyuMu ? '#091534' : '#0F2557'}
+                stroke={koyuMu ? '#BAE6FD' : '#60A5FA'}
+                strokeWidth={1.15}
+                strokeLinejoin="round"
               />
             </G>
 
-            {/* Üst cam specular highlight */}
+            {/* Alt derinlik gölgesi ve üst cam specular highlight */}
+            <Rect x="0" y="68" width="100" height="32" fill="url(#altDerinlik)" />
             <Ellipse
               cx="48"
               cy="17"
@@ -419,8 +461,8 @@ export function MerkezOrb({
                 left: aktifBireyselMi ? 30 : 0,
                 right: aktifBireyselMi ? 0 : 30,
                 backgroundColor: aktifBireyselMi
-                  ? 'rgba(56, 189, 248, 0.22)'
-                  : 'rgba(244, 114, 182, 0.22)',
+                  ? 'rgba(56, 189, 248, 0.2)'
+                  : 'rgba(244, 114, 182, 0.2)',
                 opacity: karsiNabizOpaklik,
               }}
             />

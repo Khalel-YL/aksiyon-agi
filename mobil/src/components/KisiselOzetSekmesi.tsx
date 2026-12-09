@@ -390,14 +390,14 @@ export function KisiselOzetSekmesi({
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Ionicons name="calendar-outline" size={18} color={tema.metin} />
           <Text style={styles.kartBaslik}>
-            Aktif Kişisel Hatırlatmalar (
+            Aktif Bireysel Hatırlatmalar (
             {aktifKartlar.length + aktifIzoleKartlar.length})
           </Text>
         </View>
 
         {aktifKartlar.length === 0 && aktifIzoleKartlar.length === 0 ? (
           <Text style={styles.panelEtiket}>
-            Bekleyen kişisel kart veya hatırlatma bulunmuyor.
+            Bekleyen bireysel kart veya hatırlatma bulunmuyor.
           </Text>
         ) : (
           <>

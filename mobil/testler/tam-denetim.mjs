@@ -261,6 +261,37 @@ if (temaIcerik.includes('ortamIsik1') && temaIcerik.includes('FDF7FA') && temaIc
   kaldi('Moda duyarli Acik/Koyu yasayan tema paleti', 'theme.ts icinde ortamIsik1 veya yeni acik tema zeminleri eksik');
 }
 
+// Paket 20B QA Kapisi 1: Kullaniciya gorunen UI metinlerinde "Kisisel" kalintisi kontrolu ("kişisel veri" KVKK terimi haric)
+const kisiselKalintilari = [];
+for (const dosyaYolu of [path.join(mobilKok, 'App.tsx'), ...dosyalariTopla(path.join(mobilKok, 'src', 'components'), ['.ts', '.tsx'])]) {
+  const satirlar = fs.readFileSync(dosyaYolu, 'utf8').split('\n');
+  satirlar.forEach((satir, idx) => {
+    const trimmed = satir.trim();
+    if (trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*') || trimmed.startsWith('{/*')) return;
+    if (trimmed.includes('console.warn') || trimmed.includes('console.log')) return;
+    if (/['"`][^'"`]*kişisel[^'"`]*['"`]/i.test(satir) && !/kişisel\s+veri/i.test(satir)) {
+      kisiselKalintilari.push(`${path.relative(mobilKok, dosyaYolu)}:${idx + 1}`);
+    }
+  });
+}
+if (kisiselKalintilari.length === 0) {
+  gecti('Dil birligi kontrolu (Bireysel)', 'Kullaniciya gorunen UI metinlerinde "Kisisel" kalintisi yok');
+} else {
+  kaldi('Dil birligi kontrolu (Bireysel)', `Su satirlarda "Kisisel" kalintisi var: ${kisiselKalintilari.join(', ')}`);
+}
+
+// Paket 20B QA Kapisi 2: Davet paylasim linkleri HTTPS yonlendirici kullanmali (ham aksiyonagi:// yok)
+const helpersIcerik = fs.readFileSync(path.join(mobilKok, 'src', 'utils', 'helpers.ts'), 'utf8');
+if (
+  helpersIcerik.includes('DAVET_WEB_TABAN_URL') &&
+  helpersIcerik.includes('https://') &&
+  !/davetLinkiUret[\s\S]{0,200}aksiyonagi:\/\//.test(helpersIcerik)
+) {
+  gecti('HTTPS davet linki kontrolu', 'helpers.ts davet linkleri Edge Function HTTPS URL uretiyor');
+} else {
+  kaldi('HTTPS davet linki kontrolu', 'helpers.ts davet linki HTTPS yonlendirici kullanmiyor');
+}
+
 baslik('4. CANLI 2 KULLANICILI SUPABASE, RLS & LOG SISTEMI TESTI');
 const anaEnv = envOku(path.join(mobilKok, '.env'));
 const testEnv = envOku(path.join(mobilKok, '.env.test'));

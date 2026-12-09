@@ -65,10 +65,10 @@ const INSAN_DILI_PANEL_TUR_ETIKETLERI: Record<
 };
 
 const BIREYSEL_ARKETIP_ACIKLAMALARI: Record<ArketipTipi, string> = {
-  surec_gorev: 'Ev, aile ve kişisel görev takibi',
+  surec_gorev: 'Ev, aile ve bireysel görev takibi',
   zaman_kaynak: 'Randevu, buluşma ve günlük planlar',
   varlik_dongu: 'Araç, ev, fatura ve periyodik hatırlatma',
-  transfer_deger: 'Kişisel ödeme, alacak ve ortak paylaşım',
+  transfer_deger: 'Bireysel ödeme, alacak ve ortak paylaşım',
 };
 
 const VARSAYILAN_EK_BILGI = 'Sadece Ad Soyad';

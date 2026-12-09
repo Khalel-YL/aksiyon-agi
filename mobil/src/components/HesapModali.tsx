@@ -223,8 +223,8 @@ export function HesapModali({
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       onBilgiNotu(
         kisiselSessizAktif
-          ? `Kişisel sessiz saat (${kisiselSessizBaslangic}–${kisiselSessizBitis}) kaydedildi.`
-          : 'Kişisel sessiz saat kapatıldı.'
+          ? `Bireysel sessiz saat (${kisiselSessizBaslangic}–${kisiselSessizBitis}) kaydedildi.`
+          : 'Bireysel sessiz saat kapatıldı.'
       );
     } catch (e: any) {
       setKisiselSessizHata(e?.message ?? 'Sessiz saat ayarı kaydedilemedi.');
@@ -875,15 +875,29 @@ export function HesapModali({
             style={[
               styles.ikincilButon,
               {
-                backgroundColor: tema.hataYumusak,
-                borderColor: 'transparent',
+                backgroundColor: tema.koyuMu
+                  ? 'rgba(248, 113, 113, 0.14)'
+                  : '#FEF2F2',
+                borderColor: tema.koyuMu
+                  ? 'rgba(252, 165, 165, 0.36)'
+                  : 'rgba(185, 28, 28, 0.28)',
+                borderWidth: 1,
                 marginTop: 10,
               },
             ]}
             onPress={onCikisYap}
           >
-            <Ionicons name="log-out-outline" size={18} color={tema.hata} />
-            <Text style={[styles.ikincilButonYazi, { color: tema.hata }]}>
+            <Ionicons
+              name="log-out-outline"
+              size={18}
+              color={tema.koyuMu ? '#FCA5A5' : '#B91C1C'}
+            />
+            <Text
+              style={[
+                styles.ikincilButonYazi,
+                { color: tema.koyuMu ? '#FCA5A5' : '#B91C1C', fontWeight: '700' },
+              ]}
+            >
               Çıkış Yap
             </Text>
           </TouchableOpacity>
