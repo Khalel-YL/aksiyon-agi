@@ -1,0 +1,20 @@
+appId: com.aksiyonagi.mobil
+name: Aksiyon Agi — Misafir Web Karti Onay Kutusu ve Ust Konum Dogrulamasi
+---
+- launchApp:
+    clearState: false
+- waitForAnimationToEnd
+
+# 1. Kartlar akisinda misafir web kartini ac
+- scrollUntilVisible:
+    element: "[CANLI-WEB-QA] Test"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "[CANLI-WEB-QA] Test"
+- waitForAnimationToEnd
+
+# 2. Onay kutusunun kaydirmadan ilk ekranda (Yapilacak Adimlar'in ustunde) gorundugunu dogrula
+- assertVisible: "Alıcı Onayladı ✓"
+- assertVisible: "Otomatik QA onayı"
+- assertVisible: "Web Kartını WhatsApp'ta Paylaş"
+- takeScreenshot: "mobil/testler/canli-cihaz/ekranlar/mobil-01-misafir-onay-ustte"
