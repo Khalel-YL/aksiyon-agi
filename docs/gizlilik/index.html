@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Aksiyon Ağı — Gizlilik Politikası</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: rgba(15, 23, 42, 0.08);
+      --accent: #1d4ed8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px 14px 48px;
+      line-height: 1.65;
+    }
+    .wrap { max-width: 760px; margin: 0 auto; }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      font-size: 13px;
+    }
+    .topbar a { color: var(--accent); text-decoration: none; font-weight: 700; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px 22px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+    }
+    h1 { margin: 0 0 6px; font-size: 24px; }
+    .updated { font-size: 13px; color: var(--muted); margin-bottom: 20px; }
+    h2 { margin: 22px 0 8px; font-size: 17px; color: var(--text); }
+    p, li { font-size: 14.5px; color: #334155; }
+    ul { padding-left: 20px; margin: 8px 0; }
+    .note {
+      background: #eff6ff;
+      border: 1px solid rgba(29, 78, 216, 0.18);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 13.5px;
+      color: #1e3a8a;
+      margin-top: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <a href="../">← Aksiyon Ağı Ana Sayfa</a>
+      <a href="../hesap-silme/">Hesap ve Veri Silme →</a>
+    </div>
+    <article class="card">
+      <h1>Gizlilik Politikası</h1>
+      <div class="updated">Son Güncelleme: 9 Aralık 2026 · Uygulama: Aksiyon Ağı (com.aksiyonagi.mobil)</div>
+
+      <p>
+        Aksiyon Ağı olarak kişisel verilerinizin gizliliğine ve güvenliğine önem veriyoruz. Bu Gizlilik Politikası, Aksiyon Ağı mobil uygulamasını ve web iş fişi servislerini kullandığınızda hangi verilerin toplandığını, nasıl işlendiğini, kimlerle paylaşıldığını ve haklarınızı açıklar.
+      </p>
+
+      <h2>1. Toplanan Veriler</h2>
+      <ul>
+        <li><strong>Hesap ve Kimlik Bilgileri:</strong> Tek Kimlik doğrulaması ve profil oluşturma için telefon numaranız (E.164 formatında) ve Ad Soyad bilginiz.</li>
+        <li><strong>Aksiyon Kartı ve Panel İçerikleri:</strong> Oluşturduğunuz veya katıldığınız paneller, aksiyon kartı başlıkları, açıklamaları, tarih/vade bilgileri, tutar ve durum kayıtları.</li>
+        <li><strong>İsteğe Bağlı Fotoğraf ve Dekont Ekleri:</strong> Kullanıcı tarafından karta eklenen görseller. Eklenen görsellerde cihaz içi EXIF/GPS konum meta verileri otomatik olarak temizlenir; kullanıcı isterse yükleme öncesinde piksel mozaik/siyah bant sansürü uygulayabilir.</li>
+        <li><strong>Bildirim Token Bilgisi:</strong> İzin vermeniz halinde anlık bildirim (push notification) iletebilmek amacıyla Expo Push Token, cihaz platformu ve sessiz saat tercihleriniz.</li>
+        <li><strong>Kamera İzni (İsteğe Bağlı):</strong> Yalnızca QR kod ile panele/kişiye katılmak veya karta fotoğraf çekmek istediğinizde kullanılır; arka planda görüntü veya ses kaydı alınmaz.</li>
+      </ul>
+
+      <h2>2. Verilerin Kullanım Amaçları</h2>
+      <ul>
+        <li>Kimlik doğrulama, oturum yönetimi ve Tek Kimlik yapısının işletilmesi,</li>
+        <li>Bireysel çember ve kurumsal panel içi aksiyon kartlarının, onayların ve finans/kasa kayıtlarının yürütülmesi,</li>
+        <li>Sessiz saat ve öncelik kurallarına uygun anlık bildirimlerin iletilmesi,</li>
+        <li>Uygulama güvenliğinin sağlanması ve teknik hata/performans teşhisi.</li>
+      </ul>
+
+      <h2>3. Üçüncü Taraf Altyapı ve Veri Paylaşımı</h2>
+      <p>Verileriniz reklam amacıyla üçüncü taraflara satılmaz veya kiralanmaz. Hizmetin sunulabilmesi için yalnızca aşağıdaki teknik altyapı sağlayıcıları kullanılır:</p>
+      <ul>
+        <li><strong>Supabase:</strong> Kimlik doğrulama, şifreli veritabanı (Row Level Security / RLS korumalı) ve gizli dosya depolama altyapısı.</li>
+        <li><strong>Expo / FCM (Google Firebase Cloud Messaging):</strong> Yalnızca bildirim izni verdiğiniz cihazlara anlık bildirim iletimi.</li>
+      </ul>
+
+      <h2>4. Veri Güvenliği</h2>
+      <p>
+        Tüm veri iletişimi HTTPS/TLS üzerinden şifrelenir. Veritabanında satır düzeyinde erişim denetimi (RLS) ve yetki kontrollü RPC fonksiyonları uygulanır. Kart ekleri herkese açık olmayan gizli depolama alanında tutulur ve yalnızca yetkili kişilere süreli imzalı bağlantılarla sunulur.
+      </p>
+
+      <h2>5. Veri Saklama, Hesap Silme ve Haklarınız</h2>
+      <p>
+        Hesabınız aktif olduğu sürece verileriniz saklanır. Hesabınızı dilediğiniz zaman uygulama içindeki <strong>Tek Kimlik Hesabım → Hesabımı Sil</strong> adımından kalıcı olarak silebilir/anonimleştirebilirsiniz. Ayrıntılı bilgi için <a href="../hesap-silme/">Hesap ve Veri Silme</a> sayfasını inceleyebilirsiniz.
+      </p>
+      <p>
+        6698 sayılı KVKK ve ilgili mevzuat kapsamındaki bilgi talepleriniz veya gizlilik sorularınız için bizimle iletişime geçebilirsiniz:
+      </p>
+      <div class="note">
+        <strong>İletişim:</strong> destek@aksiyonagi.app
+      </div>
+    </article>
+  </div>
+</body>
+</html>

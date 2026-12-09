@@ -1979,3 +1979,14 @@ export async function kartSablonuSil(sablonId: string): Promise<boolean> {
   }
   return Boolean(data);
 }
+
+export async function hesabimiSilRpc(onayMetni: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('hesabimi_sil', {
+    p_onay_metni: onayMetni,
+  });
+  if (error) {
+    console.warn('[veriServisi] hesabimi_sil hatası:', error.message);
+    throw new Error(error.message);
+  }
+  return Boolean((data as { ok?: boolean } | null)?.ok ?? true);
+}

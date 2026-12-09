@@ -1,20 +1,23 @@
-# Son Değişiklik Kaydı
+# Son Değişiklik Kaydı (`SON_DEGISIKLIK.md`)
 
 ## Tarih ve Özet
-- **Tarih:** 2026-12-09 (Paket 21B — Uygulamasız Misafir Web Kartı, Telefon Eşleştirme, GitHub Actions Cron ve 5 Katmanlı Doğrulama)
-- **Veritabanı & Edge Function:** `supabase/36_paket21b_misafir_web_karti.sql` canlıya uygulandı (`misafir_*` sütunları, `telefon_son10_normalize`, `evrensel_kart_olustur` misafir desteği, `misafir_gecmis_kartlarimi_eslestir`) ve `misafir-kart-api` (`--no-verify-jwt`) deploy edildi.
-- **Dijital İş Fişi Web Sayfası & Cron:** `docs/kart/index.html` mobil uyumlu web kartı (`https://khalel-yl.github.io/aksiyon-agi/kart/`) ve `.github/workflows/akilli-bildirim-cron.yml` (`*/20 * * * *`) eklendi.
-- **Mobil UI & Görsel Düzeltme:** `YeniKartHedefSecici`/`YeniKartModali`'na `Uygulamasız Kişi` ve otomatik WhatsApp paylaşımı; `KartlarSekmesi`/`KartDetayModali`'na misafir onay rozetleri; `App.tsx`'e geçmiş kart eşleştirme; `KurumsalOzetSekmesi`'ne `+16px` alt `paddingBottom` eklendi.
+- **Tarih:** 9 Aralık 2026 — **Paket 22: Yayın Öncesi Tam Güvenlik & Google Play Uyumluluk Analizi + `aksiyon-agi-web` Public Web Vitrini Yayını**
+- **Supabase Güvenlik Sertleştirmesi:** Canlı veritabanındaki tüm 43 tablo (RLS aktif), Storage politikaları (`kart-ekleri` gizli) ve 3 Edge Function denetlendi; `telefon_son10_normalize` fonksiyonuna `SET search_path = public` eklendi, `anon` rolüne açık kalan 15 `SECURITY DEFINER` fonksiyondan `PUBLIC/anon` yetkisi kaldırıldı ve çift onaylı `hesabimi_sil` RPC'si (`supabase/37_paket22_guvenlik_sertlestirme.sql`) canlıya uygulandı.
+- **Public Web Vitrini (`aksiyon-agi-web`):** `docs/` altında 4 statik Türkçe HTML sayfası (`index.html`, `kart/index.html`, `gizlilik/index.html`, `hesap-silme/index.html`) hazırlanarak sıfır geçmişli tek commit ile `Khalel-YL/aksiyon-agi-web` (`main`) reposuna pushlandı; `helpers.ts` URL sabitleri güncellendi.
+- **Google Play Uygulama İçi Uyumluluk:** `mobil/app.json` içine `android.blockedPermissions` (`RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`) eklendi (`runtimeVersion` korundu); `HesapModali.tsx` içine **Gizlilik Politikası** bağlantısı ve `"SİL"` çift onaylı **Hesabımı Sil** akışı eklendi.
 
 ## Doğrulama
-- `npx tsc --noEmit`: **0 hata**
-- `npm run test:tam`: **40 GEÇTİ | 0 UYARI | 0 KALDI**
-- `npm run test:ui`: **3/3 suite, 17/17 test GEÇTİ**
-- `npm run test:aksiyon`: **12 GEÇTİ | 0 KALDI**
+- `mobil/` içinde `npm run dogrula` (`npx tsc --noEmit` + `test:tam` + `test:ui` + `test:aksiyon`) çalıştırıldı.
+- `eas update --channel preview` ile OTA güncellemesi yayınlandı.
 
 ## Değişen Dosyalar
-- `supabase/36_paket21b_misafir_web_karti.sql`, `supabase/functions/misafir-kart-api/index.ts`
-- `docs/kart/index.html`, `.github/workflows/akilli-bildirim-cron.yml`
-- `ortak/PROJE_DURUMU.md`, `SON_DEGISIKLIK.md`
-- `mobil/App.tsx`, `mobil/src/types.ts`, `mobil/src/utils/helpers.ts`, `mobil/src/services/veriServisi.ts`, `mobil/src/components/YeniKartModali.tsx`, `mobil/src/components/yeniKart/YeniKartHedefSecici.tsx`, `mobil/src/components/KartlarSekmesi.tsx`, `mobil/src/components/KartDetayModali.tsx`, `mobil/src/components/KurumsalOzetSekmesi.tsx`
-- `mobil/testler/tam-denetim.mjs`, `mobil/testler/aksiyon-testi.mjs`, `mobil/testler/ui/yeniKart32AltTip.test.tsx`, `mobil/testler/ui/kartDetayMekanikleri.test.tsx`
+- `supabase/37_paket22_guvenlik_sertlestirme.sql`
+- `docs/index.html`, `docs/gizlilik/index.html`, `docs/hesap-silme/index.html`
+- `mobil/app.json`
+- `mobil/src/utils/helpers.ts`
+- `mobil/src/services/veriServisi.ts`
+- `mobil/src/components/HesapModali.tsx`
+- `mobil/testler/tam-denetim.mjs`
+- `mobil/testler/ui/hesapModaliUyumluluk.test.tsx`
+- `ortak/PROJE_DURUMU.md`
+- `SON_DEGISIKLIK.md`

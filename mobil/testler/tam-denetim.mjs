@@ -292,13 +292,27 @@ if (
   kaldi('HTTPS davet linki kontrolu', 'helpers.ts davet linki HTTPS yonlendirici kullanmiyor');
 }
 
-// Paket 21B QA Kapisi: Misafir Web Karti HTML sayfasi ve HTTPS URL kontrolu
-const misafirHtmlYolu = path.resolve(mobilKok, '..', 'docs', 'kart', 'index.html');
+// Paket 21B & 22 QA Kapisi: Public Web Vitrini (Misafir Kart, Gizlilik, Hesap Silme) HTML ve URL kontrolu
+const webTabanUrl = 'https://khalel-yl.github.io/aksiyon-agi-web/';
+const webDosyalar = [
+  path.resolve(mobilKok, '..', 'docs', 'index.html'),
+  path.resolve(mobilKok, '..', 'docs', 'kart', 'index.html'),
+  path.resolve(mobilKok, '..', 'docs', 'gizlilik', 'index.html'),
+  path.resolve(mobilKok, '..', 'docs', 'hesap-silme', 'index.html'),
+];
+const eksikWebDosya = webDosyalar.filter((d) => !fs.existsSync(d));
 const misafirUrlEslesme = helpersIcerik.match(/export const MISAFIR_KART_WEB_URL\s*=\s*\n?\s*'([^']+)'/);
-if (fs.existsSync(misafirHtmlYolu) && misafirUrlEslesme && misafirUrlEslesme[1].startsWith('https://')) {
-  gecti('Misafir web karti & HTTPS URL kontrolu', `docs/kart/index.html hazir (${misafirUrlEslesme[1]})`);
+const gizlilikUrlEslesme = helpersIcerik.match(/export const GIZLILIK_POLITIKASI_URL\s*=\s*\n?\s*'([^']+)'/);
+const hesapSilmeUrlEslesme = helpersIcerik.match(/export const HESAP_SILME_URL\s*=\s*\n?\s*'([^']+)'/);
+if (
+  eksikWebDosya.length === 0 &&
+  misafirUrlEslesme?.[1]?.startsWith(webTabanUrl) &&
+  gizlilikUrlEslesme?.[1]?.startsWith(webTabanUrl) &&
+  hesapSilmeUrlEslesme?.[1]?.startsWith(webTabanUrl)
+) {
+  gecti('Public web vitrini & Google Play URL kontrolu', `4/4 HTML sayfasi ve aksiyon-agi-web URL sabitleri hazir`);
 } else {
-  kaldi('Misafir web karti & HTTPS URL kontrolu', 'docs/kart/index.html veya MISAFIR_KART_WEB_URL (https://) eksik');
+  kaldi('Public web vitrini & Google Play URL kontrolu', `Eksik HTML veya aksiyon-agi-web tabanli URL uyusmazligi`);
 }
 
 // Paket 21A QA Kapisi: 32 alt baslikta sifir-tekrarli detaySemasi kontrolu

@@ -240,7 +240,13 @@ export const DAVET_WEB_TABAN_URL =
   'https://fjzymjltrkmzrrhplnci.supabase.co/functions/v1/davet-yonlendir';
 
 export const MISAFIR_KART_WEB_URL =
-  'https://khalel-yl.github.io/aksiyon-agi/kart/';
+  'https://khalel-yl.github.io/aksiyon-agi-web/kart/';
+
+export const GIZLILIK_POLITIKASI_URL =
+  'https://khalel-yl.github.io/aksiyon-agi-web/gizlilik/';
+
+export const HESAP_SILME_URL =
+  'https://khalel-yl.github.io/aksiyon-agi-web/hesap-silme/';
 
 export const misafirKartLinkiUret = (erisimKodu: string): string => {
   return `${MISAFIR_KART_WEB_URL}?t=${encodeURIComponent(erisimKodu.trim())}`;

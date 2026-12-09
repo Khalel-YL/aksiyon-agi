@@ -4,6 +4,7 @@ import * as Haptics from 'expo-haptics';
 import React, { ComponentRef, RefObject, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   ScrollView,
   Share,
   Switch,
@@ -25,6 +26,7 @@ import {
 } from '../services/logServisi';
 import {
   arsivPanellerimiGetir,
+  hesabimiSilRpc,
   kullaniciAdSoyadGuncelle,
   kullaniciSessizSaatGuncelleRpc,
   panelYasamDongusuIslem,
@@ -38,6 +40,8 @@ import {
   PanelGorunumu,
 } from '../types';
 import {
+  GIZLILIK_POLITIKASI_URL,
+  HESAP_SILME_URL,
   SESSIZ_SAAT_SABLONLARI,
   gercekAdSoyadDogrula,
   saatFormatGecerliMi,
@@ -110,6 +114,11 @@ export function HesapModali({
     mesaj: string;
   } | null>(null);
 
+  const [hesapSilOnayAcik, setHesapSilOnayAcik] = useState(false);
+  const [hesapSilOnayMetni, setHesapSilOnayMetni] = useState('');
+  const [hesapSiliniyor, setHesapSiliniyor] = useState(false);
+  const [hesapSilHatasi, setHesapSilHatasi] = useState('');
+
   const modEtiketi = MOD_BILGILERI[gorunumModu].baslikEtiket;
 
   useEffect(() => {
@@ -125,6 +134,9 @@ export function HesapModali({
       setArsivPaneller([]);
       setTaniLogSayisi(0);
       setTestPushSonucu(null);
+      setHesapSilOnayAcik(false);
+      setHesapSilOnayMetni('');
+      setHesapSilHatasi('');
       return;
     }
 
@@ -138,6 +150,9 @@ export function HesapModali({
     setProfilAdDuzenleniyor(false);
     setProfilAdGirdisi(kullanici.ad_soyad);
     setProfilAdHatasi('');
+    setHesapSilOnayAcik(false);
+    setHesapSilOnayMetni('');
+    setHesapSilHatasi('');
   }, [kullanici, acikMi]);
 
   useEffect(() => {
@@ -230,6 +245,36 @@ export function HesapModali({
       setKisiselSessizHata(e?.message ?? 'Sessiz saat ayarı kaydedilemedi.');
     } finally {
       setKisiselSessizKaydediliyor(false);
+    }
+  };
+
+  const baglantiyiAc = async (url: string) => {
+    try {
+      await Linking.openURL(url);
+    } catch {
+      onBilgiNotu('Bağlantı açılamadı.');
+    }
+  };
+
+  const hesabiKaliciSil = async () => {
+    if (!kullanici) return;
+    const temiz = hesapSilOnayMetni.trim().toLocaleUpperCase('tr-TR');
+    if (temiz !== 'SİL' && temiz !== 'SIL') {
+      setHesapSilHatasi('Onaylamak için kutucuğa SİL yazmalısınız.');
+      return;
+    }
+    setHesapSiliniyor(true);
+    setHesapSilHatasi('');
+    try {
+      await hesabimiSilRpc(temiz);
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      onBilgiNotu('Hesabınız silindi ve oturumunuz kapatıldı.');
+      onKapat();
+      onCikisYap();
+    } catch (e: any) {
+      setHesapSilHatasi(e?.message ?? 'Hesap silme işlemi tamamlanamadı.');
+    } finally {
+      setHesapSiliniyor(false);
     }
   };
 
@@ -872,6 +917,18 @@ export function HesapModali({
           </TouchableOpacity>
 
           <TouchableOpacity
+            style={[styles.ikincilButon, { marginTop: 10 }]}
+            onPress={() => void baglantiyiAc(GIZLILIK_POLITIKASI_URL)}
+          >
+            <Ionicons
+              name="shield-checkmark-outline"
+              size={18}
+              color={tema.metin}
+            />
+            <Text style={styles.ikincilButonYazi}>Gizlilik Politikası</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
             style={[
               styles.ikincilButon,
               {
@@ -901,6 +958,133 @@ export function HesapModali({
               Çıkış Yap
             </Text>
           </TouchableOpacity>
+
+          <View
+            style={[
+              styles.detayBilgiKutu,
+              {
+                marginTop: 12,
+                gap: 8,
+                borderColor: tema.koyuMu
+                  ? 'rgba(252, 165, 165, 0.24)'
+                  : 'rgba(185, 28, 28, 0.2)',
+              },
+            ]}
+          >
+            <TouchableOpacity
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+              onPress={() => {
+                setHesapSilOnayAcik((o) => !o);
+                setHesapSilOnayMetni('');
+                setHesapSilHatasi('');
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Ionicons
+                  name="person-remove-outline"
+                  size={17}
+                  color={tema.koyuMu ? '#FCA5A5' : '#B91C1C'}
+                />
+                <Text
+                  style={[
+                    styles.kartBaslik,
+                    { color: tema.koyuMu ? '#FCA5A5' : '#B91C1C' },
+                  ]}
+                >
+                  Hesabımı Sil
+                </Text>
+              </View>
+              <Ionicons
+                name={hesapSilOnayAcik ? 'chevron-up' : 'chevron-down'}
+                size={16}
+                color={tema.solukMetin}
+              />
+            </TouchableOpacity>
+
+            {hesapSilOnayAcik ? (
+              <View style={{ gap: 8, marginTop: 4 }}>
+                <Text style={[styles.kisiSatiri, { lineHeight: 18 }]}>
+                  Bu işlem hesabınızı ve kişisel bilgilerinizi kalıcı olarak anonimleştirir, aktif bağlantılarınızı sonlandırır ve oturumunuzu kapatır.
+                </Text>
+                <TouchableOpacity
+                  onPress={() => void baglantiyiAc(HESAP_SILME_URL)}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12.5,
+                      fontWeight: '600',
+                      color: tema.vurgu,
+                    }}
+                  >
+                    Hesap ve Veri Silme Bilgilendirmesi ↗
+                  </Text>
+                </TouchableOpacity>
+                <TextInput
+                  style={[styles.girdi, { marginBottom: 0 }]}
+                  value={hesapSilOnayMetni}
+                  onChangeText={(m) => {
+                    setHesapSilOnayMetni(m);
+                    if (hesapSilHatasi) setHesapSilHatasi('');
+                  }}
+                  placeholder='Onay için "SİL" yazın'
+                  placeholderTextColor={tema.placeholder}
+                  autoCapitalize="characters"
+                />
+                {hesapSilHatasi ? (
+                  <Text style={styles.hataYazi}>{hesapSilHatasi}</Text>
+                ) : null}
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <TouchableOpacity
+                    style={[
+                      styles.ikincilButon,
+                      { flex: 1, paddingVertical: 9, marginTop: 0 },
+                    ]}
+                    disabled={hesapSiliniyor}
+                    onPress={() => {
+                      setHesapSilOnayAcik(false);
+                      setHesapSilOnayMetni('');
+                      setHesapSilHatasi('');
+                    }}
+                  >
+                    <Text style={styles.ikincilButonYazi}>Vazgeç</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[
+                      styles.ikincilButon,
+                      {
+                        flex: 1,
+                        paddingVertical: 9,
+                        marginTop: 0,
+                        backgroundColor: tema.koyuMu
+                          ? 'rgba(220, 38, 38, 0.28)'
+                          : '#DC2626',
+                        borderColor: tema.koyuMu
+                          ? 'rgba(252, 165, 165, 0.4)'
+                          : '#DC2626',
+                        borderWidth: 1,
+                      },
+                      hesapSiliniyor && { opacity: 0.6 },
+                    ]}
+                    disabled={hesapSiliniyor}
+                    onPress={() => void hesabiKaliciSil()}
+                  >
+                    <Text
+                      style={[
+                        styles.ikincilButonYazi,
+                        { color: '#FFFFFF', fontWeight: '700' },
+                      ]}
+                    >
+                      {hesapSiliniyor ? 'Siliniyor...' : 'Kalıcı Olarak Sil'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : null}
+          </View>
 
           <View
             style={[
