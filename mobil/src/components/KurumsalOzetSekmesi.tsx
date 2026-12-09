@@ -580,7 +580,7 @@ export function KurumsalOzetSekmesi({
               />
             </View>
             <Text style={styles.panelEtiket}>Açık İşler</Text>
-            <Text style={{ fontSize: 22, fontWeight: '800', color: tema.metin }}>
+            <Text style={{ fontSize: 24, fontWeight: '800', color: tema.metin, fontVariant: ['tabular-nums'] }}>
               {operasyonOzeti.acik}
             </Text>
           </TepkiliKart>
@@ -620,8 +620,9 @@ export function KurumsalOzetSekmesi({
             <Text style={styles.panelEtiket}>Onay / İhtilaf</Text>
             <Text
               style={{
-                fontSize: 22,
+                fontSize: 24,
                 fontWeight: '800',
+                fontVariant: ['tabular-nums'],
                 color:
                   operasyonOzeti.onayIhtilaf > 0
                     ? operasyonOzeti.ihtilafVar
@@ -667,8 +668,9 @@ export function KurumsalOzetSekmesi({
             <Text style={styles.panelEtiket}>Acil / Geciken</Text>
             <Text
               style={{
-                fontSize: 22,
+                fontSize: 24,
                 fontWeight: '800',
+                fontVariant: ['tabular-nums'],
                 color:
                   operasyonOzeti.acilGeciken > 0 ? tema.hata : tema.metin,
               }}
@@ -700,7 +702,7 @@ export function KurumsalOzetSekmesi({
             </View>
             <Text style={styles.panelEtiket}>Tamamlanan</Text>
             <Text
-              style={{ fontSize: 22, fontWeight: '800', color: tema.basari }}
+              style={{ fontSize: 24, fontWeight: '800', color: tema.basari, fontVariant: ['tabular-nums'] }}
             >
               {operasyonOzeti.tamamlanan}
             </Text>
@@ -1173,9 +1175,10 @@ export function KurumsalOzetSekmesi({
 
             <Text
               style={{
-                fontSize: 30,
+                fontSize: 32,
                 fontWeight: '800',
                 letterSpacing: -0.8,
+                fontVariant: ['tabular-nums'],
                 color: ozet.net_nakit < 0 ? '#FDA4AF' : '#FFFFFF',
               }}
             >

@@ -26,29 +26,29 @@ export interface ModStilBilgisi {
 
 export const MOD_BILGILERI: Record<GorunumModu, ModStilBilgisi> = {
   bireysel: {
-    anaKoyu: '#F46A84',
-    anaAcik: '#E11D48',
-    gradientKoyu: ['#F46A84', '#F3C6A5'],
-    gradientAcik: ['#E11D48', '#E9B882'],
-    ikonRenkKoyu: '#FFF5F7',
+    anaKoyu: '#F59E0B',
+    anaAcik: '#D97706',
+    gradientKoyu: ['#F59E0B', '#FBBF24'],
+    gradientAcik: ['#D97706', '#F59E0B'],
+    ikonRenkKoyu: '#FFFBEB',
     ikonRenkAcik: '#FFFFFF',
     hedefRadius: 29,
-    yumusakAcik: 'rgba(225, 29, 72, 0.11)',
-    yumusakKoyu: 'rgba(244, 106, 132, 0.16)',
+    yumusakAcik: 'rgba(217, 119, 6, 0.11)',
+    yumusakKoyu: 'rgba(245, 158, 11, 0.16)',
     kisaEtiket: 'Bireysel',
     baslikEtiket: 'Bireysel',
     ikon: 'person-outline',
   },
   kurumsal: {
-    anaKoyu: '#5B7CFA',
-    anaAcik: '#3B5BDB',
-    gradientKoyu: ['#5B7CFA', '#38BDF8'],
-    gradientAcik: ['#3B5BDB', '#7DA4F8'],
-    ikonRenkKoyu: '#DCE6FF',
+    anaKoyu: '#38BDF8',
+    anaAcik: '#1D4ED8',
+    gradientKoyu: ['#1D4ED8', '#38BDF8'],
+    gradientAcik: ['#1D4ED8', '#2563EB'],
+    ikonRenkKoyu: '#E0F2FE',
     ikonRenkAcik: '#FFFFFF',
     hedefRadius: 29,
-    yumusakAcik: 'rgba(59, 91, 219, 0.12)',
-    yumusakKoyu: 'rgba(91, 124, 250, 0.18)',
+    yumusakAcik: 'rgba(29, 78, 216, 0.11)',
+    yumusakKoyu: 'rgba(56, 189, 248, 0.16)',
     kisaEtiket: 'Kurumsal',
     baslikEtiket: 'Kurumsal',
     ikon: 'briefcase-outline',
@@ -142,52 +142,50 @@ export function temaOlustur(koyuMu: boolean, mod: GorunumModu = 'bireysel'): Tem
     return {
       koyuMu: true,
       mod,
-      zemin: bireyselMi ? '#0C080D' : '#070B14',
-      kart: bireyselMi ? 'rgba(24, 18, 28, 0.86)' : 'rgba(15, 22, 38, 0.86)',
-      ikincilYuzey: bireyselMi ? '#1D1523' : '#141E33',
-      girdiZemin: bireyselMi ? '#16101B' : '#0F172A',
-      sinir: bireyselMi
-        ? 'rgba(244, 106, 132, 0.14)'
-        : 'rgba(91, 124, 250, 0.16)',
+      zemin: bireyselMi ? '#0D1017' : '#0A0F1A',
+      kart: bireyselMi ? '#151B29' : '#151E30',
+      ikincilYuzey: bireyselMi ? '#1B2233' : '#182235',
+      girdiZemin: bireyselMi ? '#111622' : '#0F172A',
+      sinir: 'rgba(255, 255, 255, 0.08)',
       aktifOdakSinir: bireyselMi
-        ? 'rgba(244, 106, 132, 0.34)'
-        : 'rgba(91, 124, 250, 0.36)',
-      metin: '#FFFFFF',
-      ikincilMetin: bireyselMi ? '#E5DCE2' : '#D5DDF0',
-      solukMetin: bireyselMi ? '#9E8F9B' : '#8A97B2',
-      placeholder: bireyselMi ? '#6B5D68' : '#56647F',
-      overlay: bireyselMi ? 'rgba(10, 6, 12, 0.68)' : 'rgba(5, 8, 16, 0.68)',
+        ? 'rgba(245, 158, 11, 0.36)'
+        : 'rgba(56, 189, 248, 0.36)',
+      metin: '#F8FAFC',
+      ikincilMetin: '#CBD5E1',
+      solukMetin: '#94A3B8',
+      placeholder: '#64748B',
+      overlay: 'rgba(6, 10, 18, 0.72)',
       camZemin: bireyselMi
-        ? 'rgba(22, 14, 24, 0.86)'
-        : 'rgba(11, 18, 32, 0.86)',
+        ? 'rgba(18, 22, 34, 0.90)'
+        : 'rgba(15, 23, 42, 0.90)',
       camKenarlik: bireyselMi
-        ? 'rgba(244, 106, 132, 0.22)'
-        : 'rgba(91, 124, 250, 0.24)',
-      dockPasif: 'rgba(255, 255, 255, 0.68)',
-      dockNoktaPasif: 'rgba(255, 255, 255, 0.38)',
-      monokromButonZemin: bireyselMi ? '#FFF5F7' : '#DCE6FF',
-      monokromButonYazi: bireyselMi ? '#1A0B12' : '#080D1A',
+        ? 'rgba(245, 158, 11, 0.24)'
+        : 'rgba(56, 189, 248, 0.24)',
+      dockPasif: 'rgba(248, 250, 252, 0.65)',
+      dockNoktaPasif: 'rgba(248, 250, 252, 0.35)',
+      monokromButonZemin: bireyselMi ? '#FEF3C7' : '#E0F2FE',
+      monokromButonYazi: '#0F172A',
       golgeRenk: '#000000',
-      golgeOpaklik: 0.48,
+      golgeOpaklik: 0.42,
       vurgu: modBilgi.anaKoyu,
-      ikincilVurgu: bireyselMi ? '#F3C6A5' : '#DCE6FF',
+      ikincilVurgu: bireyselMi ? '#FBBF24' : '#38BDF8',
       vurguGradient: modBilgi.gradientKoyu,
       cekirdekIkonRenk: modBilgi.ikonRenkKoyu,
       vurguYumusak: modBilgi.yumusakKoyu,
-      ortamIsik1: bireyselMi ? '#F46A84' : '#5B7CFA',
-      ortamIsik2: bireyselMi ? '#F3C6A5' : '#38BDF8',
-      ortamIsik3: bireyselMi ? '#A855F7' : '#7DA4F8',
+      ortamIsik1: bireyselMi ? '#F59E0B' : '#1D4ED8',
+      ortamIsik2: bireyselMi ? '#FBBF24' : '#38BDF8',
+      ortamIsik3: bireyselMi ? '#D97706' : '#0EA5E9',
       basari: '#10B981',
       basariYumusak: 'rgba(16, 185, 129, 0.14)',
       uyari: '#F59E0B',
-      uyariYumusak: 'rgba(245, 158, 11, 0.14)',
-      hata: '#F46A84',
-      hataYumusak: 'rgba(244, 106, 132, 0.16)',
+      uyariYumusak: 'rgba(245, 158, 11, 0.15)',
+      hata: '#F43F5E',
+      hataYumusak: 'rgba(244, 63, 94, 0.16)',
       arketipRenkleri: {
         surec_gorev: { ana: '#10B981', zemin: 'rgba(16, 185, 129, 0.12)' },
-        zaman_kaynak: { ana: '#818CF8', zemin: 'rgba(129, 140, 248, 0.12)' },
+        zaman_kaynak: { ana: '#38BDF8', zemin: 'rgba(56, 189, 248, 0.12)' },
         varlik_dongu: { ana: '#F59E0B', zemin: 'rgba(245, 158, 11, 0.12)' },
-        transfer_deger: { ana: '#F46A84', zemin: 'rgba(244, 106, 132, 0.12)' },
+        transfer_deger: { ana: '#F43F5E', zemin: 'rgba(244, 63, 94, 0.12)' },
       },
     };
   }
@@ -195,47 +193,37 @@ export function temaOlustur(koyuMu: boolean, mod: GorunumModu = 'bireysel'): Tem
   return {
     koyuMu: false,
     mod,
-    zemin: bireyselMi ? '#FAF5F6' : '#F2F6FC',
-    kart: 'rgba(255, 255, 255, 0.92)',
-    ikincilYuzey: bireyselMi ? '#F5EBEE' : '#E8EFFA',
-    girdiZemin: bireyselMi ? '#F5EBEE' : '#E8EFFA',
-    sinir: bireyselMi
-      ? 'rgba(225, 29, 72, 0.11)'
-      : 'rgba(59, 91, 219, 0.12)',
+    zemin: '#F5F7FB',
+    kart: '#FFFFFF',
+    ikincilYuzey: bireyselMi ? '#FBF6EE' : '#EDF3FC',
+    girdiZemin: bireyselMi ? '#F8F4EC' : '#EFF4FC',
+    sinir: 'rgba(15, 23, 42, 0.06)',
     aktifOdakSinir: bireyselMi
-      ? 'rgba(225, 29, 72, 0.28)'
-      : 'rgba(59, 91, 219, 0.30)',
-    metin: bireyselMi ? '#241118' : '#10182F',
-    ikincilMetin: bireyselMi ? '#573F49' : '#3E4B68',
-    solukMetin: bireyselMi ? '#7E6570' : '#64748B',
-    placeholder: bireyselMi ? '#A8919B' : '#94A3B8',
-    overlay: bireyselMi
-      ? 'rgba(42, 18, 28, 0.36)'
-      : 'rgba(18, 28, 61, 0.36)',
-    camZemin: bireyselMi
-      ? 'rgba(253, 247, 248, 0.88)'
-      : 'rgba(245, 249, 255, 0.88)',
+      ? 'rgba(217, 119, 6, 0.30)'
+      : 'rgba(29, 78, 216, 0.30)',
+    metin: '#0F172A',
+    ikincilMetin: '#334155',
+    solukMetin: '#64748B',
+    placeholder: '#94A3B8',
+    overlay: 'rgba(15, 23, 42, 0.42)',
+    camZemin: 'rgba(255, 255, 255, 0.90)',
     camKenarlik: bireyselMi
-      ? 'rgba(225, 29, 72, 0.14)'
-      : 'rgba(59, 91, 219, 0.15)',
-    dockPasif: bireyselMi
-      ? 'rgba(42, 18, 28, 0.58)'
-      : 'rgba(18, 28, 61, 0.58)',
-    dockNoktaPasif: bireyselMi
-      ? 'rgba(42, 18, 28, 0.30)'
-      : 'rgba(18, 28, 61, 0.30)',
-    monokromButonZemin: bireyselMi ? '#2A121C' : '#121C3D',
+      ? 'rgba(217, 119, 6, 0.16)'
+      : 'rgba(29, 78, 216, 0.16)',
+    dockPasif: 'rgba(15, 23, 42, 0.56)',
+    dockNoktaPasif: 'rgba(15, 23, 42, 0.28)',
+    monokromButonZemin: bireyselMi ? '#1C1917' : '#0F172A',
     monokromButonYazi: '#FFFFFF',
-    golgeRenk: bireyselMi ? '#4A182B' : '#0F1F4D',
-    golgeOpaklik: 0.08,
+    golgeRenk: '#0F172A',
+    golgeOpaklik: 0.06,
     vurgu: modBilgi.anaAcik,
-    ikincilVurgu: bireyselMi ? '#E9B882' : '#7DA4F8',
+    ikincilVurgu: bireyselMi ? '#F59E0B' : '#38BDF8',
     vurguGradient: modBilgi.gradientAcik,
     cekirdekIkonRenk: modBilgi.ikonRenkAcik,
     vurguYumusak: modBilgi.yumusakAcik,
-    ortamIsik1: bireyselMi ? '#F46A84' : '#3B5BDB',
-    ortamIsik2: bireyselMi ? '#E9B882' : '#7DA4F8',
-    ortamIsik3: bireyselMi ? '#C084FC' : '#06B6D4',
+    ortamIsik1: bireyselMi ? '#F59E0B' : '#1D4ED8',
+    ortamIsik2: bireyselMi ? '#FDE68A' : '#38BDF8',
+    ortamIsik3: bireyselMi ? '#D97706' : '#0EA5E9',
     basari: '#059669',
     basariYumusak: 'rgba(5, 150, 105, 0.10)',
     uyari: '#D97706',
@@ -244,7 +232,7 @@ export function temaOlustur(koyuMu: boolean, mod: GorunumModu = 'bireysel'): Tem
     hataYumusak: 'rgba(225, 29, 72, 0.10)',
     arketipRenkleri: {
       surec_gorev: { ana: '#059669', zemin: 'rgba(5, 150, 105, 0.10)' },
-      zaman_kaynak: { ana: '#4F46E5', zemin: 'rgba(79, 70, 229, 0.10)' },
+      zaman_kaynak: { ana: '#1D4ED8', zemin: 'rgba(29, 78, 216, 0.10)' },
       varlik_dongu: { ana: '#D97706', zemin: 'rgba(217, 119, 6, 0.11)' },
       transfer_deger: { ana: '#E11D48', zemin: 'rgba(225, 29, 72, 0.10)' },
     },

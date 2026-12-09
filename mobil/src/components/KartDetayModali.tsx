@@ -765,6 +765,10 @@ export function KartDetayModali({
               ? `${kullanici.ad_soyad}: ${revNot}`
               : `${kullanici.ad_soyad} revize talep etti.`;
             tip = 'itiraz_edildi';
+          } else if (aksiyon === 'gordum') {
+            baslik = `Duyuru Görüldü: ${kart.baslik}`;
+            mesaj = `${kullanici.ad_soyad} duyuruyu gördü.`;
+            tip = 'kart_onaylandi';
           }
 
           void olayBildirimiTetikle({

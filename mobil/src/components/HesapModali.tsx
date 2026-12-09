@@ -868,7 +868,7 @@ export function HesapModali({
               size={18}
               color={tema.metin}
             />
-            <Text style={styles.ikincilButonYazi}>Kullanım Rehberini Gör</Text>
+            <Text style={styles.ikincilButonYazi}>Nasıl Çalışır?</Text>
           </TouchableOpacity>
 
           <TouchableOpacity

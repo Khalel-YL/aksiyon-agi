@@ -90,7 +90,8 @@ export type KartAksiyonTipi =
   | 'yeniden_ac'
   | 'teslim_et'
   | 'kisi_onayla'
-  | 'revize_iste';
+  | 'revize_iste'
+  | 'gordum';
 
 export type KatilimciDurumu =
   | 'acik'
@@ -346,6 +347,7 @@ export interface KartKaydi {
   kapanis_modu?: KapanisModu | null;
   revize_turu?: number | null;
   son_revize_notu?: string | null;
+  duyuru_modu?: boolean | null;
   katilimcilar?: KartKatilimcisi[];
 }
 
@@ -712,6 +714,7 @@ export const AKSIYON_ETIKETLERI: Record<string, string> = {
   teslim_edildi: 'Teslim Edildi',
   kisi_onaylandi: 'Kişi Onaylandı',
   revize_istendi: 'Revize İstendi',
+  gordu: 'Gördü / Okudu',
   tamamlandi: 'Tamamlandı',
   duzeltme_kaydi: 'Düzeltme Kaydı',
 };

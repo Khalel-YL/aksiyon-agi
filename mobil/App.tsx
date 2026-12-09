@@ -34,9 +34,9 @@ import {
   PaneleKatilGirdisi,
 } from './src/components/KodaGoreKatilModali';
 import {
-  ONBOARDING_TAMAM_ANAHTARI,
-  OnboardingModali,
-} from './src/components/OnboardingModali';
+  KARSILAMA_TAMAM_ANAHTARI,
+  KarsilamaAkisi,
+} from './src/components/KarsilamaAkisi';
 import { PanellerSekmesi } from './src/components/PanellerSekmesi';
 import { PanelIslemleriModallari } from './src/components/PanelIslemleriModallari';
 import { PersonalConnectionsPanel } from './src/components/PersonalConnectionsPanel';
@@ -420,7 +420,7 @@ function UygulamaKok() {
   useEffect(() => {
     if (!kullanici?.id) return;
     let iptal = false;
-    AsyncStorage.getItem(ONBOARDING_TAMAM_ANAHTARI)
+    AsyncStorage.getItem(KARSILAMA_TAMAM_ANAHTARI)
       .then((deger) => {
         if (iptal) return;
         if (deger !== '1') {
@@ -500,7 +500,7 @@ function UygulamaKok() {
       }
       if (onboardingAcik) {
         setOnboardingAcik(false);
-        void AsyncStorage.setItem(ONBOARDING_TAMAM_ANAHTARI, '1');
+        void AsyncStorage.setItem(KARSILAMA_TAMAM_ANAHTARI, '1');
         return true;
       }
       if (hesapModaliAcik) {
@@ -2041,6 +2041,7 @@ function UygulamaKok() {
           bireyselAcilVarMi={bireyselAcilVarMi}
           kurumsalAcilVarMi={kurumsalAcilVarMi}
           bekleyenDavetSayisi={bireyselBaglantilar.incomingPending.length}
+          kurumsalPanelSayisi={paneller.filter((p) => p.tip !== 'kisisel').length}
           onSekmeSec={setAktifSekme}
           onGorunumModuDegistir={gorunumModuDegistir}
           onGorunumModuSec={(hedef) => {
@@ -2051,6 +2052,11 @@ function UygulamaKok() {
             setGorunumModu(hedef);
           }}
           onYeniKartAc={yeniKartModaliniAc}
+          onIsletmeDegistir={() => {
+            setGorunumModu('kurumsal');
+            setKurumsalOzetUstSekme('operasyon');
+            setAktifSekme('ozet');
+          }}
         />
       ) : null}
 
@@ -2284,7 +2290,7 @@ function UygulamaKok() {
         onKapat={() => setHesapModaliAcik(false)}
       />
 
-      <OnboardingModali
+      <KarsilamaAkisi
         acikMi={onboardingAcik}
         tema={tema}
         styles={styles}

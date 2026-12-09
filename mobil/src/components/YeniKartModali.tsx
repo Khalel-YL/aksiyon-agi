@@ -200,6 +200,7 @@ export function YeniKartModali({
   const [seciliKapanis, setSeciliKapanis] = useState<KapanisKurali>('tekil');
   const [kapanisModu, setKapanisModu] = useState<KapanisModu>('herkes_ayri');
   const [gorselZorunlu, setGorselZorunlu] = useState(false);
+  const [duyuruModu, setDuyuruModu] = useState(false);
   const [akisKuraliElleSecildiMi, setAkisKuraliElleSecildiMi] = useState(false);
   const [kurumsalCokluMod, setKurumsalCokluMod] = useState(false);
   const [oncelik, setOncelik] = useState<OncelikSeviyesi>('Normal');
@@ -354,6 +355,7 @@ export function YeniKartModali({
     setSeciliKapanis('tekil');
     setKapanisModu('herkes_ayri');
     setGorselZorunlu(false);
+    setDuyuruModu(false);
     setAkisKuraliElleSecildiMi(false);
     setKurumsalCokluMod(false);
     setOncelik('Normal');
@@ -1004,11 +1006,14 @@ export function YeniKartModali({
         hedefKullaniciId: seciliHedefId,
         disBaglantiId: seciliDisBaglantiId || null,
         acilMi,
-        gorselZorunlu,
+        gorselZorunlu: duyuruModu ? false : gorselZorunlu,
         kapanisModu:
-          katilimciListesi && katilimciListesi.length > 1
+          duyuruModu
+            ? 'herkes_ayri'
+            : katilimciListesi && katilimciListesi.length > 1
             ? kapanisModu
             : 'herkes_ayri',
+        duyuruModu,
         katilimcilar: katilimciListesi,
       });
 
@@ -1210,6 +1215,66 @@ export function YeniKartModali({
         contentContainerStyle={{ paddingTop: 12, paddingBottom: 24 }}
         showsVerticalScrollIndicator={false}
       >
+        {/* 0) Onaylı İş | Duyuru (Gördüm Yeterli) Mod Seçici */}
+        <View
+          style={{
+            flexDirection: 'row',
+            backgroundColor: tema.ikincilYuzey,
+            borderRadius: 12,
+            padding: 3,
+            borderWidth: 1,
+            borderColor: tema.sinir,
+            marginBottom: 12,
+            gap: 4,
+          }}
+        >
+          {(
+            [
+              [false, 'Onaylı İş'],
+              [true, 'Duyuru (Gördüm Yeterli)'],
+            ] as const
+          ).map(([modDegeri, etiket]) => {
+            const aktifMi = duyuruModu === modDegeri;
+            return (
+              <TouchableOpacity
+                key={etiket}
+                activeOpacity={0.82}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  setDuyuruModu(modDegeri);
+                  if (modDegeri) {
+                    setGorselZorunlu(false);
+                    setKapanisModu('herkes_ayri');
+                  }
+                }}
+                style={{
+                  flex: 1,
+                  paddingVertical: 8,
+                  paddingHorizontal: 8,
+                  borderRadius: 9,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: aktifMi
+                    ? tema.monokromButonZemin
+                    : 'transparent',
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: '700',
+                    color: aktifMi
+                      ? tema.monokromButonYazi
+                      : tema.ikincilMetin,
+                  }}
+                >
+                  {etiket}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
         {/* 1) Model A Akıllı Tür Seçici */}
         <Text style={styles.alanEtiketi}>Ne için?</Text>
         <AkilliTurSecici
@@ -1331,11 +1396,12 @@ export function YeniKartModali({
           seciliKapanis={seciliKapanis}
           setSeciliKapanis={setSeciliKapanis}
           setAkisKuraliElleSecildiMi={setAkisKuraliElleSecildiMi}
-          akisGoster={akisMotoruSonucu.goster}
+          akisGoster={akisMotoruSonucu.goster && !duyuruModu}
           akisSecenekleri={akisMotoruSonucu.secenekler}
           seciliAkisAciklama={seciliAkisKuralObj.aciklama}
           kapanisModu={kapanisModu}
           setKapanisModu={setKapanisModu}
+          duyuruModu={duyuruModu}
           bireyselHedefTipi={bireyselHedefTipi}
           setBireyselHedefTipi={setBireyselHedefTipi}
           izoleHedefModu={izoleHedefModu}
@@ -1353,69 +1419,71 @@ export function YeniKartModali({
           styles={styles}
         />
 
-        {/* Kapanışta Görsel Zorunlu Anahtarı */}
-        <TouchableOpacity
-          activeOpacity={0.84}
-          onPress={() => {
-            Haptics.selectionAsync().catch(() => {});
-            setGorselZorunlu((v) => !v);
-          }}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            paddingHorizontal: 13,
-            paddingVertical: 11,
-            borderRadius: 13,
-            borderWidth: 1,
-            borderColor: gorselZorunlu ? tema.vurgu : tema.sinir,
-            backgroundColor: gorselZorunlu ? tema.vurguYumusak : tema.ikincilYuzey,
-            marginBottom: 10,
-            gap: 10,
-          }}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, flex: 1 }}>
-            <Ionicons
-              name={gorselZorunlu ? 'camera' : 'camera-outline'}
-              size={18}
-              color={gorselZorunlu ? tema.vurgu : tema.ikincilMetin}
-            />
-            <View style={{ flex: 1 }}>
-              <Text
-                style={{
-                  fontSize: 13,
-                  fontWeight: '700',
-                  color: tema.metin,
-                }}
-              >
-                Kapanışta görsel zorunlu
-              </Text>
-              <Text style={{ fontSize: 11.5, color: tema.solukMetin }}>
-                Kanıt fotoğrafı yüklenmeden onaya gönderilemez
-              </Text>
-            </View>
-          </View>
-          <View
+        {/* Kapanışta Görsel Zorunlu Anahtarı (Duyuru modunda gizli) */}
+        {!duyuruModu ? (
+          <TouchableOpacity
+            activeOpacity={0.84}
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => {});
+              setGorselZorunlu((v) => !v);
+            }}
             style={{
-              width: 44,
-              height: 24,
-              borderRadius: 999,
-              padding: 2,
-              backgroundColor: gorselZorunlu ? tema.vurgu : tema.sinir,
-              justifyContent: 'center',
-              alignItems: gorselZorunlu ? 'flex-end' : 'flex-start',
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingHorizontal: 13,
+              paddingVertical: 11,
+              borderRadius: 13,
+              borderWidth: 1,
+              borderColor: gorselZorunlu ? tema.vurgu : tema.sinir,
+              backgroundColor: gorselZorunlu ? tema.vurguYumusak : tema.ikincilYuzey,
+              marginBottom: 10,
+              gap: 10,
             }}
           >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, flex: 1 }}>
+              <Ionicons
+                name={gorselZorunlu ? 'camera' : 'camera-outline'}
+                size={18}
+                color={gorselZorunlu ? tema.vurgu : tema.ikincilMetin}
+              />
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={{
+                    fontSize: 13,
+                    fontWeight: '700',
+                    color: tema.metin,
+                  }}
+                >
+                  Kapanışta görsel zorunlu
+                </Text>
+                <Text style={{ fontSize: 11.5, color: tema.solukMetin }}>
+                  Kanıt fotoğrafı yüklenmeden onaya gönderilemez
+                </Text>
+              </View>
+            </View>
             <View
               style={{
-                width: 20,
-                height: 20,
-                borderRadius: 10,
-                backgroundColor: '#FFFFFF',
+                width: 44,
+                height: 24,
+                borderRadius: 999,
+                padding: 2,
+                backgroundColor: gorselZorunlu ? tema.vurgu : tema.sinir,
+                justifyContent: 'center',
+                alignItems: gorselZorunlu ? 'flex-end' : 'flex-start',
               }}
-            />
-          </View>
-        </TouchableOpacity>
+            >
+              <View
+                style={{
+                  width: 20,
+                  height: 20,
+                  borderRadius: 10,
+                  backgroundColor: '#FFFFFF',
+                }}
+              />
+            </View>
+          </TouchableOpacity>
+        ) : null}
 
         {/* Tek Açılır Çekmece: Detay Ekle / Detayları Gizle (Varsayılan KAPALI) */}
         <TouchableOpacity

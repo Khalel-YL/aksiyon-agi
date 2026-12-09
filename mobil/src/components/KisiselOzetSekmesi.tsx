@@ -157,6 +157,7 @@ export function KisiselOzetSekmesi({
                 fontSize: 24,
                 fontWeight: '800',
                 letterSpacing: -0.5,
+                fontVariant: ['tabular-nums'],
                 color: tema.metin,
               }}
             >
@@ -211,6 +212,7 @@ export function KisiselOzetSekmesi({
                 fontSize: 24,
                 fontWeight: '800',
                 letterSpacing: -0.5,
+                fontVariant: ['tabular-nums'],
                 color: tema.basari,
               }}
             >
@@ -265,6 +267,7 @@ export function KisiselOzetSekmesi({
                 fontSize: 24,
                 fontWeight: '800',
                 letterSpacing: -0.5,
+                fontVariant: ['tabular-nums'],
                 color: tema.metin,
               }}
             >
@@ -336,6 +339,7 @@ export function KisiselOzetSekmesi({
                 fontSize: 24,
                 fontWeight: '800',
                 letterSpacing: -0.5,
+                fontVariant: ['tabular-nums'],
                 color: tema.vurgu,
               }}
             >

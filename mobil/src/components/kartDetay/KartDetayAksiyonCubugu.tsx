@@ -106,7 +106,11 @@ export function KartDetayAksiyonCubugu({
           }}
         >
           {benimKatilim?.durum === 'tamamlandi' && !tamamlandi
-            ? 'Sizin göreviniz onaylanıp kilitlendi. Diğer katılımcılar bekleniyor.'
+            ? kart.duyuru_modu
+              ? 'Bu duyuruyu gördünüz / okudunuz.'
+              : 'Sizin göreviniz onaylanıp kilitlendi. Diğer katılımcılar bekleniyor.'
+            : kart.duyuru_modu
+            ? 'Bu duyuru herkes tarafından görüldü ve kapandı.'
             : 'Bu kart onaylanıp kapatıldı — salt-okunur kanıt olarak kilitli.'}
         </Text>
       </View>
@@ -273,6 +277,36 @@ export function KartDetayAksiyonCubugu({
       </View>
     </View>
   );
+
+  // 0. Duyuru (Gördüm Yeterli) Modu
+  if (kart.duyuru_modu) {
+    const gordumButonGoster = benMuhatabim || !benGonderenim;
+    return (
+      <View style={{ marginBottom: 14, gap: 8 }}>
+        {gordumButonGoster ? (
+          <TouchableOpacity
+            style={[
+              styles.monokromHapButon,
+              { width: '100%', paddingVertical: 14 },
+              aksiyonYukleniyor && { opacity: 0.6 },
+            ]}
+            onPress={() => onAksiyonCalistir('gordum')}
+            disabled={aksiyonYukleniyor}
+          >
+            <Ionicons
+              name="checkmark-done-outline"
+              size={18}
+              color={tema.monokromButonYazi}
+            />
+            <Text style={styles.monokromHapButonYazi}>
+              {aksiyonYukleniyor ? 'Kaydediliyor...' : 'Gördüm / Okudum'}
+            </Text>
+          </TouchableOpacity>
+        ) : null}
+        {benGonderenim || yoneticiMi ? geriCekKutusu : null}
+      </View>
+    );
+  }
 
   // 1. İhtilaflı durum
   if (ihtilafliMi) {

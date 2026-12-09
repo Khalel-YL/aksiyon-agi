@@ -814,6 +814,105 @@ await adim(
   }
 );
 
+// 9) Duyuru (Gördüm Yeterli) çoklu kişili kart -> 1. kişi gördü (1/2 açık) -> 2. kişi gördü (otomatik kapandı) -> temizle
+await adim(
+  '9. Duyuru (Gordum Yeterli) coklu kisili kart olustur -> 1. kisi gordum -> 2. kisi gordum -> otomatik kapanis -> temizle',
+  async () => {
+    let kartId = null;
+    try {
+      const { data: kulB, error: kulBErr } = await istemciB
+        .from('kullanicilar')
+        .select('id, ad_soyad')
+        .eq('auth_user_id', userB.id)
+        .eq('aktif_mi', true)
+        .limit(1)
+        .single();
+      if (kulB?.id == null || kulBErr) {
+        hataFirlat('B kullanici profili alinamadi', kulBErr || 'Bos sonuc');
+      }
+
+      const { data: olusturSonuc, error: olusturErr } = await istemciA.rpc(
+        'evrensel_kart_olustur',
+        {
+          p_panel_id: testPaneli.panel_id,
+          p_baslik: `[E2E-TEST] Duyuru Modu ${Date.now()}`,
+          p_arketip: 'surec_gorev',
+          p_kapanis: 'tekil',
+          p_mali_kritik: false,
+          p_aciklama: 'E2E paket 18 duyuru testi',
+          p_hedef_kullanici_id: kulB.id,
+          p_duyuru_modu: true,
+          p_katilimcilar: [
+            { kullanici_id: kulB.id, katilim_tipi: 'onayci', sira_no: 1 },
+            { kullanici_id: profilA.id, katilim_tipi: 'onayci', sira_no: 2 },
+          ],
+          p_istemci_islem_id: crypto.randomUUID(),
+        }
+      );
+      if (olusturErr) hataFirlat('evrensel_kart_olustur (duyuru)', olusturErr);
+      kartId =
+        typeof olusturSonuc === 'string'
+          ? olusturSonuc
+          : olusturSonuc?.id ?? olusturSonuc?.kart_id;
+      if (!kartId) throw new Error('kartId donmedi.');
+
+      // 1) B "gordum" desin -> B tamamlandi olmali, ana kart acik kalmali (1/2)
+      const { error: gordumBErr } = await istemciB.rpc('kart_aksiyon_isle', {
+        p_kart_id: kartId,
+        p_aksiyon: 'gordum',
+      });
+      if (gordumBErr) hataFirlat('gordum (B)', gordumBErr);
+
+      const [{ data: araKart }, { data: araKatlar }] = await Promise.all([
+        istemciA.from('kartlar').select('id, durum, duyuru_modu').eq('id', kartId).single(),
+        istemciA
+          .from('kart_katilimcilari')
+          .select('id, kullanici_id, durum')
+          .eq('kart_id', kartId),
+      ]);
+      const araKatB = (araKatlar || []).find((k) => k.kullanici_id === kulB.id);
+      const araKatA = (araKatlar || []).find((k) => k.kullanici_id === profilA.id);
+      if (!araKart?.duyuru_modu) throw new Error('duyuru_modu true kaydedilmedi.');
+      if (araKatB?.durum !== 'tamamlandi') {
+        throw new Error(`B gordum sonrasi tamamlandi olmadi (${araKatB?.durum})`);
+      }
+      if (araKatA?.durum === 'tamamlandi' || araKart?.durum === 'tamamlandi') {
+        throw new Error('1/2 gordu asamasinda ana kart erken kapandi.');
+      }
+
+      // 2) A "gordum" desin -> ana kart otomatik tamamlandi olmali
+      const { error: gordumAErr } = await istemciA.rpc('kart_aksiyon_isle', {
+        p_kart_id: kartId,
+        p_aksiyon: 'gordum',
+      });
+      if (gordumAErr) hataFirlat('gordum (A)', gordumAErr);
+
+      const { data: sonKart, error: sonErr } = await istemciA
+        .from('kartlar')
+        .select('id, durum')
+        .eq('id', kartId)
+        .single();
+      if (sonErr) hataFirlat('Son duyuru karti okuma', sonErr);
+      if (sonKart?.durum !== 'tamamlandi') {
+        throw new Error(`2/2 gordu sonrasi ana kart kapanmadi (${sonKart?.durum})`);
+      }
+
+      return `kart=${kartId.slice(0, 8)} (1/2 acik -> 2/2 otomatik tamamlandi OK)`;
+    } finally {
+      if (kartId) {
+        await testKaydiTemizle('kartlar', kartId);
+        const { data: kalanSatir } = await istemciA
+          .from('kartlar')
+          .select('id')
+          .eq('id', kartId);
+        if (kalanSatir && kalanSatir.length > 0) {
+          throw new Error(`Paket 18 duyuru test karti temizlenemedi (${kartId})`);
+        }
+      }
+    }
+  }
+);
+
 await istemciA.auth.signOut();
 await istemciB.auth.signOut();
 

@@ -434,7 +434,7 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
     supabase
       .from('kartlar')
       .select(
-        'id, panel_id, gonderen_kullanici_id, hedef_kullanici_id, kalip, durum, baslik, aciklama, tutar, para_birimi, iban, alici_adi, banka_adi, vade_tarihi, odeme_aciklamasi, toplu_dagitim_id, acil_mi, olusturulma_tarihi, sablon_id, ust_kart_id, bagimli_kart_id, dis_baglanti_id, arketip, kapanis, mali_kritik, ortak_vitrin, hedef_miktar, tamamlanan_miktar, birim, onay_esik_yuzde, pasif_onay_bitis, ozel_alanlar, versiyon, finans_yonu, odenen_tutar, gecersiz_kilinma_gerekcesi, kapanis_tarihi, gorsel_zorunlu, kapanis_modu, revize_turu, son_revize_notu'
+        'id, panel_id, gonderen_kullanici_id, hedef_kullanici_id, kalip, durum, baslik, aciklama, tutar, para_birimi, iban, alici_adi, banka_adi, vade_tarihi, odeme_aciklamasi, toplu_dagitim_id, acil_mi, olusturulma_tarihi, sablon_id, ust_kart_id, bagimli_kart_id, dis_baglanti_id, arketip, kapanis, mali_kritik, ortak_vitrin, hedef_miktar, tamamlanan_miktar, birim, onay_esik_yuzde, pasif_onay_bitis, ozel_alanlar, versiyon, finans_yonu, odenen_tutar, gecersiz_kilinma_gerekcesi, kapanis_tarihi, gorsel_zorunlu, kapanis_modu, revize_turu, son_revize_notu, duyuru_modu'
       )
       .order('olusturulma_tarihi', { ascending: false }),
     supabase
@@ -1078,6 +1078,7 @@ export interface EvrenselKartOlusturGirdisi {
   sonrakiTetikZamani?: string | null;
   gorselZorunlu?: boolean;
   kapanisModu?: KapanisModu;
+  duyuruModu?: boolean;
 }
 
 export async function evrenselKartOlusturRpc(
@@ -1111,6 +1112,7 @@ export async function evrenselKartOlusturRpc(
     p_sonraki_tetik_zamani: girdi.sonrakiTetikZamani ?? null,
     p_gorsel_zorunlu: Boolean(girdi.gorselZorunlu),
     p_kapanis_modu: girdi.kapanisModu ?? 'herkes_ayri',
+    p_duyuru_modu: Boolean(girdi.duyuruModu),
   });
 
   const satir = Array.isArray(sonuc.veri) ? sonuc.veri[0] : sonuc.veri;

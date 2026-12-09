@@ -1156,14 +1156,31 @@ export function KartlarSekmesi({
         const kategoriIkonu =
           ARKETIP_MIKRO_IKON[kartArketip] ?? 'layers-outline';
 
+        const durumSeritRengi = tamamlandi
+          ? '#10B981'
+          : kart.acil_mi
+          ? '#F43F5E'
+          : revizeBekliyorMu
+          ? '#F59E0B'
+          : teyitBekliyor
+          ? '#6366F1'
+          : kart.duyuru_modu
+          ? '#14B8A6'
+          : tema.sinir;
+
         return (
           <TepkiliKart
             key={kart.id}
             style={[
               styles.kart,
+              {
+                borderLeftWidth: 3,
+                borderLeftColor: durumSeritRengi,
+              },
               kart.acil_mi &&
                 !tamamlandi && {
-                  borderColor: 'rgba(255, 56, 92, 0.42)',
+                  borderColor: 'rgba(244, 63, 94, 0.36)',
+                  borderLeftColor: '#F43F5E',
                 },
             ]}
             onPress={() => onKartDetayAc(kart)}
@@ -1229,6 +1246,30 @@ export function KartlarSekmesi({
                     </Text>
                   </View>
                 ) : null}
+                {kart.duyuru_modu ? (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 3,
+                      paddingHorizontal: 7,
+                      paddingVertical: 3,
+                      borderRadius: 999,
+                      backgroundColor: 'rgba(20, 184, 166, 0.14)',
+                    }}
+                  >
+                    <Ionicons name="megaphone-outline" size={10.5} color="#14B8A6" />
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        fontWeight: '700',
+                        color: '#14B8A6',
+                      }}
+                    >
+                      Duyuru
+                    </Text>
+                  </View>
+                ) : null}
                 {cokluKatilimciMi ? (
                   <View
                     style={{
@@ -1245,9 +1286,11 @@ export function KartlarSekmesi({
                         fontSize: 10,
                         fontWeight: '700',
                         color: tema.metin,
+                        fontVariant: ['tabular-nums'],
                       }}
                     >
-                      {onaylananKatilimciSayisi}/{katilimciListesi.length} Tamamlandı
+                      {onaylananKatilimciSayisi}/{katilimciListesi.length}{' '}
+                      {kart.duyuru_modu ? 'Gördü' : 'Tamamlandı'}
                     </Text>
                   </View>
                 ) : null}

@@ -56,6 +56,7 @@ interface YeniKartHedefSeciciProps {
   seciliAkisAciklama: string;
   kapanisModu: KapanisModu;
   setKapanisModu: (m: KapanisModu) => void;
+  duyuruModu?: boolean;
   bireyselHedefTipi: 'kendime' | 'kisi' | 'grup';
   setBireyselHedefTipi: (t: 'kendime' | 'kisi' | 'grup') => void;
   izoleHedefModu: 'yok' | 'spouse_only' | 'custom_group';
@@ -99,6 +100,7 @@ export function YeniKartHedefSecici({
   seciliAkisAciklama,
   kapanisModu,
   setKapanisModu,
+  duyuruModu = false,
   bireyselHedefTipi,
   setBireyselHedefTipi,
   izoleHedefModu,
@@ -573,8 +575,8 @@ export function YeniKartHedefSecici({
         </Text>
       ) : null}
 
-      {/* Çoklu Kişi Kapanış Modu (Birden fazla alıcı seçildiğinde) */}
-      {cokluKisiSeciliMi ? (
+      {/* Çoklu Kişi Kapanış Modu (Birden fazla alıcı seçildiğinde ve Duyuru modunda değilse) */}
+      {cokluKisiSeciliMi && !duyuruModu ? (
         <View style={{ marginBottom: 10, gap: 6 }}>
           <Text style={[styles.alanEtiketi, { marginBottom: 0 }]}>
             Çoklu Kişi Kapanış Kuralı

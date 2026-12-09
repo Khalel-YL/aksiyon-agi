@@ -44,6 +44,16 @@ function katilimciDurumMetni(
   bireyselKartMi: boolean
 ): { etiket: string; renkTip: 'basari' | 'uyari' | 'hata' | 'notr' } {
   const d = kat.durum;
+  if (kart.duyuru_modu) {
+    if (d === 'tamamlandi' || kat.karar === 'onaylandi') {
+      const zaman = kat.karar_tarihi ?? kat.son_teslim_tarihi;
+      return {
+        etiket: zaman ? `Gördü · ${tarihSaatBicimle(zaman)}` : 'Gördü',
+        renkTip: 'basari',
+      };
+    }
+    return { etiket: 'Henüz görmedi', renkTip: 'notr' };
+  }
   if (d === 'tamamlandi' || kat.karar === 'onaylandi' || kat.karar === 'secildi') {
     if (bireyselKartMi && kat.karar === 'onaylandi') {
       const etiket =
@@ -119,8 +129,9 @@ export function KartDetayKatilimcilar({
         }}
       >
         <Text style={{ fontSize: 12.5, fontWeight: '700', color: tema.metin }}>
-          Katılımcı Durumları (
-          {katilimcilar.length + ekstraNotluKullanicilar.length})
+          {kart.duyuru_modu
+            ? `Görenler (${onaylananSayisi}/${katilimcilar.length})`
+            : `Katılımcı Durumları (${katilimcilar.length + ekstraNotluKullanicilar.length})`}
         </Text>
         {katilimcilar.length > 1 ? (
           <View
