@@ -42,6 +42,7 @@ interface YeniKartHedefSeciciProps {
   uyelerYukleniyor: boolean;
   uyeCevrimdisiNotu: string;
   yildizKatilimciMi: boolean;
+  topluDagitimYetkiliMi?: boolean;
   kurumsalCokluMod: boolean;
   setKurumsalCokluMod: (v: boolean) => void;
   topluMod: boolean;
@@ -95,6 +96,7 @@ export function YeniKartHedefSecici({
   uyelerYukleniyor,
   uyeCevrimdisiNotu,
   yildizKatilimciMi,
+  topluDagitimYetkiliMi = true,
   kurumsalCokluMod,
   setKurumsalCokluMod,
   topluMod,
@@ -192,7 +194,7 @@ export function YeniKartHedefSecici({
         <Text style={[styles.alanEtiketi, { marginBottom: 0 }]}>
           {topluMod ? 'Kime? (Çoklu)' : 'Kime?'}
         </Text>
-        {!bireyselMi && panelUyeleri.length > 1 ? (
+        {!bireyselMi && panelUyeleri.length > 1 && topluDagitimYetkiliMi ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <TouchableOpacity
               onPress={() => {

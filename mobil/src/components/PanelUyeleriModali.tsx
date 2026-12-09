@@ -10,6 +10,10 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import {
+  panelYetkisiVarMi,
+  rolNormalizeEt,
+} from '../config/panelYetkiMatrisi';
 import { olayBildirimiTetikle } from '../services/bildirimServisi';
 import {
   cemberdenPaneleDavetEtRpc,
@@ -21,6 +25,8 @@ import {
 import { UygulamaStilleri } from '../styles';
 import { Tema } from '../theme';
 import {
+  AtanabilirPanelRolu,
+  OzelYetkilerHaritasi,
   PanelGorunumu,
   PanelUyesi,
   PersonalConnectionWithPrivacy,
@@ -32,10 +38,12 @@ import {
   birimEtiketiTemizle,
   kullaniciDostuHataMesaji,
   panelKisiEtiketiBul,
-  panelYoneticiMi,
   rolEtiketiBul,
 } from '../utils/helpers';
 import { BottomSheetKapsayici } from './BottomSheetKapsayici';
+import { RolYetkiRozeti } from './panelUyeleri/RolYetkiRozeti';
+import { UyeYetkiDuzenleyici } from './panelUyeleri/UyeYetkiDuzenleyici';
+import { YetkiIcerikModali } from './panelUyeleri/YetkiIcerikModali';
 
 interface PanelUyeleriModaliProps {
   panel: PanelGorunumu | null;
@@ -98,6 +106,11 @@ export function PanelUyeleriModali({
     null
   );
   const [cemberDavetHatasi, setCemberDavetHatasi] = useState('');
+  const [incelenenYetki, setIncelenenYetki] = useState<{
+    rol: string;
+    ozelYetkiler?: OzelYetkilerHaritasi | null;
+    kisiAdi?: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!panel) {
@@ -108,6 +121,7 @@ export function PanelUyeleriModali({
       setDavetEdilenIdler([]);
       setDavetGonderilenId(null);
       setCemberDavetHatasi('');
+      setIncelenenYetki(null);
       return;
     }
 
@@ -119,6 +133,7 @@ export function PanelUyeleriModali({
     setDavetEdilenIdler([]);
     setDavetGonderilenId(null);
     setCemberDavetHatasi('');
+    setIncelenenYetki(null);
 
     panelUyeleriniGetirRpc(panel.id)
       .then((liste) => {
@@ -143,10 +158,80 @@ export function PanelUyeleriModali({
     };
   }, [panel]);
 
-  const yoneticiYetkiliMi = Boolean(panel && panelYoneticiMi(panel.rol));
+  const uyeYonetYetkiliMi = Boolean(
+    panel && panelYetkisiVarMi(panel, 'uye_yonet')
+  );
   const yildizKatilimciKorumasi =
     panel?.bag_tipi === 'yildiz_panel' &&
     (panel.rol === 'katilimci' || panel.rol === 'uye');
+
+  const uyeYetkiKaydet = async (
+    uye: PanelUyesi,
+    yeniRol: AtanabilirPanelRolu,
+    ozelYetkiler: OzelYetkilerHaritasi
+  ) => {
+    if (!panel) return;
+    setKaydediliyor(true);
+    try {
+      await panelUyeRolGuncelleRpc({
+        panelId: panel.id,
+        hedefKullaniciId: uye.kullanici_id,
+        yeniRol,
+        ozelYetkiler,
+      });
+      await Haptics.selectionAsync();
+      const guncel = await panelUyeleriniGetirRpc(panel.id);
+      setUyeler(guncel);
+      await onDegisti?.();
+      onBilgiNotu?.(`${uye.ad_soyad} yetkileri güncellendi`);
+    } catch (e: unknown) {
+      Alert.alert(
+        'Rol Güncellenemedi',
+        kullaniciDostuHataMesaji(e, 'Rol değiştirilemedi.')
+      );
+    } finally {
+      setKaydediliyor(false);
+    }
+  };
+
+  const uyeCikarOnayla = (uye: PanelUyesi) => {
+    if (!panel) return;
+    Alert.alert(
+      'Üyeyi Çıkar',
+      `${uye.ad_soyad} bu panelden çıkarılsın mı?`,
+      [
+        { text: 'Vazgeç', style: 'cancel' },
+        {
+          text: 'Çıkar',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              setKaydediliyor(true);
+              try {
+                await panelUyedenCikarRpc({
+                  panelId: panel.id,
+                  hedefKullaniciId: uye.kullanici_id,
+                });
+                await Haptics.notificationAsync(
+                  Haptics.NotificationFeedbackType.Success
+                );
+                const guncel = await panelUyeleriniGetirRpc(panel.id);
+                setUyeler(guncel);
+                await onDegisti?.();
+              } catch (e: unknown) {
+                Alert.alert(
+                  'Çıkarılamadı',
+                  kullaniciDostuHataMesaji(e, 'Üye çıkarılamadı.')
+                );
+              } finally {
+                setKaydediliyor(false);
+              }
+            })();
+          },
+        },
+      ]
+    );
+  };
 
   const cemberdenDavetGonder = async (bag: PersonalConnectionWithPrivacy) => {
     if (!panel || davetGonderilenId) return;
@@ -217,6 +302,7 @@ export function PanelUyeleriModali({
       );
       setDuzenlenenUyeId(null);
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      await onDegisti?.();
     } catch (e: unknown) {
       setKayitHatasi(
         kullaniciDostuHataMesaji(e, 'Özel unvan güncellenemedi.')
@@ -296,11 +382,6 @@ export function PanelUyeleriModali({
                       panelEtiketleri
                     )
                   : '');
-              const yoneticiMi =
-                uye.rol === 'sahip' ||
-                uye.rol === 'yedek_sahip' ||
-                uye.rol === 'yonetici' ||
-                uye.rol === 'ortak';
               const unvanMetni = uye.ozel_unvan?.trim() ?? '';
               const unvanRenkAnahtari = gecerliUnvanRengiBul(uye.unvan_rengi);
               const unvanRenk = UNVAN_RENK_PALETI[unvanRenkAnahtari];
@@ -359,26 +440,24 @@ export function PanelUyeleriModali({
                         gap: 6,
                       }}
                     >
-                      <View
-                        style={[
-                          styles.rolRozet,
-                          yoneticiMi && styles.yoneticiRolRozet,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.rolRozetYazi,
-                            yoneticiMi && styles.yoneticiRolRozetYazi,
-                          ]}
-                        >
-                          {rolEtiketiBul(uye.rol)}
-                        </Text>
-                      </View>
+                      <RolYetkiRozeti
+                        rol={uye.rol}
+                        ozelYetkiler={uye.ozel_yetkiler}
+                        tema={tema}
+                        onPress={() =>
+                          setIncelenenYetki({
+                            rol: uye.rol,
+                            ozelYetkiler: uye.ozel_yetkiler,
+                            kisiAdi: uye.ad_soyad,
+                          })
+                        }
+                      />
 
-                      {yoneticiYetkiliMi ? (
+                      {uyeYonetYetkiliMi ? (
                         <TouchableOpacity
                           onPress={() => unvanDuzenlemeyiAc(uye)}
                           activeOpacity={0.8}
+                          accessibilityLabel="Görsel unvan düzenle"
                           style={{
                             width: 30,
                             height: 30,
@@ -404,133 +483,21 @@ export function PanelUyeleriModali({
                     </View>
                   </View>
 
-                  {(panel?.rol === 'sahip' || panel?.rol === 'yedek_sahip') &&
+                  {uyeYonetYetkiliMi &&
                   !uye.ben_mi &&
-                  uye.rol !== 'sahip' ? (
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 6,
-                        paddingBottom: 8,
-                        flexWrap: 'wrap',
-                      }}
-                    >
-                      <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-                        {(
-                          [
-                            ['yedek_sahip', 'Yedek Sahip'],
-                            ['saha_gorevlisi', 'Saha Görevlisi'],
-                            ['katilimci', 'Katılımcı'],
-                            ['mali_musavir_denetci', 'Denetçi'],
-                          ] as const
-                        ).map(([rolKod, rolAd]) => {
-                          const aktifRolMu = uye.rol === rolKod;
-                          return (
-                            <TouchableOpacity
-                              key={rolKod}
-                              disabled={kaydediliyor || aktifRolMu}
-                              onPress={() => {
-                                if (!panel) return;
-                                void (async () => {
-                                  setKaydediliyor(true);
-                                  try {
-                                    await panelUyeRolGuncelleRpc({
-                                      panelId: panel.id,
-                                      hedefKullaniciId: uye.kullanici_id,
-                                      yeniRol: rolKod,
-                                    });
-                                    await Haptics.selectionAsync();
-                                    const guncel = await panelUyeleriniGetirRpc(panel.id);
-                                    setUyeler(guncel);
-                                    await onDegisti?.();
-                                  } catch (e: unknown) {
-                                    Alert.alert(
-                                      'Rol Güncellenemedi',
-                                      kullaniciDostuHataMesaji(e, 'Rol değiştirilemedi.')
-                                    );
-                                  } finally {
-                                    setKaydediliyor(false);
-                                  }
-                                })();
-                              }}
-                              style={[
-                                styles.filtreHap,
-                                { paddingHorizontal: 9, paddingVertical: 4 },
-                                aktifRolMu && styles.aktifFiltreHap,
-                              ]}
-                            >
-                              <Text
-                                style={[
-                                  styles.filtreYazi,
-                                  { fontSize: 11 },
-                                  aktifRolMu && styles.aktifFiltreYazi,
-                                ]}
-                              >
-                                {rolAd}
-                              </Text>
-                            </TouchableOpacity>
-                          );
-                        })}
-                      </View>
-                      <TouchableOpacity
-                        disabled={kaydediliyor}
-                        onPress={() => {
-                          if (!panel) return;
-                          Alert.alert(
-                            'Üyeyi Çıkar',
-                            `${uye.ad_soyad} bu panelden çıkarılsın mı?`,
-                            [
-                              { text: 'Vazgeç', style: 'cancel' },
-                              {
-                                text: 'Çıkar',
-                                style: 'destructive',
-                                onPress: () => {
-                                  void (async () => {
-                                    setKaydediliyor(true);
-                                    try {
-                                      await panelUyedenCikarRpc({
-                                        panelId: panel.id,
-                                        hedefKullaniciId: uye.kullanici_id,
-                                      });
-                                      await Haptics.notificationAsync(
-                                        Haptics.NotificationFeedbackType.Success
-                                      );
-                                      const guncel = await panelUyeleriniGetirRpc(panel.id);
-                                      setUyeler(guncel);
-                                      await onDegisti?.();
-                                    } catch (e: unknown) {
-                                      Alert.alert(
-                                        'Çıkarılamadı',
-                                        kullaniciDostuHataMesaji(e, 'Üye çıkarılamadı.')
-                                      );
-                                    } finally {
-                                      setKaydediliyor(false);
-                                    }
-                                  })();
-                                },
-                              },
-                            ]
-                          );
-                        }}
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 4,
-                          paddingHorizontal: 9,
-                          paddingVertical: 4,
-                          borderRadius: 999,
-                          borderWidth: 1,
-                          borderColor: tema.hata,
-                        }}
-                      >
-                        <Ionicons name="person-remove-outline" size={12} color={tema.hata} />
-                        <Text style={{ fontSize: 11, fontWeight: '700', color: tema.hata }}>
-                          Çıkar
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
+                  rolNormalizeEt(uye.rol) !== 'sahip' &&
+                  panel ? (
+                    <UyeYetkiDuzenleyici
+                      panel={panel}
+                      uye={uye}
+                      kaydediliyor={kaydediliyor}
+                      tema={tema}
+                      styles={styles}
+                      onKaydet={(yeniRol, ozelYetkiler) =>
+                        uyeYetkiKaydet(uye, yeniRol, ozelYetkiler)
+                      }
+                      onUyeCikar={() => uyeCikarOnayla(uye)}
+                    />
                   ) : null}
 
                   {duzenleniyorMu ? (
@@ -547,6 +514,15 @@ export function PanelUyeleriModali({
                     >
                       <Text style={styles.alanEtiketi}>
                         Özel Unvan (Örn: Vardiya Amiri, Personel Müdürü)
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          color: tema.ikincilMetin,
+                          marginTop: -4,
+                        }}
+                      >
+                        Görsel unvan (yetki taşımaz)
                       </Text>
                       <TextInput
                         style={[styles.girdi, { marginBottom: 2 }]}
@@ -675,7 +651,7 @@ export function PanelUyeleriModali({
             })
           )}
 
-          {yoneticiYetkiliMi && acceptedConnections.length > 0 ? (
+          {uyeYonetYetkiliMi && acceptedConnections.length > 0 ? (
             <View
               style={{
                 marginTop: 14,
@@ -782,6 +758,16 @@ export function PanelUyeleriModali({
           ) : null}
         </ScrollView>
       )}
+      <YetkiIcerikModali
+        acikMi={Boolean(incelenenYetki)}
+        rol={incelenenYetki?.rol}
+        ozelYetkiler={incelenenYetki?.ozelYetkiler}
+        kisiAdi={incelenenYetki?.kisiAdi}
+        tema={tema}
+        styles={styles}
+        blurTargetRef={blurTargetRef}
+        onKapat={() => setIncelenenYetki(null)}
+      />
     </BottomSheetKapsayici>
   );
 }

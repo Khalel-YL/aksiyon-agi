@@ -22,7 +22,8 @@ import {
   PanelGorunumu,
   PanelKoprusu,
 } from '../types';
-import { kullaniciDostuHataMesaji, panelYoneticiMi } from '../utils/helpers';
+import { panelYetkisiVarMi } from '../config/panelYetkiMatrisi';
+import { kullaniciDostuHataMesaji } from '../utils/helpers';
 import { BottomSheetKapsayici } from './BottomSheetKapsayici';
 
 interface PanelKopruleriModaliProps {
@@ -76,7 +77,7 @@ export function PanelKopruleriModali({
   const [aciklama, setAciklama] = useState('');
   const [talepGonderiliyor, setTalepGonderiliyor] = useState(false);
 
-  const yoneticiMi = Boolean(panel && panelYoneticiMi(panel.rol));
+  const yoneticiMi = Boolean(panel && panelYetkisiVarMi(panel, 'panel_ayar'));
   const guvenliPaneller = useMemo(() => tumPaneller ?? [], [tumPaneller]);
 
   const digerPaneller = useMemo(() => {

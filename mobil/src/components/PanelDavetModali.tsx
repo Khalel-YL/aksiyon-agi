@@ -12,6 +12,12 @@ import {
   View,
 } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
+import {
+  ATANABILIR_ROLLER,
+  PANEL_ROL_SABLONLARI,
+  panelYetkisiVarMi,
+  rolNormalizeEt,
+} from '../config/panelYetkiMatrisi';
 import { olayBildirimiTetikle } from '../services/bildirimServisi';
 import {
   cemberdenPaneleDavetEtRpc,
@@ -22,6 +28,7 @@ import {
 import { UygulamaStilleri } from '../styles';
 import { Tema } from '../theme';
 import {
+  AtanabilirPanelRolu,
   PanelDaveti,
   PanelGorunumu,
   PersonalConnectionWithPrivacy,
@@ -106,7 +113,14 @@ export function PanelDavetModali({
     null
   );
   const [cemberDavetHatasi, setCemberDavetHatasi] = useState('');
+  const [seciliDavetRolu, setSeciliDavetRolu] =
+    useState<AtanabilirPanelRolu>('katilimci');
   const kopyaRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const uyeYonetYetkiliMi = Boolean(
+    panel && panelYetkisiVarMi(panel, 'uye_yonet')
+  );
+  const benPatronMuyum = Boolean(panel && rolNormalizeEt(panel.rol) === 'sahip');
 
   useEffect(() => {
     if (!panel) {
@@ -118,11 +132,21 @@ export function PanelDavetModali({
       setDavetEdilenIdler([]);
       setDavetGonderilenId(null);
       setCemberDavetHatasi('');
+      setSeciliDavetRolu('katilimci');
       return;
     }
     setDavetEdilenIdler([]);
     setDavetGonderilenId(null);
     setCemberDavetHatasi('');
+    setSeciliDavetRolu('katilimci');
+
+    if (!panelYetkisiVarMi(panel, 'uye_yonet')) {
+      setDavetler([]);
+      setSeciliDavet(null);
+      setYukleniyor(false);
+      setHata('Bu panelde üye davet etme yetkiniz bulunmuyor.');
+      return;
+    }
 
     let iptal = false;
     setYukleniyor(true);
@@ -159,7 +183,7 @@ export function PanelDavetModali({
   }, []);
 
   const davetOlustur = async () => {
-    if (!panel || islemYapiliyor) return;
+    if (!panel || !uyeYonetYetkiliMi || islemYapiliyor) return;
     setHata('');
     setIslemYapiliyor(true);
     try {
@@ -226,13 +250,18 @@ export function PanelDavetModali({
   };
 
   const cemberdenDavetGonder = async (bag: PersonalConnectionWithPrivacy) => {
-    if (!panel || davetGonderilenId) return;
+    if (!panel || !uyeYonetYetkiliMi || davetGonderilenId) return;
     setDavetGonderilenId(bag.otherAuthUserId);
     setCemberDavetHatasi('');
     try {
+      const hedefRol =
+        seciliDavetRolu === 'yedek_sahip' && !benPatronMuyum
+          ? 'katilimci'
+          : seciliDavetRolu;
       const sonuc = await cemberdenPaneleDavetEtRpc({
         panelId: panel.id,
         hedefAuthUserId: bag.otherAuthUserId,
+        rol: hedefRol,
       });
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setDavetEdilenIdler((onceki) =>
@@ -633,7 +662,7 @@ export function PanelDavetModali({
           )}
         </View>
 
-        {acceptedConnections.length > 0 ? (
+        {uyeYonetYetkiliMi && acceptedConnections.length > 0 ? (
           <View
             style={{
               marginTop: 14,
@@ -645,6 +674,44 @@ export function PanelDavetModali({
             }}
           >
             <Text style={styles.alanEtiketi}>Çemberimden Davet Et</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 6, paddingBottom: 2 }}
+            >
+              {ATANABILIR_ROLLER.map((rolKod) => {
+                const sablon = PANEL_ROL_SABLONLARI[rolKod];
+                const kilitli = rolKod === 'yedek_sahip' && !benPatronMuyum;
+                const secili = seciliDavetRolu === rolKod;
+                return (
+                  <TouchableOpacity
+                    key={rolKod}
+                    disabled={kilitli}
+                    onPress={() => setSeciliDavetRolu(rolKod)}
+                    style={[
+                      styles.filtreHap,
+                      {
+                        paddingHorizontal: 10,
+                        paddingVertical: 5,
+                        opacity: kilitli ? 0.45 : 1,
+                      },
+                      secili && styles.aktifFiltreHap,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.filtreYazi,
+                        { fontSize: 11 },
+                        secili && styles.aktifFiltreYazi,
+                      ]}
+                    >
+                      {sablon.kisaEtiket}
+                      {kilitli ? ' (Kilitli)' : ''}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
             {cemberDavetHatasi ? (
               <Text style={styles.hataYazi}>{cemberDavetHatasi}</Text>
             ) : null}

@@ -18,6 +18,7 @@ import {
   KartKaydi,
   KullaniciKaydi,
   PanelGorunumu,
+  PanelUnvanBilgisi,
 } from '../../types';
 import {
   kisiAdiBul,
@@ -27,6 +28,7 @@ import {
   tarihSaatBicimle,
   vadeDurumuHesapla,
 } from '../../utils/helpers';
+import { UnvanRozeti } from '../panelUyeleri/UnvanRozeti';
 
 interface KartDetayZamanCizelgesiProps {
   kart: KartKaydi;
@@ -35,6 +37,7 @@ interface KartDetayZamanCizelgesiProps {
   kopruPanelleri: PanelGorunumu[];
   kullaniciAdlari: Record<string, string>;
   panelEtiketleri: Record<string, string>;
+  panelUnvanHaritasi?: Record<string, PanelUnvanBilgisi>;
   kartHareketleri: HareketKaydi[];
   ekler: KartEkiKaydi[];
   eklerYukleniyor: boolean;
@@ -67,6 +70,7 @@ export function KartDetayZamanCizelgesi({
   kopruPanelleri,
   kullaniciAdlari,
   panelEtiketleri,
+  panelUnvanHaritasi = {},
   kartHareketleri,
   ekler,
   eklerYukleniyor,
@@ -437,21 +441,42 @@ export function KartDetayZamanCizelgesi({
             </View>
             <View style={styles.detayBilgiSatir}>
               <Text style={styles.detayEtiket}>Gönderen</Text>
-              <Text style={styles.detayDeger}>
-                {bireyselKartMi
-                  ? kisiAdiBul(
-                      kart.gonderen_kullanici_id,
-                      kullaniciAdlari,
-                      kullanici
-                    )
-                  : kisiAdiVeEtiketiBul(
-                      kart.panel_id,
-                      kart.gonderen_kullanici_id,
-                      kullaniciAdlari,
-                      panelEtiketleri,
-                      kullanici
-                    )}
-              </Text>
+              <View
+                style={{
+                  flex: 1,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'flex-end',
+                  flexWrap: 'wrap',
+                  gap: 6,
+                }}
+              >
+                {!bireyselKartMi ? (
+                  <UnvanRozeti
+                    kompakt
+                    bilgi={
+                      panelUnvanHaritasi?.[
+                        `${kart.panel_id}:${kart.gonderen_kullanici_id}`
+                      ]
+                    }
+                  />
+                ) : null}
+                <Text style={styles.detayDeger}>
+                  {bireyselKartMi
+                    ? kisiAdiBul(
+                        kart.gonderen_kullanici_id,
+                        kullaniciAdlari,
+                        kullanici
+                      )
+                    : kisiAdiVeEtiketiBul(
+                        kart.panel_id,
+                        kart.gonderen_kullanici_id,
+                        kullaniciAdlari,
+                        panelEtiketleri,
+                        kullanici
+                      )}
+                </Text>
+              </View>
             </View>
             {kart.hedef_kullanici_id &&
             kart.hedef_kullanici_id !== kart.gonderen_kullanici_id ? (
@@ -459,21 +484,42 @@ export function KartDetayZamanCizelgesi({
                 <Text style={styles.detayEtiket}>
                   {bireyselKartMi ? 'Katılımcı' : 'Muhatap'}
                 </Text>
-                <Text style={styles.detayDeger}>
-                  {bireyselKartMi
-                    ? kisiAdiBul(
-                        kart.hedef_kullanici_id,
-                        kullaniciAdlari,
-                        kullanici
-                      )
-                    : kisiAdiVeEtiketiBul(
-                        kart.panel_id,
-                        kart.hedef_kullanici_id,
-                        kullaniciAdlari,
-                        panelEtiketleri,
-                        kullanici
-                      )}
-                </Text>
+                <View
+                  style={{
+                    flex: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'flex-end',
+                    flexWrap: 'wrap',
+                    gap: 6,
+                  }}
+                >
+                  {!bireyselKartMi ? (
+                    <UnvanRozeti
+                      kompakt
+                      bilgi={
+                        panelUnvanHaritasi?.[
+                          `${kart.panel_id}:${kart.hedef_kullanici_id}`
+                        ]
+                      }
+                    />
+                  ) : null}
+                  <Text style={styles.detayDeger}>
+                    {bireyselKartMi
+                      ? kisiAdiBul(
+                          kart.hedef_kullanici_id,
+                          kullaniciAdlari,
+                          kullanici
+                        )
+                      : kisiAdiVeEtiketiBul(
+                          kart.panel_id,
+                          kart.hedef_kullanici_id,
+                          kullaniciAdlari,
+                          panelEtiketleri,
+                          kullanici
+                        )}
+                  </Text>
+                </View>
               </View>
             ) : null}
             <View style={styles.detayBilgiSatir}>

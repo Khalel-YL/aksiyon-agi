@@ -20,6 +20,7 @@ import {
   KartYonFiltresi,
   KullaniciKaydi,
   PanelGorunumu,
+  PanelUnvanBilgisi,
   PrivateCardTemplate,
   PrivateCardWithMembers,
 } from '../types';
@@ -32,6 +33,7 @@ import {
   tarihSaatBicimle,
   tutarBicimle,
 } from '../utils/helpers';
+import { UnvanRozeti } from './panelUyeleri/UnvanRozeti';
 import { TepkiliKart } from './TepkiliKart';
 
 const ARKETIP_MIKRO_IKON: Record<
@@ -60,6 +62,7 @@ interface KartlarSekmesiProps {
   paneller: PanelGorunumu[];
   kullaniciAdlari: Record<string, string>;
   panelEtiketleri: Record<string, string>;
+  panelUnvanHaritasi?: Record<string, PanelUnvanBilgisi>;
   gorunumModu: GorunumModu;
   kartYonFiltresi: KartYonFiltresi;
   setKartYonFiltresi: (filtre: KartYonFiltresi) => void;
@@ -119,6 +122,7 @@ export function KartlarSekmesi({
   paneller,
   kullaniciAdlari,
   panelEtiketleri,
+  panelUnvanHaritasi = {},
   gorunumModu,
   kartYonFiltresi,
   setKartYonFiltresi,
@@ -1630,11 +1634,17 @@ export function KartlarSekmesi({
                   color={gidenMi || gelenMi ? tema.vurgu : tema.solukMetin}
                 />
                 <Text
-                  style={[styles.kisiSatiri, { flex: 1, marginTop: 0 }]}
+                  style={[styles.kisiSatiri, { flexShrink: 1, marginTop: 0 }]}
                   numberOfLines={1}
                 >
                   {yonRozetMetni} · {panelAdiBul(kart.panel_id, paneller)}
                 </Text>
+                {gorunumModu === 'kurumsal' && karsiTarafId ? (
+                  <UnvanRozeti
+                    kompakt
+                    bilgi={panelUnvanHaritasi[`${kart.panel_id}:${karsiTarafId}`]}
+                  />
+                ) : null}
               </View>
               <Text style={styles.panelEtiket}>
                 {tarihSaatBicimle(kart.olusturulma_tarihi)}

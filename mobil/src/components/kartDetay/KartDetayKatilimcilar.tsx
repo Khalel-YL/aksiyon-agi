@@ -10,8 +10,10 @@ import {
   KartKatilimcisi,
   KartKaydi,
   KullaniciKaydi,
+  PanelUnvanBilgisi,
 } from '../../types';
 import { kisiAdiBul, tarihSaatBicimle } from '../../utils/helpers';
+import { UnvanRozeti } from '../panelUyeleri/UnvanRozeti';
 
 interface KartDetayKatilimcilarProps {
   kart: KartKaydi;
@@ -24,6 +26,7 @@ interface KartDetayKatilimcilarProps {
   }>;
   yanitNotuHaritasi: Record<string, KartKatilimNotu>;
   kullaniciAdlari: Record<string, string>;
+  panelUnvanHaritasi?: Record<string, PanelUnvanBilgisi>;
   bireyselKartMi: boolean;
   yoneticiMi: boolean;
   denetciMi: boolean;
@@ -86,6 +89,7 @@ export function KartDetayKatilimcilar({
   ekstraNotluKullanicilar,
   yanitNotuHaritasi,
   kullaniciAdlari,
+  panelUnvanHaritasi = {},
   bireyselKartMi,
   yoneticiMi,
   denetciMi,
@@ -216,9 +220,26 @@ export function KartDetayKatilimcilar({
               }}
             >
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={{ fontSize: 13, fontWeight: '600', color: tema.metin }}>
-                  {ad}
-                </Text>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: 6,
+                  }}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: '600', color: tema.metin }}>
+                    {ad}
+                  </Text>
+                  {!bireyselKartMi && kat.kullanici_id ? (
+                    <UnvanRozeti
+                      kompakt
+                      bilgi={
+                        panelUnvanHaritasi[`${kart.panel_id}:${kat.kullanici_id}`]
+                      }
+                    />
+                  ) : null}
+                </View>
                 {kat.revize_notu ? (
                   <Text
                     style={{

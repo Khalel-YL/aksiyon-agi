@@ -1,5 +1,6 @@
 import React, { ComponentRef, RefObject } from 'react';
 import { View } from 'react-native';
+import { panelYetkisiVarMi } from '../config/panelYetkiMatrisi';
 import { bekleyenKopruSayilariniGetir } from '../services/veriServisi';
 import { UygulamaStilleri } from '../styles';
 import { Tema } from '../theme';
@@ -9,7 +10,6 @@ import {
   PanelGorunumu,
   PanelYasamDongusuSonuc,
 } from '../types';
-import { panelYoneticiMi } from '../utils/helpers';
 import { PanelAyarlariModali } from './PanelAyarlariModali';
 import { PanelDavetModali } from './PanelDavetModali';
 import { PanelIbanModali } from './PanelIbanModali';
@@ -132,7 +132,7 @@ export function PanelIslemleriModallari({
         onBilgiNotu={(mesaj) => {
           onBilgiNotu(mesaj);
           const yoneticiIdleri = paneller
-            .filter((p) => p.tip !== 'kisisel' && panelYoneticiMi(p.rol))
+            .filter((p) => p.tip !== 'kisisel' && panelYetkisiVarMi(p, 'panel_ayar'))
             .map((p) => p.id);
           if (yoneticiIdleri.length > 0) {
             void bekleyenKopruSayilariniGetir(yoneticiIdleri).then(

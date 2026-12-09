@@ -1310,6 +1310,109 @@ await adim(
   }
 );
 
+// 13) Paket 23B: Canli panel_yetkisi_var_mi + hibrit ozel_yetkiler + Denetci kilidi
+await adim('13. Paket 23B: Canli yetki motoru, ozel_yetkiler override ve Denetci kilidi', async () => {
+  const { data: sahYetki1, error: sahErr1 } = await istemciA.rpc('panel_yetkisi_var_mi', {
+    p_panel_id: testPaneli.panel_id,
+    p_kullanici_id: profilA.id,
+    p_yetki: 'uye_yonet',
+  });
+  if (sahErr1) hataFirlat('panel_yetkisi_var_mi (A)', sahErr1);
+  if (sahYetki1 !== true) {
+    throw new Error(`Yonetici/sahip A icin uye_yonet true beklenirken ${sahYetki1} dondu.`);
+  }
+
+  const { data: etiketRows, error: etErr } = await istemciA.rpc('gorulebilir_panel_etiketleri');
+  if (etErr) hataFirlat('gorulebilir_panel_etiketleri (23B)', etErr);
+  if (Array.isArray(etiketRows) && etiketRows.length > 0 && !('ozel_yetkiler' in etiketRows[0])) {
+    throw new Error('gorulebilir_panel_etiketleri yanitinda ozel_yetkiler sutunu eksik.');
+  }
+
+  const { data: uyeler, error: uyeErr } = await istemciA.rpc('panel_uyelerini_getir', {
+    p_panel_id: testPaneli.panel_id,
+  });
+  if (uyeErr) hataFirlat('panel_uyelerini_getir (23B)', uyeErr);
+
+  const hedefUye = (Array.isArray(uyeler) ? uyeler : []).find(
+    (u) => !u.ben_mi && u.rol !== 'sahip' && u.rol !== 'yedek_sahip'
+  );
+
+  if (!hedefUye) {
+    return `motor+etiket OK (${testPaneli.panel_adi}: tek yetkili uye oldugu icin rol degisimi atlandi)`;
+  }
+
+  const eskiRol = hedefUye.rol;
+  const eskiOzel = hedefUye.ozel_yetkiler ?? {};
+  try {
+    // a) Yönetici + kasa_yaz override + geçersiz anahtar temizliği
+    const { error: g1Err } = await istemciA.rpc('panel_uye_rol_guncelle', {
+      p_panel_id: testPaneli.panel_id,
+      p_hedef_kullanici_id: hedefUye.kullanici_id,
+      p_yeni_rol: 'yonetici',
+      p_ozel_yetkiler: { kasa_yaz: true, bilerek_gecersiz: true },
+    });
+    if (g1Err) hataFirlat('panel_uye_rol_guncelle (yonetici override)', g1Err);
+
+    const { data: u1Liste, error: u1Err } = await istemciA.rpc('panel_uyelerini_getir', {
+      p_panel_id: testPaneli.panel_id,
+    });
+    if (u1Err) hataFirlat('panel_uyelerini_getir (kontrol 1)', u1Err);
+    const u1 = (u1Liste || []).find((u) => u.kullanici_id === hedefUye.kullanici_id);
+    if (
+      u1?.rol !== 'yonetici' ||
+      u1?.ozel_yetkiler?.kasa_yaz !== true ||
+      'bilerek_gecersiz' in (u1?.ozel_yetkiler || {})
+    ) {
+      throw new Error(`Ozel yetki sanitization hatali: ${JSON.stringify(u1)}`);
+    }
+
+    const { data: yKasaYaz, error: ykyErr } = await istemciA.rpc('panel_yetkisi_var_mi', {
+      p_panel_id: testPaneli.panel_id,
+      p_kullanici_id: hedefUye.kullanici_id,
+      p_yetki: 'kasa_yaz',
+    });
+    if (ykyErr) hataFirlat('panel_yetkisi_var_mi (kasa_yaz)', ykyErr);
+    if (yKasaYaz !== true) throw new Error('Yonetici + kasa_yaz:true override calismadi.');
+
+    // b) Denetçi kilidi: yazma izinleri sıfırlanmalı
+    const { error: g2Err } = await istemciA.rpc('panel_uye_rol_guncelle', {
+      p_panel_id: testPaneli.panel_id,
+      p_hedef_kullanici_id: hedefUye.kullanici_id,
+      p_yeni_rol: 'mali_musavir_denetci',
+      p_ozel_yetkiler: { kasa_yaz: true, kart_olustur: true },
+    });
+    if (g2Err) hataFirlat('panel_uye_rol_guncelle (denetci)', g2Err);
+
+    const [{ data: dGor }, { data: dYaz }] = await Promise.all([
+      istemciA.rpc('panel_yetkisi_var_mi', {
+        p_panel_id: testPaneli.panel_id,
+        p_kullanici_id: hedefUye.kullanici_id,
+        p_yetki: 'kasa_gor',
+      }),
+      istemciA.rpc('panel_yetkisi_var_mi', {
+        p_panel_id: testPaneli.panel_id,
+        p_kullanici_id: hedefUye.kullanici_id,
+        p_yetki: 'kasa_yaz',
+      }),
+    ]);
+    if (dGor !== true || dYaz !== false) {
+      throw new Error(`Denetci kilidi ihlali: kasa_gor=${dGor}, kasa_yaz=${dYaz}`);
+    }
+
+    return `hedef=${hedefUye.kullanici_id.slice(0, 8)} yonetici+override & denetci kilidi OK`;
+  } finally {
+    const { error: geriErr } = await istemciA.rpc('panel_uye_rol_guncelle', {
+      p_panel_id: testPaneli.panel_id,
+      p_hedef_kullanici_id: hedefUye.kullanici_id,
+      p_yeni_rol: eskiRol,
+      p_ozel_yetkiler: eskiOzel,
+    });
+    if (geriErr) {
+      throw new Error(`Hedef uye eski rolune dondurulemedi: ${hamHataMetni(geriErr)}`);
+    }
+  }
+});
+
 await istemciA.auth.signOut();
 await istemciB.auth.signOut();
 

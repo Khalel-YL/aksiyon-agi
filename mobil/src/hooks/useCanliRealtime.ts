@@ -1,7 +1,7 @@
 import { Dispatch, MutableRefObject, SetStateAction, useEffect } from 'react';
+import { panelYetkisiVarMi } from '../config/panelYetkiMatrisi';
 import { supabase } from '../supabase';
 import { KullaniciKaydi, PanelGorunumu } from '../types';
-import { panelYoneticiMi } from '../utils/helpers';
 
 interface UseCanliRealtimeParams {
   kullanici: KullaniciKaydi | null;
@@ -59,7 +59,7 @@ export function useCanliRealtime({
           ) {
             const hedefId = String(payload.new.hedef_panel_id ?? '');
             const yoneticiHedefMi = panellerRef.current.some(
-              (p) => p.id === hedefId && panelYoneticiMi(p.rol)
+              (p) => p.id === hedefId && panelYetkisiVarMi(p, 'panel_ayar')
             );
             if (yoneticiHedefMi) {
               yeniKopruTalebiGeldi = true;

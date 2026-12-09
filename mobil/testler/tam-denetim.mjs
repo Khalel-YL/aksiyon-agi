@@ -94,11 +94,15 @@ const YASAK_EKRAN_METINLERI = [
 ];
 const OLU_BUTON_DESEN = /onPress\s*=\s*\{\s*\(\s*\)\s*=>\s*\{\s*\}\s*\}/;
 
-for (const dosya of [...bilesenDosyalari, ...(fs.existsSync(appDosyasi) ? [appDosyasi] : [])]) {
+for (const dosya of tumSrcDosyalari) {
   const icerik = fs.readFileSync(dosya, 'utf8');
   const goreli = path.relative(mobilKok, dosya);
   const boyutKb = Math.round(Buffer.byteLength(icerik, 'utf8') / 1024);
   if (boyutKb >= 75) devDosyalar.push(`${goreli} (${boyutKb} KB)`);
+
+  const bilesenVeyaApp =
+    goreli === 'App.tsx' || goreli.startsWith(`src${path.sep}components`);
+  if (!bilesenVeyaApp) continue;
 
   icerik.split(/\r?\n/).forEach((satir, idx) => {
     const no = idx + 1;
@@ -135,8 +139,8 @@ if (toastKod.includes('pointerEvents')) {
   kaldi('Toast cakisma korumasi', 'ToastBildirim.tsx icinde pointerEvents="none" eksik (ust butonlari kilitleyebilir)');
 }
 
-if (devDosyalar.length === 0) gecti('Dosya modulerlik kontrolu (<75 KB)', 'Saglikli');
-else uyar('Buyuk dosya notu (>75 KB)', devDosyalar.join(', '));
+if (devDosyalar.length === 0) gecti('Dosya modulerlik kontrolu (<75 KB)', `Tum App.tsx + src dosyalari (${tumSrcDosyalari.length} dosya) <75 KB`);
+else kaldi('Dosya modulerlik kontrolu (>=75 KB)', devDosyalar.join(', '));
 
 // ==================================================================
 // 3. PAKET 10 IS MANTIGI & MIMARI DENETIMI (AKIS MOTORU + CEMBER + TEMA)
@@ -566,6 +570,7 @@ if (userA && userB) {
     ['izole_kart_push_tokenlarini_getir', { p_card_id: SAHTE_UUID }],
     ['panel_tahsilat_ozeti_getir', { p_panel_id: SAHTE_UUID }],
     ['panel_davetlerini_listele', { p_panel_id: SAHTE_UUID }],
+    ['panel_yetkisi_var_mi', { p_panel_id: SAHTE_UUID, p_kullanici_id: userA.id, p_yetki: 'kasa_gor' }],
   ];
   for (const [ad, params] of rpcKontrolleri) {
     const { error } = await istemciA.rpc(ad, params);
@@ -575,6 +580,19 @@ if (userA && userB) {
     } else {
       gecti(`Canli RPC: ${ad}`, 'Imza temiz, guvenlik kalkani aktif');
     }
+  }
+
+  // Paket 23B QA Kapisi: 7 rol + 8 izin anahtari butunlugu
+  const matrisKod = dosyaOku(path.join(srcKok, 'config', 'panelYetkiMatrisi.ts'));
+  const migration39 = dosyaOku(path.join(sqlKok, '39_paket23b_panel_yetki_skalasi.sql'));
+  const roller23B = ['sahip', 'yedek_sahip', 'yonetici', 'muhasebeci', 'saha_gorevlisi', 'katilimci', 'mali_musavir_denetci'];
+  const izinler23B = ['kart_olustur', 'toplu_dagitim', 'teslimat_onayla', 'kasa_gor', 'kasa_yaz', 'ters_kayit', 'uye_yonet', 'panel_ayar'];
+  const eksikRol = roller23B.filter((r) => !matrisKod.includes(`'${r}'`) && !matrisKod.includes(`${r}:`));
+  const eksikIzin = izinler23B.filter((i) => !matrisKod.includes(`'${i}'`) && !matrisKod.includes(`${i}:`));
+  if (matrisKod && migration39.includes('panel_yetkisi_var_mi') && eksikRol.length === 0 && eksikIzin.length === 0) {
+    gecti('Paket 23B 7 Rol + 8 Izin Yetki Matrisi', 'panelYetkiMatrisi.ts ve 39_paket23b SQL butunlugu tam');
+  } else {
+    kaldi('Paket 23B 7 Rol + 8 Izin Yetki Matrisi', `eksikRol=[${eksikRol.join(',')}] eksikIzin=[${eksikIzin.join(',')}] sql=${Boolean(migration39)}`);
   }
 
   await istemciA.auth.signOut();

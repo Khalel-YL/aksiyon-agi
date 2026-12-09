@@ -91,6 +91,10 @@ import { createStyles } from './src/styles';
 import { supabase } from './src/supabase';
 import { MOD_BILGILERI, TemaTercihi, useUygulamaTemasi } from './src/theme';
 import {
+  panelYetkisiVarMi,
+  rolNormalizeEt,
+} from './src/config/panelYetkiMatrisi';
+import {
   AkisHizliSuzgec,
   ConnectionsWithPrivacyResult,
   EnrichedConnection,
@@ -101,6 +105,7 @@ import {
   KartYonFiltresi,
   KullaniciKaydi,
   PanelGorunumu,
+  PanelUnvanBilgisi,
   PanelYasamDongusuSonuc,
   PersonalGroupRow,
   PrivateCardWithMembers,
@@ -112,7 +117,6 @@ import {
   davetUrlSiniflandir,
   gercekAdSoyadDogrula,
   kullaniciDostuHataMesaji,
-  panelYoneticiMi,
   telefonToDevEmail,
 } from './src/utils/helpers';
 
@@ -142,6 +146,7 @@ function UygulamaKok() {
   const [hareketler, setHareketler] = useState<HareketKaydi[]>([]);
   const [kullaniciAdlari, setKullaniciAdlari] = useState<Record<string, string>>({});
   const [panelEtiketleri, setPanelEtiketleri] = useState<Record<string, string>>({});
+  const [panelUnvanHaritasi, setPanelUnvanHaritasi] = useState<Record<string, PanelUnvanBilgisi>>({});
 
   const [aktifSekme, setAktifSekme] = useState<SekmeAdi>('gelenler');
   const [oncekiSekme, setOncekiSekme] = useState<SekmeAdi>('gelenler');
@@ -290,6 +295,7 @@ function UygulamaKok() {
       panelListesi,
       adHaritasi,
       panelEtiketHaritasi,
+      panelUnvanHaritasi: unvanHaritasi,
       kartListesi,
       hareketListesi,
       kartHatasi,
@@ -304,6 +310,7 @@ function UygulamaKok() {
     );
     setKullaniciAdlari(adHaritasi);
     setPanelEtiketleri(panelEtiketHaritasi);
+    setPanelUnvanHaritasi(unvanHaritasi ?? {});
     if (kartHatasi) {
       setVeriYuklemeHatasi(
         kullaniciDostuHataMesaji(kartHatasi, 'Veriler yüklenemedi.')
@@ -317,7 +324,7 @@ function UygulamaKok() {
     }
 
     const yoneticiPanelIdleri = panelListesi
-      .filter((p) => p.tip !== 'kisisel' && panelYoneticiMi(p.rol))
+      .filter((p) => p.tip !== 'kisisel' && panelYetkisiVarMi(p, 'panel_ayar'))
       .map((p) => p.id);
     if (yoneticiPanelIdleri.length > 0) {
       void bekleyenKopruSayilariniGetir(yoneticiPanelIdleri).then(
@@ -1111,6 +1118,7 @@ function UygulamaKok() {
     setHareketler([]);
     setKullaniciAdlari({});
     setPanelEtiketleri({});
+    setPanelUnvanHaritasi({});
     setYeniPanelId('');
     setSeciliPanelFiltresi(null);
     setAktifSekme('gelenler');
@@ -1447,11 +1455,11 @@ function UygulamaKok() {
     if (!kullanici) return false;
     if (seciliPanelFiltresi) {
       const p = paneller.find((x) => x.id === seciliPanelFiltresi);
-      return p?.rol === 'mali_musavir_denetci';
+      return Boolean(p && rolNormalizeEt(p.rol) === 'mali_musavir_denetci' && !panelYetkisiVarMi(p, 'kart_olustur'));
     }
     return (
       paneller.length > 0 &&
-      paneller.every((p) => p.rol === 'mali_musavir_denetci')
+      paneller.every((p) => rolNormalizeEt(p.rol) === 'mali_musavir_denetci' && !panelYetkisiVarMi(p, 'kart_olustur'))
     );
   }, [kullanici, seciliPanelFiltresi, paneller]);
 
@@ -1592,6 +1600,7 @@ function UygulamaKok() {
                 paneller={modPanelleri}
                 kullaniciAdlari={kullaniciAdlari}
                 panelEtiketleri={panelEtiketleri}
+                panelUnvanHaritasi={panelUnvanHaritasi}
                 gorunumModu={gorunumModu}
                 kartYonFiltresi={kartYonFiltresi}
                 setKartYonFiltresi={setKartYonFiltresi}
@@ -1842,6 +1851,7 @@ function UygulamaKok() {
         hareketler={hareketler}
         kullaniciAdlari={kullaniciAdlari}
         panelEtiketleri={panelEtiketleri}
+        panelUnvanHaritasi={panelUnvanHaritasi}
         islemdekiKartId={islemdekiKartId}
         tema={tema}
         styles={styles}

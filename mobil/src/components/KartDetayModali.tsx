@@ -64,7 +64,12 @@ import {
   ODEME_KANALI_ETIKETLERI,
   OdemeKanali,
   PanelGorunumu,
+  PanelUnvanBilgisi,
 } from '../types';
+import {
+  panelYetkisiVarMi,
+  rolNormalizeEt,
+} from '../config/panelYetkiMatrisi';
 import {
   GIZLI_OZEL_ALANLAR,
   ozelAlanAnahtariFormatla,
@@ -79,7 +84,6 @@ import {
   kisiAdiBul,
   kisiAdiVeEtiketiBul,
   panelAdiBul,
-  panelYoneticiMi,
   tarihKisaBicimle,
   tarihSaatBicimle,
   tutarBicimle,
@@ -100,6 +104,7 @@ interface KartDetayModaliProps {
   hareketler: HareketKaydi[];
   kullaniciAdlari: Record<string, string>;
   panelEtiketleri: Record<string, string>;
+  panelUnvanHaritasi?: Record<string, PanelUnvanBilgisi>;
   islemdekiKartId: string | null;
   tema: Tema;
   styles: UygulamaStilleri;
@@ -119,6 +124,7 @@ export function KartDetayModali({
   hareketler,
   kullaniciAdlari,
   panelEtiketleri,
+  panelUnvanHaritasi = {},
   islemdekiKartId,
   tema,
   styles,
@@ -335,10 +341,13 @@ export function KartDetayModali({
     ? paneller.find((p) => p.id === aktifKart.panel_id)
     : undefined;
   const bireyselKartMi = seciliPanel?.tip === 'kisisel';
-  const yoneticiMi = panelYoneticiMi(seciliPanel?.rol);
-  const denetciMi = seciliPanel?.rol === 'mali_musavir_denetci';
+  const yoneticiMi = panelYetkisiVarMi(seciliPanel, 'teslimat_onayla');
+  const denetciMi = Boolean(
+    seciliPanel && rolNormalizeEt(seciliPanel.rol) === 'mali_musavir_denetci'
+  );
   const sahaVeyaYoneticiMi =
-    yoneticiMi || seciliPanel?.rol === 'saha_gorevlisi';
+    !denetciMi &&
+    (yoneticiMi || rolNormalizeEt(seciliPanel?.rol) === 'saha_gorevlisi');
   const finansAktifMi = seciliPanel?.finans_katmani_aktif !== false;
   const gercekMaliKartMi = Boolean(
     aktifKart &&
@@ -799,10 +808,7 @@ export function KartDetayModali({
   const odenenKartTutari = Number(kart.odenen_tutar ?? 0);
   const kalanKartTutari = Math.max(0, toplamKartTutari - odenenKartTutari);
   const tahsilatYetkiliMi =
-    !denetciMi &&
-    (seciliPanel?.rol === 'sahip' ||
-      seciliPanel?.rol === 'yedek_sahip' ||
-      seciliPanel?.rol === 'saha_gorevlisi');
+    !denetciMi && panelYetkisiVarMi(seciliPanel, 'kasa_yaz');
   const kismiTahsilatGoster =
     finansAktifMi &&
     toplamKartTutari > 0 &&
@@ -1337,6 +1343,7 @@ export function KartDetayModali({
           ekstraNotluKullanicilar={ekstraNotluKullanicilar}
           yanitNotuHaritasi={yanitNotuHaritasi}
           kullaniciAdlari={kullaniciAdlari}
+          panelUnvanHaritasi={panelUnvanHaritasi}
           bireyselKartMi={bireyselKartMi}
           yoneticiMi={yoneticiMi}
           denetciMi={denetciMi}
@@ -1874,6 +1881,7 @@ export function KartDetayModali({
           kopruPanelleri={kopruPanelleri}
           kullaniciAdlari={kullaniciAdlari}
           panelEtiketleri={panelEtiketleri}
+          panelUnvanHaritasi={panelUnvanHaritasi}
           kartHareketleri={kartHareketleri}
           ekler={ekler}
           eklerYukleniyor={eklerYukleniyor}

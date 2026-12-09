@@ -68,10 +68,10 @@ import {
   ibanTemizle,
   kullaniciDostuHataMesaji,
   misafirKartMesajiUret,
-  panelYoneticiMi,
   trIbanGecerliMi,
   whatsappIleDavetPaylas,
 } from '../utils/helpers';
+import { panelYetkisiVarMi } from '../config/panelYetkiMatrisi';
 import {
   HazirlananGorsel,
   kameraVeyaGaleridenGorselSec,
@@ -263,8 +263,11 @@ export function YeniKartModali({
       : seciliPanelAday;
   const seciliYeniPanelId = seciliPanel?.id ?? '';
   const finansAktifMi = seciliPanel?.finans_katmani_aktif !== false;
-  const denetciMi = seciliPanel?.rol === 'mali_musavir_denetci';
-  const yoneticiMi = panelYoneticiMi(seciliPanel?.rol);
+  const kartOlusturYetkiliMi =
+    !seciliPanel || bireyselMi || panelYetkisiVarMi(seciliPanel, 'kart_olustur');
+  const denetciMi = !kartOlusturYetkiliMi;
+  const topluDagitimYetkiliMi =
+    bireyselMi || panelYetkisiVarMi(seciliPanel, 'toplu_dagitim');
   const yildizKatilimciMi =
     seciliPanel?.bag_tipi === 'yildiz_panel' &&
     (seciliPanel.rol === 'katilimci' || seciliPanel.rol === 'uye');
@@ -313,7 +316,9 @@ export function YeniKartModali({
   );
 
   const topluMod =
-    !bireyselMi && (kurumsalCokluMod || seciliKapanis === 'toplu_dagitim');
+    !bireyselMi &&
+    topluDagitimYetkiliMi &&
+    (kurumsalCokluMod || seciliKapanis === 'toplu_dagitim');
   const tahsilatMi =
     (bireyselMi || finansAktifMi) && standartArketip === 'transfer_deger';
   const acilMi = oncelik === 'Acil';
@@ -338,22 +343,46 @@ export function YeniKartModali({
     aliciTipi,
   });
 
+  const izinliAkisSecenekleri = akisMotoruSonucu.secenekler.filter(
+    (s) => topluDagitimYetkiliMi || s.kod !== 'toplu_dagitim'
+  );
+
+  useEffect(() => {
+    if (!topluDagitimYetkiliMi) {
+      if (kurumsalCokluMod) setKurumsalCokluMod(false);
+      if (seciliKapanis === 'toplu_dagitim') {
+        setSeciliKapanis(akisMotoruSonucu.goster ? 'ikili_mutabakat' : 'tekil');
+      }
+    }
+  }, [
+    topluDagitimYetkiliMi,
+    kurumsalCokluMod,
+    seciliKapanis,
+    akisMotoruSonucu.goster,
+  ]);
+
   useEffect(() => {
     if (!akisMotoruSonucu.goster) {
       if (seciliKapanis !== 'tekil') setSeciliKapanis('tekil');
       if (akisKuraliElleSecildiMi) setAkisKuraliElleSecildiMi(false);
       return;
     }
-    const gecerliMi = akisMotoruSonucu.secenekler.some(
+    const gecerliMi = izinliAkisSecenekleri.some(
       (s) => s.kod === seciliKapanis
     );
     if (!gecerliMi) {
-      setSeciliKapanis(akisMotoruSonucu.varsayilan);
+      const varsayilan =
+        izinliAkisSecenekleri.find((s) => s.kod === akisMotoruSonucu.varsayilan)
+          ?.kod ??
+        izinliAkisSecenekleri[0]?.kod ??
+        'ikili_mutabakat';
+      setSeciliKapanis(varsayilan);
       setAkisKuraliElleSecildiMi(false);
     }
   }, [
     akisMotoruSonucu.goster,
     akisMotoruSonucu.varsayilan,
+    topluDagitimYetkiliMi,
     gorunumModu,
     standartArketip,
     aktifAltTurKodu,
@@ -725,7 +754,7 @@ export function YeniKartModali({
       return;
     }
     if (denetciMi) {
-      setFormHatasi('Mali Müşavir / Denetçi rolünde kart oluşturulamaz.');
+      setFormHatasi('Bu rol/yetki profilinde yeni kart oluşturulamaz.');
       return;
     }
     if (!standartArketip || !seciliAltTur) {
@@ -971,7 +1000,7 @@ export function YeniKartModali({
     try {
       const maliTopluDagitimMi =
         topluMod &&
-        yoneticiMi &&
+        topluDagitimYetkiliMi &&
         tahsilatMi &&
         seciliKapanis === 'toplu_dagitim';
 
@@ -1356,7 +1385,7 @@ export function YeniKartModali({
     ? 'Duyuruyu Gönder'
     : izoleModAktifMi
     ? 'Özel Gönder'
-    : topluMod && yoneticiMi
+    : topluMod && topluDagitimYetkiliMi
     ? `${seciliTopluUyeler.length} Kişiye Gönder`
     : kendimeMi
     ? 'Kendime Kaydet'
@@ -1542,6 +1571,7 @@ export function YeniKartModali({
           uyelerYukleniyor={uyelerYukleniyor}
           uyeCevrimdisiNotu={uyeCevrimdisiNotu}
           yildizKatilimciMi={yildizKatilimciMi}
+          topluDagitimYetkiliMi={topluDagitimYetkiliMi}
           kurumsalCokluMod={kurumsalCokluMod}
           setKurumsalCokluMod={setKurumsalCokluMod}
           topluMod={topluMod}
@@ -1554,7 +1584,7 @@ export function YeniKartModali({
           setSeciliKapanis={setSeciliKapanis}
           setAkisKuraliElleSecildiMi={setAkisKuraliElleSecildiMi}
           akisGoster={akisMotoruSonucu.goster && !duyuruAktifMi}
-          akisSecenekleri={akisMotoruSonucu.secenekler}
+          akisSecenekleri={izinliAkisSecenekleri}
           seciliAkisAciklama={seciliAkisKuralObj.aciklama}
           kapanisModu={kapanisModu}
           setKapanisModu={setKapanisModu}
@@ -1828,7 +1858,7 @@ export function YeniKartModali({
           <View style={styles.yildizBilgiSeridi}>
             <Ionicons name="eye-outline" size={16} color={tema.uyari} />
             <Text style={styles.yildizBilgiYazi}>
-              Salt-Okunur Denetim rolünde yeni kart oluşturulamaz.
+              Bu rol veya yetki profilinde yeni kart oluşturulamaz.
             </Text>
           </View>
         ) : (

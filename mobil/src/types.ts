@@ -43,9 +43,30 @@ export interface KullaniciKaydi {
 export type PanelRolu =
   | 'sahip'
   | 'yedek_sahip'
+  | 'yonetici'
+  | 'muhasebeci'
   | 'saha_gorevlisi'
   | 'katilimci'
   | 'mali_musavir_denetci';
+
+export type AtanabilirPanelRolu = Exclude<PanelRolu, 'sahip'>;
+
+export type PanelYetkiAnahtari =
+  | 'kart_olustur'
+  | 'toplu_dagitim'
+  | 'teslimat_onayla'
+  | 'kasa_gor'
+  | 'kasa_yaz'
+  | 'ters_kayit'
+  | 'uye_yonet'
+  | 'panel_ayar';
+
+export type OzelYetkilerHaritasi = Partial<Record<PanelYetkiAnahtari, boolean>>;
+
+export interface PanelUnvanBilgisi {
+  unvan: string;
+  renk: UnvanRengi;
+}
 
 export type PanelTipi =
   | 'kisisel'
@@ -174,6 +195,7 @@ export interface AktifBaglam {
   aktif_arketipler: ArketipTipi[];
   pasif_onay_saat: number | null;
   sapka_etiketi: string | null;
+  ozel_yetkiler?: OzelYetkilerHaritasi | null;
 }
 
 export interface PanelGorunumu {
@@ -196,6 +218,7 @@ export interface PanelGorunumu {
   sessiz_bitis?: string;
   rol: string;
   sapka_etiketi: string;
+  ozel_yetkiler?: OzelYetkilerHaritasi | null;
 }
 
 export type UnvanRengi =
@@ -291,6 +314,7 @@ export interface PanelUyesi {
   sapka_etiketi?: string | null;
   ozel_unvan?: string | null;
   unvan_rengi?: UnvanRengi | string | null;
+  ozel_yetkiler?: OzelYetkilerHaritasi | null;
   ben_mi: boolean;
 }
 
@@ -307,6 +331,9 @@ export interface GorulebilirPanelEtiketi {
   sapka_etiketi?: string | null;
   etiket?: string | null;
   ad_soyad?: string | null;
+  ozel_unvan?: string | null;
+  unvan_rengi?: UnvanRengi | string | null;
+  ozel_yetkiler?: OzelYetkilerHaritasi | null;
 }
 
 export interface OrtakPanelKisisi {
@@ -464,15 +491,16 @@ export const ETIKET_BASLIGI_CIPLERI: string[] = [
 ];
 
 export const ROL_ETIKETLERI: Record<string, string> = {
-  sahip: 'Sahip',
-  yedek_sahip: 'Yedek Sahip',
-  saha_gorevlisi: 'Saha Görevlisi',
-  yonetici: 'Yönetici',
-  ortak: 'Ortak',
-  personel: 'Personel',
-  katilimci: 'Katılımcı',
+  sahip: 'Patron / Kurucu',
+  yedek_sahip: 'Genel Müdür / Ortak',
+  yonetici: 'Müdür / Yönetici',
+  muhasebeci: 'Muhasebe / Finans',
+  saha_gorevlisi: 'Ekip Lideri / Saha',
+  katilimci: 'Personel / Üye',
   mali_musavir_denetci: 'Mali Müşavir / Denetçi',
-  uye: 'Üye',
+  ortak: 'Genel Müdür / Ortak',
+  personel: 'Personel / Üye',
+  uye: 'Personel / Üye',
 };
 
 export const ARKETIP_ETIKETLERI: Record<ArketipTipi, string> = {

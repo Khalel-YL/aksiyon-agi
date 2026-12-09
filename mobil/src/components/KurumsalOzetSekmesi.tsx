@@ -17,6 +17,10 @@ import {
   View,
 } from 'react-native';
 import {
+  panelYetkisiVarMi,
+  rolNormalizeEt,
+} from '../config/panelYetkiMatrisi';
+import {
   finansBelgesiImzaliUrlGetir,
   finansHareketiTahsilEt,
   hiyerarsikAltPanellerimiGetir,
@@ -46,7 +50,6 @@ import {
 import {
   kullaniciDostuHataMesaji,
   panelAdiBul,
-  panelYoneticiMi,
   tarihKisaBicimle,
   vadeDurumuHesapla,
 } from '../utils/helpers';
@@ -91,15 +94,6 @@ function tlBicimle(deger: number): string {
   })} ₺`;
 }
 
-const YETKILI_HAREKET_ROLLERI = new Set([
-  'sahip',
-  'yedek_sahip',
-  'yonetici',
-  'saha_gorevlisi',
-]);
-
-const YETKILI_TERS_KAYIT_ROLLERI = new Set(['sahip', 'yedek_sahip']);
-
 const HERO_KANALLAR: Array<{ kod: OdemeKanali; etiket: string }> = [
   { kod: 'nakit', etiket: 'Nakit' },
   { kod: 'havale_eft', etiket: 'Banka' },
@@ -134,7 +128,9 @@ export function KurumsalOzetSekmesi({
 
   const finansPanelleri = useMemo(
     () =>
-      kurumsalPaneller.filter((p) => p.finans_katmani_aktif === true),
+      kurumsalPaneller.filter(
+        (p) => p.finans_katmani_aktif === true && panelYetkisiVarMi(p, 'kasa_gor')
+      ),
     [kurumsalPaneller]
   );
 
@@ -202,11 +198,22 @@ export function KurumsalOzetSekmesi({
     [seciliPanelId, kurumsalPaneller]
   );
 
+  const hiyerarsikYetkiliMi = useMemo(
+    () =>
+      Boolean(
+        seciliPanelObj &&
+          panelYetkisiVarMi(seciliPanelObj, 'kasa_gor') &&
+          (panelYetkisiVarMi(seciliPanelObj, 'panel_ayar') ||
+            rolNormalizeEt(seciliPanelObj.rol) === 'sahip' ||
+            rolNormalizeEt(seciliPanelObj.rol) === 'yedek_sahip')
+      ),
+    [seciliPanelObj]
+  );
+
   const birlesikKasaMod = Boolean(
     altBirimlerDahil &&
       hiyerarsikAltPaneller.length > 0 &&
-      seciliPanelObj &&
-      panelYoneticiMi(seciliPanelObj.rol)
+      hiyerarsikYetkiliMi
   );
 
   const modPanelKartlari = useMemo(() => {
@@ -329,7 +336,7 @@ export function KurumsalOzetSekmesi({
   useEffect(() => {
     let iptal = false;
     setAltBirimlerDahil(false);
-    if (!seciliPanelObj || !panelYoneticiMi(seciliPanelObj.rol)) {
+    if (!seciliPanelObj || !hiyerarsikYetkiliMi) {
       setHiyerarsikAltPaneller([]);
       return;
     }
@@ -343,7 +350,7 @@ export function KurumsalOzetSekmesi({
     return () => {
       iptal = true;
     };
-  }, [seciliPanelObj?.id, seciliPanelObj?.rol]);
+  }, [seciliPanelObj?.id, hiyerarsikYetkiliMi]);
 
   const finansSorguPanelId = useMemo(() => {
     if (seciliPanelId && finansPanelleri.some((p) => p.id === seciliPanelId)) {
@@ -355,17 +362,13 @@ export function KurumsalOzetSekmesi({
   const saltOkunurDenetimMi = useMemo(() => {
     if (finansSorguPanelId) {
       const p = finansPanelleri.find((x) => x.id === finansSorguPanelId);
-      return p?.rol === 'mali_musavir_denetci';
+      return Boolean(p && !panelYetkisiVarMi(p, 'kasa_yaz'));
     }
     return false;
   }, [finansSorguPanelId, finansPanelleri]);
 
   const yazmaYetkiliPaneller = useMemo(
-    () =>
-      finansPanelleri.filter(
-        (p) =>
-          p.rol !== 'mali_musavir_denetci' && YETKILI_HAREKET_ROLLERI.has(p.rol)
-      ),
+    () => finansPanelleri.filter((p) => panelYetkisiVarMi(p, 'kasa_yaz')),
     [finansPanelleri]
   );
 
@@ -542,9 +545,7 @@ export function KurumsalOzetSekmesi({
 
   const cokluIsletmeVar = kurumsalPaneller.length > 1;
   const hiyerarsikKapsamSecilebilir = Boolean(
-    seciliPanelObj &&
-      panelYoneticiMi(seciliPanelObj.rol) &&
-      hiyerarsikAltPaneller.length > 0
+    hiyerarsikYetkiliMi && hiyerarsikAltPaneller.length > 0
   );
 
   useEffect(() => {
@@ -1052,7 +1053,7 @@ export function KurumsalOzetSekmesi({
         >
           <Ionicons name="eye-outline" size={14} color={tema.uyari} />
           <Text style={{ fontSize: 12, fontWeight: '700', color: tema.uyari }}>
-            Salt-Okunur Mali Denetim
+            Salt-Okunur Kasa Görünümü (Yazma yetkisi kapalı)
           </Text>
         </View>
       ) : null}
@@ -1732,9 +1733,7 @@ export function KurumsalOzetSekmesi({
                     vadeliBekliyor && panelYazmaYetkiliMi(h.panel_id);
                   const tersKayitAcabilir =
                     !h.iptal_edildi &&
-                    !saltOkunurDenetimMi &&
-                    panel &&
-                    YETKILI_TERS_KAYIT_ROLLERI.has(panel.rol);
+                    Boolean(panel && panelYetkisiVarMi(panel, 'ters_kayit'));
 
                   return (
                     <View

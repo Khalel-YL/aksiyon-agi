@@ -1,6 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { ComponentRef, RefObject, useMemo, useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
+import {
+  panelYetkisiVarMi,
+  rolNormalizeEt,
+} from '../config/panelYetkiMatrisi';
 import { UygulamaStilleri } from '../styles';
 import { Tema } from '../theme';
 import {
@@ -10,12 +14,13 @@ import {
   PanelGorunumu,
 } from '../types';
 import {
-  panelYoneticiMi,
   rolEtiketiBul,
   saatMetniFormatla,
   sapkaVeyaBirimEtiketiGoster,
 } from '../utils/helpers';
 import { BottomSheetKapsayici } from './BottomSheetKapsayici';
+import { RolYetkiRozeti } from './panelUyeleri/RolYetkiRozeti';
+import { YetkiIcerikModali } from './panelUyeleri/YetkiIcerikModali';
 
 interface PanellerSekmesiProps {
   paneller: PanelGorunumu[];
@@ -71,6 +76,8 @@ export function PanellerSekmesi({
   const [yonetilenPanel, setYonetilenPanel] = useState<PanelGorunumu | null>(
     null
   );
+  const [incelenenYetkiPanel, setIncelenenYetkiPanel] =
+    useState<PanelGorunumu | null>(null);
 
   const filtrelenmisPaneller = paneller;
 
@@ -170,9 +177,10 @@ export function PanellerSekmesi({
       };
     }
 
-    const yoneticiMi = panelYoneticiMi(yonetilenPanel.rol);
-    const sahipMi =
-      yonetilenPanel.rol === 'sahip' || yonetilenPanel.rol === 'yedek_sahip';
+    const uyeYonetYetkiliMi = panelYetkisiVarMi(yonetilenPanel, 'uye_yonet');
+    const panelAyarYetkiliMi = panelYetkisiVarMi(yonetilenPanel, 'panel_ayar');
+    const kasaYazYetkiliMi = panelYetkisiVarMi(yonetilenPanel, 'kasa_yaz');
+    const sahipMi = rolNormalizeEt(yonetilenPanel.rol) === 'sahip';
     const ibanKayitliMi = Boolean(yonetilenPanel.varsayilan_iban?.trim());
     const sessizAcikMi = Boolean(yonetilenPanel.sessiz_saat_aktif);
     const bekleyenKopru = bekleyenKopruSayilari?.[yonetilenPanel.id] ?? 0;
@@ -185,7 +193,7 @@ export function PanellerSekmesi({
         ikon: 'layers-outline' as const,
         onPress: () => onPanelSec(yonetilenPanel.id),
       },
-      yoneticiMi
+      uyeYonetYetkiliMi
         ? {
             anahtar: 'davet',
             etiket: 'Davet / QR',
@@ -218,22 +226,22 @@ export function PanellerSekmesi({
       onPress: () => void;
     }> = [];
 
-    if (yoneticiMi) {
-      if (onPanelAyarlariAc) {
-        alt4.push({
-          anahtar: 'ayarlar_sessiz',
-          etiket: 'Panel & Sessiz Saatler',
-          altEtiket: sessizAcikMi
-            ? `Sessiz: ${saatMetniFormatla(
-                yonetilenPanel.sessiz_baslangic
-              )}–${saatMetniFormatla(yonetilenPanel.sessiz_bitis)} · Aktif modüller`
-            : 'Panel adı, aktif modüller ve sessiz saatler',
-          ikon: sessizAcikMi ? 'moon' : 'settings-outline',
-          ikonRenk: sessizAcikMi ? tema.uyari : tema.vurgu,
-          onPress: () => onPanelAyarlariAc(yonetilenPanel),
-        });
-      }
+    if (panelAyarYetkiliMi && onPanelAyarlariAc) {
+      alt4.push({
+        anahtar: 'ayarlar_sessiz',
+        etiket: 'Panel & Sessiz Saatler',
+        altEtiket: sessizAcikMi
+          ? `Sessiz: ${saatMetniFormatla(
+              yonetilenPanel.sessiz_baslangic
+            )}–${saatMetniFormatla(yonetilenPanel.sessiz_bitis)} · Aktif modüller`
+          : 'Panel adı, aktif modüller ve sessiz saatler',
+        ikon: sessizAcikMi ? 'moon' : 'settings-outline',
+        ikonRenk: sessizAcikMi ? tema.uyari : tema.vurgu,
+        onPress: () => onPanelAyarlariAc(yonetilenPanel),
+      });
+    }
 
+    if (kasaYazYetkiliMi) {
       alt4.push({
         anahtar: 'iban',
         etiket: 'Finans & IBAN',
@@ -244,30 +252,30 @@ export function PanellerSekmesi({
         ikonRenk: ibanKayitliMi ? tema.basari : tema.metin,
         onPress: () => onPanelIbanAc(yonetilenPanel),
       });
+    }
 
-      if (onPanelKopruleriAc) {
-        alt4.push({
-          anahtar: 'kopruler',
-          etiket: 'Bağlı Paneller',
-          altEtiket: 'Paneller arası köprü ve gelen talepler',
-          ikon: 'git-network-outline',
-          ikonRenk: tema.vurgu,
-          rozetSayi: bekleyenKopru,
-          onPress: () => onPanelKopruleriAc(yonetilenPanel),
-        });
-      }
+    if (panelAyarYetkiliMi && onPanelKopruleriAc) {
+      alt4.push({
+        anahtar: 'kopruler',
+        etiket: 'Bağlı Paneller',
+        altEtiket: 'Paneller arası köprü ve gelen talepler',
+        ikon: 'git-network-outline',
+        ikonRenk: tema.vurgu,
+        rozetSayi: bekleyenKopru,
+        onPress: () => onPanelKopruleriAc(yonetilenPanel),
+      });
+    }
 
-      if (onPanelKaldirVeyaArsivle && sahipMi) {
-        alt4.push({
-          anahtar: 'kaldir_arsivle',
-          etiket: 'Paneli Kaldır / Arşivle',
-          altEtiket: 'Kayıtsızsa kalıcı silinir, kayıt varsa arşive alınır',
-          ikon: 'trash-outline',
-          ikonRenk: tema.hata,
-          tehlikeli: true,
-          onPress: () => onPanelKaldirVeyaArsivle(yonetilenPanel),
-        });
-      }
+    if (onPanelKaldirVeyaArsivle && sahipMi) {
+      alt4.push({
+        anahtar: 'kaldir_arsivle',
+        etiket: 'Paneli Kaldır / Arşivle',
+        altEtiket: 'Kayıtsızsa kalıcı silinir, kayıt varsa arşive alınır',
+        ikon: 'trash-outline',
+        ikonRenk: tema.hata,
+        tehlikeli: true,
+        onPress: () => onPanelKaldirVeyaArsivle(yonetilenPanel),
+      });
     }
 
     return { hizliAksiyonlar: ust3, kompaktSatirlar: alt4 };
@@ -469,13 +477,34 @@ export function PanellerSekmesi({
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
-                justifyContent: 'flex-end',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
                 gap: 8,
               }}
             >
-              {onPanelKopruleriAc &&
-              panel.tip !== 'kisisel' &&
-              panelYoneticiMi(panel.rol) ? (
+              {panel.tip !== 'kisisel' ? (
+                <RolYetkiRozeti
+                  kompakt
+                  rol={panel.rol}
+                  ozelYetkiler={panel.ozel_yetkiler}
+                  tema={tema}
+                  onPress={() => setIncelenenYetkiPanel(panel)}
+                />
+              ) : (
+                <View />
+              )}
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'flex-end',
+                  gap: 8,
+                  flexWrap: 'wrap',
+                }}
+              >
+                {onPanelKopruleriAc &&
+                panel.tip !== 'kisisel' &&
+                panelYetkisiVarMi(panel, 'panel_ayar') ? (
                 (() => {
                   const bekleyenSayi = bekleyenKopruSayilari?.[panel.id] ?? 0;
                   return (
@@ -570,6 +599,7 @@ export function PanellerSekmesi({
                   Yönet
                 </Text>
               </TouchableOpacity>
+              </View>
             </View>
           </TouchableOpacity>
         );
@@ -755,6 +785,16 @@ export function PanellerSekmesi({
           ) : null}
         </View>
       </BottomSheetKapsayici>
+      <YetkiIcerikModali
+        acikMi={Boolean(incelenenYetkiPanel)}
+        rol={incelenenYetkiPanel?.rol}
+        ozelYetkiler={incelenenYetkiPanel?.ozel_yetkiler}
+        kisiAdi={incelenenYetkiPanel?.ad}
+        tema={tema}
+        styles={styles}
+        blurTargetRef={blurTargetRef}
+        onKapat={() => setIncelenenYetkiPanel(null)}
+      />
     </View>
   );
 }

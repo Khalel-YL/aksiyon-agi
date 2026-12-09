@@ -5,6 +5,7 @@ import {
   AktifBaglam,
   ArketipTipi,
   ArsivPanelKaydi,
+  AtanabilirPanelRolu,
   BagTipi,
   DavetOnizleme,
   DisBaglanti,
@@ -30,16 +31,20 @@ import {
   KurumsalFinansOzeti,
   OdemeKanali,
   OrtakPanelKisisi,
+  OzelYetkilerHaritasi,
   PanelDaveti,
   PanelGorunumu,
   PanelKodOnizleme,
   PanelKoprusu,
   PanelTipi,
+  PanelUnvanBilgisi,
   PanelUyesi,
   PanelYasamDongusuIslem,
   PanelYasamDongusuSonuc,
   SapkaKodu,
   TopluTahsilatOzeti,
+  UNVAN_RENK_PALETI,
+  UnvanRengi,
 } from '../types';
 import {
   birimEtiketiTemizle,
@@ -323,7 +328,7 @@ export async function kullaniciProfiliGetirVeyaOlustur(
 export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
   const { data: uyelikler, error: uyelikHata } = await supabase
     .from('panel_uyelikleri')
-    .select('panel_id, rol, sapka_etiketi')
+    .select('panel_id, rol, sapka_etiketi, ozel_yetkiler')
     .eq('kullanici_id', aktifKullanici.id)
     .is('ayrilma_tarihi', null);
 
@@ -384,11 +389,13 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
         sessiz_bitis: p.sessiz_bitis ?? '08:00',
         rol: baglam?.rol ?? u?.rol ?? 'katilimci',
         sapka_etiketi: baglam?.sapka_etiketi ?? u?.sapka_etiketi ?? '',
+        ozel_yetkiler: (baglam?.ozel_yetkiler ?? u?.ozel_yetkiler ?? null) as OzelYetkilerHaritasi | null,
       };
     });
   }
 
   const panelEtiketHaritasi: Record<string, string> = {};
+  const panelUnvanHaritasi: Record<string, PanelUnvanBilgisi> = {};
   for (const p of panelListesi) {
     const kendiEtiketim = birimEtiketiTemizle(p.sapka_etiketi);
     if (kendiEtiketim) {
@@ -448,6 +455,18 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
           const temiz = birimEtiketiTemizle(hamEtiket);
           if (temiz) {
             panelEtiketHaritasi[`${satir.panel_id}:${satir.kullanici_id}`] = temiz;
+          }
+          const temizUnvan = satir.ozel_unvan?.trim();
+          if (temizUnvan) {
+            const hamRenk = satir.unvan_rengi;
+            const gecerliRenk: UnvanRengi =
+              hamRenk && hamRenk in UNVAN_RENK_PALETI
+                ? (hamRenk as UnvanRengi)
+                : 'slate';
+            panelUnvanHaritasi[`${satir.panel_id}:${satir.kullanici_id}`] = {
+              unvan: temizUnvan,
+              renk: gecerliRenk,
+            };
           }
           if (satir.ad_soyad && !adHaritasi[satir.kullanici_id]) {
             adHaritasi[satir.kullanici_id] = satir.ad_soyad;
@@ -524,6 +543,7 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
     panelListesi,
     adHaritasi,
     panelEtiketHaritasi,
+    panelUnvanHaritasi,
     kartListesi,
     hareketListesi,
     kartHatasi,
@@ -1778,12 +1798,14 @@ export async function panelAyarlariGuncelleRpc(params: {
 export async function panelUyeRolGuncelleRpc(params: {
   panelId: string;
   hedefKullaniciId: string;
-  yeniRol: 'yedek_sahip' | 'saha_gorevlisi' | 'katilimci' | 'mali_musavir_denetci';
+  yeniRol: AtanabilirPanelRolu;
+  ozelYetkiler?: OzelYetkilerHaritasi | null;
 }): Promise<void> {
   const { error } = await supabase.rpc('panel_uye_rol_guncelle', {
     p_panel_id: params.panelId,
     p_hedef_kullanici_id: params.hedefKullaniciId,
     p_yeni_rol: params.yeniRol,
+    p_ozel_yetkiler: params.ozelYetkiler ?? null,
   });
 
   if (error) {
@@ -1830,7 +1852,7 @@ export async function kopruKartiAktarRpc(params: {
 export async function cemberdenPaneleDavetEtRpc(params: {
   panelId: string;
   hedefAuthUserId: string;
-  rol?: 'yedek_sahip' | 'saha_gorevlisi' | 'katilimci' | 'mali_musavir_denetci';
+  rol?: AtanabilirPanelRolu;
   sapkaEtiketi?: string | null;
 }): Promise<{
   talep_id: string;
