@@ -442,8 +442,9 @@ try {
 // Paket 23A QA Kapisi 1: veriServisi kartlar select'inde misafir sutunlari
 try {
   const veriServisIcerik = fs.readFileSync(path.join(mobilKok, 'src', 'services', 'veriServisi.ts'), 'utf8');
+  const sabitEslesme = veriServisIcerik.match(/KART_SELECT_SUTUNLARI\s*=\s*'([^']+)'/);
   const kartSelectEslesme = veriServisIcerik.match(/\.from\('kartlar'\)\s*\.select\(\s*'([^']+)'/);
-  const selectStr = kartSelectEslesme?.[1] ?? '';
+  const selectStr = sabitEslesme?.[1] ?? kartSelectEslesme?.[1] ?? '';
   const gerekliSutunlar = ['misafir_erisim_kodu', 'misafir_durum', 'misafir_onay_notu'];
   const eksikSutunlar = gerekliSutunlar.filter((s) => !selectStr.includes(s));
   if (eksikSutunlar.length === 0) {
@@ -641,6 +642,30 @@ if (userA && userB) {
     gecti('Paket 23C KVKK Yerel Rehber & Anonim Toplu Web Karti', '5 modul hazir (<75 KB) ve telefon sunucuya gitmiyor');
   } else {
     kaldi('Paket 23C KVKK Yerel Rehber & Anonim Toplu Web Karti', `eksik=${eksik23C.length}, kvkk=${kvkkKorumali}`);
+  }
+
+  // Paket 24B QA Kapisi: FlatList sanallaştırması, akıllı sayfalama + 50lik chunk ve hedefli Realtime
+  const kartlarSekmesiKod = dosyaOku(path.join(srcKok, 'components', 'KartlarSekmesi.tsx'));
+  const veriServisiKod = dosyaOku(path.join(srcKok, 'services', 'veriServisi.ts'));
+  const realtimeKod = dosyaOku(path.join(srcKok, 'hooks', 'useCanliRealtime.ts'));
+  const flatListVar = kartlarSekmesiKod.includes('<FlatList') && kartlarSekmesiKod.includes('ListHeaderComponent={listeBasligi}');
+  const chunkVeSayfalamaVar =
+    veriServisiKod.includes('kartKatilimcilariniTopluGetir') &&
+    veriServisiKod.includes('dahaFazlaTamamlananKartGetir') &&
+    veriServisiKod.includes('sadeceKartVeHareketleriYenile') &&
+    veriServisiKod.includes('KART_KATILIMCI_CHUNK_BOYUTU = 50');
+  const hedefliRealtimeVar =
+    realtimeKod.includes('onKartlariYenile') &&
+    !realtimeKod.includes("table: 'kart_alt_maddeleri'") &&
+    !realtimeKod.includes("table: 'kart_ekleri'") &&
+    !realtimeKod.includes("table: 'kart_katilim_notlari'");
+  if (flatListVar && chunkVeSayfalamaVar && hedefliRealtimeVar) {
+    gecti('Paket 24B Ölçeklenme & Performans Mimarisi', 'FlatList, 50lik chunk, akıllı sayfalama ve hedefli Realtime aktif');
+  } else {
+    kaldi(
+      'Paket 24B Ölçeklenme & Performans Mimarisi',
+      `flatList=${flatListVar}, chunkVeSayfalama=${chunkVeSayfalamaVar}, hedefliRealtime=${hedefliRealtimeVar}`
+    );
   }
 
   await istemciA.auth.signOut();

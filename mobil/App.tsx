@@ -2,12 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BlurTargetView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
-import * as Linking from 'expo-linking';
-import * as Notifications from 'expo-notifications';
 import React, { ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  AppState,
   BackHandler,
   RefreshControl,
   SafeAreaView,
@@ -42,6 +39,7 @@ import { PanelIslemleriModallari } from './src/components/PanelIslemleriModallar
 import { PersonalConnectionsPanel } from './src/components/PersonalConnectionsPanel';
 import { ToastBildirim } from './src/components/ToastBildirim';
 import { UstBaslikCubugu } from './src/components/UstBaslikCubugu';
+import { UstDurumBandi } from './src/components/UstDurumBandi';
 import { YasayanAtmosferArkaPlan } from './src/components/YasayanAtmosferArkaPlan';
 import { YeniKartModali } from './src/components/YeniKartModali';
 import {
@@ -50,11 +48,7 @@ import {
 } from './src/components/YeniPanelModali';
 import {
   BildirimTeshisDurumu,
-  androidKanallariniHazirla,
-  bildirimdenHedefAl,
-  bildirimIsleyiciyiKur,
   bildirimTeshisDurumuGetir,
-  kullaniciPushTokeniniKaydet,
   kullaniciPushTokeniniSil,
 } from './src/services/bildirimServisi';
 import {
@@ -63,12 +57,7 @@ import {
   getMyPrivateCards,
   listMyPersonalGroups,
 } from './src/services/personalPrivacyService';
-import {
-  bekleyenKuyrukSayisiGetir,
-  kuyrukDinleyicisiEkle,
-  kuyruguBosalt,
-  kuyruguTemizle,
-} from './src/services/offlineKuyrukServisi';
+import { kuyruguBosalt, kuyruguTemizle } from './src/services/offlineKuyrukServisi';
 import {
   yerelRehberKullaniciKapsamiAyarla,
   yerelRehberOnbelleginiSifirla,
@@ -81,6 +70,7 @@ import {
 } from './src/services/authServisi';
 import {
   bekleyenKopruSayilariniGetir,
+  dahaFazlaTamamlananKartGetir,
   gelenPanelDavetlerimiGetirRpc,
   kartDuzeltmeAc,
   kartSonrakiTakipGuncelle,
@@ -91,6 +81,7 @@ import {
   panelDavetineYanitVerRpc,
   panelKopruleriniGetir,
   panelYasamDongusuIslem,
+  sadeceKartVeHareketleriYenile,
   sureliDavetIleKatilRpc,
   yeniPanelEkle,
   zamanliTetikleyicileriTetikle,
@@ -120,9 +111,9 @@ import {
   SekmeAdi,
 } from './src/types';
 import { useCanliRealtime } from './src/hooks/useCanliRealtime';
+import { useUygulamaKopruEfektleri } from './src/hooks/useUygulamaKopruEfektleri';
 import {
   agBaglantisiHatasiMi,
-  davetUrlSiniflandir,
   gercekAdSoyadDogrula,
   kullaniciDostuHataMesaji,
 } from './src/utils/helpers';
@@ -151,6 +142,8 @@ function UygulamaKok() {
   const [kullanici, setKullanici] = useState<KullaniciKaydi | null>(null);
   const [paneller, setPaneller] = useState<PanelGorunumu[]>([]);
   const [kartlar, setKartlar] = useState<KartKaydi[]>([]);
+  const [dahaFazlaTamamlananVar, setDahaFazlaTamamlananVar] = useState(false);
+  const [dahaFazlaYukleniyor, setDahaFazlaYukleniyor] = useState(false);
   const [hareketler, setHareketler] = useState<HareketKaydi[]>([]);
   const [kullaniciAdlari, setKullaniciAdlari] = useState<Record<string, string>>({});
   const [panelEtiketleri, setPanelEtiketleri] = useState<Record<string, string>>({});
@@ -311,6 +304,7 @@ function UygulamaKok() {
       panelEtiketHaritasi,
       panelUnvanHaritasi: unvanHaritasi,
       kartListesi,
+      dahaFazlaTamamlananVar: ekTamamlananVar,
       hareketListesi,
       kartHatasi,
     } = anaVeri;
@@ -332,6 +326,7 @@ function UygulamaKok() {
       setCevrimdisiMi(true);
     } else {
       setKartlar(kartListesi);
+      setDahaFazlaTamamlananVar(ekTamamlananVar);
       setHareketler(hareketListesi);
       setVeriYuklemeHatasi(null);
       setCevrimdisiMi(false);
@@ -358,6 +353,48 @@ function UygulamaKok() {
         console.warn('[App] Gelen panel davetleri alınamadı:', err);
       });
   }, [bireyselVerileriYukle]);
+
+  const kartlariVeHareketleriYenile = useCallback(async () => {
+    const sonuc = await sadeceKartVeHareketleriYenile();
+    if (sonuc.kartHatasi) {
+      setVeriYuklemeHatasi(
+        kullaniciDostuHataMesaji(sonuc.kartHatasi, 'Kartlar yüklenemedi.')
+      );
+      setCevrimdisiMi(true);
+      return;
+    }
+    setKartlar(sonuc.kartListesi);
+    setDahaFazlaTamamlananVar(sonuc.dahaFazlaTamamlananVar);
+    setHareketler(sonuc.hareketListesi);
+    setVeriYuklemeHatasi(null);
+    setCevrimdisiMi(false);
+  }, []);
+
+  const dahaFazlaTamamlananYukle = useCallback(async () => {
+    if (dahaFazlaYukleniyor || !dahaFazlaTamamlananVar) return;
+    setDahaFazlaYukleniyor(true);
+    try {
+      const mevcutTamamlananSayisi = kartlar.filter(
+        (k) =>
+          k.durum === 'tamamlandi' ||
+          k.durum === 'gecersiz_kilindi' ||
+          k.durum === 'arsivlendi'
+      ).length;
+      const sonuc = await dahaFazlaTamamlananKartGetir(mevcutTamamlananSayisi, 50);
+      setKartlar((onceki) => {
+        const mevcutIdler = new Set(onceki.map((k) => k.id));
+        const yeniler = sonuc.kartlar.filter((k) => !mevcutIdler.has(k.id));
+        return yeniler.length > 0 ? [...onceki, ...yeniler] : onceki;
+      });
+      setDahaFazlaTamamlananVar(sonuc.dahaFazlaVar);
+    } catch (e: unknown) {
+      setDurumNotu(
+        kullaniciDostuHataMesaji(e, 'Tamamlanan kartlar yüklenemedi.')
+      );
+    } finally {
+      setDahaFazlaYukleniyor(false);
+    }
+  }, [dahaFazlaYukleniyor, dahaFazlaTamamlananVar, kartlar]);
 
   const panelDavetYanitla = async (talepId: string, karar: 'kabul' | 'red') => {
     if (!kullanici || yanitlananDavetId) return;
@@ -607,54 +644,6 @@ function UygulamaKok() {
     hesapModaliAcik,
   ]);
 
-  useEffect(() => {
-    void bekleyenKuyrukSayisiGetir().then(setBekleyenKuyrukSayisi);
-    const abonelikTemizle = kuyrukDinleyicisiEkle(setBekleyenKuyrukSayisi);
-
-    const senkronizeEt = async () => {
-      try {
-        const sonuc = await kuyruguBosalt();
-        setBekleyenKuyrukSayisi(sonuc.kalan);
-        if (sonuc.kalan > 0) {
-          setCevrimdisiMi(true);
-        }
-        if (sonuc.gonderilen > 0 && kullanici) {
-          await verileriYukle(kullanici);
-          setCevrimdisiMi(false);
-          setDurumNotu('Senkronize edildi');
-        } else if (sonuc.kalan === 0 && kullanici && cevrimdisiMi) {
-          await verileriYukle(kullanici);
-          setCevrimdisiMi(false);
-          setDurumNotu('Senkronize edildi');
-        }
-      } catch (err) {
-        console.warn('[App] Senkronizasyon denemesi hatası:', err);
-        setCevrimdisiMi(true);
-      }
-    };
-
-    void senkronizeEt();
-
-    const appStateAbonelik = AppState.addEventListener('change', (durum) => {
-      if (durum === 'active') {
-        void senkronizeEt();
-      }
-    });
-
-    const tekrarTimer =
-      cevrimdisiMi || bekleyenKuyrukSayisi > 0
-        ? setInterval(() => {
-            void senkronizeEt();
-          }, 8000)
-        : null;
-
-    return () => {
-      abonelikTemizle();
-      appStateAbonelik.remove();
-      if (tekrarTimer) clearInterval(tekrarTimer);
-    };
-  }, [kullanici, verileriYukle, cevrimdisiMi, bekleyenKuyrukSayisi]);
-
   const cemberYenileCallback = useCallback(
     () => setCemberRefreshKey((k) => k + 1),
     []
@@ -664,10 +653,43 @@ function UygulamaKok() {
     []
   );
 
+  useUygulamaKopruEfektleri({
+    kullanici,
+    kartlar,
+    izoleKartlar,
+    cevrimdisiMi,
+    bekleyenKuyrukSayisi,
+    bekleyenBildirimKartId,
+    bekleyenBildirimIzoleKartId,
+    aktifPushTokenRef,
+    verileriYukle,
+    setCevrimdisiMi,
+    setBekleyenKuyrukSayisi,
+    setDurumNotu,
+    setBildirimDurumu,
+    setBekleyenBildirimKartId,
+    setBekleyenBildirimIzoleKartId,
+    setAktifSekme,
+    setGorunumModu,
+    setDetayKartId,
+    setDetayIzoleKartId,
+    bekleyenDavetKodu,
+    katilModalAcik,
+    bekleyenKisiselDavetKodu,
+    kisiselDavetModalAcik,
+    kisiselQrTarayiciAcik,
+    setBekleyenDavetKodu,
+    setKatilModalAcik,
+    setBekleyenKisiselDavetKodu,
+    setKisiselDavetSekme,
+    setKisiselDavetModalAcik,
+  });
+
   useCanliRealtime({
     kullanici,
     panellerRef,
     verileriYukle,
+    onKartlariYenile: kartlariVeHareketleriYenile,
     bireyselVerileriYukle,
     onCemberYenile: cemberYenileCallback,
     onFinansYenile: finansYenileCallback,
@@ -742,75 +764,6 @@ function UygulamaKok() {
       subscription.unsubscribe();
     };
   }, []);
-
-  useEffect(() => {
-    bildirimIsleyiciyiKur();
-    void androidKanallariniHazirla();
-
-    Notifications.getLastNotificationResponseAsync()
-      .then((yanit) => {
-        const { kartId, izoleKartId } = bildirimdenHedefAl(yanit);
-        if (kartId) {
-          setBekleyenBildirimKartId(kartId);
-        } else if (izoleKartId) {
-          setBekleyenBildirimIzoleKartId(izoleKartId);
-        }
-      })
-      .catch(() => {});
-
-    const yanitAboneligi = Notifications.addNotificationResponseReceivedListener((yanit) => {
-      const { kartId, izoleKartId } = bildirimdenHedefAl(yanit);
-      if (kartId) {
-        setAktifSekme('gelenler');
-        setBekleyenBildirimKartId(kartId);
-      } else if (izoleKartId) {
-        setGorunumModu('bireysel');
-        setAktifSekme('gelenler');
-        setBekleyenBildirimIzoleKartId(izoleKartId);
-      }
-    });
-
-    return () => {
-      yanitAboneligi.remove();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!kullanici) return;
-    let iptal = false;
-
-    kullaniciPushTokeniniKaydet().then((token) => {
-      if (!iptal) {
-        if (token) {
-          aktifPushTokenRef.current = token;
-        }
-        setBildirimDurumu(bildirimTeshisDurumuGetir());
-      }
-    });
-
-    return () => {
-      iptal = true;
-    };
-  }, [kullanici?.id]);
-
-  useEffect(() => {
-    if (!kullanici || !bekleyenBildirimKartId) return;
-    if (kartlar.some((k) => k.id === bekleyenBildirimKartId)) {
-      setAktifSekme('gelenler');
-      setDetayKartId(bekleyenBildirimKartId);
-      setBekleyenBildirimKartId(null);
-    }
-  }, [kullanici, kartlar, bekleyenBildirimKartId]);
-
-  useEffect(() => {
-    if (!kullanici || !bekleyenBildirimIzoleKartId) return;
-    if (izoleKartlar.some((k) => k.id === bekleyenBildirimIzoleKartId)) {
-      setGorunumModu('bireysel');
-      setAktifSekme('gelenler');
-      setDetayIzoleKartId(bekleyenBildirimIzoleKartId);
-      setBekleyenBildirimIzoleKartId(null);
-    }
-  }, [kullanici, izoleKartlar, bekleyenBildirimIzoleKartId]);
 
   const modPanelleri = useMemo(() => {
     if (gorunumModu === 'bireysel') {
@@ -1137,6 +1090,8 @@ function UygulamaKok() {
     setKullanici(null);
     setPaneller([]);
     setKartlar([]);
+    setDahaFazlaTamamlananVar(false);
+    setDahaFazlaYukleniyor(false);
     setHareketler([]);
     setKullaniciAdlari({});
     setPanelEtiketleri({});
@@ -1305,56 +1260,6 @@ function UygulamaKok() {
     }
   };
 
-  useEffect(() => {
-    const urlIsle = (url: string | null) => {
-      const hedef = davetUrlSiniflandir(url);
-      if (!hedef) return;
-      if (hedef.tip === 'kisi') {
-        setBekleyenKisiselDavetKodu(hedef.kod);
-        if (kullanici) {
-          setGorunumModu('bireysel');
-          setKisiselDavetSekme('kullan');
-          setKisiselDavetModalAcik(true);
-        }
-        return;
-      }
-      setBekleyenDavetKodu(hedef.kod);
-      if (kullanici) setKatilModalAcik(true);
-    };
-
-    Linking.getInitialURL().then(urlIsle).catch(() => {});
-    const abonelik = Linking.addEventListener('url', ({ url }) => {
-      urlIsle(url);
-    });
-    return () => {
-      abonelik.remove();
-    };
-  }, [kullanici]);
-
-  useEffect(() => {
-    if (kullanici && bekleyenDavetKodu && !katilModalAcik) {
-      setKatilModalAcik(true);
-    }
-  }, [kullanici, bekleyenDavetKodu, katilModalAcik]);
-
-  useEffect(() => {
-    if (
-      kullanici &&
-      bekleyenKisiselDavetKodu &&
-      !kisiselDavetModalAcik &&
-      !kisiselQrTarayiciAcik
-    ) {
-      setGorunumModu('bireysel');
-      setKisiselDavetSekme('kullan');
-      setKisiselDavetModalAcik(true);
-    }
-  }, [
-    kullanici,
-    bekleyenKisiselDavetKodu,
-    kisiselDavetModalAcik,
-    kisiselQrTarayiciAcik,
-  ]);
-
   const panelKoduPaylas = async (panel: PanelGorunumu) => {
     try {
       await Share.share({
@@ -1490,6 +1395,15 @@ function UygulamaKok() {
     );
   }, [kullanici, seciliPanelFiltresi, paneller]);
 
+  const ustDurumBandi = (
+    <UstDurumBandi
+      saltOkunurDenetimMi={saltOkunurDenetimMi}
+      cevrimdisiMi={cevrimdisiMi}
+      bekleyenKuyrukSayisi={bekleyenKuyrukSayisi}
+      tema={tema}
+    />
+  );
+
   return (
     <SafeAreaView style={styles.kapsayici}>
       <StatusBar barStyle={tema.koyuMu ? 'light-content' : 'dark-content'} />
@@ -1540,6 +1454,76 @@ function UygulamaKok() {
             styles={styles}
             onGirisYap={canliGirisYap}
           />
+        ) : aktifSekme === 'gelenler' ? (
+          <View style={{ flex: 1, backgroundColor: tema.zemin }}>
+            <KartlarSekmesi
+              kullanici={kullanici}
+              kartlar={modKartlari}
+              paneller={modPanelleri}
+              kullaniciAdlari={kullaniciAdlari}
+              panelEtiketleri={panelEtiketleri}
+              panelUnvanHaritasi={panelUnvanHaritasi}
+              gorunumModu={gorunumModu}
+              kartYonFiltresi={kartYonFiltresi}
+              setKartYonFiltresi={setKartYonFiltresi}
+              seciliPanelFiltresi={seciliPanelFiltresi}
+              setSeciliPanelFiltresi={setSeciliPanelFiltresi}
+              tema={tema}
+              styles={styles}
+              onKartDetayAc={(kart) => setDetayKartId(kart.id)}
+              onYeniPanelAc={() => setYeniPanelModalAcik(true)}
+              onModSifirla={() =>
+                setGorunumModu(
+                  gorunumModu === 'kurumsal' ? 'bireysel' : 'kurumsal'
+                )
+              }
+              izoleKartlar={izoleKartlar}
+              hata={veriYuklemeHatasi}
+              akisSegmenti={akisSegmenti}
+              setAkisSegmenti={setAkisSegmenti}
+              onTekrarDene={() => void yenile()}
+              onIzoleKartDetayAc={(izole) => setDetayIzoleKartId(izole.id)}
+              aktifAuthUserId={kullanici.auth_user_id ?? undefined}
+              onayliEsAdi={
+                bireyselBaglantilar?.accepted?.find(
+                  (c) => c?.connection?.relation_type === 'spouse'
+                )?.otherFullName ?? null
+              }
+              aramaAcik={akisAramaAcik}
+              aramaMetni={akisAramaMetni}
+              setAramaMetni={setAkisAramaMetni}
+              onAramaKapat={() => {
+                setAkisAramaAcik(false);
+                setAkisAramaMetni('');
+              }}
+              hizliSuzgec={akisHizliSuzgec}
+              setHizliSuzgec={setAkisHizliSuzgec}
+              varlikFiltresi={varlikFiltresi}
+              onVarlikFiltresiTemizle={() => setVarlikFiltresi(null)}
+              onVarlikSec={(etiket) => setVarlikFiltresi(etiket)}
+              onBumerangYeniKartAc={(tk) => {
+                setBumerangKaynakKart(tk);
+                setYeniKartAcikMi(true);
+              }}
+              onBumerangTamamla={(tk) => {
+                void kartSonrakiTakipGuncelle(tk.id, null, null, 'yeni_kart_acildi').then(() => {
+                  if (kullanici) void verileriYukle(kullanici);
+                });
+              }}
+              yukleniyor={yukleniyor}
+              gelenPanelDavetleri={gelenPanelDavetleri}
+              yanitlananDavetId={yanitlananDavetId}
+              onPanelDavetYanitla={(talepId, karar) => {
+                void panelDavetYanitla(talepId, karar);
+              }}
+              refreshing={yenileniyor}
+              onRefresh={yenile}
+              dahaFazlaTamamlananVar={dahaFazlaTamamlananVar}
+              dahaFazlaYukleniyor={dahaFazlaYukleniyor}
+              onDahaFazlaTamamlananYukle={() => void dahaFazlaTamamlananYukle()}
+              ustDurumBandi={ustDurumBandi}
+            />
+          </View>
         ) : (
           <ScrollView
             style={{ flex: 1, backgroundColor: tema.zemin }}
@@ -1554,137 +1538,7 @@ function UygulamaKok() {
               />
             }
           >
-            {saltOkunurDenetimMi ? (
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 6,
-                  alignSelf: 'flex-start',
-                  paddingHorizontal: 11,
-                  paddingVertical: 6,
-                  borderRadius: 999,
-                  backgroundColor: tema.uyariYumusak,
-                  marginBottom: 10,
-                }}
-              >
-                <Ionicons name="eye-outline" size={14} color={tema.uyari} />
-                <Text
-                  style={{
-                    fontSize: 12,
-                    fontWeight: '700',
-                    color: tema.uyari,
-                  }}
-                >
-                  Salt-Okunur Denetim
-                </Text>
-              </View>
-            ) : null}
-
-            {cevrimdisiMi || bekleyenKuyrukSayisi > 0 ? (
-              <View
-                style={{
-                  alignSelf: 'center',
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 6,
-                  paddingHorizontal: 12,
-                  paddingVertical: 6,
-                  borderRadius: 999,
-                  borderWidth: 1,
-                  borderColor: tema.uyari,
-                  backgroundColor: tema.uyariYumusak,
-                  marginBottom: 10,
-                }}
-              >
-                <Ionicons
-                  name={
-                    cevrimdisiMi
-                      ? 'cloud-offline-outline'
-                      : 'cloud-upload-outline'
-                  }
-                  size={14}
-                  color={tema.uyari}
-                />
-                <Text
-                  style={{
-                    fontSize: 12,
-                    fontWeight: '700',
-                    color: tema.uyari,
-                  }}
-                >
-                  {cevrimdisiMi && bekleyenKuyrukSayisi > 0
-                    ? `Çevrimdışı · ${bekleyenKuyrukSayisi} işlem kuyrukta`
-                    : cevrimdisiMi
-                    ? 'Çevrimdışı · Bağlantı bekleniyor'
-                    : `Senkronize ediliyor · ${bekleyenKuyrukSayisi} işlem kuyrukta`}
-                </Text>
-              </View>
-            ) : null}
-
-            {aktifSekme === 'gelenler' && (
-              <KartlarSekmesi
-                kullanici={kullanici}
-                kartlar={modKartlari}
-                paneller={modPanelleri}
-                kullaniciAdlari={kullaniciAdlari}
-                panelEtiketleri={panelEtiketleri}
-                panelUnvanHaritasi={panelUnvanHaritasi}
-                gorunumModu={gorunumModu}
-                kartYonFiltresi={kartYonFiltresi}
-                setKartYonFiltresi={setKartYonFiltresi}
-                seciliPanelFiltresi={seciliPanelFiltresi}
-                setSeciliPanelFiltresi={setSeciliPanelFiltresi}
-                tema={tema}
-                styles={styles}
-                onKartDetayAc={(kart) => setDetayKartId(kart.id)}
-                onYeniPanelAc={() => setYeniPanelModalAcik(true)}
-                onModSifirla={() =>
-                  setGorunumModu(
-                    gorunumModu === 'kurumsal' ? 'bireysel' : 'kurumsal'
-                  )
-                }
-                izoleKartlar={izoleKartlar}
-                hata={veriYuklemeHatasi}
-                akisSegmenti={akisSegmenti}
-                setAkisSegmenti={setAkisSegmenti}
-                onTekrarDene={() => void yenile()}
-                onIzoleKartDetayAc={(izole) => setDetayIzoleKartId(izole.id)}
-                aktifAuthUserId={kullanici.auth_user_id ?? undefined}
-                onayliEsAdi={
-                  bireyselBaglantilar?.accepted?.find(
-                    (c) => c?.connection?.relation_type === 'spouse'
-                  )?.otherFullName ?? null
-                }
-                aramaAcik={akisAramaAcik}
-                aramaMetni={akisAramaMetni}
-                setAramaMetni={setAkisAramaMetni}
-                onAramaKapat={() => {
-                  setAkisAramaAcik(false);
-                  setAkisAramaMetni('');
-                }}
-                hizliSuzgec={akisHizliSuzgec}
-                setHizliSuzgec={setAkisHizliSuzgec}
-                varlikFiltresi={varlikFiltresi}
-                onVarlikFiltresiTemizle={() => setVarlikFiltresi(null)}
-                onVarlikSec={(etiket) => setVarlikFiltresi(etiket)}
-                onBumerangYeniKartAc={(tk) => {
-                  setBumerangKaynakKart(tk);
-                  setYeniKartAcikMi(true);
-                }}
-                onBumerangTamamla={(tk) => {
-                  void kartSonrakiTakipGuncelle(tk.id, null, null, 'yeni_kart_acildi').then(() => {
-                    if (kullanici) void verileriYukle(kullanici);
-                  });
-                }}
-                yukleniyor={yukleniyor}
-                gelenPanelDavetleri={gelenPanelDavetleri}
-                yanitlananDavetId={yanitlananDavetId}
-                onPanelDavetYanitla={(talepId, karar) => {
-                  void panelDavetYanitla(talepId, karar);
-                }}
-              />
-            )}
+            {ustDurumBandi}
 
             {aktifSekme === 'paneller' &&
               (gorunumModu === 'bireysel' ? (

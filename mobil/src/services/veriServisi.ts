@@ -262,6 +262,218 @@ export async function kullaniciProfiliGetirVeyaOlustur(
   return yeniKayit as KullaniciKaydi;
 }
 
+const KART_KATILIMCI_CHUNK_BOYUTU = 50;
+const TAMAMLANAN_SAYFA_BOYUTU = 50;
+const KAPANAN_DURUM_DIZISI = ['tamamlandi', 'gecersiz_kilindi', 'arsivlendi'] as const;
+const KAPANAN_DURUM_FILTRESI = '(tamamlandi,gecersiz_kilindi,arsivlendi)';
+
+export const KART_SELECT_SUTUNLARI =
+  'id, panel_id, gonderen_kullanici_id, hedef_kullanici_id, kalip, durum, baslik, aciklama, tutar, para_birimi, iban, alici_adi, banka_adi, vade_tarihi, odeme_aciklamasi, toplu_dagitim_id, acil_mi, olusturulma_tarihi, sablon_id, ust_kart_id, bagimli_kart_id, dis_baglanti_id, arketip, kapanis, mali_kritik, ortak_vitrin, hedef_miktar, tamamlanan_miktar, birim, onay_esik_yuzde, pasif_onay_bitis, ozel_alanlar, versiyon, finans_yonu, odenen_tutar, gecersiz_kilinma_gerekcesi, kapanis_tarihi, gorsel_zorunlu, kapanis_modu, revize_turu, son_revize_notu, duyuru_modu, sonraki_takip_tarihi, sonraki_takip_notu, sonraki_takip_durumu, varlik_etiketi, erteleme_hatirlatma_tarihi, misafir_alici_adi, misafir_alici_telefon, misafir_erisim_kodu, misafir_durum, misafir_gorulme_sayisi, misafir_ilk_gorulme_tarihi, misafir_onay_tarihi, misafir_onay_notu';
+
+const KART_KATILIMCI_SELECT_SUTUNLARI =
+  'id, kart_id, kullanici_id, dis_baglanti_id, katilim_tipi, sira_no, karar, karar_tarihi, durum, revize_notu, revize_turu, son_teslim_tarihi';
+
+export async function kartKatilimcilariniTopluGetir(
+  kartIdleri: string[]
+): Promise<Map<string, KartKatilimcisi[]>> {
+  const katHaritasi = new Map<string, KartKatilimcisi[]>();
+  const benzersizIdler = Array.from(new Set(kartIdleri.filter(Boolean)));
+  if (benzersizIdler.length === 0) return katHaritasi;
+
+  const parcalar: string[][] = [];
+  for (let i = 0; i < benzersizIdler.length; i += KART_KATILIMCI_CHUNK_BOYUTU) {
+    parcalar.push(benzersizIdler.slice(i, i + KART_KATILIMCI_CHUNK_BOYUTU));
+  }
+
+  const parcaSonuclari = await Promise.all(
+    parcalar.map(async (parca) => {
+      const { data, error } = await supabase
+        .from('kart_katilimcilari')
+        .select(KART_KATILIMCI_SELECT_SUTUNLARI)
+        .in('kart_id', parca)
+        .order('sira_no', { ascending: true, nullsFirst: false });
+      if (error) {
+        console.warn('[veriServisi] Toplu katılımcı özeti okunamadı:', error.message);
+        return [] as KartKatilimcisi[];
+      }
+      return (Array.isArray(data) ? data : []) as KartKatilimcisi[];
+    })
+  );
+
+  for (const satirlar of parcaSonuclari) {
+    for (const row of satirlar) {
+      const mevcut = katHaritasi.get(row.kart_id) ?? [];
+      mevcut.push(row);
+      katHaritasi.set(row.kart_id, mevcut);
+    }
+  }
+
+  return katHaritasi;
+}
+
+async function kartlaraKatilimciEkle(hamKartlar: KartKaydi[]): Promise<KartKaydi[]> {
+  if (hamKartlar.length === 0) return hamKartlar;
+  const katHaritasi = await kartKatilimcilariniTopluGetir(
+    hamKartlar.map((k) => k.id)
+  );
+  return hamKartlar.map((k) => ({
+    ...k,
+    katilimcilar: katHaritasi.get(k.id) ?? [],
+  }));
+}
+
+function aktifKartlarSorgusu() {
+  return supabase
+    .from('kartlar')
+    .select(KART_SELECT_SUTUNLARI)
+    .not('durum', 'in', KAPANAN_DURUM_FILTRESI)
+    .order('olusturulma_tarihi', { ascending: false })
+    .limit(250);
+}
+
+function tamamlananKartlarSorgusu(baslangicOffset = 0, limit = TAMAMLANAN_SAYFA_BOYUTU) {
+  return supabase
+    .from('kartlar')
+    .select(KART_SELECT_SUTUNLARI)
+    .in('durum', [...KAPANAN_DURUM_DIZISI])
+    .order('olusturulma_tarihi', { ascending: false })
+    .range(baslangicOffset, baslangicOffset + limit - 1);
+}
+
+function hareketlerSorgusu() {
+  return supabase
+    .from('kayit_hareketleri')
+    .select(
+      'id, kart_id, yapan_kullanici_id, aksiyon_etiketi, aciklama_notu, karsi_onay_durumu, olusturulma_tarihi'
+    )
+    .order('olusturulma_tarihi', { ascending: false })
+    .limit(100);
+}
+
+async function kartVeHareketSonuclariniIsle(
+  aktifKartSonuc: PromiseSettledResult<{ data: any; error: any }>,
+  tamamlananKartSonuc: PromiseSettledResult<{ data: any; error: any }>,
+  hareketSonuc: PromiseSettledResult<{ data: any; error: any }>
+) {
+  let aktifHam: KartKaydi[] = [];
+  let tamamlananHam: KartKaydi[] = [];
+  let kartHatasi: string | null = null;
+  let dahaFazlaTamamlananVar = false;
+
+  if (aktifKartSonuc.status === 'fulfilled') {
+    if (aktifKartSonuc.value.error) {
+      kartHatasi = 'Kartlar yüklenemedi: ' + aktifKartSonuc.value.error.message;
+      console.warn('[veriServisi] Aktif kartlar okunamadı:', aktifKartSonuc.value.error.message);
+      logKaydet('error', 'veriServisi', 'Aktif kartlar okunamadı', {
+        hata: aktifKartSonuc.value.error.message,
+      });
+    } else {
+      aktifHam = (aktifKartSonuc.value.data ?? []) as KartKaydi[];
+    }
+  } else {
+    kartHatasi = 'Kartlar yüklenemedi.';
+    console.warn('[veriServisi] Aktif kartlar sorgu istisnası:', aktifKartSonuc.reason);
+    logKaydet('error', 'veriServisi', 'Aktif kartlar sorgu istisnası', {
+      hata: String(aktifKartSonuc.reason),
+    });
+  }
+
+  if (tamamlananKartSonuc.status === 'fulfilled') {
+    if (tamamlananKartSonuc.value.error) {
+      console.warn(
+        '[veriServisi] Tamamlanan kartlar okunamadı:',
+        tamamlananKartSonuc.value.error.message
+      );
+      logKaydet('warn', 'veriServisi', 'Tamamlanan kartlar okunamadı', {
+        hata: tamamlananKartSonuc.value.error.message,
+      });
+    } else {
+      tamamlananHam = (tamamlananKartSonuc.value.data ?? []) as KartKaydi[];
+      dahaFazlaTamamlananVar = tamamlananHam.length >= TAMAMLANAN_SAYFA_BOYUTU;
+    }
+  } else {
+    console.warn(
+      '[veriServisi] Tamamlanan kartlar sorgu istisnası:',
+      tamamlananKartSonuc.reason
+    );
+    logKaydet('warn', 'veriServisi', 'Tamamlanan kartlar sorgu istisnası', {
+      hata: String(tamamlananKartSonuc.reason),
+    });
+  }
+
+  const gorulenIdler = new Set<string>();
+  const birlesikHam: KartKaydi[] = [];
+  for (const k of [...aktifHam, ...tamamlananHam]) {
+    if (!gorulenIdler.has(k.id)) {
+      gorulenIdler.add(k.id);
+      birlesikHam.push(k);
+    }
+  }
+
+  const kartListesi = await kartlaraKatilimciEkle(birlesikHam);
+
+  let hareketListesi: HareketKaydi[] = [];
+  if (hareketSonuc.status === 'fulfilled') {
+    if (hareketSonuc.value.error) {
+      console.warn('[veriServisi] Hareket geçmişi okunamadı:', hareketSonuc.value.error.message);
+      logKaydet('warn', 'veriServisi', 'Hareket geçmişi okunamadı', {
+        hata: hareketSonuc.value.error.message,
+      });
+    } else {
+      hareketListesi = (hareketSonuc.value.data ?? []) as HareketKaydi[];
+    }
+  } else {
+    console.warn('[veriServisi] Hareket geçmişi istisnası:', hareketSonuc.reason);
+    logKaydet('warn', 'veriServisi', 'Hareket geçmişi istisnası', {
+      hata: String(hareketSonuc.reason),
+    });
+  }
+
+  return {
+    kartListesi,
+    dahaFazlaTamamlananVar,
+    hareketListesi,
+    kartHatasi,
+  };
+}
+
+export async function dahaFazlaTamamlananKartGetir(
+  baslangicOffset: number,
+  limit = TAMAMLANAN_SAYFA_BOYUTU
+): Promise<{ kartlar: KartKaydi[]; dahaFazlaVar: boolean }> {
+  const { data, error } = await tamamlananKartlarSorgusu(baslangicOffset, limit);
+  if (error) {
+    console.warn('[veriServisi] Ek tamamlanan kartlar okunamadı:', error.message);
+    logKaydet('warn', 'veriServisi', 'Ek tamamlanan kartlar okunamadı', {
+      hata: error.message,
+      baslangicOffset,
+      limit,
+    });
+    throw new Error('Tamamlanan kartlar yüklenemedi: ' + error.message);
+  }
+  const ham = (data ?? []) as KartKaydi[];
+  const kartlar = await kartlaraKatilimciEkle(ham);
+  return {
+    kartlar,
+    dahaFazlaVar: ham.length >= limit,
+  };
+}
+
+export async function sadeceKartVeHareketleriYenile() {
+  const [aktifKartSonuc, tamamlananKartSonuc, hareketSonuc] =
+    await Promise.allSettled([
+      aktifKartlarSorgusu(),
+      tamamlananKartlarSorgusu(0, TAMAMLANAN_SAYFA_BOYUTU),
+      hareketlerSorgusu(),
+    ]);
+
+  return kartVeHareketSonuclariniIsle(
+    aktifKartSonuc,
+    tamamlananKartSonuc,
+    hareketSonuc
+  );
+}
+
 export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
   const { data: uyelikler, error: uyelikHata } = await supabase
     .from('panel_uyelikleri')
@@ -340,28 +552,23 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
     }
   }
 
-  const [kisilerSonuc, etiketlerSonuc, kartSonuc, hareketSonuc] =
-    await Promise.allSettled([
-      izlemeliRpc('veriServisi', 'ortak_panel_kisilerini_getir', () =>
-        supabase.rpc('ortak_panel_kisilerini_getir')
-      ),
-      izlemeliRpc('veriServisi', 'gorulebilir_panel_etiketleri', () =>
-        supabase.rpc('gorulebilir_panel_etiketleri')
-      ),
-      supabase
-        .from('kartlar')
-        .select(
-          'id, panel_id, gonderen_kullanici_id, hedef_kullanici_id, kalip, durum, baslik, aciklama, tutar, para_birimi, iban, alici_adi, banka_adi, vade_tarihi, odeme_aciklamasi, toplu_dagitim_id, acil_mi, olusturulma_tarihi, sablon_id, ust_kart_id, bagimli_kart_id, dis_baglanti_id, arketip, kapanis, mali_kritik, ortak_vitrin, hedef_miktar, tamamlanan_miktar, birim, onay_esik_yuzde, pasif_onay_bitis, ozel_alanlar, versiyon, finans_yonu, odenen_tutar, gecersiz_kilinma_gerekcesi, kapanis_tarihi, gorsel_zorunlu, kapanis_modu, revize_turu, son_revize_notu, duyuru_modu, sonraki_takip_tarihi, sonraki_takip_notu, sonraki_takip_durumu, varlik_etiketi, erteleme_hatirlatma_tarihi, misafir_alici_adi, misafir_alici_telefon, misafir_erisim_kodu, misafir_durum, misafir_gorulme_sayisi, misafir_ilk_gorulme_tarihi, misafir_onay_tarihi, misafir_onay_notu'
-        )
-        .order('olusturulma_tarihi', { ascending: false }),
-      supabase
-        .from('kayit_hareketleri')
-        .select(
-          'id, kart_id, yapan_kullanici_id, aksiyon_etiketi, aciklama_notu, karsi_onay_durumu, olusturulma_tarihi'
-        )
-        .order('olusturulma_tarihi', { ascending: false })
-        .limit(100),
-    ]);
+  const [
+    kisilerSonuc,
+    etiketlerSonuc,
+    aktifKartSonuc,
+    tamamlananKartSonuc,
+    hareketSonuc,
+  ] = await Promise.allSettled([
+    izlemeliRpc('veriServisi', 'ortak_panel_kisilerini_getir', () =>
+      supabase.rpc('ortak_panel_kisilerini_getir')
+    ),
+    izlemeliRpc('veriServisi', 'gorulebilir_panel_etiketleri', () =>
+      supabase.rpc('gorulebilir_panel_etiketleri')
+    ),
+    aktifKartlarSorgusu(),
+    tamamlananKartlarSorgusu(0, TAMAMLANAN_SAYFA_BOYUTU),
+    hareketlerSorgusu(),
+  ]);
 
   const adHaritasi: Record<string, string> = {
     [aktifKullanici.id]: aktifKullanici.ad_soyad,
@@ -415,66 +622,16 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
     console.warn('[veriServisi] gorulebilir_panel_etiketleri istisnası:', etiketlerSonuc.reason);
   }
 
-  let kartListesi: KartKaydi[] = [];
-  let kartHatasi: string | null = null;
-  if (kartSonuc.status === 'fulfilled') {
-    if (kartSonuc.value.error) {
-      kartHatasi = 'Kartlar yüklenemedi: ' + kartSonuc.value.error.message;
-      console.warn('[veriServisi] Kartlar okunamadı:', kartSonuc.value.error.message);
-      logKaydet('error', 'veriServisi', 'Kartlar okunamadı', {
-        hata: kartSonuc.value.error.message,
-      });
-    } else {
-      kartListesi = (kartSonuc.value.data ?? []) as KartKaydi[];
-      if (kartListesi.length > 0) {
-        const kartIdleri = kartListesi.map((k) => k.id);
-        const { data: katData, error: katHata } = await supabase
-          .from('kart_katilimcilari')
-          .select(
-            'id, kart_id, kullanici_id, dis_baglanti_id, katilim_tipi, sira_no, karar, karar_tarihi, durum, revize_notu, revize_turu, son_teslim_tarihi'
-          )
-          .in('kart_id', kartIdleri)
-          .order('sira_no', { ascending: true, nullsFirst: false });
-        if (katHata) {
-          console.warn('[veriServisi] Toplu katılımcı özeti okunamadı:', katHata.message);
-        } else if (Array.isArray(katData)) {
-          const katHaritasi = new Map<string, KartKatilimcisi[]>();
-          for (const row of katData as KartKatilimcisi[]) {
-            const mevcut = katHaritasi.get(row.kart_id) ?? [];
-            mevcut.push(row);
-            katHaritasi.set(row.kart_id, mevcut);
-          }
-          kartListesi = kartListesi.map((k) => ({
-            ...k,
-            katilimcilar: katHaritasi.get(k.id) ?? [],
-          }));
-        }
-      }
-    }
-  } else {
-    kartHatasi = 'Kartlar yüklenemedi.';
-    console.warn('[veriServisi] Kartlar sorgu istisnası:', kartSonuc.reason);
-    logKaydet('error', 'veriServisi', 'Kartlar sorgu istisnası', {
-      hata: String(kartSonuc.reason),
-    });
-  }
-
-  let hareketListesi: HareketKaydi[] = [];
-  if (hareketSonuc.status === 'fulfilled') {
-    if (hareketSonuc.value.error) {
-      console.warn('[veriServisi] Hareket geçmişi okunamadı:', hareketSonuc.value.error.message);
-      logKaydet('warn', 'veriServisi', 'Hareket geçmişi okunamadı', {
-        hata: hareketSonuc.value.error.message,
-      });
-    } else {
-      hareketListesi = (hareketSonuc.value.data ?? []) as HareketKaydi[];
-    }
-  } else {
-    console.warn('[veriServisi] Hareket geçmişi istisnası:', hareketSonuc.reason);
-    logKaydet('warn', 'veriServisi', 'Hareket geçmişi istisnası', {
-      hata: String(hareketSonuc.reason),
-    });
-  }
+  const {
+    kartListesi,
+    dahaFazlaTamamlananVar,
+    hareketListesi,
+    kartHatasi,
+  } = await kartVeHareketSonuclariniIsle(
+    aktifKartSonuc,
+    tamamlananKartSonuc,
+    hareketSonuc
+  );
 
   return {
     panelListesi,
@@ -482,6 +639,7 @@ export async function kullaniciVerileriniGetir(aktifKullanici: KullaniciKaydi) {
     panelEtiketHaritasi,
     panelUnvanHaritasi,
     kartListesi,
+    dahaFazlaTamamlananVar,
     hareketListesi,
     kartHatasi,
   };

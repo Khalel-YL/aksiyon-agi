@@ -1,26 +1,27 @@
 # Son Değişiklik Kaydı
 
 ## Tarih ve Özet
-- **Tarih:** 9 Aralık 2026 — **Paket 24A**
-- `supabase/41_paket24a_kimlik_ve_hesap_silme.sql` canlıya uygulandı: `public.kullanicilar` tablosuna `eposta`, `telefon_dogrulandi_mi`, `auth_yontemi` eklendi; `auth_user_id` ve `telefon_e164` nullable yapılıp `kullanicilar_auth_user_id_fkey (ON DELETE SET NULL)` eklendi; `misafir_gecmis_kartlarimi_eslestir` telefon doğrulaması yoksa `0` dönecek şekilde kapatıldı; `hesabimi_sil` `eposta` ve `telefon_dogrulandi_mi` temizleyecek şekilde güncellendi.
-- `supabase/functions/hesap-sil/index.ts` (v1, JWT korumalı) deploy edilerek profil anonimleştirme + `auth.users` kalıcı silme akışı devreye alındı; `supabase/functions/akilli-bildirim-motoru/index.ts` (v3, `--no-verify-jwt`) son 30 gün tek toplu sorgu + bellek içi `Map` ile N+1 sorgu sorunundan arındırıldı.
-- `docs/sifre-sifirla/index.html` oluşturuldu, `docs/gizlilik/index.html`, `docs/hesap-silme/index.html` ve `docs/index.html` güncellenerek sıfır geçmişli tek temiz commit ile `Khalel-YL/aksiyon-agi-web` (`main`) reposuna pushlandı.
-- Mobilde `mobil/src/services/authServisi.ts` kuruldu; `GirisEkrani.tsx` gerçek E-posta/Şifre + satır içi Şifremi Unuttum akışına geçirildi, `HesapModali.tsx` `hesabiTamamenSil` Edge Function çağrısına bağlandı, `App.tsx` `< 70 KB` (69,7 KB) sınırında tutuldu (`package.json` ve `app.json` dokunulmadı).
+- **Tarih:** 2026-12-09 (Paket 24B — Ölçeklenme ve Performans Mimarisi)
+- **50'lik Chunk ve Akıllı Sayfalama:** `veriServisi.ts` içinde ortak `KART_SELECT_SUTUNLARI` tanımlandı, `kartKatilimcilariniTopluGetir` maksimum 50'lik chunk'larla `Promise.all` sorgusu atacak şekilde güncellendi; `kullaniciVerileriniGetir` aktif (`limit(250)`) + ilk 50 tamamlanan (`range(0, 49)`) sorgulara bölündü ve `dahaFazlaTamamlananKartGetir` ile `sadeceKartVeHareketleriYenile` eklendi.
+- **Gerçek FlatList Sanallaştırması:** `KartlarSekmesi.tsx` içindeki akış `<FlatList>` (`initialNumToRender={12}`, `maxToRenderPerBatch={10}`, `windowSize={7}`, `removeClippedSubviews`, klavye odak korumalı `ListHeaderComponent`, `Daha Fazla Yükle` alt butonu ve `RefreshControl`) yapısına geçirildi.
+- **Dış ScrollView Ayrımı ve `App.tsx` Küçültme:** `App.tsx` içinde `aktifSekme === 'gelenler'` dış `<ScrollView>` dışına alındı; `UstDurumBandi.tsx` ve `useUygulamaKopruEfektleri.ts` ayrıştırılarak `App.tsx` `65.83 KB` (< 66 KB) boyutuna indirildi.
+- **Hedefli Realtime:** `useCanliRealtime.ts` içinden gereksiz alt tablo dinleyicileri (`kart_alt_maddeleri`, `kart_ekleri`, `kart_katilim_notlari`) çıkarıldı; kalan tablolar Kart, Panel & Ağ ve Finans & Bireysel olmak üzere 3 ayrı 600 ms debounce'lu hedefli işleyiciye ayrıldı.
 
 ## Doğrulama
-- `npx tsc --noEmit`: **0 hata**
-- `npm run test:tam`: **48 GECTI | 0 UYARI | 0 KALDI**
-- `npm run test:ui`: **8/8 suite, 36/36 test geçti**
-- `npm run test:aksiyon`: **15/15 canlı E2E adımı geçti** (Adım 15: numara gaspı koruması `eslesen_adet=0` ve `hesap-sil` ile `auth.users` silme + sıfır artık doğrulandı)
-- Supabase `get_advisors(security)`: **0 yeni güvenlik bulgusu**
-- Canlı web: `https://khalel-yl.github.io/aksiyon-agi-web/sifre-sifirla/` **HTTP 200**, 0 sayfa konsol hatası
+- `npx tsc --noEmit`: 0 hata.
+- `npm run test:tam`: 49 geçti, 0 uyarı, 0 kaldı.
+- `npm run test:ui`: 9/9 test paketi, 39/39 test geçti (`performansVeSayfalama.test.tsx` dahil).
+- `npm run test:aksiyon`: 15/15 canlı uçtan uca aksiyon testi geçti.
+- **Not:** EAS OTA (`npm run yayinla`) bu pakette kural gereği çalıştırılmadı.
 
 ## Değişen Dosyalar
-- `supabase/41_paket24a_kimlik_ve_hesap_silme.sql`
-- `supabase/functions/hesap-sil/index.ts`
-- `supabase/functions/akilli-bildirim-motoru/index.ts`
-- `docs/sifre-sifirla/index.html`, `docs/hesap-silme/index.html`, `docs/gizlilik/index.html`, `docs/index.html`
-- `mobil/src/services/authServisi.ts`, `mobil/src/services/veriServisi.ts`, `mobil/src/types.ts`, `mobil/src/utils/helpers.ts`
-- `mobil/src/components/GirisEkrani.tsx`, `mobil/src/components/HesapModali.tsx`, `mobil/src/components/BireyselModallar.tsx`, `mobil/App.tsx`
-- `mobil/testler/tam-denetim.mjs`, `mobil/testler/aksiyon-testi.mjs`, `mobil/testler/ui/kimlikVeHesapSilme.test.tsx`, `mobil/testler/ui/paket23aUyumluluk.test.tsx`, `mobil/testler/ui/hesapModaliUyumluluk.test.tsx`
-- `ortak/PROJE_DURUMU.md`, `SON_DEGISIKLIK.md`
+- `mobil/src/services/veriServisi.ts`
+- `mobil/src/components/KartlarSekmesi.tsx`
+- `mobil/src/components/UstDurumBandi.tsx`
+- `mobil/src/hooks/useCanliRealtime.ts`
+- `mobil/src/hooks/useUygulamaKopruEfektleri.ts`
+- `mobil/App.tsx`
+- `mobil/testler/ui/performansVeSayfalama.test.tsx`
+- `mobil/testler/tam-denetim.mjs`
+- `ortak/PROJE_DURUMU.md`
+- `SON_DEGISIKLIK.md`

@@ -7,6 +7,7 @@ interface UseCanliRealtimeParams {
   kullanici: KullaniciKaydi | null;
   panellerRef: MutableRefObject<PanelGorunumu[]>;
   verileriYukle: (k: KullaniciKaydi) => Promise<void>;
+  onKartlariYenile: () => Promise<void>;
   bireyselVerileriYukle: () => Promise<void>;
   onCemberYenile: () => void;
   onFinansYenile: () => void;
@@ -18,6 +19,7 @@ export function useCanliRealtime({
   kullanici,
   panellerRef,
   verileriYukle,
+  onKartlariYenile,
   bireyselVerileriYukle,
   onCemberYenile,
   onFinansYenile,
@@ -27,12 +29,27 @@ export function useCanliRealtime({
   useEffect(() => {
     if (!kullanici) return;
 
-    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-    let yeniKopruTalebiGeldi = false;
+    let kartDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+    let panelDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+    let bireyselFinansDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
-    const tetikleYenile = () => {
-      if (debounceTimer) clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(() => {
+    let yeniKopruTalebiGeldi = false;
+    let bekleyenBireyselYenile = false;
+    let bekleyenCemberYenile = false;
+    let bekleyenFinansYenile = false;
+
+    const tetikleKartYenile = () => {
+      if (kartDebounceTimer) clearTimeout(kartDebounceTimer);
+      kartDebounceTimer = setTimeout(() => {
+        void onKartlariYenile().catch((err) => {
+          console.warn('[Realtime] Kart yenileme hatası:', err);
+        });
+      }, 600);
+    };
+
+    const tetiklePanelYenile = () => {
+      if (panelDebounceTimer) clearTimeout(panelDebounceTimer);
+      panelDebounceTimer = setTimeout(() => {
         const toastGoster = yeniKopruTalebiGeldi;
         yeniKopruTalebiGeldi = false;
         void verileriYukle(kullanici)
@@ -42,13 +59,57 @@ export function useCanliRealtime({
             }
           })
           .catch((err) => {
-            console.warn('[Realtime] Veri yenileme hatası:', err);
+            console.warn('[Realtime] Panel ve ağ yenileme hatası:', err);
           });
+      }, 600);
+    };
+
+    const tetikleBireyselFinansYenile = (secenek: {
+      bireysel?: boolean;
+      cember?: boolean;
+      finans?: boolean;
+    }) => {
+      if (secenek.bireysel) bekleyenBireyselYenile = true;
+      if (secenek.cember) bekleyenCemberYenile = true;
+      if (secenek.finans) bekleyenFinansYenile = true;
+
+      if (bireyselFinansDebounceTimer) clearTimeout(bireyselFinansDebounceTimer);
+      bireyselFinansDebounceTimer = setTimeout(() => {
+        const bireysel = bekleyenBireyselYenile;
+        const cember = bekleyenCemberYenile;
+        const finans = bekleyenFinansYenile;
+        bekleyenBireyselYenile = false;
+        bekleyenCemberYenile = false;
+        bekleyenFinansYenile = false;
+
+        if (bireysel) {
+          void bireyselVerileriYukle().catch((err) => {
+            console.warn('[Realtime] Bireysel veri yenileme hatası:', err);
+          });
+        }
+        if (cember) onCemberYenile();
+        if (finans) onFinansYenile();
       }, 600);
     };
 
     const kanal = supabase
       .channel('aksiyon-agi-canli')
+      // 1) Kart kanalı: yalnızca kartlar ve katılımcılar yenilenir
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'kartlar' },
+        () => {
+          tetikleKartYenile();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'kart_katilimcilari' },
+        () => {
+          tetikleKartYenile();
+        }
+      )
+      // 2) Panel & Ağ kanalı: tam panel/üye/köprü yenilemesi
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'panel_kopruleri' },
@@ -65,100 +126,64 @@ export function useCanliRealtime({
               yeniKopruTalebiGeldi = true;
             }
           }
-          tetikleYenile();
+          tetiklePanelYenile();
         }
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'panel_uyelikleri' },
         () => {
-          tetikleYenile();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'kartlar' },
-        () => {
-          tetikleYenile();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'kart_katilim_notlari' },
-        () => {
-          tetikleYenile();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'kart_ekleri' },
-        () => {
-          tetikleYenile();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'kart_katilimcilari' },
-        () => {
-          tetikleYenile();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'kart_alt_maddeleri' },
-        () => {
-          tetikleYenile();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'personal_connections' },
-        () => {
-          void bireyselVerileriYukle();
-          onCemberYenile();
+          tetiklePanelYenile();
         }
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'panel_davet_talepleri' },
         () => {
-          tetikleYenile();
+          tetiklePanelYenile();
+        }
+      )
+      // 3) Finans ve Bireysel kanalları: hedefli yenileme
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'personal_connections' },
+        () => {
+          tetikleBireyselFinansYenile({ bireysel: true, cember: true });
         }
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'private_cards' },
         () => {
-          void bireyselVerileriYukle();
+          tetikleBireyselFinansYenile({ bireysel: true });
         }
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'private_card_notes' },
         () => {
-          void bireyselVerileriYukle();
+          tetikleBireyselFinansYenile({ bireysel: true });
         }
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'personal_groups' },
         () => {
-          void bireyselVerileriYukle();
-          onCemberYenile();
+          tetikleBireyselFinansYenile({ bireysel: true, cember: true });
         }
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'private_card_attachments' },
         () => {
-          void bireyselVerileriYukle();
+          tetikleBireyselFinansYenile({ bireysel: true });
         }
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'finans_hareketleri' },
         () => {
-          onFinansYenile();
+          tetikleBireyselFinansYenile({ finans: true });
         }
       )
       .subscribe((status) => {
@@ -175,13 +200,16 @@ export function useCanliRealtime({
       });
 
     return () => {
-      if (debounceTimer) clearTimeout(debounceTimer);
+      if (kartDebounceTimer) clearTimeout(kartDebounceTimer);
+      if (panelDebounceTimer) clearTimeout(panelDebounceTimer);
+      if (bireyselFinansDebounceTimer) clearTimeout(bireyselFinansDebounceTimer);
       void supabase.removeChannel(kanal);
     };
   }, [
     kullanici,
     panellerRef,
     verileriYukle,
+    onKartlariYenile,
     bireyselVerileriYukle,
     onCemberYenile,
     onFinansYenile,

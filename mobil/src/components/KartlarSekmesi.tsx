@@ -2,6 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  FlatList,
+  Platform,
+  RefreshControl,
   ScrollView,
   Text,
   TextInput,
@@ -101,9 +104,24 @@ interface KartlarSekmesiProps {
   onVarlikSec?: (etiket: string) => void;
   onBumerangYeniKartAc?: (kart: KartKaydi) => void;
   onBumerangTamamla?: (kart: KartKaydi) => void;
+  refreshing?: boolean;
+  onRefresh?: () => void;
+  dahaFazlaTamamlananVar?: boolean;
+  dahaFazlaYukleniyor?: boolean;
+  onDahaFazlaTamamlananYukle?: () => void;
+  ustDurumBandi?: React.ReactNode;
 }
 
 type AkisSegmenti = 'aktif' | 'tamamlanan';
+
+type AkisOgesi =
+  | { tur: 'normal'; tarihMs: number; acil: boolean; kart: KartKaydi }
+  | {
+      tur: 'izole';
+      tarihMs: number;
+      acil: boolean;
+      izole: PrivateCardWithMembers;
+    };
 
 const KAPANAN_DURUMLAR: KartDurumu[] = [
   'tamamlandi',
@@ -161,6 +179,12 @@ export function KartlarSekmesi({
   onVarlikSec,
   onBumerangYeniKartAc,
   onBumerangTamamla,
+  refreshing = false,
+  onRefresh,
+  dahaFazlaTamamlananVar = false,
+  dahaFazlaYukleniyor = false,
+  onDahaFazlaTamamlananYukle,
+  ustDurumBandi,
 }: KartlarSekmesiProps) {
   const [icAkisSegmenti, setIcAkisSegmenti] = useState<AkisSegmenti>('aktif');
   const [yerelEslesmeHaritasi, setYerelEslesmeHaritasi] = useState<
@@ -640,15 +664,7 @@ export function KartlarSekmesi({
   };
 
   const birlesikAkisOgeleri = useMemo(() => {
-    type Oge =
-      | { tur: 'normal'; tarihMs: number; acil: boolean; kart: KartKaydi }
-      | {
-          tur: 'izole';
-          tarihMs: number;
-          acil: boolean;
-          izole: PrivateCardWithMembers;
-        };
-    const liste: Oge[] = [
+    const liste: AkisOgesi[] = [
       ...gorunenKartlar.map((kart) => ({
         tur: 'normal' as const,
         tarihMs:
@@ -743,14 +759,29 @@ export function KartlarSekmesi({
   ) {
     if (yukleniyor) {
       return (
-        <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+        <View style={{ flex: 1, backgroundColor: tema.zemin, paddingVertical: 40, alignItems: 'center' }}>
           <ActivityIndicator size="small" color={tema.vurgu} />
         </View>
       );
     }
     const kurumsalMi = gorunumModu === 'kurumsal';
     return (
-      <>
+      <ScrollView
+        style={{ flex: 1, backgroundColor: tema.zemin }}
+        contentContainerStyle={styles.icerikKutu}
+        showsVerticalScrollIndicator={false}
+        overScrollMode="never"
+        refreshControl={
+          onRefresh ? (
+            <RefreshControl
+              refreshing={Boolean(refreshing)}
+              onRefresh={onRefresh}
+              tintColor={tema.vurgu}
+            />
+          ) : undefined
+        }
+      >
+        {ustDurumBandi}
         {gelenPanelDavetKarti}
         <View style={styles.bosModKart}>
         <View style={styles.bosModIkonDaire}>
@@ -788,12 +819,13 @@ export function KartlarSekmesi({
           </TouchableOpacity>
         </View>
       </View>
-      </>
+      </ScrollView>
     );
   }
 
-  return (
-    <>
+  const listeBasligi = (
+    <View>
+      {ustDurumBandi}
       {gelenPanelDavetKarti}
       {seciliPanelFiltresi ? (
         <View style={styles.filtreSatir}>
@@ -1244,13 +1276,48 @@ export function KartlarSekmesi({
           </Text>
         </View>
       ) : null}
+    </View>
+  );
 
-      {/* Tek Birleşik Kronolojik Kart Akışı */}
-      {birlesikAkisOgeleri.map((oge) => {
-        if (oge.tur === 'izole') {
-          return izoleKartSatiriOlustur(oge.izole);
-        }
-        const kart = oge.kart;
+  const listeAltBilgisi =
+    akisSegmenti === 'tamamlanan' && dahaFazlaTamamlananVar ? (
+      <View style={{ paddingVertical: 14, alignItems: 'center' }}>
+        <TouchableOpacity
+          testID="daha-fazla-yukle-buton"
+          disabled={dahaFazlaYukleniyor}
+          onPress={onDahaFazlaTamamlananYukle}
+          activeOpacity={0.8}
+          style={[
+            styles.ikincilButon,
+            {
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              paddingHorizontal: 22,
+              paddingVertical: 11,
+              borderRadius: 999,
+            },
+            dahaFazlaYukleniyor && { opacity: 0.65 },
+          ]}
+        >
+          {dahaFazlaYukleniyor ? (
+            <ActivityIndicator size="small" color={tema.vurgu} />
+          ) : (
+            <Ionicons name="chevron-down-circle-outline" size={17} color={tema.vurgu} />
+          )}
+          <Text style={styles.ikincilButonYazi}>
+            {dahaFazlaYukleniyor ? 'Yükleniyor...' : 'Daha Fazla Yükle'}
+          </Text>
+        </TouchableOpacity>
+      </View>
+    ) : null;
+
+  const renderAkisOgesi = ({ item: oge }: { item: AkisOgesi }) => {
+    if (oge.tur === 'izole') {
+      return izoleKartSatiriOlustur(oge.izole);
+    }
+    const kart = oge.kart;
         const katilimciListesi = kart.katilimcilar ?? [];
         const benimKatilim = katilimciListesi.find(
           (k) => k.kullanici_id === kullanici.id
@@ -1690,7 +1757,35 @@ export function KartlarSekmesi({
             </View>
           </TepkiliKart>
         );
-      })}
-    </>
+  };
+
+  return (
+    <FlatList
+      testID="akis-flatlist"
+      data={birlesikAkisOgeleri}
+      keyExtractor={(oge) =>
+        oge.tur === 'izole' ? `izole-${oge.izole.id}` : `kart-${oge.kart.id}`
+      }
+      renderItem={renderAkisOgesi}
+      ListHeaderComponent={listeBasligi}
+      ListFooterComponent={listeAltBilgisi ?? undefined}
+      contentContainerStyle={styles.icerikKutu}
+      showsVerticalScrollIndicator={false}
+      overScrollMode="never"
+      keyboardShouldPersistTaps="handled"
+      initialNumToRender={12}
+      maxToRenderPerBatch={10}
+      windowSize={7}
+      removeClippedSubviews={Platform.OS === 'android'}
+      refreshControl={
+        onRefresh ? (
+          <RefreshControl
+            refreshing={Boolean(refreshing)}
+            onRefresh={onRefresh}
+            tintColor={tema.vurgu}
+          />
+        ) : undefined
+      }
+    />
   );
 }
