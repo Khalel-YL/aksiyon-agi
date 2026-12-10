@@ -8,6 +8,7 @@ import {
   Linking,
   Modal,
   Platform,
+  StatusBar,
   Text,
   TextInput,
   TouchableOpacity,
@@ -47,9 +48,14 @@ export function TelefonRehberiSecici({
   onKapat,
   onSecimUygula,
 }: TelefonRehberiSeciciProps) {
+  const ustSafePad =
+    Platform.OS === 'android'
+      ? Math.max(StatusBar.currentHeight ?? 24, 16) + 8
+      : 16;
   const [yukleniyor, setYukleniyor] = useState(false);
   const [izinReddedildi, setIzinReddedildi] = useState(false);
   const [hataMesaji, setHataMesaji] = useState('');
+  const [teknikHata, setTeknikHata] = useState('');
   const [kisiler, setKisiler] = useState<RehberSatiri[]>([]);
   const [arama, setArama] = useState('');
   const [seciliHarita, setSeciliHarita] = useState<Record<string, YerelKisi>>(
@@ -62,24 +68,49 @@ export function TelefonRehberiSecici({
     setYukleniyor(true);
     setIzinReddedildi(false);
     setHataMesaji('');
+    setTeknikHata('');
     try {
-      const izin = await Contacts.requestPermissionsAsync();
+      let izin = await Contacts.getPermissionsAsync();
+      if (izin.status !== 'granted') {
+        izin = await Contacts.requestPermissionsAsync();
+      }
       if (izin.status !== 'granted') {
         setIzinReddedildi(true);
         setKisiler([]);
         return;
       }
 
-      const sonuc = await Contacts.getContactsAsync({
-        fields: [Contacts.Fields.Name, Contacts.Fields.PhoneNumbers],
-      });
+      const tumKisiler: Contacts.ExistingContact[] = [];
+      let pageOffset = 0;
+      const pageSize = 300;
+      let devam = true;
+      while (devam) {
+        const sonuc = await Contacts.getContactsAsync({
+          fields: [Contacts.Fields.Name, Contacts.Fields.PhoneNumbers],
+          pageSize,
+          pageOffset,
+        });
+        const parca = Array.isArray(sonuc?.data) ? sonuc.data : [];
+        tumKisiler.push(...parca);
+        if (!sonuc?.hasNextPage || parca.length === 0) {
+          devam = false;
+        } else {
+          pageOffset += parca.length;
+        }
+      }
 
       const tekilHarita = new Map<string, RehberSatiri>();
-      for (const c of sonuc.data ?? []) {
-        const ad = (c.name ?? '').trim();
-        const numaralar = c.phoneNumbers ?? [];
+      for (const c of tumKisiler) {
+        if (!c) continue;
+        const birlesikAd = [c.firstName, c.lastName]
+          .filter((parca): parca is string => typeof parca === 'string' && parca.trim().length > 0)
+          .join(' ')
+          .trim();
+        const ad = ((typeof c.name === 'string' ? c.name : '') || birlesikAd).trim();
+        const numaralar = Array.isArray(c.phoneNumbers) ? c.phoneNumbers : [];
         for (const p of numaralar) {
-          const ham = (p.number ?? '').trim();
+          if (!p) continue;
+          const ham = typeof p.number === 'string' ? p.number.trim() : '';
           if (!ham) continue;
           const normTel = telefonNormalizeEtTr(ham);
           const temizTel = normTel ?? ham.replace(/\s+/g, '');
@@ -100,7 +131,9 @@ export function TelefonRehberiSecici({
       setKisiler(sirali);
     } catch (err) {
       console.warn('[TelefonRehberiSecici] Rehber okunamadı:', err);
+      const sebep = err instanceof Error ? err.message : String(err || '');
       setHataMesaji('Telefon rehberi okunurken bir sorun oluştu.');
+      setTeknikHata(sebep);
     } finally {
       setYukleniyor(false);
     }
@@ -210,7 +243,7 @@ export function TelefonRehberiSecici({
       presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen'}
       onRequestClose={onKapat}
     >
-      <View style={{ flex: 1, backgroundColor: tema.zemin, paddingTop: Platform.OS === 'ios' ? 12 : 0 }}>
+      <View style={{ flex: 1, backgroundColor: tema.zemin }}>
         {/* Üst Başlık */}
         <View
           style={{
@@ -218,7 +251,8 @@ export function TelefonRehberiSecici({
             alignItems: 'center',
             justifyContent: 'space-between',
             paddingHorizontal: 16,
-            paddingVertical: 12,
+            paddingTop: ustSafePad,
+            paddingBottom: 12,
             borderBottomWidth: 1,
             borderBottomColor: tema.sinir,
             backgroundColor: tema.kart,
@@ -350,6 +384,17 @@ export function TelefonRehberiSecici({
             <Text style={{ fontSize: 13, color: tema.hata, textAlign: 'center' }}>
               {hataMesaji}
             </Text>
+            {teknikHata ? (
+              <Text
+                style={{
+                  fontSize: 11,
+                  color: tema.solukMetin,
+                  textAlign: 'center',
+                }}
+              >
+                {teknikHata}
+              </Text>
+            ) : null}
             <TouchableOpacity
               style={styles.ikincilButon}
               onPress={() => void rehberiYukle()}
@@ -384,7 +429,8 @@ export function TelefonRehberiSecici({
           <View
             style={{
               paddingHorizontal: 16,
-              paddingVertical: 12,
+              paddingTop: 12,
+              paddingBottom: Platform.OS === 'android' ? 18 : 12,
               borderTopWidth: 1,
               borderTopColor: tema.sinir,
               backgroundColor: tema.kart,

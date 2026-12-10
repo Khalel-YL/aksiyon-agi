@@ -83,6 +83,9 @@ describe('Paket 25 — Portal Hash, expo-contacts Telefon Rehberi Seçici ve KVK
   });
 
   it('TelefonRehberiSecici izin reddedildiğinde sakin bilgilendirme gösterir', async () => {
+    (Contacts.getPermissionsAsync as jest.Mock).mockResolvedValueOnce({
+      status: 'denied',
+    });
     (Contacts.requestPermissionsAsync as jest.Mock).mockResolvedValueOnce({
       status: 'denied',
     });

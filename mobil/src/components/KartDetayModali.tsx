@@ -153,6 +153,7 @@ export function KartDetayModali({
   const [tahsilatKanali, setTahsilatKanali] = useState<OdemeKanali>('havale_eft');
   const [tahsilatNotu, setTahsilatNotu] = useState('');
   const [tahsilatKaydediliyor, setTahsilatKaydediliyor] = useState(false);
+  const [yerelEklenenOdeme, setYerelEklenenOdeme] = useState(0);
   const [geriCekFormAcik, setGeriCekFormAcik] = useState(false);
   const [geriCekGerekce, setGeriCekGerekce] = useState('');
   const [itirazFormAcik, setItirazFormAcik] = useState(false);
@@ -188,6 +189,7 @@ export function KartDetayModali({
     setGecmisCekmeceAcik(false);
     setTahsilatKanali('havale_eft');
     setTahsilatNotu('');
+    setYerelEklenenOdeme(0);
     setGeriCekFormAcik(false);
     setGeriCekGerekce('');
     setItirazFormAcik(false);
@@ -614,9 +616,41 @@ export function KartDetayModali({
   const yeniKapanisAksiyonuCalistir = async (
     aksiyon: KartAksiyonTipi,
     hedefKatilimciId?: string,
-    ozelNot?: string
+    ozelNot?: string,
+    bakiyeOnaylandi = false
   ) => {
     if (denetciMi) return;
+    if (
+      aksiyon === 'kapat' &&
+      !bakiyeOnaylandi &&
+      finansAktifMi &&
+      toplamKartTutari > 0 &&
+      kalanKartTutari > 0
+    ) {
+      Alert.alert(
+        'Ödenmemiş Bakiye Var',
+        `Kalan ${tutarBicimle(
+          kalanKartTutari,
+          kart.para_birimi
+        )} tahsilat henüz işlenmedi. Ödeme işlemeden kartı kapatmak istiyor musunuz?`,
+        [
+          { text: 'Vazgeç', style: 'cancel' },
+          {
+            text: 'Ödeme İşlemeden Kapat',
+            style: 'destructive',
+            onPress: () => {
+              void yeniKapanisAksiyonuCalistir(
+                aksiyon,
+                hedefKatilimciId,
+                ozelNot,
+                true
+              );
+            },
+          },
+        ]
+      );
+      return;
+    }
     setAksiyonYukleniyor(true);
     setAksiyonHatasi('');
     const temizYanitNotu = yanitNotuMetni.trim();
@@ -803,7 +837,7 @@ export function KartDetayModali({
   };
 
   const toplamKartTutari = Number(kart.tutar ?? 0);
-  const odenenKartTutari = Number(kart.odenen_tutar ?? 0);
+  const odenenKartTutari = Number(kart.odenen_tutar ?? 0) + yerelEklenenOdeme;
   const kalanKartTutari = Math.max(0, toplamKartTutari - odenenKartTutari);
   const tahsilatYetkiliMi =
     !denetciMi && panelYetkisiVarMi(seciliPanel, 'kasa_yaz');
@@ -813,10 +847,12 @@ export function KartDetayModali({
     kart.kapanis !== 'toplu_dagitim';
 
   const kismiTahsilatKaydet = async () => {
-    if (!tahsilatYetkiliMi) return;
+    if (!tahsilatYetkiliMi || kilitliMi) return;
     const tutar = Number(tahsilatTutarMetni.replace(',', '.'));
     if (!Number.isFinite(tutar) || tutar <= 0) {
-      setAksiyonHatasi('Geçerli bir tahsilat/ödeme tutarı giriniz.');
+      const mesaj = 'Geçerli bir tahsilat/ödeme tutarı giriniz.';
+      setAksiyonHatasi(mesaj);
+      Alert.alert('Geçersiz Tutar', mesaj);
       return;
     }
     setTahsilatKaydediliyor(true);
@@ -831,6 +867,29 @@ export function KartDetayModali({
         aciklama: tahsilatNotu.trim() || null,
         paraBirimi: kart.para_birimi || 'TRY',
       });
+      if (!sonuc.kuyrugaAlindi) {
+        setYerelEklenenOdeme((onceki) => onceki + tutar);
+        const notEki = tahsilatNotu.trim() ? ` — ${tahsilatNotu.trim()}` : '';
+        const { error: hareketHata } = await supabase
+          .from('kayit_hareketleri')
+          .insert({
+            kart_id: kart.id,
+            yapan_kullanici_id: kullanici.id,
+            kanal: 'mobil',
+            aksiyon_etiketi: 'tahsilat_kaydedildi',
+            aciklama_notu: `${tutarBicimle(tutar, kart.para_birimi)} (${
+              ODEME_KANALI_ETIKETLERI[tahsilatKanali]
+            })${notEki}`,
+            onay_gerektirir_mi: false,
+            karsi_onay_durumu: 'gerekmiyor',
+          });
+        if (hareketHata) {
+          console.warn(
+            '[KartDetayModali] Tahsilat zaman çizelgesi kaydı eklenemedi:',
+            hareketHata.message
+          );
+        }
+      }
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setTahsilatFormAcik(false);
       setTahsilatNotu('');
@@ -842,7 +901,9 @@ export function KartDetayModali({
         );
       }
     } catch (e: unknown) {
-      setAksiyonHatasi(kullaniciDostuHataMesaji(e, 'Tahsilat kaydedilemedi.'));
+      const mesaj = kullaniciDostuHataMesaji(e, 'Tahsilat kaydedilemedi.');
+      setAksiyonHatasi(mesaj);
+      Alert.alert('Tahsilat Kaydedilemedi', mesaj);
     } finally {
       setTahsilatKaydediliyor(false);
     }
@@ -860,7 +921,10 @@ export function KartDetayModali({
     }
   };
 
-  const kalipRenk = gercekMaliKartMi
+  const kalipMaliMi =
+    kart.arketip === 'transfer_deger' ||
+    (!kart.arketip && kart.kalip === 'tahsilat_odeme');
+  const kalipRenk = kalipMaliMi
     ? tema.koyuMu
       ? KALIP_GORSELLERI.tahsilat_odeme.renkKoyu
       : KALIP_GORSELLERI.tahsilat_odeme.renkAcik
@@ -875,7 +939,7 @@ export function KartDetayModali({
     : tema.koyuMu
     ? gorsel.renkKoyu
     : gorsel.renkAcik;
-  const ustRozetIkon: keyof typeof Ionicons.glyphMap = gercekMaliKartMi
+  const ustRozetIkon: keyof typeof Ionicons.glyphMap = kalipMaliMi
     ? 'wallet-outline'
     : kart.arketip === 'zaman_kaynak'
     ? 'calendar-outline'
@@ -886,7 +950,11 @@ export function KartDetayModali({
     : kart.arketip === 'surec_gorev'
     ? 'checkmark-done-outline'
     : gorsel.ikon;
-  const ustRozetMetni = gercekMaliKartMi
+  const altTurEtiketHam =
+    typeof kart.ozel_alanlar?.alt_tur_etiket === 'string'
+      ? kart.ozel_alanlar.alt_tur_etiket.trim()
+      : '';
+  const varsayilanTurMetni = kalipMaliMi
     ? bireyselKartMi
       ? 'Hesap / Paylaşım'
       : 'Tahsilat / Ödeme'
@@ -903,11 +971,7 @@ export function KartDetayModali({
       ? 'Görev'
       : 'İş / Görev'
     : bilgi.etiket;
-
-  const altTurEtiketHam =
-    typeof kart.ozel_alanlar?.alt_tur_etiket === 'string'
-      ? kart.ozel_alanlar.alt_tur_etiket.trim()
-      : '';
+  const ustRozetMetni = altTurEtiketHam || varsayilanTurMetni;
   const altBaslikMetni =
     altTurEtiketHam && altTurEtiketHam !== ustRozetMetni
       ? altTurEtiketHam
@@ -1077,6 +1141,8 @@ export function KartDetayModali({
 
             {tahsilatYetkiliMi &&
             kalanKartTutari > 0 &&
+            !kilitliMi &&
+            kart.durum !== 'tamamlandi' &&
             kart.durum !== 'gecersiz_kilindi' &&
             kart.durum !== 'arsivlendi' ? (
               !tahsilatFormAcik ? (

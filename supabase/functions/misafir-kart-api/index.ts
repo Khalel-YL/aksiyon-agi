@@ -149,6 +149,10 @@ Deno.serve(async (req: Request) => {
       alan_tipi: alanTipi,
       arketip: kart.arketip,
       alt_tur: altTur,
+      alt_tur_etiket:
+        typeof ozel.alt_tur_etiket === 'string'
+          ? ozel.alt_tur_etiket
+          : null,
       tutar: guvenliTutar,
       para_birimi: kart.para_birimi ?? 'TRY',
       varlik_etiketi: kart.varlik_etiketi,
@@ -326,7 +330,12 @@ Deno.serve(async (req: Request) => {
         .eq('kullanici_id', kart.gonderen_kullanici_id)
         .eq('aktif', true);
 
-      const aliciAdi = kart.misafir_alici_adi || 'Müşteri';
+      const hamAlici = String(kart.misafir_alici_adi || '').trim();
+      const genelYerTutucuMu =
+        !hamAlici ||
+        /^(gizli|kişi|alıcı)$/i.test(hamAlici) ||
+        /^alıcı\s*#\d+$/i.test(hamAlici);
+      const aliciAdi = genelYerTutucuMu ? 'Web alıcısı' : hamAlici;
       const mesajlar = (tokenlar ?? [])
         .map((t) => t.expo_push_token)
         .filter((t) => Boolean(t))

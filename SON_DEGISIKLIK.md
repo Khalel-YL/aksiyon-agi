@@ -1,19 +1,24 @@
-# Son Değişiklik Kaydı
+# Son Değişiklik (Paket 25B — 1.0.1 Gerçek Cihaz Kusur Onarımları & Preview OTA)
 
 ## Tarih ve Özet
-- **Tarih:** 2026-12-10 (Paket 25)
-- **Sadeleştirme:** `YerelRehberModali.tsx`, `YerelRehberYedekBolumu.tsx` ve `yerelYedekServisi.ts` silindi; `portalHashUret`, `telefonKanonik`, `etiketKanonik` fonksiyonları `mobil/src/utils/portalHash.ts` dosyasına taşındı; `yerelRehberServisi.ts` ve panel çekmecesi sadeleştirildi.
-- **Gerçek Telefon Rehberi (`expo-contacts`):** `expo-contacts` kuruldu, `mobil/app.json` `1.0.1` sürümüne (`READ_CONTACTS` + `expo-contacts` eklentisi) güncellendi; `FlatList` tabanlı `TelefonRehberiSecici.tsx` eklendi ve `YeniKartMisafirSecici.tsx` Tek Kişi / Çoklu Kişi olarak sadeleştirildi.
-- **7 Ekran Kusuru & Web Fişi:** `AKSIYON_ETIKETLERI.misafir_onayladi` ve `KartDetayZamanCizelgesi.tsx` web alıcısı adı düzeltildi; `docs/kart/index.html` ve `misafir-kart-api` (v6) ile onay sonrası alt madde kilidi ve genel `"Kişi"` gizlemesi uygulandı; `KartDetayMisafirKutusu.tsx` (`Onaylı Fişi Paylaş`) ve `KartDetayModali.tsx` alt başlık tekrarı temizlendi; `docs/gizlilik/index.html` güncellenip `aksiyon-agi-web` reposuna temiz commit ile pushlandı.
+- **Tarih:** 2026-12-11
+- `App.tsx` & `GirisEkrani.tsx`: `getSession()` ile `INITIAL_SESSION` arasındaki yarış durumu `oturumYuklemePromiseRef` ile giderildi; yükleme sırasında `Hazırlanıyor...` korunur ve `Tekrar Dene` butonu tam genişliğini korur.
+- `TelefonRehberiSecici.tsx`: Android status bar SafeArea (`StatusBar.currentHeight`) eklendi; `getPermissionsAsync` + `pageSize: 300` sayfalı okuma, null-safe alan okuma ve teknik hata detayı eklendi.
+- `KartDetayModali.tsx`: Kapanmış kartta `Tahsilat / Ödeme İşle` gizlendi, ödeme sonrası anlık tutar + zaman çizelgesi kaydı + `Alert` eklendi, ödenmemiş bakiyede `Tamamla` onayı eklendi ve tutarlı `onay` kartının kategori rozetinin ezilmesi düzeltildi.
+- `helpers.ts` (`genelMisafirEtiketiMi`), `KartlarSekmesi.tsx`, `KartDetayMisafirKutusu.tsx`, `docs/kart/index.html` & `misafir-kart-api` (v7): `"Gizli"` yer tutucuları temizlendi, 32 alt başlık web/mobil eşitlendi, onaylı misafir kartında çelişkili `Bekliyor` rozeti gizlendi.
 
 ## Doğrulama
-- `mobil/` içinde `npm run dogrula` 0 hata ile geçti:
+- `npm run dogrula` (`mobil/`):
   - `npx tsc --noEmit`: 0 hata
-  - `npm run test:tam`: 50 GECTI | 0 UYARI | 0 KALDI (tüm dosyalar `< 75 KB`)
-  - `npm run test:ui`: 10/10 suite, 43/43 test geçti
-  - `npm run test:aksiyon`: 16/16 canlı E2E geçti
+  - `npm run test:tam`: 50/50 geçti (tüm 86 dosya < 75 KB; en büyük `KartDetayModali.tsx` 67.79 KB)
+  - `npm run test:ui`: 11/11 test paketi, 48/48 test geçti
+  - `npm run test:aksiyon`: 16/16 canlı E2E aksiyon testi geçti
+- `misafir-kart-api` v7 (`--no-verify-jwt`) canlıya alındı; `docs/` sıfır geçmişli tek commit ile `aksiyon-agi-web` (`main`) reposuna pushlandı.
 
 ## Değişen Dosyalar
-- Silinenler: `mobil/src/components/yerelRehber/YerelRehberModali.tsx`, `mobil/src/components/yerelRehber/YerelRehberYedekBolumu.tsx`, `mobil/src/services/yerelYedekServisi.ts`
-- Eklenenler: `mobil/src/utils/portalHash.ts`, `mobil/src/components/yerelRehber/TelefonRehberiSecici.tsx`
-- Güncellenenler: `mobil/app.json`, `mobil/package.json`, `mobil/package-lock.json`, `mobil/App.tsx`, `mobil/src/types.ts`, `mobil/src/services/yerelRehberServisi.ts`, `mobil/src/components/PanellerSekmesi.tsx`, `mobil/src/components/PanelIslemleriModallari.tsx`, `mobil/src/components/YeniKartModali.tsx`, `mobil/src/components/yeniKart/YeniKartHedefSecici.tsx`, `mobil/src/components/yerelRehber/YeniKartMisafirSecici.tsx`, `mobil/src/components/KartDetayModali.tsx`, `mobil/src/components/kartDetay/KartDetayMisafirKutusu.tsx`, `mobil/src/components/kartDetay/KartDetayZamanCizelgesi.tsx`, `docs/kart/index.html`, `docs/gizlilik/index.html`, `supabase/functions/misafir-kart-api/index.ts`, `mobil/testler/*`, `ortak/PROJE_DURUMU.md`
+- `mobil/App.tsx`, `mobil/src/components/GirisEkrani.tsx`, `mobil/src/types.ts`, `mobil/src/utils/helpers.ts`
+- `mobil/src/components/yerelRehber/TelefonRehberiSecici.tsx`
+- `mobil/src/components/KartDetayModali.tsx`, `mobil/src/components/kartDetay/KartDetayMisafirKutusu.tsx`, `mobil/src/components/KartlarSekmesi.tsx`
+- `docs/kart/index.html`, `supabase/functions/misafir-kart-api/index.ts`
+- `mobil/testler/ui/setup.ts`, `mobil/testler/ui/portalVeYerelYedek.test.tsx`, `mobil/testler/ui/paket25bOnarimlar.test.tsx`
+- `ortak/PROJE_DURUMU.md`, `SON_DEGISIKLIK.md`

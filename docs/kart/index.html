@@ -153,14 +153,45 @@
   <script>
     const API_URL = 'https://fjzymjltrkmzrrhplnci.supabase.co/functions/v1/misafir-kart-api';
     const KATEGORI_ETIKETLERI = {
-      gorev_atama: 'Görev Atama',
-      teslim_kontrol: 'Teslim Kontrol',
-      bakim_dongusu: 'Bakım Döngüsü',
-      alacak_tahsilat: 'Alacak / Tahsilat',
-      teklif_hakedis: 'Teklif / Hakediş',
-      evrak_bakim: 'Evrak / Bakım Takibi',
-      ortak_masraf: 'Ortak Masraf',
+      yapilacak: 'Yapılacak',
       alisveris_liste: 'Alışveriş / Liste',
+      karar_fikir: 'Karar / Fikir',
+      rica_istek: 'Rica / İstek',
+      bulusma_etkinlik: 'Buluşma / Etkinlik',
+      randevu_ziyaret: 'Randevu / Ziyaret',
+      seyahat_program: 'Seyahat / Program',
+      ev_aile_plani: 'Ev / Aile Planı',
+      tek_seferlik: 'Tek Seferlik',
+      duzenli_tekrarli: 'Düzenli / Tekrarlı',
+      onemli_gun: 'Önemli Gün',
+      evrak_bakim: 'Evrak / Bakım Takibi',
+      borc_alacak: 'Borç / Alacak',
+      ortak_masraf: 'Ortak Masraf',
+      fatura_aidat: 'Fatura / Aidat',
+      duzenli_odeme: 'Düzenli Ödeme',
+      gorev_atama: 'Görev Atama',
+      talep_istek: 'Talep / İstek',
+      onay_karti: 'Onay Kartı',
+      teslim_kontrol: 'Teslim Kontrol',
+      randevu_toplanti: 'Randevu / Toplantı',
+      vardiya_nobet: 'Vardiya / Nöbet',
+      kaynak_rezervasyon: 'Kaynak Rezervasyon',
+      is_plan_program: 'İş Plan / Program',
+      bakim_dongusu: 'Bakım Döngüsü',
+      sayac_olcum: 'Sayaç / Ölçüm',
+      sozlesme: 'Sözleşme',
+      envanter_zimmet: 'Envanter / Zimmet',
+      alacak_tahsilat: 'Alacak / Tahsilat',
+      odeme_gider: 'Ödeme / Gider',
+      teklif_hakedis: 'Teklif / Hakediş',
+      aidat_toplu: 'Aidat / Toplu Dağıtım',
+      onay: 'Onay Kartı',
+      gorev: 'İş / Görev',
+      tahsilat: 'Tahsilat / Ödeme',
+      teslim: 'Teslim Kontrol',
+      talep: 'Talep / İstek',
+      randevu: 'Plan / Randevu',
+      hatirlatma: 'Hatırlatma',
       surec_gorev: 'İş / Görev',
       zaman_kaynak: 'Plan / Randevu',
       varlik_dongu: 'Bakım / Takip',
@@ -239,7 +270,7 @@
       const hamMisafirAdi = String(k.misafir_adi || '').trim();
       const anlamliMisafirAdi =
         hamMisafirAdi &&
-        !/^(kişi|alıcı)$/i.test(hamMisafirAdi) &&
+        !/^(gizli|kişi|alıcı)$/i.test(hamMisafirAdi) &&
         !/^alıcı\s*#\d+$/i.test(hamMisafirAdi)
           ? hamMisafirAdi
           : '';
@@ -252,7 +283,11 @@
       rozetEl.textContent = onayli ? (bireyselMi ? 'Alıcı Onayladı ✓' : 'Müşteri Onayladı ✓') : 'Onay Bekliyor';
 
       const gonderen = k.panel_adi ? `${k.panel_adi} · ${k.gonderen_adi}` : k.gonderen_adi;
-      const kat = KATEGORI_ETIKETLERI[k.alt_tur] || KATEGORI_ETIKETLERI[k.arketip] || 'İş Kartı';
+      const kat =
+        (typeof k.alt_tur_etiket === 'string' && k.alt_tur_etiket.trim()) ||
+        KATEGORI_ETIKETLERI[k.alt_tur] ||
+        KATEGORI_ETIKETLERI[k.arketip] ||
+        'İş Kartı';
       const oncelikMetin = k.oncelik ? (ONCELIK_ETIKETLERI[String(k.oncelik).toLowerCase()] || k.oncelik) : '';
 
       let html = `

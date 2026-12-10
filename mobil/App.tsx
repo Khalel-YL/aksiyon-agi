@@ -447,36 +447,41 @@ function UygulamaKok() {
     [verileriYukle]
   );
 
-  const oturumYuklemeKilidiRef = useRef(false);
+  const oturumYuklemePromiseRef = useRef<Promise<void> | null>(null);
 
   const oturumuYukle = useCallback(
     async (sessionUser: { id: string; email?: string | null }) => {
-      if (oturumYuklemeKilidiRef.current) return;
-      oturumYuklemeKilidiRef.current = true;
-      setAktifAuthKullanici({
-        id: sessionUser.id,
-        email: sessionUser.email ?? null,
-      });
-      setOturumHatasi(null);
-      try {
-        setYukleniyor(true);
-        await profiliHazirlaVeYukle(
-          sessionUser.id,
-          telefon,
-          adSoyad,
-          sessionUser.email ?? null
-        );
-      } catch (e: unknown) {
-        const mesaj = kullaniciDostuHataMesaji(
-          e,
-          'Oturum verileri yüklenemedi. İnternet bağlantınızı kontrol edip tekrar deneyin.'
-        );
-        console.warn('[App] Oturum yükleme hatası (oturum korunuyor):', e);
-        setOturumHatasi(mesaj);
-      } finally {
-        oturumYuklemeKilidiRef.current = false;
-        setYukleniyor(false);
+      if (oturumYuklemePromiseRef.current) {
+        return oturumYuklemePromiseRef.current;
       }
+      const islem = (async () => {
+        setAktifAuthKullanici({
+          id: sessionUser.id,
+          email: sessionUser.email ?? null,
+        });
+        setOturumHatasi(null);
+        try {
+          setYukleniyor(true);
+          await profiliHazirlaVeYukle(
+            sessionUser.id,
+            telefon,
+            adSoyad,
+            sessionUser.email ?? null
+          );
+        } catch (e: unknown) {
+          const mesaj = kullaniciDostuHataMesaji(
+            e,
+            'Oturum verileri yüklenemedi. İnternet bağlantınızı kontrol edip tekrar deneyin.'
+          );
+          console.warn('[App] Oturum yükleme hatası (oturum korunuyor):', e);
+          setOturumHatasi(mesaj);
+        } finally {
+          oturumYuklemePromiseRef.current = null;
+          setYukleniyor(false);
+        }
+      })();
+      oturumYuklemePromiseRef.current = islem;
+      return islem;
     },
     [profiliHazirlaVeYukle, telefon, adSoyad]
   );

@@ -409,7 +409,8 @@ export function OturumDurumGorunumu({
   onYenidenDene,
   onCikisYap,
 }: OturumDurumGorunumuProps) {
-  if (oturumYukleniyor) {
+  const hazirlaniyorMu = oturumYukleniyor || yukleniyor || !oturumHatasi;
+  if (hazirlaniyorMu) {
     return (
       <View
         style={{
@@ -424,7 +425,7 @@ export function OturumDurumGorunumu({
           <Ionicons name="shield-checkmark-outline" size={26} color={tema.vurgu} />
         </View>
         <ActivityIndicator size="small" color={tema.vurgu} />
-        <Text style={styles.panelEtiket}>Oturum yükleniyor...</Text>
+        <Text style={styles.panelEtiket}>Hazırlanıyor...</Text>
       </View>
     );
   }
@@ -448,7 +449,11 @@ export function OturumDurumGorunumu({
             'Geçici bağlantı sorunu nedeniyle profiliniz yüklenemedi. Oturumunuz korunuyor.'}
         </Text>
         <TouchableOpacity
-          style={[styles.anaButon, yukleniyor && { opacity: 0.7 }]}
+          style={[
+            styles.anaButon,
+            { width: '100%', minHeight: 48 },
+            yukleniyor && { opacity: 0.7 },
+          ]}
           disabled={yukleniyor}
           onPress={onYenidenDene}
         >
@@ -457,12 +462,12 @@ export function OturumDurumGorunumu({
           ) : (
             <>
               <Ionicons name="refresh-outline" size={18} color={tema.monokromButonYazi} />
-              <Text style={styles.anaButonYazi}>Yeniden Dene</Text>
+              <Text style={styles.anaButonYazi}>Tekrar Dene</Text>
             </>
           )}
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.ikincilButon, { marginTop: 10, width: '100%' }]}
+          style={[styles.ikincilButon, { marginTop: 10, width: '100%', minHeight: 44 }]}
           disabled={yukleniyor}
           onPress={onCikisYap}
         >

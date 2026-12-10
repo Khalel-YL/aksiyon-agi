@@ -33,6 +33,7 @@ import {
   PrivateCardWithMembers,
 } from '../types';
 import {
+  genelMisafirEtiketiMi,
   izoleTarihBicimle,
   kisiAdiVeEtiketiBul,
   panelAdiBul,
@@ -1357,10 +1358,14 @@ export function KartlarSekmesi({
           : kart.gonderen_kullanici_id;
         const misafirKarsiMetin = yerelEslesme
           ? yerelEslesme.yerelEtiket &&
+            !genelMisafirEtiketiMi(yerelEslesme.yerelEtiket) &&
             yerelEslesme.yerelEtiket !== yerelEslesme.yerelAd
             ? `${yerelEslesme.yerelAd} (${yerelEslesme.yerelEtiket})`
             : yerelEslesme.yerelAd
-          : kart.misafir_alici_adi || 'Web Kartı';
+          : kart.misafir_alici_adi &&
+            !genelMisafirEtiketiMi(kart.misafir_alici_adi)
+          ? kart.misafir_alici_adi
+          : 'Web Alıcısı';
         const karsiTarafMetni = misafirKartiMi && gonderdigimMi
           ? misafirKarsiMetin
           : kisiAdiVeEtiketiBul(
@@ -1674,17 +1679,22 @@ export function KartlarSekmesi({
                     </Text>
                   </View>
                 ) : null}
-                <View
-                  style={[styles.durumRozet, { backgroundColor: durumArkaPlan }]}
-                >
-                  <Text style={[styles.durumRozetYazi, { color: durumYaziRenk }]}>
-                    {benimPayimTamamlandi && !kapananKartMi(kart.durum)
-                      ? 'Payın Onaylandı'
-                      : gorunumModu === 'bireysel' && kart.durum === 'teyit_bekliyor'
-                      ? 'Yanıt Bekliyor'
-                      : KART_DURUM_ETIKETLERI[kart.durum] ?? kart.durum}
-                  </Text>
-                </View>
+                {!(
+                  kart.misafir_durum === 'onaylandi' &&
+                  !kapananKartMi(kart.durum)
+                ) ? (
+                  <View
+                    style={[styles.durumRozet, { backgroundColor: durumArkaPlan }]}
+                  >
+                    <Text style={[styles.durumRozetYazi, { color: durumYaziRenk }]}>
+                      {benimPayimTamamlandi && !kapananKartMi(kart.durum)
+                        ? 'Payın Onaylandı'
+                        : gorunumModu === 'bireysel' && kart.durum === 'teyit_bekliyor'
+                        ? 'Yanıt Bekliyor'
+                        : KART_DURUM_ETIKETLERI[kart.durum] ?? kart.durum}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
             </View>
 

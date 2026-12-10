@@ -1276,3 +1276,13 @@ export function cemberKatmaniBul(relationType?: string | null): CemberKatmanKodu
   }
   return 'arkadaslar';
 }
+
+/** KVKK gizli/anonim modda sunucuya giden genel yer tutucu misafir etiketlerini ayıklar */
+export function genelMisafirEtiketiMi(deger?: string | null): boolean {
+  const temiz = String(deger ?? '').trim();
+  if (!temiz) return false;
+  return (
+    /^(gizli|kişi|alıcı)$/i.test(temiz) ||
+    /^alıcı\s*#\d+$/i.test(temiz)
+  );
+}

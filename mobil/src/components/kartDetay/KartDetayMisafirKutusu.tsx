@@ -12,6 +12,7 @@ import {
 import { Tema } from '../../theme';
 import { KartKaydi, KullaniciKaydi, PanelGorunumu } from '../../types';
 import {
+  genelMisafirEtiketiMi,
   misafirKartMesajiUret,
   tarihSaatBicimle,
   whatsappIleDavetPaylas,
@@ -65,7 +66,11 @@ export function KartDetayMisafirKutusu({
     ? 'Alıcı Görüntüledi'
     : 'Müşteri Görüntüledi';
   const notEtiketi = misafirBireyselMi ? 'Alıcı Notu:' : 'Müşteri Notu:';
-  const gorunenAliciAdi = yerelEslesme?.yerelAd || kart.misafir_alici_adi;
+  const hamKartAliciAdi =
+    kart.misafir_alici_adi && !genelMisafirEtiketiMi(kart.misafir_alici_adi)
+      ? kart.misafir_alici_adi.trim()
+      : '';
+  const gorunenAliciAdi = yerelEslesme?.yerelAd || hamKartAliciAdi;
   const hamAnonimEtiket =
     yerelEslesme &&
     kart.misafir_alici_adi &&
@@ -73,9 +78,7 @@ export function KartDetayMisafirKutusu({
       ? kart.misafir_alici_adi
       : yerelEslesme?.yerelEtiket;
   const anlamliEtiket =
-    hamAnonimEtiket &&
-    !/^(kişi|alıcı)$/i.test(hamAnonimEtiket.trim()) &&
-    !/^alıcı\s*#\d+$/i.test(hamAnonimEtiket.trim())
+    hamAnonimEtiket && !genelMisafirEtiketiMi(hamAnonimEtiket)
       ? hamAnonimEtiket.trim()
       : '';
   const kapandiVeyaOnaylandi =

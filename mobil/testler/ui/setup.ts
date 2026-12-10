@@ -124,6 +124,7 @@ jest.mock('expo-contacts', () => ({
     Name: 'name',
     PhoneNumbers: 'phoneNumbers',
   },
+  getPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
   requestPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
   getContactsAsync: jest.fn(async () => ({
     data: [
