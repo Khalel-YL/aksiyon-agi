@@ -268,7 +268,7 @@ const KAPANAN_DURUM_DIZISI = ['tamamlandi', 'gecersiz_kilindi', 'arsivlendi'] as
 const KAPANAN_DURUM_FILTRESI = '(tamamlandi,gecersiz_kilindi,arsivlendi)';
 
 export const KART_SELECT_SUTUNLARI =
-  'id, panel_id, gonderen_kullanici_id, hedef_kullanici_id, kalip, durum, baslik, aciklama, tutar, para_birimi, iban, alici_adi, banka_adi, vade_tarihi, odeme_aciklamasi, toplu_dagitim_id, acil_mi, olusturulma_tarihi, sablon_id, ust_kart_id, bagimli_kart_id, dis_baglanti_id, arketip, kapanis, mali_kritik, ortak_vitrin, hedef_miktar, tamamlanan_miktar, birim, onay_esik_yuzde, pasif_onay_bitis, ozel_alanlar, versiyon, finans_yonu, odenen_tutar, gecersiz_kilinma_gerekcesi, kapanis_tarihi, gorsel_zorunlu, kapanis_modu, revize_turu, son_revize_notu, duyuru_modu, sonraki_takip_tarihi, sonraki_takip_notu, sonraki_takip_durumu, varlik_etiketi, erteleme_hatirlatma_tarihi, misafir_alici_adi, misafir_alici_telefon, misafir_erisim_kodu, misafir_durum, misafir_gorulme_sayisi, misafir_ilk_gorulme_tarihi, misafir_onay_tarihi, misafir_onay_notu';
+  'id, panel_id, gonderen_kullanici_id, hedef_kullanici_id, kalip, durum, baslik, aciklama, tutar, para_birimi, iban, alici_adi, banka_adi, vade_tarihi, odeme_aciklamasi, toplu_dagitim_id, acil_mi, olusturulma_tarihi, sablon_id, ust_kart_id, bagimli_kart_id, dis_baglanti_id, arketip, kapanis, mali_kritik, ortak_vitrin, hedef_miktar, tamamlanan_miktar, birim, onay_esik_yuzde, pasif_onay_bitis, ozel_alanlar, versiyon, finans_yonu, odenen_tutar, gecersiz_kilinma_gerekcesi, kapanis_tarihi, gorsel_zorunlu, kapanis_modu, revize_turu, son_revize_notu, duyuru_modu, sonraki_takip_tarihi, sonraki_takip_notu, sonraki_takip_durumu, varlik_etiketi, erteleme_hatirlatma_tarihi, misafir_alici_adi, misafir_alici_telefon, misafir_erisim_kodu, misafir_durum, misafir_gorulme_sayisi, misafir_ilk_gorulme_tarihi, misafir_onay_tarihi, misafir_onay_notu, misafir_itiraz_notu, misafir_itiraz_tarihi, revizyon_no';
 
 const KART_KATILIMCI_SELECT_SUTUNLARI =
   'id, kart_id, kullanici_id, dis_baglanti_id, katilim_tipi, sira_no, karar, karar_tarihi, durum, revize_notu, revize_turu, son_teslim_tarihi';
@@ -1866,6 +1866,60 @@ export async function kartAltMaddeGuncelleRpc(
     console.warn('[veriServisi] kart_alt_madde_guncelle hatası:', error.message);
     throw new Error(error.message);
   }
+}
+
+export async function kartAltMaddesiSil(maddeId: string): Promise<void> {
+  const { error } = await supabase.rpc('kart_alt_maddesi_sil', {
+    p_madde_id: maddeId,
+  });
+
+  if (error) {
+    console.warn('[veriServisi] kart_alt_maddesi_sil hatası:', error.message);
+    throw new Error(error.message);
+  }
+}
+
+export async function kartDuzeltVeTekrarOnayaSun(params: {
+  kartId: string;
+  baslik: string;
+  aciklama?: string | null;
+  tutar?: number | null;
+  vadeTarihi?: string | null;
+  duzeltmeNotu?: string | null;
+}): Promise<{
+  ok: boolean;
+  revizyon_no: number;
+  misafir_durum: string;
+  ozet: string;
+}> {
+  const { data, error } = await izlemeliRpc(
+    'veriServisi',
+    'kart_duzelt_ve_tekrar_onaya_sun',
+    () =>
+      supabase.rpc('kart_duzelt_ve_tekrar_onaya_sun', {
+        p_kart_id: params.kartId,
+        p_baslik: params.baslik,
+        p_aciklama: params.aciklama?.trim() || null,
+        p_tutar: params.tutar ?? null,
+        p_vade_tarihi: params.vadeTarihi ?? null,
+        p_duzeltme_notu: params.duzeltmeNotu?.trim() || null,
+      })
+  );
+
+  if (error) {
+    console.warn(
+      '[veriServisi] kart_duzelt_ve_tekrar_onaya_sun hatası:',
+      error.message
+    );
+    throw new Error(error.message);
+  }
+
+  return data as {
+    ok: boolean;
+    revizyon_no: number;
+    misafir_durum: string;
+    ozet: string;
+  };
 }
 
 export async function panelAyarlariGuncelleRpc(params: {

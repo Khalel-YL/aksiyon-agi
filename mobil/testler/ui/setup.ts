@@ -119,7 +119,7 @@ jest.mock('expo-notifications', () => ({
   addNotificationReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
 }));
 
-jest.mock('expo-contacts', () => ({
+const mockExpoContacts = {
   Fields: {
     Name: 'name',
     PhoneNumbers: 'phoneNumbers',
@@ -140,7 +140,10 @@ jest.mock('expo-contacts', () => ({
       },
     ],
   })),
-}));
+};
+
+jest.mock('expo-contacts', () => mockExpoContacts);
+jest.mock('expo-contacts/legacy', () => mockExpoContacts);
 
 jest.mock('../../src/supabase', () => ({
   supabase: {

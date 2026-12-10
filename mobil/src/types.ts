@@ -397,11 +397,14 @@ export interface KartKaydi {
   misafir_alici_adi?: string | null;
   misafir_alici_telefon?: string | null;
   misafir_erisim_kodu?: string | null;
-  misafir_durum?: 'yok' | 'gonderildi' | 'goruldu' | 'onaylandi' | null;
+  misafir_durum?: 'yok' | 'bekliyor' | 'gonderildi' | 'goruldu' | 'onaylandi' | 'itiraz_edildi' | null;
   misafir_gorulme_sayisi?: number | null;
   misafir_ilk_gorulme_tarihi?: string | null;
   misafir_onay_tarihi?: string | null;
   misafir_onay_notu?: string | null;
+  misafir_itiraz_notu?: string | null;
+  misafir_itiraz_tarihi?: string | null;
+  revizyon_no?: number | null;
   katilimcilar?: KartKatilimcisi[];
 }
 
@@ -771,6 +774,8 @@ export const AKSIYON_ETIKETLERI: Record<string, string> = {
   revize_istendi: 'Revize İstendi',
   gordu: 'Gördü / Okudu',
   misafir_onayladi: 'Web Kartı Onaylandı',
+  misafir_itiraz_etti: 'Düzeltme İstendi',
+  kart_guncellendi: 'Kart Güncellendi',
   tahsilat_kaydedildi: 'Tahsilat / Ödeme',
   tamamlandi: 'Tamamlandı',
   duzeltme_kaydi: 'Düzeltme Kaydı',

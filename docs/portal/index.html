@@ -278,9 +278,14 @@
               meta.appendChild(tarih);
 
               var onayliMi = k.misafir_durum === "onaylandi" || k.durum === "tamamlandi";
+              var itirazliMi = k.misafir_durum === "itiraz_edildi";
               var chip = document.createElement("span");
               chip.className = "status-chip " + (onayliMi ? "ok" : "wait");
-              chip.textContent = onayliMi ? "Onaylandı ✓" : "Açık / Bekliyor →";
+              if (itirazliMi) {
+                chip.style.background = "#fef3c7";
+                chip.style.color = "#b45309";
+              }
+              chip.textContent = onayliMi ? "Onaylandı ✓" : itirazliMi ? "Düzeltme İstendi" : "Açık / Bekliyor →";
               meta.appendChild(chip);
 
               a.appendChild(meta);

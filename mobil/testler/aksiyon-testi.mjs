@@ -1734,6 +1734,152 @@ await adim(
   }
 );
 
+// 17) Paket 26: Onay öncesi madde silme, müşteri itiraz, tek tıkla düzeltme, stale koruması ve onay sonrası trigger kilidi
+await adim(
+  '17. Paket 26: Madde silme -> itiraz_et (200/409) -> kart_duzelt -> stale (409) -> onayla (200) -> trigger kilidi',
+  async () => {
+    let kartId = null;
+    try {
+      const { data: olusanlar, error: olusErr } = await istemciA.rpc(
+        'toplu_misafir_kart_olustur',
+        {
+          p_panel_id: testPaneli.panel_id,
+          p_baslik: `[E2E-TEST] Paket 26 İtiraz ${Date.now()}`,
+          p_arketip: 'surec_gorev',
+          p_mali_kritik: false,
+          p_tutar: 1500,
+          p_para_birimi: 'TRY',
+          p_aciklama: 'Paket 26 E2E testi',
+          p_ozel_alanlar: { alt_tur: 'onay_karti', alt_tur_etiket: 'Onay Kartı' },
+          p_vade_tarihi: null,
+          p_alici_etiketleri: ['E2E Müşteri'],
+          p_alt_maddeler: ['Madde A', 'Madde B'],
+        }
+      );
+      if (olusErr) hataFirlat('toplu_misafir_kart_olustur (paket 26)', olusErr);
+      const satir = Array.isArray(olusanlar) ? olusanlar[0] : olusanlar;
+      kartId = satir?.kart_id ?? null;
+      const token = satir?.misafir_erisim_kodu ?? null;
+      if (!kartId || !token) throw new Error('Paket 26 kart veya token donmedi.');
+
+      // 1) Onay öncesi 1 maddeyi sil
+      const { data: maddeler, error: madErr } = await istemciA
+        .from('kart_alt_maddeleri')
+        .select('id')
+        .eq('kart_id', kartId)
+        .order('sira_no', { ascending: true });
+      if (madErr || !maddeler || maddeler.length !== 2) {
+        throw new Error(`Beklenen 2 madde yerine ${maddeler?.length ?? 0} bulundu.`);
+      }
+      const { error: silErr } = await istemciA.rpc('kart_alt_maddesi_sil', {
+        p_madde_id: maddeler[0].id,
+      });
+      if (silErr) hataFirlat('kart_alt_maddesi_sil (onay oncesi)', silErr);
+
+      const apiUrl = `${SUPABASE_URL}/functions/v1/misafir-kart-api`;
+
+      // 2) İtiraz gönder (200), tekrar itiraz (409)
+      const itiraz1 = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token,
+          aksiyon: 'itiraz_et',
+          itiraz_notu: 'Tutar 1.250 TL olmalı',
+        }),
+      });
+      if (itiraz1.status !== 200) {
+        throw new Error(`itiraz_et 200 yerine ${itiraz1.status} dondu.`);
+      }
+      const itiraz2 = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token,
+          aksiyon: 'itiraz_et',
+          itiraz_notu: 'Tekrar itiraz denemesi',
+        }),
+      });
+      if (itiraz2.status !== 409) {
+        throw new Error(`Tekrar itiraz_et 409 yerine ${itiraz2.status} dondu.`);
+      }
+
+      // 3) Düzelt ve tekrar onaya sun (revizyon_no = 2, misafir_durum = 'bekliyor')
+      const { data: duzeltSonuc, error: duzeltErr } = await istemciA.rpc(
+        'kart_duzelt_ve_tekrar_onaya_sun',
+        {
+          p_kart_id: kartId,
+          p_baslik: `[E2E-TEST] Paket 26 Güncel ${Date.now()}`,
+          p_aciklama: 'Düzeltildi',
+          p_tutar: 1250,
+          p_vade_tarihi: null,
+          p_duzeltme_notu: 'Müşteri talebiyle düşürüldü',
+        }
+      );
+      if (duzeltErr) hataFirlat('kart_duzelt_ve_tekrar_onaya_sun', duzeltErr);
+      if (duzeltSonuc?.revizyon_no !== 2 || duzeltSonuc?.misafir_durum !== 'bekliyor') {
+        throw new Error(`Beklenmeyen duzeltme sonucu: ${JSON.stringify(duzeltSonuc)}`);
+      }
+
+      // 4) Stale revizyon_no = 1 ile onayla -> 409, sonra revizyon_no = 2 -> 200
+      const staleOnay = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token,
+          aksiyon: 'onayla',
+          beklenen_revizyon_no: 1,
+          beklenen_madde_sayisi: 1,
+        }),
+      });
+      if (staleOnay.status !== 409) {
+        throw new Error(`Stale onay 409 yerine ${staleOnay.status} dondu.`);
+      }
+
+      const guncelOnay = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token,
+          aksiyon: 'onayla',
+          beklenen_revizyon_no: 2,
+          beklenen_madde_sayisi: 1,
+        }),
+      });
+      if (guncelOnay.status !== 200) {
+        throw new Error(`Guncel onay 200 yerine ${guncelOnay.status} dondu.`);
+      }
+
+      // 5) Onay sonrası trigger kilidi (silme ve ekleme kesin reddedilmeli)
+      const { error: kilitliSilErr } = await istemciA.rpc('kart_alt_maddesi_sil', {
+        p_madde_id: maddeler[1].id,
+      });
+      if (!kilitliSilErr) {
+        throw new Error('Onay sonrasi madde silme trigger/RPC tarafindan engellenmedi.');
+      }
+
+      const { error: kilitliEkleErr } = await istemciA
+        .from('kart_alt_maddeleri')
+        .insert({
+          kart_id: kartId,
+          sira_no: 9,
+          madde_metni: 'Kacak madde',
+          baslik: 'Kacak madde',
+          tamamlandi: false,
+        });
+      if (!kilitliEkleErr) {
+        throw new Error('Onay sonrasi madde ekleme DB trigger tarafindan engellenmedi.');
+      }
+
+      return `kart=${kartId.slice(0, 8)} (maddeSil + itiraz200/409 + duzelt(v2) + stale409 + onay200 + triggerKilit OK)`;
+    } finally {
+      if (kartId) {
+        await testKaydiTemizle('kartlar', kartId).catch(() => {});
+      }
+    }
+  }
+);
+
 await istemciA.auth.signOut();
 await istemciB.auth.signOut();
 

@@ -1,24 +1,23 @@
-# Son Değişiklik (Paket 25B — 1.0.1 Gerçek Cihaz Kusur Onarımları & Preview OTA)
+# Son Değişiklik (Paket 26 — `expo-contacts/legacy`, İtiraz/Düzeltme Akışı, Madde Kilidi & `1.0.1` OTA)
 
 ## Tarih ve Özet
 - **Tarih:** 2026-12-11
-- `App.tsx` & `GirisEkrani.tsx`: `getSession()` ile `INITIAL_SESSION` arasındaki yarış durumu `oturumYuklemePromiseRef` ile giderildi; yükleme sırasında `Hazırlanıyor...` korunur ve `Tekrar Dene` butonu tam genişliğini korur.
-- `TelefonRehberiSecici.tsx`: Android status bar SafeArea (`StatusBar.currentHeight`) eklendi; `getPermissionsAsync` + `pageSize: 300` sayfalı okuma, null-safe alan okuma ve teknik hata detayı eklendi.
-- `KartDetayModali.tsx`: Kapanmış kartta `Tahsilat / Ödeme İşle` gizlendi, ödeme sonrası anlık tutar + zaman çizelgesi kaydı + `Alert` eklendi, ödenmemiş bakiyede `Tamamla` onayı eklendi ve tutarlı `onay` kartının kategori rozetinin ezilmesi düzeltildi.
-- `helpers.ts` (`genelMisafirEtiketiMi`), `KartlarSekmesi.tsx`, `KartDetayMisafirKutusu.tsx`, `docs/kart/index.html` & `misafir-kart-api` (v7): `"Gizli"` yer tutucuları temizlendi, 32 alt başlık web/mobil eşitlendi, onaylı misafir kartında çelişkili `Bekliyor` rozeti gizlendi.
+- `TelefonRehberiSecici.tsx` & `setup.ts`: `expo-contacts` yerine `expo-contacts/legacy` API importuna geçildi.
+- `supabase/43_paket26_itiraz_duzeltme_ve_madde_kilidi.sql`: `kartlar` (`misafir_itiraz_notu`, `misafir_itiraz_tarihi`, `revizyon_no`, `'itiraz_edildi'`), `trg_kart_alt_maddesi_kilit_kontrol` kesin madde kilidi trigger'ı, `kart_alt_maddesi_sil` ve `kart_duzelt_ve_tekrar_onaya_sun` RPC'leri canlıya uygulandı.
+- `misafir-kart-api` (v8, `--no-verify-jwt`), `docs/kart/index.html` & `docs/portal/index.html`: `itiraz_et` akışı, stale revizyon/madde koruması (`409`), eksik madde kart içi onay uyarısı ve `Düzeltme İstendi` rozetleri eklendi ve `aksiyon-agi-web` (`main`) reposuna pushlandı.
+- Mobil (`KartDetayDuzeltmeKutusu.tsx`, `KartDetayModali.tsx`, `KartDetayMisafirKutusu.tsx`, `KartlarSekmesi.tsx`, `KartDetayZamanCizelgesi.tsx`): Onay sonrası madde kilidi, onay öncesi madde silme, `odenen_tutar > 0` tutar kilidi, tek tıkla düzeltme ve `yerelEklenenOdeme` çift sayım sıfırlaması eklendi.
 
 ## Doğrulama
 - `npm run dogrula` (`mobil/`):
   - `npx tsc --noEmit`: 0 hata
-  - `npm run test:tam`: 50/50 geçti (tüm 86 dosya < 75 KB; en büyük `KartDetayModali.tsx` 67.79 KB)
-  - `npm run test:ui`: 11/11 test paketi, 48/48 test geçti
-  - `npm run test:aksiyon`: 16/16 canlı E2E aksiyon testi geçti
-- `misafir-kart-api` v7 (`--no-verify-jwt`) canlıya alındı; `docs/` sıfır geçmişli tek commit ile `aksiyon-agi-web` (`main`) reposuna pushlandı.
+  - `npm run test:tam`: 50/50 geçti (`87` dosya `< 75 KB`; `KartDetayModali.tsx` 69.92 KB)
+  - `npm run test:ui`: 12/12 paket, 51/51 test geçti
+  - `npm run test:aksiyon`: 17/17 canlı E2E aksiyon testi geçti
 
 ## Değişen Dosyalar
-- `mobil/App.tsx`, `mobil/src/components/GirisEkrani.tsx`, `mobil/src/types.ts`, `mobil/src/utils/helpers.ts`
-- `mobil/src/components/yerelRehber/TelefonRehberiSecici.tsx`
-- `mobil/src/components/KartDetayModali.tsx`, `mobil/src/components/kartDetay/KartDetayMisafirKutusu.tsx`, `mobil/src/components/KartlarSekmesi.tsx`
-- `docs/kart/index.html`, `supabase/functions/misafir-kart-api/index.ts`
-- `mobil/testler/ui/setup.ts`, `mobil/testler/ui/portalVeYerelYedek.test.tsx`, `mobil/testler/ui/paket25bOnarimlar.test.tsx`
+- `supabase/43_paket26_itiraz_duzeltme_ve_madde_kilidi.sql`, `supabase/functions/misafir-kart-api/index.ts`
+- `docs/kart/index.html`, `docs/portal/index.html`
+- `mobil/src/components/yerelRehber/TelefonRehberiSecici.tsx`, `mobil/src/types.ts`, `mobil/src/services/veriServisi.ts`
+- `mobil/src/components/kartDetay/KartDetayDuzeltmeKutusu.tsx`, `mobil/src/components/KartDetayModali.tsx`, `mobil/src/components/kartDetay/KartDetayMisafirKutusu.tsx`, `mobil/src/components/kartDetay/KartDetayZamanCizelgesi.tsx`, `mobil/src/components/kartDetay/KartBumerangVeErteleBolumu.tsx`, `mobil/src/components/KartlarSekmesi.tsx`
+- `mobil/testler/ui/setup.ts`, `mobil/testler/ui/paket25bOnarimlar.test.tsx`, `mobil/testler/ui/portalVeYerelYedek.test.tsx`, `mobil/testler/ui/paket26ItirazVeKilit.test.tsx`, `mobil/testler/aksiyon-testi.mjs`
 - `ortak/PROJE_DURUMU.md`, `SON_DEGISIKLIK.md`

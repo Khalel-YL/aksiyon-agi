@@ -202,7 +202,7 @@ export function KartBumerangVeErteleBolumu({
       ) : null}
 
       {/* Bumerang Sonraki Takip */}
-      {!denetciMi ? (
+      {!denetciMi && !kapaliMi ? (
         <View style={{ gap: 8 }}>
           {!bumerangAcik ? (
             <TouchableOpacity

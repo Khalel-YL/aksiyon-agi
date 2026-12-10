@@ -42,6 +42,11 @@ import { KALIP_GORSELLERI, Tema } from '../theme';
 import { KartDetayAksiyonCubugu } from './kartDetay/KartDetayAksiyonCubugu';
 import { KartBumerangVeErteleBolumu } from './kartDetay/KartBumerangVeErteleBolumu';
 import { KartDetayKatilimcilar } from './kartDetay/KartDetayKatilimcilar';
+import {
+  bakiyeKapatmaOnayiSor,
+  KartDetayDuzeltmeKutusu,
+  maddeSilOnayla,
+} from './kartDetay/KartDetayDuzeltmeKutusu';
 import { KartDetayMisafirKutusu } from './kartDetay/KartDetayMisafirKutusu';
 import { KartDetayOdemeKutusu } from './kartDetay/KartDetayOdemeKutusu';
 import { KartDetayZamanCizelgesi } from './kartDetay/KartDetayZamanCizelgesi';
@@ -173,9 +178,14 @@ export function KartDetayModali({
   const [kopruSecimAcik, setKopruSecimAcik] = useState(false);
   const [kopruAktariliyor, setKopruAktariliyor] = useState(false);
   const [gecmisCekmeceAcik, setGecmisCekmeceAcik] = useState(false);
+  const [duzeltmeFormuAcik, setDuzeltmeFormuAcik] = useState(false);
   const kopyaZamanlayiciRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrollViewRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
   const gorselBolumuYRef = useRef(0);
+
+  useEffect(() => {
+    setYerelEklenenOdeme(0);
+  }, [kart?.id, kart?.odenen_tutar]);
 
   useEffect(() => {
     setKopyalananAlan(null);
@@ -190,6 +200,7 @@ export function KartDetayModali({
     setTahsilatKanali('havale_eft');
     setTahsilatNotu('');
     setYerelEklenenOdeme(0);
+    setDuzeltmeFormuAcik(false);
     setGeriCekFormAcik(false);
     setGeriCekGerekce('');
     setItirazFormAcik(false);
@@ -627,27 +638,15 @@ export function KartDetayModali({
       toplamKartTutari > 0 &&
       kalanKartTutari > 0
     ) {
-      Alert.alert(
-        'Ödenmemiş Bakiye Var',
-        `Kalan ${tutarBicimle(
-          kalanKartTutari,
-          kart.para_birimi
-        )} tahsilat henüz işlenmedi. Ödeme işlemeden kartı kapatmak istiyor musunuz?`,
-        [
-          { text: 'Vazgeç', style: 'cancel' },
-          {
-            text: 'Ödeme İşlemeden Kapat',
-            style: 'destructive',
-            onPress: () => {
-              void yeniKapanisAksiyonuCalistir(
-                aksiyon,
-                hedefKatilimciId,
-                ozelNot,
-                true
-              );
-            },
-          },
-        ]
+      bakiyeKapatmaOnayiSor(
+        tutarBicimle(kalanKartTutari, kart.para_birimi),
+        () =>
+          void yeniKapanisAksiyonuCalistir(
+            aksiyon,
+            hedefKatilimciId,
+            ozelNot,
+            true
+          )
       );
       return;
     }
@@ -1308,6 +1307,26 @@ export function KartDetayModali({
           paneller={paneller}
           kullanici={kullanici}
           tema={tema}
+          duzeltmeYetkiliMi={
+            !denetciMi &&
+            (kart.gonderen_kullanici_id === kullanici.id || yoneticiMi) &&
+            kart.misafir_durum !== 'onaylandi' &&
+            !['tamamlandi', 'gecersiz_kilindi', 'arsivlendi'].includes(
+              kart.durum
+            )
+          }
+          onDuzeltAc={() => setDuzeltmeFormuAcik(true)}
+        />
+
+        <KartDetayDuzeltmeKutusu
+          kart={kart}
+          kullanici={kullanici}
+          odenenKartTutari={odenenKartTutari}
+          acikMi={duzeltmeFormuAcik}
+          onAcKapa={setDuzeltmeFormuAcik}
+          tema={tema}
+          styles={styles}
+          onKartYenile={onKartYenile}
         />
 
         {kart.hedef_miktar !== null &&
@@ -1424,9 +1443,19 @@ export function KartDetayModali({
             kart.kapanis === 'ikili_mutabakat' ||
             kart.kapanis === 'cogunluk_onayi' ||
             kart.kapanis === 'kademeli_onay';
+          const maddeKilitliMi =
+            kilitliMi ||
+            kart.misafir_durum === 'onaylandi' ||
+            ['tamamlandi', 'gecersiz_kilindi', 'arsivlendi'].includes(
+              kart.durum
+            );
+          const maddeSilYetkiliMi =
+            !denetciMi &&
+            !maddeKilitliMi &&
+            (kart.gonderen_kullanici_id === kullanici.id || yoneticiMi);
           const sonradanMaddeEklenebilirMi =
             !denetciMi &&
-            !kilitliMi &&
+            !maddeKilitliMi &&
             !kapaliVeyaIhtilafli &&
             !mutabakatKilitli &&
             !gercekMaliKartMi &&
@@ -1459,7 +1488,7 @@ export function KartDetayModali({
           const tamamlananSayi = altMaddeler.filter((m) => m.tamamlandi).length;
           const saltOkunurMu =
             denetciMi ||
-            kilitliMi ||
+            maddeKilitliMi ||
             tamamlandi ||
             kart.durum === 'gecersiz_kilindi' ||
             kart.durum === 'arsivlendi';
@@ -1585,6 +1614,10 @@ export function KartDetayModali({
                       {yeniMaddeAcik ? 'Vazgeç' : '+ Madde ekle'}
                     </Text>
                   </TouchableOpacity>
+                ) : kart.misafir_durum === 'onaylandi' && altMaddeler.length > 0 ? (
+                  <Text style={{ fontSize: 11, fontWeight: '600', color: tema.solukMetin }}>
+                    Müşteri onayladı · Maddeler kilitli
+                  </Text>
                 ) : null}
               </View>
 
@@ -1691,6 +1724,29 @@ export function KartDetayModali({
                           >
                             Not
                           </Text>
+                        </TouchableOpacity>
+                      ) : null}
+                      {maddeSilYetkiliMi ? (
+                        <TouchableOpacity
+                          testID={`madde-sil-${madde.id}`}
+                          onPress={() =>
+                            maddeSilOnayla({
+                              maddeId: madde.id,
+                              maddeBaslik: madde.baslik,
+                              kartId: kart.id,
+                              onBaslat: () => setAltMaddeIslemId(madde.id),
+                              onGuncelle: setAltMaddeler,
+                              onBitir: () => setAltMaddeIslemId(null),
+                            })
+                          }
+                          disabled={Boolean(altMaddeIslemId)}
+                          style={{ padding: 4 }}
+                        >
+                          <Ionicons
+                            name="trash-outline"
+                            size={15}
+                            color={tema.hata}
+                          />
                         </TouchableOpacity>
                       ) : null}
                     </View>

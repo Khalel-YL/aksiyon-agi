@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Contacts from 'expo-contacts';
+import * as Contacts from 'expo-contacts/legacy';
 import React from 'react';
 import { render, waitFor } from '@testing-library/react-native';
 import { KartDetayModali } from '../../src/components/KartDetayModali';

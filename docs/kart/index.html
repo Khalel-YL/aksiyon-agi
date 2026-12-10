@@ -118,6 +118,42 @@
       cursor: pointer; transition: opacity .15s;
     }
     .btn:disabled { opacity: 0.6; cursor: wait; }
+    .btn-sec {
+      width: 100%; border: 1px solid #cbd5e1; border-radius: 14px; padding: 12px 16px;
+      background: #fff; color: #334155; font-size: 14px; font-weight: 700;
+      cursor: pointer; margin-top: 10px;
+    }
+    .btn-amber {
+      width: 100%; border: 0; border-radius: 14px; padding: 13px 16px;
+      background: #b45309; color: #fff; font-size: 14.5px; font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-amber:disabled { opacity: 0.6; cursor: wait; }
+    .badge.dispute { background: #fef3c7; color: #b45309; }
+    .rev-badge {
+      display: inline-block; margin-left: 6px; padding: 3px 8px; border-radius: 8px;
+      background: #eef2ff; color: #4338ca; font-size: 11.5px; font-weight: 700;
+    }
+    .dispute-box {
+      background: #fffbeb; border: 1px solid rgba(180, 83, 9, 0.28);
+      border-radius: 16px; padding: 16px; color: #92400e;
+    }
+    .dispute-box strong { display: block; font-size: 15.5px; margin-bottom: 6px; color: #b45309; }
+    .confirm-box {
+      margin-top: 10px; padding: 12px; border-radius: 12px;
+      background: #fffbeb; border: 1px solid rgba(180, 83, 9, 0.25); color: #92400e;
+      font-size: 13.5px; font-weight: 600;
+    }
+    .confirm-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .confirm-actions button {
+      flex: 1; padding: 10px 12px; border-radius: 10px; font-size: 13.5px; font-weight: 700; cursor: pointer;
+    }
+    .btn-warn-ok { border: 0; background: #0f172a; color: #fff; }
+    .btn-warn-cancel { border: 1px solid #cbd5e1; background: #fff; color: #334155; }
+    .alert-err {
+      margin-top: 10px; padding: 10px 12px; border-radius: 12px;
+      background: var(--danger-soft); color: var(--danger); font-size: 13px; font-weight: 600;
+    }
     .approved-box {
       background: var(--success-soft); border: 1px solid rgba(4, 120, 87, 0.25);
       border-radius: 16px; padding: 16px; color: var(--success);
@@ -266,7 +302,9 @@
       mevcutKart = k;
       const bireyselMi = k.alan_tipi === 'bireysel';
       const onayli = k.misafir_durum === 'onaylandi';
-      const kapaliMi = KAPALI_DURUMLAR.has(String(k.durum || '')) || onayli;
+      const itirazli = k.misafir_durum === 'itiraz_edildi';
+      const kapaliMi = KAPALI_DURUMLAR.has(String(k.durum || '')) || onayli || itirazli;
+      const revizyonNo = Number(k.revizyon_no) || 1;
       const hamMisafirAdi = String(k.misafir_adi || '').trim();
       const anlamliMisafirAdi =
         hamMisafirAdi &&
@@ -279,8 +317,12 @@
       document.title = bireyselMi ? 'Aksiyon Ağı — Dijital Kart' : 'Aksiyon Ağı — Dijital İş Fişi';
 
       rozetEl.style.display = 'inline-flex';
-      rozetEl.className = 'badge ' + (onayli ? 'approved' : 'pending');
-      rozetEl.textContent = onayli ? (bireyselMi ? 'Alıcı Onayladı ✓' : 'Müşteri Onayladı ✓') : 'Onay Bekliyor';
+      rozetEl.className = 'badge ' + (onayli ? 'approved' : itirazli ? 'dispute' : 'pending');
+      rozetEl.textContent = onayli
+        ? (bireyselMi ? 'Alıcı Onayladı ✓' : 'Müşteri Onayladı ✓')
+        : itirazli
+        ? 'Düzeltme İstendi'
+        : 'Onay Bekliyor';
 
       const gonderen = k.panel_adi ? `${k.panel_adi} · ${k.gonderen_adi}` : k.gonderen_adi;
       const kat =
@@ -294,7 +336,7 @@
         <div class="card">
           <div class="sender">${esc(gonderen)}</div>
           <h1>${esc(k.baslik)}</h1>
-          <div class="cat">${esc(kat)}</div>
+          <div class="cat">${esc(kat)}</div>${revizyonNo > 1 && !onayli && !itirazli ? `<span class="rev-badge">Güncellendi (v${revizyonNo})</span>` : ''}
           <div class="meta-grid">
             ${anlamliMisafirAdi ? `<div class="meta-pill"><span>Alıcı:</span>${esc(anlamliMisafirAdi)}</div>` : ''}
             ${k.tutar !== null && k.tutar !== undefined ? `<div class="meta-pill"><span>Tutar:</span>${esc(tutarBicimle(k.tutar, k.para_birimi))}</div>` : ''}
@@ -331,12 +373,31 @@
             ${k.misafir_onay_notu ? `<div style="margin-top:6px;">Not: "${esc(k.misafir_onay_notu)}"</div>` : ''}
           </div>
         `;
+      } else if (itirazli) {
+        html += `
+          <div class="dispute-box">
+            <strong>Düzeltme İstendi</strong>
+            <div>Düzeltme talebiniz göndericiye iletildi. Kart güncellendiğinde bu bağlantıdan tekrar onaylayabilirsiniz.</div>
+            ${k.misafir_itiraz_notu ? `<div style="margin-top:8px;font-weight:700;">Gerekçe: "${esc(k.misafir_itiraz_notu)}"</div>` : ''}
+            ${k.misafir_itiraz_tarihi ? `<div style="margin-top:4px;font-size:12px;">Tarih: ${esc(tarihBicimle(k.misafir_itiraz_tarihi))}</div>` : ''}
+          </div>
+        `;
+      } else if (KAPALI_DURUMLAR.has(String(k.durum || ''))) {
+        html += `<div class="card state" style="padding:18px;">Bu kart kapatılmıştır.</div>`;
       } else {
         html += `
           <div class="card">
             <div class="section-title" style="margin-bottom:10px;">${onayBaslik}</div>
             <textarea id="onayNot" placeholder="İsteğe bağlı kısa notunuz (ör. Teslim alındı, teşekkürler)"></textarea>
-            <button id="onayBtn" class="btn" onclick="onayla()">İşlemi Gördüm ve Onaylıyorum</button>
+            <button id="onayBtn" class="btn" onclick="onayla(false)">İşlemi Gördüm ve Onaylıyorum</button>
+            <div id="eksikMaddeOnayKutusu" class="confirm-box" style="display:none;"></div>
+            <div id="onayHataKutusu" class="alert-err" style="display:none;"></div>
+            <button id="itirazAcBtn" class="btn-sec" onclick="itirazFormuAc()">Hatalı Bilgi Var · Düzeltme İste</button>
+            <div id="itirazFormKutusu" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
+              <textarea id="itirazNot" placeholder="Lütfen düzeltilmesini istediğiniz bilgiyi kısaca yazın (en az 5 karakter)..."></textarea>
+              <button id="itirazGonderBtn" class="btn-amber" onclick="itirazGonder()">Düzeltme Talebini Gönder</button>
+              <div id="itirazHataKutusu" class="alert-err" style="display:none;"></div>
+            </div>
           </div>
         `;
       }
@@ -367,7 +428,7 @@
 
     window.maddeTikle = async (maddeId) => {
       if (!mevcutKart || !Array.isArray(mevcutKart.maddeler)) return;
-      if (KAPALI_DURUMLAR.has(String(mevcutKart.durum || '')) || mevcutKart.misafir_durum === 'onaylandi') return;
+      if (KAPALI_DURUMLAR.has(String(mevcutKart.durum || '')) || mevcutKart.misafir_durum === 'onaylandi' || mevcutKart.misafir_durum === 'itiraz_edildi') return;
       const hedef = mevcutKart.maddeler.find((m) => m.id === maddeId);
       if (!hedef) return;
 
@@ -410,8 +471,68 @@
       document.getElementById('lb').classList.add('open');
     };
 
-    window.onayla = async () => {
+    window.itirazFormuAc = () => {
+      const kutu = document.getElementById('itirazFormKutusu');
+      const acBtn = document.getElementById('itirazAcBtn');
+      if (kutu) kutu.style.display = 'block';
+      if (acBtn) acBtn.style.display = 'none';
+    };
+
+    window.itirazGonder = async () => {
+      const btn = document.getElementById('itirazGonderBtn');
+      const hataEl = document.getElementById('itirazHataKutusu');
+      const itirazNot = (document.getElementById('itirazNot')?.value || '').trim();
+      if (hataEl) { hataEl.style.display = 'none'; hataEl.textContent = ''; }
+      if (itirazNot.length < 5) {
+        if (hataEl) {
+          hataEl.textContent = 'Lütfen en az 5 karakterlik kısa bir itiraz nedeni yazın.';
+          hataEl.style.display = 'block';
+        }
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'Gönderiliyor...';
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token, aksiyon: 'itiraz_et', itiraz_notu: itirazNot }),
+        });
+        const veri = await res.json();
+        if (!res.ok) throw new Error(veri.hata || 'Düzeltme talebi gönderilemedi.');
+        await yukle();
+      } catch (e) {
+        if (hataEl) {
+          hataEl.textContent = e.message || 'Bir hata oluştu.';
+          hataEl.style.display = 'block';
+        }
+        btn.disabled = false;
+        btn.textContent = 'Düzeltme Talebini Gönder';
+      }
+    };
+
+    window.onayla = async (zorlaOnayla = false) => {
       const btn = document.getElementById('onayBtn');
+      const eksikKutu = document.getElementById('eksikMaddeOnayKutusu');
+      const hataEl = document.getElementById('onayHataKutusu');
+      if (hataEl) { hataEl.style.display = 'none'; hataEl.innerHTML = ''; }
+
+      const maddeler = Array.isArray(mevcutKart?.maddeler) ? mevcutKart.maddeler : [];
+      const tamamlanan = maddeler.filter((m) => m.tamamlandi).length;
+      const eksikSayisi = maddeler.length - tamamlanan;
+      if (!zorlaOnayla && maddeler.length > 0 && eksikSayisi > 0 && eksikKutu) {
+        eksikKutu.innerHTML = `
+          <div>${eksikSayisi} madde henüz işaretlenmedi. Yine de onaylıyor musunuz?</div>
+          <div class="confirm-actions">
+            <button type="button" class="btn-warn-cancel" onclick="document.getElementById('eksikMaddeOnayKutusu').style.display='none'">Vazgeç</button>
+            <button type="button" class="btn-warn-ok" onclick="onayla(true)">Evet, Onayla</button>
+          </div>
+        `;
+        eksikKutu.style.display = 'block';
+        return;
+      }
+      if (eksikKutu) eksikKutu.style.display = 'none';
+
       const not = (document.getElementById('onayNot')?.value || '').trim();
       btn.disabled = true;
       btn.textContent = 'Onay Kaydediliyor...';
@@ -419,13 +540,33 @@
         const res = await fetch(API_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token, aksiyon: 'onayla', not }),
+          body: JSON.stringify({
+            token,
+            aksiyon: 'onayla',
+            not,
+            beklenen_revizyon_no: Number(mevcutKart?.revizyon_no) || 1,
+            beklenen_madde_sayisi: maddeler.length,
+          }),
         });
         const veri = await res.json();
-        if (!res.ok) throw new Error(veri.hata || 'Onay kaydedilemedi.');
+        if (!res.ok) {
+          if (res.status === 409 && veri.yenile_gerekli && hataEl) {
+            hataEl.innerHTML = `${esc(veri.hata || 'Kart güncellendi.')} <button type="button" class="btn-sec" style="margin-top:8px;padding:8px;" onclick="yukle()">Sayfayı Yenile</button>`;
+            hataEl.style.display = 'block';
+            btn.disabled = false;
+            btn.textContent = 'İşlemi Gördüm ve Onaylıyorum';
+            return;
+          }
+          throw new Error(veri.hata || 'Onay kaydedilemedi.');
+        }
         await yukle();
       } catch (e) {
-        alert(e.message || 'Bir hata oluştu.');
+        if (hataEl) {
+          hataEl.textContent = e.message || 'Bir hata oluştu.';
+          hataEl.style.display = 'block';
+        } else {
+          alert(e.message || 'Bir hata oluştu.');
+        }
         btn.disabled = false;
         btn.textContent = 'İşlemi Gördüm ve Onaylıyorum';
       }

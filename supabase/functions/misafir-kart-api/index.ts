@@ -52,7 +52,7 @@ Deno.serve(async (req: Request) => {
     const { data: kart, error } = await admin
       .from('kartlar')
       .select(
-        'id, panel_id, gonderen_kullanici_id, baslik, aciklama, durum, arketip, ozel_alanlar, tutar, para_birimi, varlik_etiketi, hedef_tarih, vade_tarihi, sonraki_takip_tarihi, misafir_alici_adi, misafir_durum, misafir_gorulme_sayisi, misafir_ilk_gorulme_tarihi, misafir_onay_tarihi, misafir_onay_notu, olusturulma_tarihi'
+        'id, panel_id, gonderen_kullanici_id, baslik, aciklama, durum, arketip, ozel_alanlar, tutar, para_birimi, varlik_etiketi, hedef_tarih, vade_tarihi, sonraki_takip_tarihi, misafir_alici_adi, misafir_durum, misafir_gorulme_sayisi, misafir_ilk_gorulme_tarihi, misafir_onay_tarihi, misafir_onay_notu, misafir_itiraz_notu, misafir_itiraz_tarihi, revizyon_no, olusturulma_tarihi'
       )
       .eq('misafir_erisim_kodu', token)
       .maybeSingle();
@@ -171,6 +171,10 @@ Deno.serve(async (req: Request) => {
       misafir_ilk_gorulme_tarihi: yeniIlkGorulme,
       misafir_onay_tarihi: kart.misafir_onay_tarihi,
       misafir_onay_notu: kart.misafir_onay_notu,
+      misafir_itiraz_notu: kart.misafir_itiraz_notu ?? null,
+      misafir_itiraz_tarihi: kart.misafir_itiraz_tarihi ?? null,
+      revizyon_no: Number(kart.revizyon_no) || 1,
+      madde_sayisi: maddeler.length,
       olusturulma_tarihi: kart.olusturulma_tarihi,
       maddeler,
       gorseller,
@@ -182,8 +186,11 @@ Deno.serve(async (req: Request) => {
       token?: string;
       aksiyon?: string;
       not?: string;
+      itiraz_notu?: string;
       madde_id?: string;
       tamamlandi?: boolean;
+      beklenen_revizyon_no?: number;
+      beklenen_madde_sayisi?: number;
     } = {};
     try {
       govde = await req.json();
@@ -215,8 +222,8 @@ Deno.serve(async (req: Request) => {
         return jsonYanit(404, { hata: 'Kart bulunamadı.' });
       }
 
-      if (kart.misafir_durum === 'onaylandi') {
-        return jsonYanit(409, { hata: 'Onaylanmış kartta madde durumu değiştirilemez.' });
+      if (kart.misafir_durum === 'onaylandi' || kart.misafir_durum === 'itiraz_edildi') {
+        return jsonYanit(409, { hata: 'Onaylanmış veya düzeltme bekleyen kartta madde durumu değiştirilemez.' });
       }
 
       if (KAPALI_DURUMLAR.has(String(kart.durum ?? ''))) {
@@ -274,13 +281,112 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    if (aksiyon === 'itiraz_et') {
+      const itirazNotu = String(govde.itiraz_notu ?? govde.not ?? '').trim();
+      if (itirazNotu.length < 5) {
+        return jsonYanit(400, { hata: 'Lütfen en az 5 karakterlik kısa bir itiraz nedeni yazın.' });
+      }
+      if (itirazNotu.length > 500) {
+        return jsonYanit(400, { hata: 'İtiraz nedeni en fazla 500 karakter olabilir.' });
+      }
+
+      const { data: kart, error } = await admin
+        .from('kartlar')
+        .select('id, baslik, durum, gonderen_kullanici_id, misafir_alici_adi, misafir_durum')
+        .eq('misafir_erisim_kodu', token)
+        .maybeSingle();
+
+      if (error || !kart) {
+        return jsonYanit(404, { hata: 'Kart bulunamadı.' });
+      }
+
+      if (KAPALI_DURUMLAR.has(String(kart.durum ?? ''))) {
+        return jsonYanit(409, { hata: 'Kapanmış kart için düzeltme talep edilemez.' });
+      }
+
+      if (kart.misafir_durum === 'onaylandi') {
+        return jsonYanit(409, { hata: 'Onaylanmış kart için düzeltme talep edilemez.' });
+      }
+
+      if (kart.misafir_durum === 'itiraz_edildi') {
+        return jsonYanit(409, { hata: 'Bu kart için zaten bir düzeltme talebi iletildi.' });
+      }
+
+      const simdi = new Date().toISOString();
+      const { error: guncelleHata } = await admin
+        .from('kartlar')
+        .update({
+          misafir_durum: 'itiraz_edildi',
+          misafir_itiraz_notu: itirazNotu,
+          misafir_itiraz_tarihi: simdi,
+        })
+        .eq('id', kart.id);
+
+      if (guncelleHata) {
+        return jsonYanit(500, { hata: 'Düzeltme talebi kaydedilemedi.' });
+      }
+
+      await admin.from('kayit_hareketleri').insert({
+        kart_id: kart.id,
+        yapan_kullanici_id: null,
+        kanal: 'web',
+        aksiyon_etiketi: 'misafir_itiraz_etti',
+        aciklama_notu: `Müşteri düzeltme istedi: ${itirazNotu}`,
+        onay_gerektirir_mi: false,
+        karsi_onay_durumu: 'gerekmiyor',
+      });
+
+      try {
+        const { data: tokenlar } = await admin
+          .from('kullanici_push_tokenlari')
+          .select('expo_push_token')
+          .eq('kullanici_id', kart.gonderen_kullanici_id)
+          .eq('aktif', true);
+
+        const hamAlici = String(kart.misafir_alici_adi || '').trim();
+        const genelYerTutucuMu =
+          !hamAlici ||
+          /^(gizli|kişi|alıcı)$/i.test(hamAlici) ||
+          /^alıcı\s*#\d+$/i.test(hamAlici);
+        const aliciAdi = genelYerTutucuMu ? 'Web alıcısı' : hamAlici;
+        const kisaOzet = itirazNotu.length > 90 ? `${itirazNotu.slice(0, 87)}...` : itirazNotu;
+        const mesajlar = (tokenlar ?? [])
+          .map((t) => t.expo_push_token)
+          .filter((t) => Boolean(t))
+          .map((to) => ({
+            to,
+            sound: 'default',
+            title: 'Kartta Düzeltme İstendi',
+            body: `${aliciAdi}, "${kart.baslik}" kartında düzeltme istedi: ${kisaOzet}`,
+            data: { kartId: kart.id, kart_id: kart.id, tip: 'misafir_itiraz' },
+          }));
+
+        if (mesajlar.length > 0) {
+          await fetch('https://exp.host/--/api/v2/push/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(mesajlar),
+          });
+        }
+      } catch {
+        // Bildirim gönderimi ana itiraz akışını bozmaz
+      }
+
+      return jsonYanit(200, {
+        ok: true,
+        misafir_durum: 'itiraz_edildi',
+        misafir_itiraz_notu: itirazNotu,
+        misafir_itiraz_tarihi: simdi,
+      });
+    }
+
     if (aksiyon !== 'onayla') {
       return jsonYanit(400, { hata: 'Desteklenmeyen işlem.' });
     }
 
     const { data: kart, error } = await admin
       .from('kartlar')
-      .select('id, baslik, gonderen_kullanici_id, misafir_alici_adi, misafir_durum, misafir_onay_tarihi, misafir_onay_notu')
+      .select('id, baslik, durum, revizyon_no, gonderen_kullanici_id, misafir_alici_adi, misafir_durum, misafir_onay_tarihi, misafir_onay_notu')
       .eq('misafir_erisim_kodu', token)
       .maybeSingle();
 
@@ -288,12 +394,48 @@ Deno.serve(async (req: Request) => {
       return jsonYanit(404, { hata: 'Kart bulunamadı.' });
     }
 
+    if (KAPALI_DURUMLAR.has(String(kart.durum ?? ''))) {
+      return jsonYanit(409, { hata: 'Kapanmış kart onaylanamaz.' });
+    }
+
     if (kart.misafir_durum === 'onaylandi') {
-      return jsonYanit(200, {
-        ok: true,
-        misafir_durum: 'onaylandi',
-        misafir_onay_tarihi: kart.misafir_onay_tarihi,
-        misafir_onay_notu: kart.misafir_onay_notu,
+      return jsonYanit(409, { hata: 'Bu kart zaten onaylanmış.' });
+    }
+
+    if (kart.misafir_durum === 'itiraz_edildi') {
+      return jsonYanit(409, { hata: 'Düzeltme talebi bekleyen kart güncellenmeden onaylanamaz.' });
+    }
+
+    const guncelRevizyon = Number(kart.revizyon_no) || 1;
+    if (
+      govde.beklenen_revizyon_no !== undefined &&
+      govde.beklenen_revizyon_no !== null &&
+      Number(govde.beklenen_revizyon_no) !== guncelRevizyon
+    ) {
+      return jsonYanit(409, {
+        hata: 'Kart gönderici tarafından güncellendi. Lütfen sayfayı yenileyip güncel halini onaylayın.',
+        yenile_gerekli: true,
+      });
+    }
+
+    const { data: maddeSatirlari } = await admin
+      .from('kart_alt_maddeleri')
+      .select('id, tamamlandi_mi, tamamlandi')
+      .eq('kart_id', kart.id);
+
+    const toplamMadde = (maddeSatirlari ?? []).length;
+    const tamamlananMadde = (maddeSatirlari ?? []).filter((m) =>
+      Boolean(m.tamamlandi_mi ?? m.tamamlandi)
+    ).length;
+
+    if (
+      govde.beklenen_madde_sayisi !== undefined &&
+      govde.beklenen_madde_sayisi !== null &&
+      Number(govde.beklenen_madde_sayisi) !== toplamMadde
+    ) {
+      return jsonYanit(409, {
+        hata: 'Kart maddeleri gönderici tarafından güncellendi. Lütfen sayfayı yenileyip güncel halini onaylayın.',
+        yenile_gerekli: true,
       });
     }
 
@@ -311,14 +453,15 @@ Deno.serve(async (req: Request) => {
       return jsonYanit(500, { hata: 'Onay kaydedilemedi.' });
     }
 
+    const maddeOzeti = toplamMadde > 0 ? ` (${tamamlananMadde}/${toplamMadde} madde)` : '';
     await admin.from('kayit_hareketleri').insert({
       kart_id: kart.id,
       yapan_kullanici_id: null,
       kanal: 'web',
       aksiyon_etiketi: 'misafir_onayladi',
       aciklama_notu: notMetni
-        ? `Müşteri web kartını onayladı: ${notMetni}`
-        : 'Müşteri web kartını onayladı',
+        ? `Müşteri web kartını onayladı${maddeOzeti}: ${notMetni}`
+        : `Müşteri web kartını onayladı${maddeOzeti}`,
       onay_gerektirir_mi: false,
       karsi_onay_durumu: 'gerekmiyor',
     });

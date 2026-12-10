@@ -413,11 +413,12 @@ export function KartDetayZamanCizelgesi({
                     </Text>
                   ) : null}
                   <Text style={{ fontSize: 11, color: tema.ikincilMetin }}>
-                    {h.aksiyon_etiketi === 'misafir_onayladi' &&
+                    {(h.aksiyon_etiketi === 'misafir_onayladi' ||
+                      h.aksiyon_etiketi === 'misafir_itiraz_etti') &&
                     !h.yapan_kullanici_id
                       ? yerelEslesme?.yerelAd ||
                         (kart.misafir_alici_adi &&
-                        !/^(kişi|alıcı)$/i.test(kart.misafir_alici_adi.trim()) &&
+                        !/^(gizli|kişi|alıcı)$/i.test(kart.misafir_alici_adi.trim()) &&
                         !/^alıcı\s*#\d+$/i.test(kart.misafir_alici_adi.trim())
                           ? kart.misafir_alici_adi.trim()
                           : 'Web Alıcısı')
@@ -642,25 +643,17 @@ export function KartDetayZamanCizelgesi({
             </View>
           ) : null}
 
-          {tamamlandi ? (
+          {tamamlandi && !denetciMi && !kilitliMi ? (
             <View style={[styles.tamamSatir, { marginBottom: 6 }]}>
-              <View style={styles.kategoriSatir}>
-                <Ionicons name="lock-closed" size={16} color={tema.basari} />
-                <Text style={[styles.detayDeger, { color: tema.basari }]}>
-                  Kapanmış Kanıt (Salt-Okunur)
+              <TouchableOpacity
+                style={styles.duzeltmeButon}
+                onPress={() => onDuzeltmeKaydiAc(kart)}
+                disabled={mesgul}
+              >
+                <Text style={styles.duzeltmeYazi}>
+                  {mesgul ? 'İşleniyor...' : 'Düzeltme Kaydı Aç'}
                 </Text>
-              </View>
-              {!denetciMi && !kilitliMi ? (
-                <TouchableOpacity
-                  style={styles.duzeltmeButon}
-                  onPress={() => onDuzeltmeKaydiAc(kart)}
-                  disabled={mesgul}
-                >
-                  <Text style={styles.duzeltmeYazi}>
-                    {mesgul ? 'İşleniyor...' : 'Düzeltme Kaydı Aç'}
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
+              </TouchableOpacity>
             </View>
           ) : null}
         </View>

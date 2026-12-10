@@ -1541,6 +1541,8 @@ export function KartlarSekmesi({
                       backgroundColor:
                         kart.misafir_durum === 'onaylandi'
                           ? 'rgba(16, 185, 129, 0.14)'
+                          : kart.misafir_durum === 'itiraz_edildi'
+                          ? 'rgba(245, 158, 11, 0.16)'
                           : kart.misafir_durum === 'goruldu'
                           ? 'rgba(59, 130, 246, 0.14)'
                           : tema.vurguYumusak,
@@ -1550,6 +1552,8 @@ export function KartlarSekmesi({
                       name={
                         kart.misafir_durum === 'onaylandi'
                           ? 'checkmark-circle'
+                          : kart.misafir_durum === 'itiraz_edildi'
+                          ? 'alert-circle'
                           : kart.misafir_durum === 'goruldu'
                           ? 'eye-outline'
                           : 'globe-outline'
@@ -1558,6 +1562,8 @@ export function KartlarSekmesi({
                       color={
                         kart.misafir_durum === 'onaylandi'
                           ? '#059669'
+                          : kart.misafir_durum === 'itiraz_edildi'
+                          ? '#D97706'
                           : kart.misafir_durum === 'goruldu'
                           ? '#2563EB'
                           : tema.vurgu
@@ -1570,6 +1576,8 @@ export function KartlarSekmesi({
                         color:
                           kart.misafir_durum === 'onaylandi'
                             ? '#059669'
+                            : kart.misafir_durum === 'itiraz_edildi'
+                            ? '#D97706'
                             : kart.misafir_durum === 'goruldu'
                             ? '#2563EB'
                             : tema.vurgu,
@@ -1579,6 +1587,8 @@ export function KartlarSekmesi({
                         ? gorunumModu === 'bireysel'
                           ? 'Alıcı Onayladı ✓'
                           : 'Müşteri Onayladı ✓'
+                        : kart.misafir_durum === 'itiraz_edildi'
+                        ? 'Düzeltme İstendi'
                         : kart.misafir_durum === 'goruldu'
                         ? gorunumModu === 'bireysel'
                           ? 'Alıcı Görüntüledi'
@@ -1680,7 +1690,8 @@ export function KartlarSekmesi({
                   </View>
                 ) : null}
                 {!(
-                  kart.misafir_durum === 'onaylandi' &&
+                  (kart.misafir_durum === 'onaylandi' ||
+                    kart.misafir_durum === 'itiraz_edildi') &&
                   !kapananKartMi(kart.durum)
                 ) ? (
                   <View
